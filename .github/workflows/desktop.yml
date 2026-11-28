@@ -7,12 +7,14 @@ name: Desktop
 # desktop/: the catalogue the setup window draws moved there so the web app could read one copy, and
 # these jobs are the only ones that prove it still deserializes into `Harness` — `catalogue()` parses
 # it at runtime with an `expect`, so a bad row panics the window rather than failing a type check.
+# Every PR gets the cheap scope decision (including web-only PRs in a new fork).
+# Native builds run only when the full PR affects Desktop, or full-ci is requested.
 on:
   pull_request:
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "package.json", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "package.json", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
+    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "shared/redaction-cases.json", "shared/security-floor.json", "shared/security-floor.ts", "shared/desktop-updates.ts", "shared/openbot-for-business.ts", "shared/agent-orb.ts", "package.json", "release-policy.json", "backend-images.env", "scripts/ci-changes.ts", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
+  workflow_dispatch:
   workflow_call:
 
 permissions:
