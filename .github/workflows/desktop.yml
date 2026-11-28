@@ -65,7 +65,7 @@ jobs:
     name: core
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    # Clippy over the whole crate is CPU-bound: the 16-core larger runner, except for forks.
+    # Clippy over the whole crate is CPU-bound; use the standard GitHub-hosted runner.
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about a minute from the Rust cache; a cold clippy takes longer
     steps:

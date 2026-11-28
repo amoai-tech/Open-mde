@@ -32,8 +32,7 @@ jobs:
   changed:
     name: Harnesses whose client changed
     if: github.event.pull_request.head.repo.full_name == github.repository
-    # The 16-core pool, not the shared standard one: a lock change starts a job per harness, and on
-    # the standard runners they queued behind every other workflow's jobs.
+    # A lock change starts a job per harness on standard GitHub-hosted runners.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
