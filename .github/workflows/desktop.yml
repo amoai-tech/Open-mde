@@ -1,12 +1,33 @@
 name: Desktop
 
-# MDE is a hosted web product. Native Linux/macOS/Windows installers are opt-in:
-# dispatch this workflow when certifying Desktop, or call it from a release workflow.
-# Do not automatically schedule native builds on routine pull requests or main pushes.
-# Keep all native test jobs intact, including live engine regressions.
+# Native installer certification is opt-in; native changes still receive Rust validation.
+# A reusable call requests certification even when its caller is a pull request.
 on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - "shared/harnesses.json"
+      - "shared/marks/**"
+      - "shared/recorder-extension.json"
+      - "shared/fixtures/client-version/**"
+      - "shared/redaction-cases.json"
+      - "shared/security-floor.json"
+      - "shared/security-floor.ts"
+      - "shared/desktop-updates.ts"
+      - "shared/openbot-for-business.ts"
+      - "shared/agent-orb.ts"
+      - "package.json"
+      - "release-policy.json"
+      - "backend-images.env"
+      - ".github/workflows/desktop.yml"
+      - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
   workflow_call:
+    inputs:
+      native_certification:
+        description: Run full native certification
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -23,38 +44,9 @@ env:
   OPENBOT_RELEASE_CHANNEL: ${{ vars.OPENBOT_RELEASE_CHANNEL || 'stable' }}
 
 jobs:
-  # Reuse the upstream classifier; a manual/called run requests all native checks.
-  changes:
-    name: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5 # usually under half a minute
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      core: ${{ steps.decide.outputs.core }}
-      app: ${{ steps.decide.outputs.app }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Strings, since 0 is falsy and `&& 0 || 1` would always give 1.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-          filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.3
-      - id: decide
-        name: Decide what runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun scripts/ci-changes.ts desktop
-
   # Fast formatting and lint checks. Rust regression tests run once per platform below.
   core:
     name: core
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
     # Clippy over the whole crate is CPU-bound; use the standard GitHub-hosted runner.
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about a minute from the Rust cache; a cold clippy takes longer
@@ -87,6 +79,8 @@ jobs:
         working-directory: desktop/src-tauri
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: desktop/src-tauri
+      - run: cargo test --locked --lib harness::tests::no_two_harnesses_share_a_port
+        working-directory: desktop/src-tauri
 
   # The Rust regression tests that need a real container engine, on the Linux runner's Docker (the
   # others have none). They run beside the app builds rather than after the Linux one, where they
@@ -95,8 +89,7 @@ jobs:
   # tests. Run with `--test-threads=1`: each one's lab holds the runner's Docker to itself.
   live:
     name: live (${{ matrix.suite }})
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: github.event_name == 'workflow_dispatch' || inputs.native_certification == true
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about 6 minutes
     strategy:
@@ -171,8 +164,7 @@ jobs:
   # The three internal artifacts, built only when native testing is requested.
   app:
     name: app
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: github.event_name == 'workflow_dispatch' || inputs.native_certification == true
     uses: $/.github/workflows/desktop-build.yml
     with:
       ref: ${{ github.event.pull_request.head.sha || github.sha }}
