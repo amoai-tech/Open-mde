@@ -75,6 +75,11 @@ describe.skipIf(!asked)("Routines while the organization is moved", () => {
           await page
             .getByText("Northwind check", { exact: true })
             .waitFor({ timeout: 6_000 });
+          // The three reads settle independently; wait for the move notice to clear as well.
+          await page
+            .getByRole("alert")
+            .filter({ hasText: MOVING })
+            .waitFor({ state: "hidden", timeout: 6_000 });
           expect(await alerts(page)).toEqual([]);
           await shoot(page, "organization-moving", "after", engine, look);
           expect(await cutOff(page)).toEqual({ sideways: false, cut: [] });

@@ -186,7 +186,7 @@ export const CI_RULES: Rule[] = [
     output: "app_browser",
     checks: [
       "app (real browser)",
-      "app (real browser, WebKit)",
+      ...[1, 2, 3, 4].map((shard) => `app (real browser, WebKit ${shard})`),
       "app (real browser, desktop setup window)",
     ],
     reads: isCode,

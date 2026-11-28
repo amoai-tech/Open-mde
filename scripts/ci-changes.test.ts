@@ -729,6 +729,44 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 
+  test("ci.yml: WebKit shards keep every file once and isolate timing-sensitive tests", () => {
+    const parsed = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      jobs: Record<
+        string,
+        {
+          strategy: { matrix: { shard: number[] } };
+          steps: { run?: string; if?: string }[];
+        }
+      >;
+    };
+    const job = parsed.jobs["app-browser-webkit"];
+    expect(job?.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
+    const run =
+      job?.steps.find((step) => step.run?.includes("case "))?.run ?? "";
+    const files = run.match(/app\/tests\/[^\s]+\.test\.tsx?\b/g) ?? [];
+    expect(files).toHaveLength(47);
+    expect(new Set(files).size).toBe(files.length);
+    for (const file of files) expect(existsSync(join(ROOT, file))).toBe(true);
+    expect(run).toContain("workers=4");
+    const timing = run.match(/4\)\s+files=\(([\s\S]*?)\)\s+workers=1/)?.[1];
+    expect(timing?.trim().split(/\s+/)).toEqual([
+      "app/tests/organization-moving.test.tsx",
+      "app/tests/first-message-thinking.test.tsx",
+    ]);
+    expect(
+      job?.steps.find((step) => step.run?.includes("copies with one press"))
+        ?.if,
+    ).toBe("matrix.shard == 1");
+    const budgets = JSON.parse(
+      readFileSync(join(ROOT, ".github/ci-budgets.json"), "utf8"),
+    ) as { CI: { jobs: Record<string, number> } };
+    for (const shard of [1, 2, 3, 4]) {
+      expect(budgets.CI.jobs[`app (real browser, WebKit ${shard})`]).toBe(12);
+    }
+  });
+
   test("desktop.yml limits automatic PRs to native inputs and makes certification explicit", () => {
     const workflow = Bun.YAML.parse(
       readFileSync(join(ROOT, ".github/workflows/desktop.yml"), "utf8"),
@@ -740,10 +778,15 @@ describe("the rules name the jobs the workflows run", () => {
             native_certification: { type: string; default: boolean };
           };
         };
-        workflow_dispatch: unknown;
+        workflow_dispatch: {
+          inputs: {
+            native_certification: { type: string; default: boolean };
+          };
+        };
       };
+      concurrency: { group: string; "cancel-in-progress": string };
       jobs: {
-        core: { if?: string; steps: { run?: string }[] };
+        core: { if?: string; steps: { if?: string; run?: string }[] };
         app: { if: string };
         live: { if: string };
       };
@@ -753,23 +796,53 @@ describe("the rules name the jobs the workflows run", () => {
       "workflow_call",
       "workflow_dispatch",
     ]);
-    expect(workflow.on.pull_request.paths).toContain("desktop/**");
-    expect(workflow.on.pull_request.paths).toContain("shared/harnesses.json");
-    expect(workflow.on.pull_request.paths).not.toContain("app/**");
-    expect(workflow.on.workflow_call.inputs.native_certification).toMatchObject({
-      type: "boolean",
-      default: true,
-    });
-    const gate =
-      "github.event_name == 'workflow_dispatch' || inputs.native_certification == true";
+    // Compare the ordered list: a broad glob or later negation changes the policy.
+    expect(workflow.on.pull_request.paths).toEqual([
+      "desktop/**",
+      "shared/harnesses.json",
+      "shared/marks/**",
+      "shared/recorder-extension.json",
+      "shared/fixtures/client-version/**",
+      "shared/redaction-cases.json",
+      "shared/security-floor.json",
+      "shared/security-floor.ts",
+      "shared/desktop-updates.ts",
+      "shared/openbot-for-business.ts",
+      "shared/agent-orb.ts",
+      "package.json",
+      "release-policy.json",
+      "backend-images.env",
+      ".github/workflows/desktop.yml",
+      ".github/workflows/desktop-build.yml",
+    ]);
+    for (const trigger of ["workflow_call", "workflow_dispatch"] as const) {
+      expect(workflow.on[trigger].inputs.native_certification).toMatchObject({
+        type: "boolean",
+        default: true,
+      });
+    }
+    expect(workflow.concurrency.group).toBe(
+      expression(
+        "github.event_name == 'pull_request' && inputs.native_certification != true && (github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-pr-{0}', github.ref)) || format('desktop-request-{0}', github.run_id)",
+      ),
+    );
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(
+      expression(
+        "github.event_name == 'pull_request' && inputs.native_certification != true && github.event.pull_request.head.repo.full_name == github.repository",
+      ),
+    );
+    const gate = "inputs.native_certification == true";
     expect(workflow.jobs.app.if).toBe(gate);
     expect(workflow.jobs.live.if).toBe(gate);
     expect(workflow.jobs.core.if).toBeUndefined();
-    expect(
-      workflow.jobs.core.steps.some((step) =>
-        step.run?.includes("harness::tests::no_two_harnesses_share_a_port"),
-      ),
-    ).toBe(true);
+    for (const run of [
+      "cargo test --locked --lib --bins",
+      "cargo test --locked --test recorder_host",
+    ]) {
+      expect(
+        workflow.jobs.core.steps.find((step) => step.run === run)?.if,
+      ).toBe("inputs.native_certification != true");
+    }
   });
 
   test("desktop.yml: core, each platform the shared build makes, and the live tests beside them", () => {
@@ -790,9 +863,7 @@ describe("the rules name the jobs the workflows run", () => {
       [...platforms.map((platform) => `app / app (${platform})`), ...live],
     );
     // Live tests and installer builds share the explicit certification gate.
-    expect(parsed.jobs.live.if).toBe(
-      "github.event_name == 'workflow_dispatch' || inputs.native_certification == true",
-    );
+    expect(parsed.jobs.live.if).toBe("inputs.native_certification == true");
   });
 
   // The Docker regression tests moved out of the Linux build into desktop.yml's live jobs. Every

@@ -22,6 +22,11 @@ on:
       - ".github/workflows/desktop.yml"
       - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
+    inputs:
+      native_certification:
+        description: Run full native certification
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       native_certification:
@@ -32,10 +37,11 @@ on:
 permissions:
   contents: read
 
-# Do not cancel a requested certification run in favor of a newer request.
+# Supersede routine same-repo PR checks, keep fork runs in their shared queue,
+# and never cancel requested certification because of a PR push.
 concurrency:
-  group: desktop-${{ github.run_id }}
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && inputs.native_certification != true && (github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-pr-{0}', github.ref)) || format('desktop-request-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && inputs.native_certification != true && github.event.pull_request.head.repo.full_name == github.repository }}
 
 # Match the source publisher's exact repository/distribution identity in official and fork builds.
 env:
@@ -44,7 +50,8 @@ env:
   OPENBOT_RELEASE_CHANNEL: ${{ vars.OPENBOT_RELEASE_CHANNEL || 'stable' }}
 
 jobs:
-  # Fast formatting and lint checks. Rust regression tests run once per platform below.
+  # Native PRs run the Linux unit suite without building installers. Full certification
+  # runs the same suite on each platform in the app job below.
   core:
     name: core
     # Clippy over the whole crate is CPU-bound; use the standard GitHub-hosted runner.
@@ -79,7 +86,11 @@ jobs:
         working-directory: desktop/src-tauri
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: desktop/src-tauri
-      - run: cargo test --locked --lib harness::tests::no_two_harnesses_share_a_port
+      - if: inputs.native_certification != true
+        run: cargo test --locked --lib --bins
+        working-directory: desktop/src-tauri
+      - if: inputs.native_certification != true
+        run: cargo test --locked --test recorder_host
         working-directory: desktop/src-tauri
 
   # The Rust regression tests that need a real container engine, on the Linux runner's Docker (the
@@ -89,7 +100,7 @@ jobs:
   # tests. Run with `--test-threads=1`: each one's lab holds the runner's Docker to itself.
   live:
     name: live (${{ matrix.suite }})
-    if: github.event_name == 'workflow_dispatch' || inputs.native_certification == true
+    if: inputs.native_certification == true
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about 6 minutes
     strategy:
@@ -164,7 +175,7 @@ jobs:
   # The three internal artifacts, built only when native testing is requested.
   app:
     name: app
-    if: github.event_name == 'workflow_dispatch' || inputs.native_certification == true
+    if: inputs.native_certification == true
     uses: $/.github/workflows/desktop-build.yml
     with:
       ref: ${{ github.event.pull_request.head.sha || github.sha }}

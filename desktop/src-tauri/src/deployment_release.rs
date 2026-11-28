@@ -408,7 +408,8 @@ mod tests {
                 .iter()
                 .find(|(version, _)| {
                     url == format!(
-                        "https://github.com/CopilotKit/OpenBot/releases/download/{version}/release-manifest.json"
+                        "https://github.com/{}/releases/download/{version}/release-manifest.json",
+                        compiled_distribution().repository
                     )
                 })
                 .map(|(_, body)| body.clone())
@@ -468,14 +469,12 @@ mod tests {
         assert_eq!(from("v1.4.0", 1), "v1.1.1");
         // Nothing was laid out or recorded by choosing.
         assert!(deployment::installed(&root).is_none());
+        let repository = compiled_distribution().repository;
         assert_eq!(
             releases.asked.borrow().as_slice(),
-            [
-                "https://github.com/CopilotKit/OpenBot/releases/download/v1.3.0/release-manifest.json",
-                "https://github.com/CopilotKit/OpenBot/releases/download/v1.2.0/release-manifest.json",
-                "https://github.com/CopilotKit/OpenBot/releases/download/v1.3.0/release-manifest.json",
-                "https://github.com/CopilotKit/OpenBot/releases/download/v1.4.0/release-manifest.json",
-            ]
+            ["v1.3.0", "v1.2.0", "v1.3.0", "v1.4.0"].map(|version| format!(
+                "https://github.com/{repository}/releases/download/{version}/release-manifest.json"
+            ))
         );
         // An app newer than the latest never asks: its own release is the one it takes.
         assert_eq!(

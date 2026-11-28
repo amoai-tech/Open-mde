@@ -314,10 +314,9 @@ jobs:
   # playwright-core pins: a different Playwright's Chromium is a different build from the one
   # playwright-core launches.
   #
-  # Three jobs, side by side: this list in Chromium, the dictation test in WebKit, and the desktop
-  # setup window. One after another they took 11 to 20 minutes, the longest job of a run. The list's
-  # files run in parallel worker processes, one browser each (`bun test --parallel`, a worker per
-  # core by default).
+  # Chromium, four Chromium/WebKit shards, and the desktop setup window run side by side.
+  # The timing-sensitive shard runs one file at a time so the 200ms UI budget stays meaningful.
+  # Other shards use up to four parallel workers, rather than competing for eight on one runner.
   #
   # Each runs its tests in Playwright's own image for the playwright-core the root pins
   # (PLAYWRIGHT_IMAGE), which has the browsers and every system package they need. Installing
@@ -452,11 +451,15 @@ jobs:
   # a file's tests (`-t`) gets its own step. scripts/ci-changes.test.ts holds every real-browser
   # job to this.
   app-browser-webkit:
-    name: app (real browser, WebKit)
+    name: app (real browser, WebKit ${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.app_browser == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # usually about 8 minutes
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     env:
       PLAYWRIGHT_IMAGE: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
     steps:
@@ -468,16 +471,89 @@ jobs:
           bun-version: 1.4.3
       - run: bun install --frozen-lockfile
       - run: bun run generate:app-config
-      - run: |
+      - name: Run browser shard
+        env:
+          WEBKIT_SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          workers=4
+          case "$WEBKIT_SHARD" in
+            1)
+              files=(
+                app/tests/chunk-recovery.test.tsx
+                app/tests/service-terms.test.tsx
+                app/tests/home-no-answer.test.tsx
+                app/tests/settings-tool-cards-admin-layout.test.tsx
+                app/tests/one-press-connect-layout.test.tsx
+                app/tests/team-connections-directory-layout.test.tsx
+                app/tests/people-lists.test.tsx
+                app/tests/organization-unavailable-pages.test.tsx
+                app/tests/organization-held-recovery.test.tsx
+                app/tests/table-export-browser.test.tsx
+                app/tests/composer-keeps-draft-browser.test.tsx
+                app/tests/delete-account-layout.test.tsx
+                app/tests/web-push-browser.test.tsx
+                app/tests/hand-back-row-layout.test.tsx
+                app/tests/renderer-crash.test.ts
+              )
+              ;;
+            2)
+              files=(
+                app/tests/composer-dictation-language.test.tsx
+                app/tests/move-to-cloud-settings.test.tsx
+                app/tests/section-strip-routines.test.tsx
+                app/tests/settings-tool-cards-personal.test.tsx
+                app/tests/sign-in-reconnect-layout.test.tsx
+                app/tests/conversation-switch.test.tsx
+                app/tests/organization-removed.test.tsx
+                app/tests/organization-held-actions.test.tsx
+                app/tests/bot-screen-sharp.test.tsx
+                app/tests/organization-unavailable-chat.test.tsx
+                app/tests/conversation-reply-toolbar-layout.test.tsx
+                app/tests/composer-touch-return.test.tsx
+                app/tests/computer-panel-phone-layout.test.tsx
+                app/tests/group-conversation-gutter.test.tsx
+                app/tests/home-holds-still.test.tsx
+              )
+              ;;
+            3)
+              files=(
+                app/tests/sidebar-zoom-drag.test.tsx
+                app/tests/moved-elsewhere.test.tsx
+                app/tests/organization-members-remove.test.tsx
+                app/tests/settings-tool-cards-core.test.tsx
+                app/tests/admin-notion-one-press-layout.test.tsx
+                app/tests/member-rows-long-names.test.tsx
+                app/tests/organization-held-reload.test.tsx
+                app/tests/organization-unavailable-admin-pages.test.tsx
+                app/tests/bots-panel-start-conversation.test.tsx
+                app/tests/moved-apps-reconnect.test.tsx
+                app/tests/roster-working.test.tsx
+                app/tests/bot-long-instructions-layout.test.tsx
+                app/tests/browse-apps-pages.test.tsx
+                app/tests/new-conversation-picked-model.test.tsx
+                app/tests/app-frame-skeleton-still.test.tsx
+              )
+              ;;
+            4)
+              files=(
+                app/tests/organization-moving.test.tsx
+                app/tests/first-message-thinking.test.tsx
+              )
+              workers=1
+              ;;
+            *) exit 1 ;;
+          esac
           docker run --rm --ipc=host \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
             --volume "$(command -v bun):/usr/local/bin/bun:ro" \
             --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=chromium,webkit \
             "$PLAYWRIGHT_IMAGE" \
-            bun test --parallel=8 app/tests/chunk-recovery.test.tsx app/tests/composer-dictation-language.test.tsx app/tests/sidebar-zoom-drag.test.tsx app/tests/service-terms.test.tsx app/tests/move-to-cloud-settings.test.tsx app/tests/moved-elsewhere.test.tsx app/tests/home-no-answer.test.tsx app/tests/section-strip-routines.test.tsx app/tests/organization-members-remove.test.tsx app/tests/settings-tool-cards-admin-layout.test.tsx app/tests/settings-tool-cards-personal.test.tsx app/tests/settings-tool-cards-core.test.tsx app/tests/one-press-connect-layout.test.tsx app/tests/sign-in-reconnect-layout.test.tsx app/tests/admin-notion-one-press-layout.test.tsx app/tests/team-connections-directory-layout.test.tsx app/tests/conversation-switch.test.tsx app/tests/member-rows-long-names.test.tsx app/tests/people-lists.test.tsx app/tests/organization-moving.test.tsx app/tests/organization-removed.test.tsx app/tests/organization-held-reload.test.tsx app/tests/organization-unavailable-pages.test.tsx app/tests/organization-held-actions.test.tsx app/tests/organization-unavailable-admin-pages.test.tsx app/tests/organization-held-recovery.test.tsx app/tests/bot-screen-sharp.test.tsx app/tests/bots-panel-start-conversation.test.tsx app/tests/table-export-browser.test.tsx app/tests/organization-unavailable-chat.test.tsx app/tests/moved-apps-reconnect.test.tsx app/tests/composer-keeps-draft-browser.test.tsx app/tests/conversation-reply-toolbar-layout.test.tsx app/tests/roster-working.test.tsx app/tests/delete-account-layout.test.tsx app/tests/composer-touch-return.test.tsx app/tests/bot-long-instructions-layout.test.tsx app/tests/web-push-browser.test.tsx app/tests/computer-panel-phone-layout.test.tsx app/tests/browse-apps-pages.test.tsx app/tests/hand-back-row-layout.test.tsx app/tests/first-message-thinking.test.tsx app/tests/group-conversation-gutter.test.tsx app/tests/new-conversation-picked-model.test.tsx app/tests/renderer-crash.test.ts app/tests/home-holds-still.test.tsx app/tests/app-frame-skeleton-still.test.tsx
+            bun test --parallel="$workers" "${files[@]}"
       # Connect your AI's sign-in code, copied with one press and read back from WebKit's clipboard.
       # Only that test: the rest of the file runs in Chromium in the job above.
-      - run: |
+      - if: matrix.shard == 1
+        run: |
           docker run --rm --ipc=host \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
             --volume "$(command -v bun):/usr/local/bin/bun:ro" \
