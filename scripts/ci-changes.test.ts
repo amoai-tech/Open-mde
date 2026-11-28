@@ -449,12 +449,8 @@ describe("MDE hosted PR compatibility scope", () => {
       deps({ passed: {}, changes: {}, prChanges: paths, files }),
     );
 
-  test("CI-only and native Rust fixture changes keep core CI but skip unrelated compatibility jobs", () => {
-    const decision = scope([
-      ".github/workflows/ci.yml",
-      "scripts/ci-changes.ts",
-      "desktop/src-tauri/src/deployment.rs",
-    ]);
+  test("native Rust fixture changes keep core CI but skip unrelated compatibility jobs", () => {
+    const decision = scope(["desktop/src-tauri/src/deployment.rs"]);
     expect(decision.compatibility).toEqual({
       webkit: false,
       desktopBrowser: false,
@@ -472,9 +468,53 @@ describe("MDE hosted PR compatibility scope", () => {
     }
   });
 
+  test("changing CI inputs requires full validation even with a green ancestor", () => {
+    for (const path of [
+      ".github/workflows/ci.yml",
+      ".github/actions/test-shard/action.yml",
+      "scripts/ci-changes.ts",
+      "scripts/ci-run-tests.ts",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({
+          passed: { c2: ALL_CI },
+          changes: { c2: [] },
+          prChanges: [path],
+        }),
+      );
+      expect(decision.compatibility).toBeUndefined();
+      expect(running(decision)).toEqual(
+        [...CI_RULES.map((rule) => rule.output), "suite"].sort(),
+      );
+    }
+  });
+
+  test("shared browser helpers retain complete browser coverage", () => {
+    for (const path of [
+      "app/tests/renderer-crash.ts",
+      "app/tests/organization-notices-browser.ts",
+      "app/tests/example.fixture.tsx",
+      "app/tests/example-api.ts",
+      "app/tests/fixtures/example.json",
+    ]) {
+      expect(scope([path]).compatibility?.webkit).toBe(true);
+      expect(scope([path]).run.app_browser).toBe(true);
+    }
+    for (const path of [
+      "desktop/tests/setup-helper.ts",
+      "desktop/src/setup-fixture.ts",
+      "desktop/scripts/setup-helper.ts",
+    ]) {
+      expect(scope([path]).compatibility?.desktopBrowser).toBe(true);
+      expect(scope([path]).run.app_browser).toBe(true);
+    }
+  });
+
   test("browser test changes retain focused Chromium and WebKit coverage", () => {
     const file = "app/tests/organization-moving.test.tsx";
-    const decision = scope([file, ".github/workflows/ci.yml"], {
+    const decision = scope([file], {
       [file]: "OPENBOT_APP_BROWSER OPENBOT_APP_ENGINES",
     });
     expect(decision.compatibility?.webkit).toBe(false);
@@ -528,6 +568,7 @@ describe("MDE hosted PR compatibility scope", () => {
       readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
     ) as {
       on: {
+        pull_request: { types: string[] };
         workflow_dispatch: unknown;
         workflow_call: {
           inputs: { full_ci: { type: string; default: boolean } };
@@ -536,6 +577,11 @@ describe("MDE hosted PR compatibility scope", () => {
       jobs: Record<string, { if?: string; needs?: string[] }>;
     };
     expect(workflow.on).toHaveProperty("workflow_dispatch");
+    expect(workflow.on.pull_request.types).toEqual([
+      "opened",
+      "synchronize",
+      "reopened",
+    ]);
     expect(workflow.on.workflow_call.inputs.full_ci).toEqual(
       expect.objectContaining({ type: "boolean", default: true }),
     );

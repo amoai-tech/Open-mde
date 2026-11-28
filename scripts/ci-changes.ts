@@ -371,6 +371,18 @@ export function decide(
     return everything(rules, "Labelled full-ci: everything runs.");
   }
 
+  // CI changes must prove the actual workflow before merge, regardless of
+  // the hosted-MDE scope or a green ancestor. Inspect the complete PR diff.
+  if (workflow === "ci") {
+    const scope = deps.prDiff(pr.base, pr.head);
+    if (scope?.some((change) => ciInputs(change.path))) {
+      return everything(
+        rules,
+        "CI inputs changed: full compatibility validation.",
+      );
+    }
+  }
+
   if (releaseShaped(pr)) {
     let violations: string[];
     try {
@@ -502,6 +514,14 @@ function scopeMdeCompatibility(
   if (!scope || scope.some((change) => unusualPath(change.path))) return;
   const paths = scope.map((change) => change.path);
   const touches = (...patterns: string[]) => paths.some(matcher(...patterns));
+  const helperChanged = (pattern: string) =>
+    paths.some(
+      (path) =>
+        matcher(pattern)(path) &&
+        !isTestFile(path) &&
+        !isDocs(path) &&
+        !manualOnly(path),
+    );
   const shared = touches("shared/**", "package.json", "bun.lock");
   const relevant = {
     mobile: shared || touches("mobile/**", "api/**"),
@@ -533,6 +553,7 @@ function scopeMdeCompatibility(
   }
   const webkit =
     shared ||
+    helperChanged("app/tests/**") ||
     touches(
       "app/src/**",
       "app/public/**",
@@ -544,6 +565,8 @@ function scopeMdeCompatibility(
     );
   const desktopBrowser =
     shared ||
+    helperChanged("desktop/tests/**") ||
+    helperChanged("desktop/scripts/**") ||
     touches(
       "desktop/src/**",
       "desktop/public/**",

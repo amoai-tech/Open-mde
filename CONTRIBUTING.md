@@ -35,8 +35,11 @@ desktop setup browser, full WebKit and alternate engine jobs are relevant.
 Explicitly changed browser tests still run on their requested engines.
 Native Rust changes retain the separate Desktop core workflow.
 
-Use the `full-ci` PR label or manually dispatch CI to request comprehensive
-compatibility checks. Main pushes and release calls continue to run full CI
+Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
+on the desired branch, to request comprehensive compatibility checks. Label
+changes alone do not restart required CI. Changes to CI inputs always require
+full compatibility validation before merge; shared browser helper changes retain
+full coverage of their browser suites. Main pushes and release calls continue to run full CI
 to preserve the upstream release proof. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests
