@@ -623,7 +623,15 @@ test("native signing and upgrade certification are opt-in for PRs", () => {
       jobs: Record<string, { if?: string; needs?: string | string[] }>;
     };
     expect(workflow.on).toHaveProperty("workflow_dispatch");
-    expect(workflow.on.pull_request.types).toContain("labeled");
+    if (name === "desktop-signing.yml") {
+      expect(workflow.on.pull_request.types).toContain("labeled");
+    } else {
+      expect(workflow.on.pull_request.types).toEqual([
+        "opened",
+        "synchronize",
+        "reopened",
+      ]);
+    }
     const condition =
       workflow.jobs[name === "desktop-upgrade.yml" ? "upgrade" : "checks"]?.if;
     expect(condition).toContain("desktop-certification");

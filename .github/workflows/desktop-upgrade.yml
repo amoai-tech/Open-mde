@@ -18,7 +18,8 @@ name: Desktop upgrade
 # engine; Windows and macOS runners have none that runs Linux containers.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    # Read certification labels on push/reopen; unrelated labels never cancel a run.
+    types: [opened, synchronize, reopened]
     paths:
       - "desktop/src-tauri/**"
       - "desktop/scripts/upgrade-legs.ts"

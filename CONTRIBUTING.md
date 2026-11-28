@@ -43,6 +43,7 @@ full coverage of their browser suites. Main pushes and release calls continue to
 to preserve the upstream release proof. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests
-are opt-in on PRs: apply `desktop-certification` or `full-ci` to an applicable
-native PR, or dispatch the respective workflow manually. Native upgrade nightly
+are opt-in on PRs: apply `desktop-certification` or `full-ci` before the next
+push/reopen on an applicable native PR, or dispatch the respective workflow
+manually. Windows signing retains its explicit signing-label trigger. Native upgrade nightly
 coverage, protected signing and release dispatches are unchanged.
