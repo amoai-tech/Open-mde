@@ -81,6 +81,7 @@ import {
   AI_PROVIDERS,
   type AiProvider,
   ENDPOINT_PRESETS,
+  GOOGLE_SIGN_IN_ENDED,
   hostOf,
   isEndpointAddress,
   isSignIn,
@@ -88,6 +89,7 @@ import {
   personalLogins,
   providerById,
   sharedLogins,
+  signInRetired,
   signInWords,
 } from "@/lib/ai-connection/providers";
 import type {
@@ -127,8 +129,8 @@ import { queryClient } from "@/query-client";
  * TWO KINDS OF CONNECTION. `organization` is the AI every Bot in the organization runs on, which an
  * admin changes in Settings; inside OpenBot Desktop it may be a plan or a provider sign-in Desktop
  * holds. `personal` is a person's own AI on OpenBot Cloud: a key or an address for every provider,
- * and first the setup window's sign-in (a ChatGPT or Claude plan, a Google, xAI or Unbiased AI
- * sign-in) wherever the server runs it itself (`signIns`). The server keeps that sign-in for the
+ * and first the setup window's sign-in (a ChatGPT or Claude plan, or an xAI sign-in) wherever the
+ * server runs it itself (`signIns`). The server keeps that sign-in for the
  * person and renews it, so never a Desktop-held one there, even inside Desktop: the server runs
  * the person's Bots. Inside Desktop, Desktop only listens for a Claude or ChatGPT plan's redirect,
  * so the person pastes nothing (lib/ai-connection/sign-in-redirect.ts); the sign-in stays the
@@ -156,6 +158,11 @@ export type ChooserMode =
         signIns: readonly AiConnectionProviderAnswer[];
         mine: AiConnection | null;
       };
+      /**
+       * Open on this provider's first way in, to fix the connection in use: a Google sign-in
+       * OpenBot no longer offers opens on Google Gemini's API key.
+       */
+      provider?: AiConnectionProviderAnswer;
     }
   | { kind: "personal"; signIns: readonly AiConnectionProviderAnswer[] }
   /**
@@ -451,8 +458,6 @@ export function ChooseConnection({
    * before it took the port): its sign-in is finished by paste, as in a browser.
    */
   const [pasteBack, setPasteBack] = useState(false);
-  // The key an Unbiased AI sign-in in Desktop mints: held for the one request that sends it, never drawn.
-  const minted = useRef<string | null>(null);
   const attempt = useRef<{
     plan?: Plan;
     attemptId?: string;
@@ -483,7 +488,10 @@ export function ChooseConnection({
   stopLatest.current = stopSignIn;
   useEffect(() => () => stopLatest.current(), []);
   // Reconnecting one connection: open on its provider, ready to sign in or take its key.
-  const opening = useRef(adding?.provider);
+  const opening = useRef(
+    adding?.provider ??
+      (mode.kind === "organization" ? mode.provider : undefined),
+  );
   const chooseLatest = useRef<(next: AiProvider | null) => void>(() => {});
   useEffect(() => {
     const id = opening.current;
@@ -519,7 +527,6 @@ export function ChooseConnection({
     setSignInCode("");
     setChatGptWay(firstChatGptWay);
     setPasteBack(false);
-    minted.current = null;
   }
   chooseLatest.current = choose;
 
@@ -582,16 +589,13 @@ export function ChooseConnection({
 
   /**
    * The model this provider's sign-in already names, in the list or as the connection in use.
-   * Unbiased AI's sign-in is kept as a key for its own address, so its address names it.
    */
   function ownModel(id: AiProvider["id"]): string | null {
-    const signedInBefore = (login: AiConnectionLogin | null) =>
-      login === "oauth" || (id === "unbiased" && login === "endpoint");
     const listed = adding?.connected.find(
-      (entry) => entry.provider === id && signedInBefore(entry.login),
+      (entry) => entry.provider === id && entry.login === "oauth",
     );
     if (listed) return listed.model;
-    return connection?.provider === id && signedInBefore(connection.login)
+    return connection?.provider === id && connection.login === "oauth"
       ? connection.model
       : null;
   }
@@ -614,34 +618,6 @@ export function ChooseConnection({
             ? { apiKey: typedKey }
             : {}),
       };
-    /*
-     * Unbiased AI's sign-in, run by the server: its key is kept for the person, for the provider's
-     * own address. A plan or a Google or xAI sign-in the server ran connects as itself, below.
-     */
-    if (
-      login === "oauth" &&
-      serverOwned &&
-      provider.id === "unbiased" &&
-      preset
-    )
-      return {
-        provider: provider.id,
-        login: "endpoint",
-        baseUrl: preset.baseUrl,
-        model: signInModel,
-        useSavedKey: true,
-      };
-    // Unbiased AI's sign-in ends in a key for its own address, sent exactly as a typed one is.
-    if (login === "oauth" && provider.id === "unbiased" && preset) {
-      if (!minted.current) return null;
-      return {
-        provider: provider.id,
-        login: "endpoint",
-        apiKey: minted.current,
-        baseUrl: preset.baseUrl,
-        model: signInModel,
-      };
-    }
     if (login === "oauth")
       return { provider: provider.id, login, model: signInModel };
     return { provider: provider.id, login };
@@ -779,9 +755,7 @@ export function ChooseConnection({
         // Otherwise the browser comes back to Desktop, and it finishes on its own.
         await finishPlanSignIn(plan);
       } else {
-        const begun = await beginProviderSignIn(
-          provider.id as "google" | "xai" | "unbiased",
-        );
+        const begun = await beginProviderSignIn();
         if (!current()) {
           void cancelProviderSignIn(begun.attemptId).catch(() => {});
           return;
@@ -793,15 +767,14 @@ export function ChooseConnection({
           attemptId: begun.attemptId,
         });
         window.open(begun.url, "_blank", "noopener");
-        const finished = await finishProviderSignIn(begun.attemptId);
-        if (!current()) return;
-        minted.current = finished?.apiKey ?? null;
+        await finishProviderSignIn(begun.attemptId);
       }
       if (!current()) return;
       attempt.current = null;
       setWaiting(null);
       setSignedIn(true);
       setSigningIn(false);
+      connectSignedIn();
     } catch (error) {
       if (!current()) return;
       attempt.current = null;
@@ -841,6 +814,7 @@ export function ChooseConnection({
       setWaiting(null);
       setSignInCode("");
       setSignedIn(true);
+      connectSignedIn();
     } catch (error) {
       if (run.current !== mine) return;
       setSignInFailure(failureOf(error, "Couldn't sign in. Try again."));
@@ -865,7 +839,20 @@ export function ChooseConnection({
   }
 
   /**
-   * Share the admin's own sign-in as it is, from the list: no sign-in again. A Google or xAI
+   * A sign-in that just succeeded connects at once, with the call Connect makes: a sign-in looked
+   * finished, and a person who left the page then lost it, since nothing is saved until the
+   * connection is. A connect that fails says why under the sign-in, and Connect tries it again.
+   * Sharing the admin's own sign-in with everyone still waits for its own button, which says so.
+   */
+  function connectSignedIn() {
+    if (share) return;
+    const body = input();
+    if (!body || (login === "oauth" && signInModel.length === 0)) return;
+    send(body);
+  }
+
+  /**
+   * Share the admin's own sign-in as it is, from the list: no sign-in again. An xAI
    * sign-in runs on the model their own AI names, or the provider's usual one.
    */
   function shareMine(mine: AiConnection) {
@@ -887,7 +874,6 @@ export function ChooseConnection({
       { input: body, desktop: inDesktop, onPhase: setPhase },
       {
         onSuccess: (connected) => {
-          minted.current = null;
           setApiKey("");
           onConnected(connected);
         },
@@ -1031,7 +1017,9 @@ export function ChooseConnection({
                         className="size-4 text-destructive"
                       />
                       <span className="text-muted-foreground text-xs">
-                        Reconnect
+                        {signInRetired(entry)
+                          ? GOOGLE_SIGN_IN_ENDED.action
+                          : "Reconnect"}
                       </span>
                     </>
                   ) : entry ? (
@@ -1303,11 +1291,7 @@ const SIGN_IN_SAYS: Record<string, string> = {
     "Anthropic opens in your browser. Approve the request there, then paste the code it shows you.",
   openai:
     "OpenAI opens in your browser. It finishes on its own once you approve.",
-  google:
-    "Authorize Gemini API access using the configured Google Cloud project and its API quota.",
   xai: "Authorize OpenBot to use models available to your xAI account.",
-  unbiased:
-    "Sign in or create an Unbiased AI account in your browser and approve the code shown here.",
 };
 
 /**
@@ -1390,11 +1374,7 @@ function SignInFields({
     chatGptServer &&
     (waiting ? waiting.method !== "device" : chatGptWay === "browser");
   const chatGptCode = chatGptServer && !chatGptInBrowser;
-  const signInName = chatGptServer
-    ? "ChatGPT"
-    : provider.id === "google"
-      ? "Google"
-      : provider.name;
+  const signInName = chatGptServer ? "ChatGPT" : provider.name;
   if (kept)
     return (
       <p className="flex items-center gap-2 text-sm">
