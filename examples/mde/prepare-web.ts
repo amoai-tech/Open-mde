@@ -8,8 +8,11 @@ if (tenantId !== "mde" || productName !== "MDE AI") {
 }
 const index = Bun.file("app/index.html");
 const html = await index.text();
-if (!html.includes("<title>OpenBot</title>")) {
-  throw new Error("Upstream browser title changed; review MDE branding");
+const titles = html.match(/<title\b[^>]*>[\s\S]*?<\/title\s*>/gi) ?? [];
+if (titles.length !== 1 || titles[0] !== "<title>OpenBot</title>") {
+  throw new Error(
+    "Expected exactly one upstream OpenBot title; review MDE branding",
+  );
 }
 await Bun.write(
   index,

@@ -19,7 +19,8 @@ COPY scripts/generate-app-config.ts scripts/generate-app-config.ts
 COPY examples/mde/ examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
 ENV OPENBOT_BUILD_VERSION=v1.2.2
-RUN printf 'TENANT_PACKAGE_DIR=../examples/mde\n' > .env \
+# The upstream generator expects an env file; the tenant value comes from ENV.
+RUN touch .env \
     && bun run generate:app-config \
     && bun examples/mde/prepare-web.ts \
     && bun run --filter app build
