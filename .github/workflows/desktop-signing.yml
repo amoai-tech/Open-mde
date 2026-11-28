@@ -23,8 +23,8 @@ on:
         type: boolean
         default: false
         required: false
-  # A label permits validation before this workflow exists on main. New pushes
-  # run only the checks: remove/reapply the label to request signing a new head.
+  # Native certification is opt-in for hosted MDE PRs. The windows-signing
+  # label still explicitly requests signing; ordinary PRs do not reach Azure.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -50,6 +50,11 @@ env:
 
 jobs:
   checks:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'full-ci') ||
+      contains(github.event.pull_request.labels.*.name, 'desktop-certification') ||
+      (github.event.action == 'labeled' && github.event.label.name == 'windows-signing')
     name: Signing regressions (no Azure access)
     runs-on: windows-2025
     timeout-minutes: 10

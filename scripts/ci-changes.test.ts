@@ -559,6 +559,44 @@ describe("MDE hosted PR compatibility scope", () => {
   });
 });
 
+test("native signing and upgrade certification are opt-in for PRs", () => {
+  for (const name of [
+    "desktop-signing.yml",
+    "desktop-macos-signing.yml",
+    "desktop-upgrade.yml",
+  ]) {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows", name), "utf8"),
+    ) as {
+      on: {
+        pull_request: { types: string[] };
+        workflow_dispatch: unknown;
+        schedule?: unknown;
+        push?: unknown;
+      };
+      jobs: Record<string, { if?: string; needs?: string | string[] }>;
+    };
+    expect(workflow.on).toHaveProperty("workflow_dispatch");
+    expect(workflow.on.pull_request.types).toContain("labeled");
+    const condition =
+      workflow.jobs[name === "desktop-upgrade.yml" ? "upgrade" : "checks"]?.if;
+    expect(condition).toContain("desktop-certification");
+    expect(condition).toContain("full-ci");
+    expect(condition).toContain("github.event_name != 'pull_request'");
+    if (name === "desktop-upgrade.yml") {
+      expect(workflow.on).toHaveProperty("schedule");
+      expect(condition).toContain("needs.legs.result == 'success'");
+    } else {
+      expect(workflow.jobs.sign?.needs).toBe("checks");
+      if (name === "desktop-signing.yml")
+        expect(condition).toContain(
+          "github.event.label.name == 'windows-signing'",
+        );
+      else expect(workflow.on).toHaveProperty("push");
+    }
+  }
+});
+
 describe("everything runs", () => {
   test("on any event but a pull request: main, the release's call, a schedule", () => {
     const decision = decide("ci", undefined, deps({ passed: {}, changes: {} }));

@@ -1,7 +1,7 @@
 name: Desktop macOS signing
 
 # The Mac counterpart of `desktop-signing.yml`, and deliberately the same shape: a credential-free
-# job that runs on every change, and a signing job behind a protected environment that an ordinary
+# job that runs on requested certification or release events, and a signing job behind a protected environment that an ordinary
 # pull request cannot reach. What differs is what the signature buys. On Windows an unsigned build
 # collects a SmartScreen warning; on macOS an ad-hoc signed build is refused outright, and the only
 # way in is Finder's "Open Anyway", which is a thing nobody should be taught to do to install a
@@ -32,10 +32,11 @@ on:
         type: boolean
         default: false
         required: false
-  # Pull requests and pushes to main run only the credential-free checks; the signing job's `if`
+  # Requested pull requests and pushes to main run only the credential-free checks; the signing job's `if`
   # admits a `v*` tag or an explicit dispatch and nothing else, so no pull request reaches the
   # environment.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - desktop/**
       - package.json
@@ -78,6 +79,10 @@ jobs:
   # overlay — and three of the four fail silently at runtime rather than at build time if they drift
   # apart.
   checks:
+    if: >-
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'full-ci') ||
+      contains(github.event.pull_request.labels.*.name, 'desktop-certification')
     name: Updater regressions (no Apple access)
     runs-on: macos-15
     timeout-minutes: 15

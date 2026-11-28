@@ -38,3 +38,8 @@ Native Rust changes retain the separate Desktop core workflow.
 Use the `full-ci` PR label or manually dispatch CI to request comprehensive
 compatibility checks. Main pushes and release calls continue to run full CI
 to preserve the upstream release proof. No test files are deleted.
+
+Native Windows/macOS signing regression jobs and native release upgrade tests
+are opt-in on PRs: apply `desktop-certification` or `full-ci` to an applicable
+native PR, or dispatch the respective workflow manually. Native upgrade nightly
+coverage, protected signing and release dispatches are unchanged.
