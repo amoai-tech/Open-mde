@@ -729,14 +729,47 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 
-  test("desktop.yml is opt-in: routine web PRs and main pushes do not schedule native builds", () => {
+  test("desktop.yml limits automatic PRs to native inputs and makes certification explicit", () => {
     const workflow = Bun.YAML.parse(
       readFileSync(join(ROOT, ".github/workflows/desktop.yml"), "utf8"),
-    ) as { on: Record<string, unknown> };
+    ) as {
+      on: {
+        pull_request: { paths: string[] };
+        workflow_call: {
+          inputs: {
+            native_certification: { type: string; default: boolean };
+          };
+        };
+        workflow_dispatch: unknown;
+      };
+      jobs: {
+        core: { if?: string; steps: { run?: string }[] };
+        app: { if: string };
+        live: { if: string };
+      };
+    };
     expect(Object.keys(workflow.on).sort()).toEqual([
+      "pull_request",
       "workflow_call",
       "workflow_dispatch",
     ]);
+    expect(workflow.on.pull_request.paths).toContain("desktop/**");
+    expect(workflow.on.pull_request.paths).toContain("shared/harnesses.json");
+    expect(workflow.on.pull_request.paths).not.toContain("app/**");
+    expect(workflow.on.workflow_call.inputs.native_certification).toMatchObject({
+      type: "boolean",
+      default: true,
+    });
+    const gate =
+      "github.event_name == 'workflow_dispatch' || inputs.native_certification == true";
+    expect(workflow.jobs.app.if).toBe(gate);
+    expect(workflow.jobs.live.if).toBe(gate);
+    expect(workflow.jobs.core.if).toBeUndefined();
+    expect(
+      workflow.jobs.core.steps.some((step) =>
+        step.run?.includes("harness::tests::no_two_harnesses_share_a_port"),
+      ),
+    ).toBe(true);
   });
 
   test("desktop.yml: core, each platform the shared build makes, and the live tests beside them", () => {
@@ -756,8 +789,10 @@ describe("the rules name the jobs the workflows run", () => {
     expect(DESKTOP_RULES.find((rule) => rule.output === "app")?.checks).toEqual(
       [...platforms.map((platform) => `app / app (${platform})`), ...live],
     );
-    // The live jobs stand on the app's gate, so a commit that skips the builds skips them too.
-    expect(parsed.jobs.live.if).toBe("needs.changes.outputs.app == 'true'");
+    // Live tests and installer builds share the explicit certification gate.
+    expect(parsed.jobs.live.if).toBe(
+      "github.event_name == 'workflow_dispatch' || inputs.native_certification == true",
+    );
   });
 
   // The Docker regression tests moved out of the Linux build into desktop.yml's live jobs. Every
