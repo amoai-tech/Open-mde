@@ -729,6 +729,16 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 
+  test("desktop.yml is opt-in: routine web PRs and main pushes do not schedule native builds", () => {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/desktop.yml"), "utf8"),
+    ) as { on: Record<string, unknown> };
+    expect(Object.keys(workflow.on).sort()).toEqual([
+      "workflow_call",
+      "workflow_dispatch",
+    ]);
+  });
+
   test("desktop.yml: core, each platform the shared build makes, and the live tests beside them", () => {
     const names = jobNames("desktop.yml");
     expect(names).toContain("core");

@@ -1,29 +1,20 @@
 name: Desktop
 
-# The shell is the one thing here that cannot be proved by running it on Linux: it is a macOS app, a
-# Windows app and a Linux app built from one tree, and the ways they differ are exactly the ways
-# this fails. So it tests and builds on all three, on every change to it.
-# `shared/harnesses.json` and `shared/marks/**` are watched here even though they are not under
-# desktop/: the catalogue the setup window draws moved there so the web app could read one copy, and
-# these jobs are the only ones that prove it still deserializes into `Harness` — `catalogue()` parses
-# it at runtime with an `expect`, so a bad row panics the window rather than failing a type check.
-# Every PR gets the cheap scope decision (including web-only PRs in a new fork).
-# Native builds run only when the full PR affects Desktop, or full-ci is requested.
+# MDE is a hosted web product. Native Linux/macOS/Windows installers are opt-in:
+# dispatch this workflow when certifying Desktop, or call it from a release workflow.
+# Do not automatically schedule native builds on routine pull requests or main pushes.
+# Keep all native test jobs intact, including live engine regressions.
 on:
-  pull_request:
-  push:
-    branches: [main]
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "shared/redaction-cases.json", "shared/security-floor.json", "shared/security-floor.ts", "shared/desktop-updates.ts", "shared/openbot-for-business.ts", "shared/agent-orb.ts", "package.json", "release-policy.json", "backend-images.env", "scripts/ci-changes.ts", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-# Pull requests from forks share one group, one run at a time, as in CI.
+# Do not cancel a requested certification run in favor of a newer request.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+  group: desktop-${{ github.run_id }}
+  cancel-in-progress: false
 
 # Match the source publisher's exact repository/distribution identity in official and fork builds.
 env:
@@ -32,10 +23,7 @@ env:
   OPENBOT_RELEASE_CHANNEL: ${{ vars.OPENBOT_RELEASE_CHANNEL || 'stable' }}
 
 jobs:
-  # What this push has to run (scripts/ci-changes.ts), as in CI: on a pull request, a job whose
-  # inputs are unchanged since a commit where it passed is skipped. The setup window's own tests run
-  # in CI's suite, so a change to them alone builds no app here, and neither does a release PR that
-  # moves only the versions. Any other event builds everything.
+  # Reuse the upstream classifier; a manual/called run requests all native checks.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -180,7 +168,7 @@ jobs:
         run: cargo test --locked --lib host_access::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
 
-  # The three artifacts, built by the shared workflow. A pull request build is unchanged: unpinned, no CLI, kept 7 days.
+  # The three internal artifacts, built only when native testing is requested.
   app:
     name: app
     needs: changes
