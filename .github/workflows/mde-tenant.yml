@@ -1,0 +1,56 @@
+name: MDE tenant image
+on:
+  pull_request:
+    paths:
+      - 'examples/mde/**'
+      - 'tests/mde-package.test.ts'
+      - 'app/**'
+      - 'shared/**'
+      - 'tokens/**'
+      - 'scripts/generate-app-config.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.base.json'
+      - 'release-policy.json'
+      - 'extension/package.json'
+      - 'management-agent/package.json'
+      - '.dockerignore'
+      - '.github/workflows/mde-tenant.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'examples/mde/**'
+      - 'tests/mde-package.test.ts'
+      - 'app/**'
+      - 'shared/**'
+      - 'tokens/**'
+      - 'scripts/generate-app-config.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - 'tsconfig.base.json'
+      - 'release-policy.json'
+      - 'extension/package.json'
+      - 'management-agent/package.json'
+      - '.dockerignore'
+      - '.github/workflows/mde-tenant.yml'
+permissions:
+  contents: read
+jobs:
+  image:
+    name: MDE branded image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the MDE image without secrets
+        run: docker build -f examples/mde/Dockerfile -t mde-openbot:ci .
+      - name: Verify the actual packaged browser assets
+        run: |
+          docker run --rm --network none --entrypoint /bin/sh mde-openbot:ci -ec '
+            grep -Fq "<title>MDE AI</title>" /app/app/dist/index.html
+            grep -Fq '\''"name": "MDE AI"'\'' /app/app/dist/manifest.webmanifest
+            grep -Fq '\''"short_name": "MDE AI"'\'' /app/app/dist/manifest.webmanifest
+            grep -rlF "MDE AI" /app/app/dist/assets --include="*.js" >/dev/null
+          '

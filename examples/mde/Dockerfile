@@ -1,3 +1,31 @@
+# Build the native web app with the MDE tenant selected. The released server
+# image contains a prebuilt OpenBot-branded app, so copying YAML alone is not enough.
+FROM oven/bun@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288 AS web-build
+WORKDIR /src
+COPY package.json bun.lock tsconfig.base.json ./
+COPY app/package.json app/package.json
+COPY shared/package.json shared/package.json
+COPY extension/package.json extension/package.json
+COPY management-agent/package.json management-agent/package.json
+COPY tokens/package.json tokens/package.json
+RUN bun install --frozen-lockfile --ignore-scripts
+COPY app/src/ app/src/
+COPY app/public/ app/public/
+COPY app/index.html app/vite.config.ts app/tsconfig.json app/
+COPY shared/ shared/
+COPY release-policy.json ./
+COPY tokens/ tokens/
+COPY scripts/generate-app-config.ts scripts/generate-app-config.ts
+COPY examples/mde/ examples/mde/
+ENV TENANT_PACKAGE_DIR=../examples/mde
+ENV OPENBOT_BUILD_VERSION=v1.2.2
+RUN printf 'TENANT_PACKAGE_DIR=../examples/mde\n' > .env \
+    && bun run generate:app-config \
+    && bun examples/mde/prepare-web.ts \
+    && bun run --filter app build
+
 FROM ghcr.io/copilotkit/openbot@sha256:6d1aa900d87574a9b523b201fafbe4aebf717dd85b814745b7ef5c1fef16bd89
 COPY examples/mde/ /app/examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
+RUN rm -rf /app/app/dist
+COPY --from=web-build /src/app/dist/ /app/app/dist/

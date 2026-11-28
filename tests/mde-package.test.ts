@@ -65,4 +65,9 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
   );
   expect(dockerfile).toContain("COPY examples/mde/ /app/examples/mde/");
   expect(dockerfile).toContain("ENV TENANT_PACKAGE_DIR=../examples/mde");
+  expect(dockerfile).toContain("bun run generate:app-config");
+  expect(dockerfile).toContain("bun run --filter app build");
+  expect(dockerfile).toContain(
+    "COPY --from=web-build /src/app/dist/ /app/app/dist/",
+  );
 });
