@@ -7,16 +7,15 @@ name: Desktop
 # desktop/: the catalogue the setup window draws moved there so the web app could read one copy, and
 # these jobs are the only ones that prove it still deserializes into `Harness` — `catalogue()` parses
 # it at runtime with an `expect`, so a bad row panics the window rather than failing a type check.
+# Every PR gets the cheap scope decision (including web-only PRs in a new fork).
+# Native builds run only when the full PR affects Desktop, or full-ci is requested.
 on:
   pull_request:
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "package.json", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
   push:
     branches: [main]
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "package.json", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
+    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "shared/redaction-cases.json", "shared/security-floor.json", "shared/security-floor.ts", "shared/desktop-updates.ts", "shared/openbot-for-business.ts", "shared/agent-orb.ts", "package.json", "release-policy.json", "backend-images.env", "scripts/ci-changes.ts", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
+  workflow_dispatch:
   workflow_call:
-    secrets:
-      OPENBOT_GOOGLE_MODEL_OAUTH_CLIENT_SECRET:
-        required: false
 
 permissions:
   contents: read
@@ -39,7 +38,8 @@ jobs:
   # moves only the versions. Any other event builds everything.
   changes:
     name: changes
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'openbot-ubuntu-16core' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5 # usually under half a minute
     permissions:
       contents: read
       actions: read
@@ -67,8 +67,9 @@ jobs:
     name: core
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    # Clippy over the whole crate is CPU-bound: the 16-core larger runner, except for forks.
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'openbot-ubuntu-16core' }}
+    # Clippy over the whole crate is CPU-bound; use the standard GitHub-hosted runner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # usually about a minute from the Rust cache; a cold clippy takes longer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -108,7 +109,8 @@ jobs:
     name: live (${{ matrix.suite }})
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-latest' || 'openbot-ubuntu-16core' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30 # usually about 6 minutes
     strategy:
       fail-fast: false
       matrix:
@@ -191,5 +193,3 @@ jobs:
       manifest_artifact: ""
       retention_days: 7
       platforms: '["macos","windows","linux"]'
-    secrets:
-      OPENBOT_GOOGLE_MODEL_OAUTH_CLIENT_SECRET: ${{ secrets.OPENBOT_GOOGLE_MODEL_OAUTH_CLIENT_SECRET }}

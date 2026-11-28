@@ -108,6 +108,23 @@ const desktopInputs = matcher(
   "scripts/ci-changes.ts",
 );
 
+// Desktop consumes these shared files directly, not the entire MDE web application.
+const desktopSharedInputs = matcher(
+  "shared/harnesses.json",
+  "shared/marks/**",
+  "shared/recorder-extension.json",
+  "shared/fixtures/client-version/**",
+  "shared/redaction-cases.json",
+  "shared/security-floor.json",
+  "shared/security-floor.ts",
+  "shared/desktop-updates.ts",
+  "shared/openbot-for-business.ts",
+  "shared/agent-orb.ts",
+  "package.json",
+  "release-policy.json",
+  "backend-images.env",
+);
+
 /** One job: the outputs it is named by, the checks that must have passed, and what it reads. */
 export type Rule = {
   output: string;
@@ -238,14 +255,7 @@ export const DESKTOP_RULES: Rule[] = [
     reads: (path) =>
       (!isDocs(path) &&
         !isBunTest(path) &&
-        matcher(
-          "desktop/**",
-          "shared/harnesses.json",
-          "shared/marks/**",
-          "shared/recorder-extension.json",
-          "shared/fixtures/client-version/**",
-          "package.json",
-        )(path)) ||
+        (matcher("desktop/**")(path) || desktopSharedInputs(path))) ||
       desktopInputs(path),
   },
 ];
@@ -276,6 +286,8 @@ export type Deps = {
   passed: (sha: string) => Set<string>;
   /** What changed between two commits. */
   diff: (from: string, to: string) => Change[];
+  /** Full PR diff from its merge base; undefined means scope cannot be established. */
+  prDiff: (base: string, head: string) => Change[] | undefined;
   /** The suite's test files that name any of these paths. */
   mentions: (paths: string[]) => string[];
   /** A file's text in the checkout, or undefined. */
@@ -368,6 +380,30 @@ export function decide(
       return releaseDecision(workflow, rules, deps);
     }
     // A release PR that changes more than the release files is checked like any other PR.
+  }
+
+  // The native application is optional for the hosted MDE product. A web-only PR
+  // does not owe a desktop build merely because the fork lacks a green baseline.
+  // Inspect the entire PR, not only its latest commit; an existing desktop change
+  // or unknown path still uses the conservative upstream baseline logic.
+  if (workflow === "desktop") {
+    const scope = deps.prDiff(pr.base, pr.head);
+    if (
+      scope &&
+      !scope.some((change) => unusualPath(change.path)) &&
+      !scope.some((change) =>
+        rules.some(
+          (rule) => !manualOnly(change.path) && rule.reads(change.path),
+        ),
+      )
+    ) {
+      const decision = everything(
+        rules,
+        "Desktop skipped: no native inputs changed in this PR.",
+      );
+      for (const rule of rules) decision.run[rule.output] = false;
+      return decision;
+    }
   }
 
   const ancestors = deps.ancestors(pr.head);
@@ -635,6 +671,21 @@ function liveDeps(
         }
       }
       return names;
+    },
+    prDiff: (base, head) => {
+      const mergeBase = exec(["git", "merge-base", base, head]).trim();
+      return exec([
+        "git",
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "-z",
+        mergeBase,
+        head,
+      ])
+        .split("\0")
+        .filter(Boolean)
+        .map((path) => ({ path, deleted: false }));
     },
     diff: (from, to) => {
       const out = exec([

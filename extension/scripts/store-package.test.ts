@@ -159,8 +159,9 @@ test("the Chrome package is the built Recorder without the manifest key and with
   // The key Chrome reads is the one whose public half the build carries, in the PKCS#8 form Chrome's packer writes.
   const packed = text(chrome[KEY_FILE]) ?? "";
   expect(packed.startsWith("-----BEGIN PRIVATE KEY-----\n")).toBe(true);
+  expect(createPrivateKey(packed).type).toBe("private");
   expect(
-    createPublicKey(createPrivateKey(packed))
+    createPublicKey(packed)
       .export({ type: "spki", format: "der" })
       .toString("base64"),
   ).toBe(key.spki);

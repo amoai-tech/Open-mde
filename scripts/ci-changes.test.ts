@@ -38,6 +38,7 @@ const PR: PullRequest = {
 function deps(options: {
   passed: Record<string, string[]>;
   changes: Record<string, string[]>;
+  prChanges?: string[];
   deleted?: string[];
   mentions?: Record<string, string[]>;
   files?: Record<string, string>;
@@ -46,6 +47,7 @@ function deps(options: {
   return {
     ancestors: () => ["c3", "c2", "c1", "m0"],
     passed: (sha) => new Set(options.passed[sha] ?? []),
+    prDiff: () => options.prChanges?.map((path) => ({ path, deleted: false })),
     diff: (from): Change[] =>
       (options.changes[from] ?? []).map((path) => ({
         path,
@@ -531,6 +533,65 @@ describe("a release PR", () => {
 
 describe("the Desktop workflow", () => {
   const ALL_DESKTOP = DESKTOP_RULES.flatMap((rule) => rule.checks);
+
+  test("a web-only PR needs no native builds even without a previous green desktop run", () => {
+    const decision = decide(
+      "desktop",
+      PR,
+      deps({
+        passed: {},
+        changes: {},
+        prChanges: [
+          "examples/mde/agents.yaml",
+          "app/src/main.tsx",
+          "shared/app-storage-keys.ts",
+        ],
+      }),
+    );
+    expect(running(decision)).toEqual([]);
+  });
+
+  test("desktop changes earlier in the PR remain in scope when the latest push is web-only", () => {
+    for (const path of [
+      "desktop/src-tauri/src/main.rs",
+      "shared/security-floor.json",
+      "shared/agent-orb.ts",
+      "package.json",
+      "scripts/ci-changes.ts",
+      ".github/workflows/desktop-build.yml",
+    ]) {
+      const decision = decide(
+        "desktop",
+        PR,
+        deps({
+          passed: {},
+          changes: { c2: ["examples/mde/brand.yaml"] },
+          prChanges: [path, "examples/mde/brand.yaml"],
+        }),
+      );
+      expect({ path, app: decision.run.app }).toEqual({ path, app: true });
+    }
+  });
+
+  test("unknown scope and unusual paths fail closed; full-ci and manual runs retain all desktop checks", () => {
+    for (const [pr, prChanges] of [
+      [PR, undefined],
+      [PR, ["bad\npath"]],
+      [{ ...PR, labels: ["full-ci"] }, ["examples/mde/brand.yaml"]],
+      [undefined, []],
+    ] as const) {
+      const decision = decide(
+        "desktop",
+        pr,
+        deps({
+          passed: {},
+          changes: {},
+          prChanges: prChanges ? [...prChanges] : undefined,
+        }),
+      );
+      expect(running(decision)).toEqual(["app", "core"]);
+    }
+  });
 
   test("a setup window test alone builds no app; a Rust change builds and lints", () => {
     const testOnly = decide(
