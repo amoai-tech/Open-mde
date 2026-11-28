@@ -441,6 +441,124 @@ describe("manual Workbench changes", () => {
   });
 });
 
+describe("MDE hosted PR compatibility scope", () => {
+  const scope = (paths: string[], files: Record<string, string> = {}) =>
+    decide(
+      "ci",
+      PR,
+      deps({ passed: {}, changes: {}, prChanges: paths, files }),
+    );
+
+  test("CI-only and native Rust fixture changes keep core CI but skip unrelated compatibility jobs", () => {
+    const decision = scope([
+      ".github/workflows/ci.yml",
+      "scripts/ci-changes.ts",
+      "desktop/src-tauri/src/deployment.rs",
+    ]);
+    expect(decision.compatibility).toEqual({
+      webkit: false,
+      desktopBrowser: false,
+    });
+    for (const output of ["static", "api", "build", "suite", "app_browser"]) {
+      expect(decision.run[output]).toBe(true);
+    }
+    for (const output of [
+      "mobile",
+      "startup",
+      "langgraph_ts",
+      "python_harness",
+    ]) {
+      expect(decision.run[output]).toBe(false);
+    }
+  });
+
+  test("browser test changes retain focused Chromium and WebKit coverage", () => {
+    const file = "app/tests/organization-moving.test.tsx";
+    const decision = scope([file, ".github/workflows/ci.yml"], {
+      [file]: "OPENBOT_APP_BROWSER OPENBOT_APP_ENGINES",
+    });
+    expect(decision.compatibility?.webkit).toBe(false);
+    expect(decision.run.partial).toBe(true);
+    expect(decision.browserTests).toEqual([file]);
+    expect(decision.webkitTests).toEqual([file]);
+  });
+
+  test("relevant production browser, mobile, startup and engine changes retain their checks", () => {
+    expect(scope(["app/src/main.tsx"]).compatibility?.webkit).toBe(true);
+    expect(scope(["desktop/src/App.tsx"]).compatibility?.desktopBrowser).toBe(
+      true,
+    );
+    expect(scope(["mobile/src/App.tsx"]).run.mobile).toBe(true);
+    expect(scope(["app/scripts/build-cache.ts"]).run.startup).toBe(true);
+    expect(scope(["agent-langgraph-ts/src/run.ts"]).run.langgraph_ts).toBe(
+      true,
+    );
+    expect(
+      scope(["agent-crewai/tests/test_provider_boundary.py"]).run
+        .python_harness,
+    ).toBe(true);
+    expect(scope(["agent-mastra/src/receiver.ts"]).run.python_harness).toBe(
+      false,
+    );
+    expect(scope(["shared/harnesses.json"]).run.python_harness).toBe(true);
+  });
+
+  test("unknown or unusual scope and explicit full-ci retain all compatibility coverage", () => {
+    const unknown = decide("ci", PR, deps({ passed: {}, changes: {} }));
+    const unusual = scope(["app/\nsource.ts"]);
+    const full = decide(
+      "ci",
+      { ...PR, labels: ["full-ci"] },
+      deps({
+        passed: {},
+        changes: {},
+        prChanges: ["scripts/ci-changes.ts"],
+      }),
+    );
+    for (const decision of [unknown, unusual, full]) {
+      expect(decision.compatibility).toBeUndefined();
+      expect(decision.run.python_harness).toBe(true);
+      expect(decision.run.mobile).toBe(true);
+      expect(decision.run.startup).toBe(true);
+    }
+  });
+
+  test("workflow gates exhaustive jobs but preserves manual and reusable full CI", () => {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      on: {
+        workflow_dispatch: unknown;
+        workflow_call: {
+          inputs: { full_ci: { type: string; default: boolean } };
+        };
+      };
+      jobs: Record<string, { if?: string; needs?: string[] }>;
+    };
+    expect(workflow.on).toHaveProperty("workflow_dispatch");
+    expect(workflow.on.workflow_call.inputs.full_ci).toEqual(
+      expect.objectContaining({ type: "boolean", default: true }),
+    );
+    expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
+      "needs.changes.outputs.full_webkit",
+    );
+    expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
+      "needs.changes.outputs.desktop_browser",
+    );
+    for (const job of [
+      "changes",
+      "static",
+      "api",
+      "app-browser",
+      "test-total",
+      "changed-tests",
+      "build",
+    ]) {
+      expect(workflow.jobs.verify?.needs).toContain(job);
+    }
+  });
+});
+
 describe("everything runs", () => {
   test("on any event but a pull request: main, the release's call, a schedule", () => {
     const decision = decide("ci", undefined, deps({ passed: {}, changes: {} }));

@@ -25,3 +25,16 @@ migration never breaks a running server. CI enforces most of it; the page says w
 
 Locally, `bun install` and then `bun test` runs the suite, `bun run lint` and `bun run format:check`
 run the linters, and `bun run typecheck` checks the types.
+
+### Hosted MDE development CI
+
+Routine MDE pull requests retain the core Bun suite, API compatibility, Chromium,
+format/lint/type checks, the branded MDE image, and workflow security checks.
+The complete PR diff determines whether native mobile, Windows/macOS startup,
+desktop setup browser, full WebKit and alternate engine jobs are relevant.
+Explicitly changed browser tests still run on their requested engines.
+Native Rust changes retain the separate Desktop core workflow.
+
+Use the `full-ci` PR label or manually dispatch CI to request comprehensive
+compatibility checks. Main pushes and release calls continue to run full CI
+to preserve the upstream release proof. No test files are deleted.
