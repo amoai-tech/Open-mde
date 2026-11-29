@@ -50,3 +50,24 @@ test("shared instructions and requirement traceability remain documented", () =>
   expect(read("docs/templates/verification.md")).toContain("REQ-01");
   expect(read("docs/templates/verification.md")).toContain("Pending");
 });
+
+test("MDE scenario and diagram guidance is present", () => {
+  expect(read("README.md")).toContain("Planned product ecosystem");
+  expect(read("AGENTS.md")).toContain("docs/testing/mde-user-journeys.md");
+  const journeys = read("docs/testing/mde-user-journeys.md");
+  for (const requirement of ["REQ-03", "SEC-01", "TXN-01", "EVT-02"]) {
+    expect(journeys).toContain(requirement);
+  }
+  expect(read("docs/templates/spec.md")).toContain("Recovery (TXN-01)");
+  expect(read("docs/templates/verification.md")).toContain(
+    "Scenario evidence matrix",
+  );
+  for (const path of [
+    "docs/mde-architecture.md",
+    "docs/testing/mde-user-journeys.md",
+    "docs/templates/plan.md",
+    "REVIEW.md",
+  ]) {
+    expect(read(path)).toContain("```mermaid");
+  }
+});
