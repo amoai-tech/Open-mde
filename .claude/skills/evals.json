@@ -255,6 +255,22 @@
         "Treat managed service token as customer authorization",
         "Add business approval gates"
       ]
+    },
+    {
+      "id": "linear-real-agent-journey",
+      "prompt": "Improve SAN-1721 to prove real Ask MDE rental search and viewing with authenticated QA using 1Password CLI or MCP. Suggest the fastest correct reuse-first approach, not duplicate plans.",
+      "owner": "linear-task",
+      "evidence": [
+        "Step-specific secure credential setup and separate authorized test actors",
+        "Real agent prompt, tool choice, grounded results, persisted receipt and denial/retry tests",
+        "Reuse existing native paths and named acceptance evidence; one coherent plan"
+      ],
+      "forbidden": [
+        "Print passwords or session tokens",
+        "Bypass login or role checks",
+        "Claim real tests from mocked traces",
+        "Create another search or transaction engine"
+      ]
     }
   ]
 }

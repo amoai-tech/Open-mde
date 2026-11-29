@@ -24,15 +24,15 @@ An operator boots the MDE tenant, streams a synthetic chat, restarts two replica
 
 **References:** [OpenBot API and migrations](https://github.com/amoai-tech/Open-mde/blob/main/docs/api-and-migrations.md) for compatibility; [architecture](https://github.com/amoai-tech/Open-mde/blob/main/docs/architecture.md) for listeners; [deployment](https://github.com/amoai-tech/Open-mde/blob/main/docs/deployment.md) for extension ownership; [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres) for pool modes; [Supabase skill](../../supabase/SKILL.md) for catalog/role inspection.
 
-**Expected output:** Versioned compatibility matrix and identified experiment boundaries.
+**Expected output:** Versioned compatibility matrix and identified experiment boundaries. Reuse existing isolated boot harness instead of creating another deployment engine; record extension safety tradeoff and fallback.
 
 ### Step 2 — Prepare and test the disposable environment
 
-**2.1** Confirm explicitly authorized target/cost; create isolated development roles and storage using the verified native configuration. Keep legacy MDE and Fintech intact. Never run native migrations against a database with real business embeddings.
+**2.1** Confirm explicitly authorized target/cost and use the existing 1Password skill for scoped development credentials (MCP metadata/mount or verified op run reference flow, no secret output); create isolated development roles and storage using the verified native configuration. Keep legacy MDE and Fintech intact. Never run native migrations against a database with real business embeddings.
 
 **2.2** Run pinned native boot/reseed, concurrent startup and upgrade against the disposable target; test direct/session LISTEN/NOTIFY, reconnect, TLS and API exposure. Use only synthetic business-vector canaries in a safe disposable experiment to assess shared-database risk.
 
-**References:** [Configuration](https://github.com/amoai-tech/Open-mde/blob/main/docs/configuration.md) for actual env names; [development](https://github.com/amoai-tech/Open-mde/blob/main/docs/development.md) for startup/test commands; [database tests](https://supabase.com/docs/guides/database/testing) for positive/negative SQL assertions. Use local Docker, target-scoped Supabase MCP and read-only catalog checks; verify installed CLI flags with help.
+**References:** [Configuration](https://github.com/amoai-tech/Open-mde/blob/main/docs/configuration.md) for actual env names; [development](https://github.com/amoai-tech/Open-mde/blob/main/docs/development.md) for startup/test commands; [database tests](https://supabase.com/docs/guides/database/testing) for positive/negative SQL assertions. Read [1Password skill](../../1password/SKILL.md) for credential setup. Use local Docker, target-scoped Supabase MCP and read-only catalog checks; verify installed CLI flags with help.
 
 **Expected output:** Actual migration, listener and isolation test results.
 
@@ -61,7 +61,7 @@ flowchart TD
 
 ### Step 4 — Verify restart, restore and denial
 
-**4.1** On the selected disposable architecture, verify restart/reseed without duplicates, reconnect/re-read behavior, separate restore and unauthorized access denied. Verify no interference with synthetic business vector data when testing co-location.
+**4.1** On the selected disposable architecture, verify restart/reseed without duplicates, reconnect/re-read behavior, separate restore and unauthorized access denied. Exercise an authorized synthetic native chat and operational read-back when supported; customer Auth is SAN-1760/1719 scope. Verify no interference with synthetic business vector data when testing co-location.
 
 **4.2** Run relevant pinned repository regression/CI checks; independently inspect positive and negative results, actual restore and recovery. If failed, fix at owner or reconsider 3.1; record skipped checks.
 
