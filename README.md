@@ -17,7 +17,7 @@
 
 A configured skill is not proof that a tool, booking or transaction works. The existing MDE application remains in service. Follow linked Linear tasks and exact GitHub/runtime evidence for current implementation status.
 
-### Target architecture
+### Current transition architecture
 
 ```mermaid
 flowchart TD
@@ -32,12 +32,35 @@ flowchart TD
     S --> R["Maps and public research"]
     M --> UI["Native CopilotKit UI"]
     UI --> W
-    M --> MEM["Isolated agent memory"]
+    M -.-> MEM["Optional private workflow state (not customer chat memory)"]
 ```
 
 Dashed connections represent integration work, not functionality already proven. OpenBot is the workspace and conversation experience; Mastra runs agents and business tools; Supabase remains the identity and business-data authority during the transition. The new project becomes authoritative only after verified cutover. Use existing CopilotKit components where the pinned renderer supports them. In this baseline, the documented standard catalog excludes Map, Favicon, LinkCard and Citation; verify supported extensions rather than assuming those components are available. For example, a renter asks for a furnished apartment in Laureles, receives real prices and locations, and requests a viewing only when the authorized transaction workflow is connected and returns a persisted receipt.
 
 ## New Supabase migration roadmap
+
+```mermaid
+flowchart TD
+ U[Customer] --> O[Native OpenBot]
+ O --> I[CopilotKit Intelligence: conversations and supported memory]
+ O --> M[Managed Mastra: tools and workflows]
+ O -.-> P[Native operational PostgreSQL]
+ M --> B[New Supabase business schema and Auth]
+ M -.-> S[Private workflow storage if needed]
+ P -.-> C[New Supabase hosting only if SAN-1758 proves compatibility]
+```
+
+This is the proposed target, not deployed functionality. If native PostgreSQL compatibility fails, retain separate operational PostgreSQL. Existing Supabase remains authoritative until authorized cutover. Older integration tasks above describe transition work; reconcile their scope in Linear against SAN-1757 before implementing. Do not run both migration strategies concurrently.
+
+| Product journey | Planned outcome |
+| --- | --- |
+| Rentals | Search real inventory, compare and persist a viewing |
+| Events | Discover, checkout with Stripe TEST and receive a ticket |
+| Local discovery | Grounded places and supported reservation requests |
+| Trips and concierge | Personalized itineraries and authorized actions |
+
+Technology: OpenBot React/Vite workspace, CopilotKit Intelligence and AG-UI, Mastra, Supabase PostgreSQL/pgvector/Auth, Google Maps, Stripe and Railway. Verify pinned versions and supported capabilities before implementation.
+
 
 The target is an independent Open-mde application with a fresh Supabase business backend. The diagram above describes the transition foundation, not a completed migration. Keep the existing MDE service and database intact until cutover is proven.
 
@@ -118,7 +141,7 @@ The root [`.env.example`](.env.example) and [upstream source setup](#run-from-so
 | Setting | Purpose |
 | --- | --- |
 | `TENANT_PACKAGE_DIR` | Select the MDE tenant |
-| `EMBEDDED_POSTGRES` / `DATABASE_URL` | Local operational storage only; never the MDE business database |
+| `EMBEDDED_POSTGRES` / `DATABASE_URL` | Local QA operational storage only; hosted native PostgreSQL requires compatibility proof; never target the business schema |
 | `DEPLOYMENT_ID` | Unique, stable identity for the isolated deployment |
 | `KEY_ENCRYPTION_KEY`, `OPENBOT_INSTALL_TOKEN` | Protect stored credentials and the local administrator |
 | `INTELLIGENCE_API_URL`, `INTELLIGENCE_GATEWAY_WS_URL`, `CPK_INTELLIGENCE_API_KEY` | Authorized QA Intelligence connection |
