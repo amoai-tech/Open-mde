@@ -15,3 +15,8 @@ Linear task: [link]
 
 ## Consequences and verification
 [Migration, operational impact, tests, rollback and conditions to revisit.]
+
+## Ownership and history
+Decision owner: [role or person]
+Supersedes / superseded by: [ADR link or none]
+Rejected alternatives: [why rejected and when to reconsider]
