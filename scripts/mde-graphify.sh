@@ -30,7 +30,7 @@ case "${1:-}" in
       query)
         [[ $# == 2 && -n "$2" ]] || { echo "Provide one quoted question." >&2; exit 2; }
         test -s graphify-out/graph.json || { echo "Build the local graph first." >&2; exit 1; }
-        "$cli" query -- "$2"
+        "$cli" query "$2"
         ;;
       version)
         [[ $# == 1 ]] || exit 2
