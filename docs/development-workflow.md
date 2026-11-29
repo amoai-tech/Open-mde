@@ -53,3 +53,11 @@ These are adapted documentation patterns, not an installation of GSD or Specs.md
 
 ## Ready, done and handoff
 Ready means a known outcome, relevant dependencies, safe scope and a way to verify it; unresolved technical questions can be investigated immediately. This is not a business approval gate. Done means acceptance evidence appropriate to scope; track implementation, merge, deployment and live verification separately. Escalate only material scope, security, destructive action or cost decisions; continue independent work. For interrupted advanced tasks use the optional [handoff template](templates/handoff.md). Keep requirement IDs consistent across spec, plan, named tests and verification. See [journey examples](testing/mde-user-journeys.md).
+
+## Scenario-driven development
+
+For standard and advanced features, start with a real customer or operator scenario, measurable requirements, implementation plan, positive/negative/recovery tests and actual evidence. Use Mermaid when it clarifies user flow, system boundaries, transactions, dependencies or rollback. Keep quick fixes lightweight; reuse the [journey library](testing/mde-user-journeys.md) and [architecture sequences](mde-architecture.md). A diagram is not proof.
+
+Example: a rental viewing task starts with a signed-in renter selecting a real fixture listing, traces REQ-03, SEC-01 and TXN-01 into the plan and named tests, then records the actual lead/showing receipt and retry count. If the write fails, fix the canonical transaction rather than inventing a successful UI receipt.
+
+SAN-1758 pilot: the operator starts an isolated runtime, proves native migrations and listener persistence, restarts and restores it, checks unauthorized access, and records the compatibility decision or separate PostgreSQL fallback. This is a planned example, not an executed pilot.
