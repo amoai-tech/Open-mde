@@ -27,3 +27,20 @@ Environment: [local, disposable, preview, deployed]
 | Live journey (if applicable) | Pending |
 
 Every Must requirement needs an actual result and evidence link; use Pending, Pass, Fail or Not applicable with reason. Never substitute expected results for actual results.
+
+## Scenario evidence matrix
+
+Choose relevant layers. Mark non-applicable layers with a reason; never present planned examples as executed.
+
+| Layer | Expected proof | Actual / evidence |
+| --- | --- | --- |
+| Unit | Correct behavior | Pending |
+| API | Valid request, response and error handling | Pending |
+| Database | Correct persisted records and counts | Pending |
+| Security | Unauthorized actor denied | Pending |
+| Browser | Complete user journey | Pending |
+| Mobile | Relevant UI at 390px | Pending |
+| Recovery | Idempotent retry and restart as relevant | Pending |
+| Deployment | Exact deployed version and live journey | Pending |
+
+Link each applicable row to requirement ID and named test. Use a diagram only if it clarifies a complicated verification sequence or recovery path.
