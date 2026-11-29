@@ -50,3 +50,6 @@ flowchart TD
 - [Specs.md](https://specs.md/)
 
 These are adapted documentation patterns, not an installation of GSD or Specs.md and not an automated enforcement mechanism.
+
+## Ready, done and handoff
+Ready means a known outcome, relevant dependencies, safe scope and a way to verify it; unresolved technical questions can be investigated immediately. This is not a business approval gate. Done means acceptance evidence appropriate to scope; track implementation, merge, deployment and live verification separately. Escalate only material scope, security, destructive action or cost decisions; continue independent work. For interrupted advanced tasks use the optional [handoff template](templates/handoff.md). Keep requirement IDs consistent across spec, plan, named tests and verification. See [journey examples](testing/mde-user-journeys.md).
