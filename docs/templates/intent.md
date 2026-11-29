@@ -19,3 +19,7 @@ Linear task: [link]
 
 ## Users and value
 [Persona, frequency of problem, baseline evidence, measurable target and how to measure it.]
+
+## Scenario framing
+
+Describe the user, their current friction, the action they want to take and the observable better outcome. A before/after Mermaid flow is optional when it clarifies the change; do not invent baseline metrics.
