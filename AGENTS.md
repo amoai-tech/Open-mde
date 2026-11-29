@@ -30,6 +30,8 @@ How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Development workflow
 
+Follow [the AI-native workflow](docs/development-workflow.md): quick, standard or advanced according to risk and complexity. Use [templates](docs/templates/) only when needed; Linear owns status. Read [REVIEW.md](REVIEW.md) before reviewing code, including local review commands.
+
 1. Check the exact task, dependencies, current branch, open PRs and dirty changes.
 2. Reuse a clean worktree under the sibling `mde-open-wt/` directory; name new ones `san-NNNN-short-name`. On the owner workstation use its configured paths.
 3. Read relevant skills, code, installed package versions and official documentation before changing implementation. Read nested instruction files for affected paths; resolve conflicts before editing.
