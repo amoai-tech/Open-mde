@@ -26,3 +26,6 @@ This is a human/agent-readable template, not an executable GSD plan.
 
 ## Completion evidence
 [Required tests, runtime proof and verification document. Mark unexecuted checks pending.]
+
+## Requirement mapping and resume
+For every step record requirement IDs, exact paths, test names and dependencies. Parallelize only independent steps. Record last verified commit, completed steps, dirty changes, pending checks, blockers and next command before handoff. Recheck branch and dependencies when resuming.
