@@ -18,4 +18,15 @@ that starts from Figma. The design system stays compatible with shadcn, in light
 Skills for coding agents live in `.claude/skills/<name>/SKILL.md`. Claude Code finds them on its
 own. Other agents: when a task matches a skill, read its `SKILL.md` before starting.
 
+MDE developer skill routing: [skill index](.claude/skills/INDEX.md). Codex uses the relative
+`.agents/skills/` mirror; edit canonical files only. Choose one primary owner by the requested
+outcome; load relevant domain guidance on demand. Simple explanations need no skill.
+High-risk work (authorization, isolation, money, migrations, destructive actions) needs independent
+verification. See [maintenance and checks](docs/skills-maintenance.md).
+
+MDE is in prelaunch development: build real workflows now without deferred ownership, eligibility,
+moderation, photo-rights, publishing or booking business gates. Preserve authentication, server
+authorization, truthful provenance, privacy, RLS, atomicity, idempotency and audit. Public-launch
+certification requires explicit owner authorization; a live URL is not authorization.
+
 How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).

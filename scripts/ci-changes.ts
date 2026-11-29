@@ -55,6 +55,7 @@ export const isDocs = matcher(
   "**/*.md",
   "docs/**",
   ".claude/**",
+  ".agents/skills/**",
   "LICENSE",
   "LICENSE.*",
 );

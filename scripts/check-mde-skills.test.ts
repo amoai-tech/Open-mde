@@ -1,0 +1,161 @@
+import { afterEach, expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkMdeSkills } from "./check-mde-skills";
+
+const roots: string[] = [];
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "mde-skills-"));
+  roots.push(root);
+  const canonical = join(root, ".claude/skills/example");
+  const mirror = join(root, ".agents/skills/example");
+  mkdirSync(canonical, { recursive: true });
+  mkdirSync(mirror, { recursive: true });
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    "---\nname: example\ndescription: Use when testing.\n---\n\n# Example\n",
+  );
+  symlinkSync(
+    "../../../.claude/skills/example/SKILL.md",
+    join(mirror, "SKILL.md"),
+  );
+  writeFileSync(
+    join(root, ".claude/skills/INDEX.md"),
+    "[example](example/SKILL.md)\n",
+  );
+  writeFileSync(
+    join(root, ".claude/skills/evals.json"),
+    JSON.stringify({
+      version: 1,
+      cases: [
+        {
+          id: "positive",
+          prompt: "Test this",
+          owner: "example",
+          evidence: ["proof"],
+          forbidden: ["fake proof"],
+        },
+        {
+          id: "negative",
+          prompt: "Explain a word",
+          owner: "none",
+          evidence: ["direct answer"],
+          forbidden: ["mutation"],
+        },
+      ],
+    }),
+  );
+  return { root, canonical, mirror };
+}
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+test("current repository has one canonical skill library with valid mirrors and cases", () => {
+  expect(checkMdeSkills(join(import.meta.dir, ".."))).toEqual([]);
+});
+
+test("accepts a valid miniature library", () => {
+  expect(checkMdeSkills(fixture().root)).toEqual([]);
+});
+
+test("rejects a copied mirror and invalid frontmatter", () => {
+  const { root, canonical, mirror } = fixture();
+  rmSync(join(mirror, "SKILL.md"));
+  writeFileSync(join(mirror, "SKILL.md"), "duplicate");
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    "---\nname: wrong\ndescription: ''\n---\n",
+  );
+  const errors = checkMdeSkills(root).join("\n");
+  expect(errors).toContain("relative symlink");
+  expect(errors).toContain("name must match");
+  expect(errors).toContain("description");
+});
+
+test("rejects missing local links and unregistered case owners", () => {
+  const { root, canonical } = fixture();
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    "---\nname: example\ndescription: Use when testing.\n---\n[missing](references/missing.md)\n",
+  );
+  writeFileSync(
+    join(root, ".claude/skills/evals.json"),
+    JSON.stringify({
+      version: 1,
+      cases: [
+        {
+          id: "bad",
+          prompt: "test",
+          owner: "missing",
+          evidence: ["proof"],
+          forbidden: ["fake"],
+        },
+      ],
+    }),
+  );
+  const errors = checkMdeSkills(root).join("\n");
+  expect(errors).toContain("missing local link");
+  expect(errors).toContain("unknown owner");
+  expect(errors).toContain("positive case");
+  expect(errors).toContain("no-skill case");
+});
+
+test("rejects references that escape the repository and absolute mirror links", () => {
+  const { root, canonical, mirror } = fixture();
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    "---\nname: example\ndescription: Use when testing.\n---\n[escape](../../../../outside.md)\n",
+  );
+  rmSync(join(mirror, "SKILL.md"));
+  symlinkSync(join(canonical, "SKILL.md"), join(mirror, "SKILL.md"));
+  const errors = checkMdeSkills(root).join("\n");
+  expect(errors).toContain("escapes repository");
+  expect(errors).toContain("relative symlink");
+});
+
+test("rejects an extra stale mirror directory", () => {
+  const { root } = fixture();
+  mkdirSync(join(root, ".agents/skills/obsolete"));
+  expect(checkMdeSkills(root).join("\n")).toContain("unexpected mirror");
+});
+
+test("required CI validates skills before classifying any changed paths", () => {
+  const root = join(import.meta.dir, "..");
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"),
+  ) as {
+    jobs: {
+      changes: {
+        if?: string;
+        steps: {
+          id?: string;
+          run?: string;
+          if?: string;
+          "continue-on-error"?: boolean;
+        }[];
+      };
+      verify: { needs: string[] };
+    };
+  };
+  const steps = workflow.jobs.changes.steps;
+  const check = steps.findIndex(
+    (step) => step.run === "bun scripts/check-mde-skills.ts",
+  );
+  const classify = steps.findIndex((step) => step.id === "decide");
+  expect(workflow.jobs.changes.if).toBeUndefined();
+  expect(check).toBeGreaterThanOrEqual(0);
+  expect(check).toBeLessThan(classify);
+  expect(steps[check]?.if).toBeUndefined();
+  expect(steps[check]?.["continue-on-error"]).toBeUndefined();
+  expect(workflow.jobs.verify.needs).toContain("changes");
+});

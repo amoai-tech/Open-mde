@@ -1,0 +1,226 @@
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+const validName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const inside = (root: string, path: string) =>
+  path === root || path.startsWith(root + sep);
+const object = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const nonempty = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+const strings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.length > 0 && value.every(nonempty);
+
+/** Pure read-only structural check; no credential or model access. */
+export function checkMdeSkills(rootPath: string): string[] {
+  const root = realpathSync(rootPath);
+  const canonical = join(root, ".claude/skills");
+  const mirror = join(root, ".agents/skills");
+  const errors: string[] = [];
+  const report = (file: string, problem: string) =>
+    errors.push(`${relative(root, file)}: ${problem}`);
+  const isDir = (path: string) =>
+    existsSync(path) && lstatSync(path).isDirectory();
+  for (const path of [canonical, mirror]) {
+    if (!isDir(path) || !inside(root, realpathSync(path))) {
+      report(path, "missing real skill directory");
+    }
+  }
+  if (errors.length) return errors;
+  const names = new Set<string>();
+  const descriptions = new Set<string>();
+
+  function checkLinks(file: string) {
+    const markdown = readFileSync(file, "utf8");
+    for (const match of markdown.matchAll(
+      /\]\((<?[^\s)>]+>?)(?:\s+"[^"]*")?\)/g,
+    )) {
+      const href = match[1]?.replace(/^<|>$/g, "");
+      if (!href || href.startsWith("#") || /^(https?:|mailto:)/i.test(href))
+        continue;
+      let target: string;
+      try {
+        target = resolve(
+          dirname(file),
+          decodeURIComponent(href.split("#")[0] ?? ""),
+        );
+      } catch {
+        report(file, `invalid link: ${href}`);
+        continue;
+      }
+      if (isAbsolute(href) || !inside(root, target)) {
+        report(file, `link escapes repository: ${href}`);
+      } else if (!existsSync(target)) {
+        report(file, `missing local link: ${href}`);
+      } else if (!inside(root, realpathSync(target))) {
+        report(file, `link escapes repository through symlink: ${href}`);
+      }
+    }
+  }
+
+  // Canonical supporting files must be actual files/directories. Mirror links
+  // point to the equivalent entry, never outside this repository.
+  function checkTree(directory: string, counterpart: string | undefined) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const file = join(directory, entry.name);
+      if (entry.isSymbolicLink()) {
+        report(file, "canonical entry must not be a symlink");
+      } else if (entry.isDirectory()) {
+        checkTree(
+          file,
+          counterpart ? join(counterpart, entry.name) : undefined,
+        );
+      } else if (entry.isFile() && entry.name.endsWith(".md")) {
+        checkLinks(file);
+        if (counterpart) checkLinks(join(counterpart, entry.name));
+      } else if (!entry.isFile()) {
+        report(file, "unsupported canonical entry");
+      }
+    }
+  }
+
+  for (const entry of readdirSync(canonical, { withFileTypes: true })) {
+    if (entry.isFile() && ["INDEX.md", "evals.json"].includes(entry.name))
+      continue;
+    const folder = join(canonical, entry.name);
+    if (!entry.isDirectory() || !validName.test(entry.name)) {
+      report(folder, "invalid canonical skill directory");
+      continue;
+    }
+    const name = entry.name;
+    names.add(name);
+    const definition = join(folder, "SKILL.md");
+    if (!existsSync(definition) || !lstatSync(definition).isFile()) {
+      report(definition, "missing canonical SKILL.md");
+    } else {
+      const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(
+        readFileSync(definition, "utf8"),
+      );
+      try {
+        const meta = header ? Bun.YAML.parse(header[1] ?? "") : null;
+        if (!object(meta)) {
+          report(definition, "missing YAML frontmatter");
+        } else {
+          if (meta.name !== name)
+            report(definition, "name must match directory");
+          if (!nonempty(meta.description) || meta.description.length > 1024) {
+            report(definition, "description must contain 1–1024 characters");
+          } else if (descriptions.has(meta.description)) {
+            report(definition, "duplicate description");
+          } else {
+            descriptions.add(meta.description);
+          }
+        }
+      } catch {
+        report(definition, "invalid YAML frontmatter");
+      }
+    }
+    const mirrorFolder = join(mirror, name);
+    let mirrorValid = isDir(mirrorFolder);
+    if (!mirrorValid) report(mirrorFolder, "missing real mirror directory");
+    else {
+      const entries = new Set(readdirSync(folder));
+      for (const item of entries) {
+        const target = join(folder, item);
+        const link = join(mirrorFolder, item);
+        let valid = false;
+        try {
+          valid =
+            lstatSync(link).isSymbolicLink() &&
+            readlinkSync(link) === relative(mirrorFolder, target) &&
+            realpathSync(link) === realpathSync(target) &&
+            inside(root, realpathSync(link));
+        } catch {
+          // Broken or missing links fail closed.
+        }
+        if (!valid) {
+          report(link, "expected exact relative symlink to canonical entry");
+          mirrorValid = false;
+        }
+      }
+      for (const item of readdirSync(mirrorFolder)) {
+        if (!entries.has(item)) {
+          report(join(mirrorFolder, item), "unexpected mirror entry");
+          mirrorValid = false;
+        }
+      }
+    }
+    checkTree(folder, mirrorValid ? mirrorFolder : undefined);
+  }
+
+  for (const entry of readdirSync(mirror)) {
+    if (!names.has(entry))
+      report(join(mirror, entry), "unexpected mirror directory");
+  }
+  const index = join(canonical, "INDEX.md");
+  if (existsSync(index) && lstatSync(index).isFile()) {
+    checkLinks(index);
+    const links = [
+      ...readFileSync(index, "utf8").matchAll(/\]\(([a-z0-9-]+)\/SKILL\.md\)/g),
+    ].map((match) => match[1]);
+    for (const name of names) {
+      if (links.filter((link) => link === name).length !== 1) {
+        report(index, `must index ${name} exactly once`);
+      }
+    }
+    for (const link of links) {
+      if (link && !names.has(link))
+        report(index, `unknown indexed skill: ${link}`);
+    }
+  } else report(index, "missing skill index");
+
+  const evalPath = join(canonical, "evals.json");
+  try {
+    if (!lstatSync(evalPath).isFile()) throw new Error("not a real file");
+    const data: unknown = JSON.parse(readFileSync(evalPath, "utf8"));
+    if (!object(data) || data.version !== 1 || !Array.isArray(data.cases))
+      throw new Error("bad cases");
+    const ids = new Set<string>();
+    const owners = new Set<string>();
+    for (const item of data.cases) {
+      if (
+        !object(item) ||
+        !nonempty(item.id) ||
+        !validName.test(item.id) ||
+        !nonempty(item.prompt) ||
+        !nonempty(item.owner) ||
+        !strings(item.evidence) ||
+        !strings(item.forbidden)
+      ) {
+        report(evalPath, "invalid evaluation case");
+        continue;
+      }
+      if (ids.has(item.id)) report(evalPath, `duplicate case: ${item.id}`);
+      ids.add(item.id);
+      if (item.owner !== "none" && !names.has(item.owner))
+        report(evalPath, `unknown owner: ${item.owner}`);
+      owners.add(item.owner);
+    }
+    for (const name of names) {
+      if (!owners.has(name))
+        report(evalPath, `missing positive case for ${name}`);
+    }
+    if (!owners.has("none")) report(evalPath, "missing no-skill case");
+  } catch {
+    report(evalPath, "missing or malformed evaluation cases");
+  }
+  return errors;
+}
+
+if (import.meta.main) {
+  const errors = checkMdeSkills(resolve(import.meta.dir, ".."));
+  if (errors.length) {
+    for (const error of errors) console.error(error);
+    process.exitCode = 1;
+  } else
+    console.log(
+      "MDE skill metadata, mirrors, references and evaluation cases passed.",
+    );
+}

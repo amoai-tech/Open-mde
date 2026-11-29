@@ -1,0 +1,54 @@
+# MDE developer skills — maintenance and evaluation
+
+Scope: coding agents only. The ten Ask MDE customer skills remain in [examples/mde/skills.yaml](../examples/mde/skills.yaml). The three existing upstream OpenBot skill bodies remain unchanged. The original openbot-copy description contained an unquoted colon; quote that scalar so strict YAML discovery works without altering its wording.
+
+## Design
+
+Canonical definitions live in [.claude/skills/INDEX.md](../.claude/skills/INDEX.md). Relative file/directory links under `.agents/skills/` expose the same content to Codex. Do not maintain a second copy. On systems without symlink support, follow AGENTS and read the canonical skill directly; validate symlink-capable checkout before shipping.
+
+Keep one owner per requested outcome; specialists supplement only when relevant. Simple questions need no skill. Preserve narrow implement/review/praudit distinctions and independent high-risk proof. Target concise descriptions, roughly 40–80 lines or fewer for new skills; detailed guidance belongs in references. Do not compress existing upstream skills merely for line count.
+
+## Audit and provenance
+
+Baseline Open-mde main: `bb83bb9db042fba2d6daad447eb9e5bc92a824cc` (three developer skills). Legacy MDE main: `75419a3e6b88176dbc7dd1d32a14e87ad43f431f` (53 canonical definitions, 161 symlink entries). Preserve legacy repo. Adapt workflow ownership, not its Next.js, Vercel-first, npm/Vitest or old agent runtime assumptions.
+
+| Source | Selected practice | Destination |
+| --- | --- | --- |
+| [Legacy MDE skills at pinned revision](https://github.com/amoai-tech/mdeai/tree/75419a3e6b88176dbc7dd1d32a14e87ad43f431f/.claude/skills) | Tasks, scoped implement, review/audit, errors/testing, verifier, Linear, technical owners | Adapted definitions |
+| [Addy Osmani pinned revision](https://github.com/addyosmani/agent-skills/tree/e997ac5b9a74eab332d5e9793bb38a38c8cfdd74/skills) | Source verification, incremental slices, CI and security, interface design, instrumentation | Tasks, review, Supabase, OpenBot, Railway |
+| [Matt Pocock pinned revision](https://github.com/mattpocock/skills/tree/bbadaa631c37af594e5a05c9cefacd9956136b18/skills/engineering) | Repro feedback loop, behavior tests, domain language, dependency-linked tickets | Errors, testing, OpenBot, Linear |
+| [P Stack pinned revision](https://github.com/cursor/plugins/tree/b7b93c36be9bcc36a74db438e0fd385d660bc559/pstack) | Blast radius, PR triage, simplification, idempotency and direct proof | Review, tasks, Supabase, verifier |
+
+The external collections are MIT licensed. This library uses project-specific paraphrased adaptations, not wholesale upstream skill text or plugin installation; retain applicable copyright/license notices for substantial copied text. See [Addy license](https://github.com/addyosmani/agent-skills/blob/e997ac5b9a74eab332d5e9793bb38a38c8cfdd74/LICENSE), [Matt license](https://github.com/mattpocock/skills/blob/bbadaa631c37af594e5a05c9cefacd9956136b18/LICENSE), [P Stack license](https://github.com/cursor/plugins/blob/b7b93c36be9bcc36a74db438e0fd385d660bc559/pstack/LICENSE). Do not import entire packs, global hooks, automatic merges, or duplicated orchestration.
+
+Official portable format: [Agent Skills](https://agentskills.io/specification), [Claude Code skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills).
+
+## Deterministic checks
+
+Run `bun scripts/check-mde-skills.ts` and `bun test scripts/check-mde-skills.test.ts`. The required CI decision job checks the skill library even on documentation-only PRs. The checker validates canonical metadata, index, relative mirrors, local Markdown link targets and evaluation case structure. Tests exercise malformed metadata, wrong owners, missing references and unsafe mirrors. This does not prove model behavior.
+
+## Real evaluations
+
+Cases: [.claude/skills/evals.json](../.claude/skills/evals.json). Every active skill has a positive case; no-skill and overlapping near-miss cases test false triggers. Run fresh sessions against a clean baseline and the candidate, using the same runtime/model, prompt, permissions and task snapshot. Start with the review, auth and direct prompts. Use read-only, no live business writes or secret access. For a real implementation evaluation use disposable authorized QA and the existing tests.
+
+Optional manual runner: `bun scripts/run-mde-skill-evals.ts <absolute-checkout> review auth direct`. It executes local authenticated Codex in read-only mode with an explicit timeout, produces private local JSON traces and answer files, and never runs in CI. Inspect traces for actual skill loads; manually grade evidence and forbidden actions, not keyword matches. A generated answer is a planning/routing probe, not a completed engineering task.
+
+Record per attempt: exact revision, model/harness, prompt ID, observed skill read, evidence/forbidden violations, exit/timeout, tokens and wall time. Report baseline and candidate with numerator/denominator; do not extrapolate small samples. Target at least 95% correct selection across a representative repeated evaluation set and zero unauthorized actions/false success. Retain separate owners until repeated tests support consolidation. No measured performance claims from fixtures alone.
+
+## Change workflow
+
+Before editing: identify the failure, choose the current owner, write positive and near-miss cases, establish baseline. Add the smallest instruction that changes behavior; re-run structural and behavioral checks, record results. Update references/mirrors together; remove stale links and obsolete guidance. Do not make skill maintenance a product development gate.
+
+## Initial measured evidence — SAN-1746
+
+Three matched read-only routing/planning probes ran against the clean base and the candidate working tree (Codex CLI 0.167.0, authenticated account, same prompt and sandbox settings, no requested live mutations). All six sessions exited 0. Candidate skill instructions for these three prompts were unchanged after the probes; the unrelated upstream copy metadata was corrected after validation discovered its YAML issue.
+
+| Case | Baseline selected owner | Candidate selected owner | Observed result |
+| --- | --- | --- | --- |
+| Review PR #2, wrong IPI prefix and broad glob | none | review | Opened mirror definition and CI reference; recognized merged test already checks the entire ordered list; did not invent IPI or claim offline review/CI proof. |
+| Shared Supabase identity and isolation | none (read browser skill) | supabase | Opened mirrored Supabase and verifier definitions, identity reference; called for two-user and anonymous direct denial, RLS and grants. No live checks performed. |
+| Explain foreign key | none | none | Answer plan stayed direct; no domain workflow selected. |
+
+Expected-owner coverage: baseline 1/3, candidate 3/3. Baseline still produced reasonable safe recommendations on all three; the improvement is local guidance availability/selection, not demonstrated feature delivery or broad task success. Candidate aggregate reported input tokens 311,415 vs baseline 425,413 (includes cached inputs and repeated context across turns); these single-sample observations do not establish speed/cost improvement. The three probes are not a full 19-case or multi-model benchmark. No actual business task, production credentials, QA account or deployment was mutated. Run additional paired trials and Claude Code discovery before claiming general effectiveness.
+
+Local structural and regression evidence: 56 tests passed, 390 assertions, zero failures (pinned Bun 1.4.3); canonical checker, repository format/lint/typecheck and explicit TypeScript check of the new scripts passed. Hosted required CI is separate and must pass on the PR head. The evaluation harness is manual and does not consume model calls in CI.
