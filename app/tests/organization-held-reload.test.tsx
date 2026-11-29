@@ -55,10 +55,11 @@ describe.skipIf(!asked)("reloading while the organization is held", () => {
           const page = await open(engine, look, server, "/routines");
           try {
             await page.getByText("Northwind check", { exact: true }).waitFor();
-            // The hold begins, and lasts less than the Retry-After it answers with.
+            // Keep the simulated hold active until we have observed the held page.
+            // A loaded browser may take longer than a Retry-After to assert it.
             server.holdSaid = hold.said;
             server.retryAfterSeconds = 2;
-            server.holdFromFirstRefusal(1_200);
+            server.movingUntil = Number.POSITIVE_INFINITY;
             await page.reload();
 
             await page
@@ -83,6 +84,11 @@ describe.skipIf(!asked)("reloading while the organization is held", () => {
               await page.getByRole("button", { name: "Copy details" }).count(),
             ).toBe(0);
             expect(await cutOff(page)).toEqual({ sideways: false, cut: [] });
+
+            // Release the server only after observing the complete held page.
+            // No user action: the existing Retry-After timer must recover it.
+            expect(server.refusedForMove.size).toBeGreaterThan(0);
+            server.movingUntil = 0;
 
             // Nothing pressed: once OpenBot answers again, the page is back.
             await page

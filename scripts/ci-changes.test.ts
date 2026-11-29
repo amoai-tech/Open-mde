@@ -441,6 +441,216 @@ describe("manual Workbench changes", () => {
   });
 });
 
+describe("MDE hosted PR compatibility scope", () => {
+  const scope = (paths: string[], files: Record<string, string> = {}) =>
+    decide(
+      "ci",
+      PR,
+      deps({ passed: {}, changes: {}, prChanges: paths, files }),
+    );
+
+  test("native Rust fixture changes keep core CI but skip unrelated compatibility jobs", () => {
+    const decision = scope(["desktop/src-tauri/src/deployment.rs"]);
+    expect(decision.compatibility).toEqual({
+      webkit: false,
+      desktopBrowser: false,
+    });
+    for (const output of ["static", "api", "build", "suite", "app_browser"]) {
+      expect(decision.run[output]).toBe(true);
+    }
+    for (const output of [
+      "mobile",
+      "startup",
+      "langgraph_ts",
+      "python_harness",
+    ]) {
+      expect(decision.run[output]).toBe(false);
+    }
+  });
+
+  test("changing CI inputs requires full validation even with a green ancestor", () => {
+    for (const path of [
+      ".github/workflows/ci.yml",
+      ".github/actions/test-shard/action.yml",
+      "scripts/ci-changes.ts",
+      "scripts/ci-run-tests.ts",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({
+          passed: { c2: ALL_CI },
+          changes: { c2: [] },
+          prChanges: [path],
+        }),
+      );
+      expect(decision.compatibility).toBeUndefined();
+      expect(running(decision)).toEqual(
+        [...CI_RULES.map((rule) => rule.output), "suite"].sort(),
+      );
+    }
+  });
+
+  test("shared browser helpers retain complete browser coverage", () => {
+    for (const path of [
+      "app/tests/renderer-crash.ts",
+      "app/tests/organization-notices-browser.ts",
+      "app/tests/example.fixture.tsx",
+      "app/tests/example-api.ts",
+      "app/tests/fixtures/example.json",
+    ]) {
+      expect(scope([path]).compatibility?.webkit).toBe(true);
+      expect(scope([path]).run.app_browser).toBe(true);
+    }
+    for (const path of [
+      "desktop/tests/setup-helper.ts",
+      "desktop/src/setup-fixture.ts",
+      "desktop/scripts/setup-helper.ts",
+    ]) {
+      expect(scope([path]).compatibility?.desktopBrowser).toBe(true);
+      expect(scope([path]).run.app_browser).toBe(true);
+    }
+  });
+
+  test("browser test changes retain focused Chromium and WebKit coverage", () => {
+    const file = "app/tests/organization-moving.test.tsx";
+    const decision = scope([file], {
+      [file]: "OPENBOT_APP_BROWSER OPENBOT_APP_ENGINES",
+    });
+    expect(decision.compatibility?.webkit).toBe(false);
+    expect(decision.run.partial).toBe(true);
+    expect(decision.browserTests).toEqual([file]);
+    expect(decision.webkitTests).toEqual([file]);
+  });
+
+  test("relevant production browser, mobile, startup and engine changes retain their checks", () => {
+    expect(scope(["app/src/main.tsx"]).compatibility?.webkit).toBe(true);
+    expect(scope(["desktop/src/App.tsx"]).compatibility?.desktopBrowser).toBe(
+      true,
+    );
+    expect(scope(["mobile/src/App.tsx"]).run.mobile).toBe(true);
+    expect(scope(["app/scripts/build-cache.ts"]).run.startup).toBe(true);
+    expect(scope(["agent-langgraph-ts/src/run.ts"]).run.langgraph_ts).toBe(
+      true,
+    );
+    expect(
+      scope(["agent-crewai/tests/test_provider_boundary.py"]).run
+        .python_harness,
+    ).toBe(true);
+    expect(scope(["agent-mastra/src/receiver.ts"]).run.python_harness).toBe(
+      false,
+    );
+    expect(scope(["shared/harnesses.json"]).run.python_harness).toBe(true);
+  });
+
+  test("unknown or unusual scope and explicit full-ci retain all compatibility coverage", () => {
+    const unknown = decide("ci", PR, deps({ passed: {}, changes: {} }));
+    const unusual = scope(["app/\nsource.ts"]);
+    const full = decide(
+      "ci",
+      { ...PR, labels: ["full-ci"] },
+      deps({
+        passed: {},
+        changes: {},
+        prChanges: ["scripts/ci-changes.ts"],
+      }),
+    );
+    for (const decision of [unknown, unusual, full]) {
+      expect(decision.compatibility).toBeUndefined();
+      expect(decision.run.python_harness).toBe(true);
+      expect(decision.run.mobile).toBe(true);
+      expect(decision.run.startup).toBe(true);
+    }
+  });
+
+  test("workflow gates exhaustive jobs but preserves manual and reusable full CI", () => {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      on: {
+        pull_request: { types: string[] };
+        workflow_dispatch: unknown;
+        workflow_call: {
+          inputs: { full_ci: { type: string; default: boolean } };
+        };
+      };
+      jobs: Record<string, { if?: string; needs?: string[] }>;
+    };
+    expect(workflow.on).toHaveProperty("workflow_dispatch");
+    expect(workflow.on.pull_request.types).toEqual([
+      "opened",
+      "synchronize",
+      "reopened",
+    ]);
+    expect(workflow.on.workflow_call.inputs.full_ci).toEqual(
+      expect.objectContaining({ type: "boolean", default: true }),
+    );
+    expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
+      "needs.changes.outputs.full_webkit",
+    );
+    expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
+      "needs.changes.outputs.desktop_browser",
+    );
+    for (const job of [
+      "changes",
+      "static",
+      "api",
+      "app-browser",
+      "test-total",
+      "changed-tests",
+      "build",
+    ]) {
+      expect(workflow.jobs.verify?.needs).toContain(job);
+    }
+  });
+});
+
+test("native signing and upgrade certification are opt-in for PRs", () => {
+  for (const name of [
+    "desktop-signing.yml",
+    "desktop-macos-signing.yml",
+    "desktop-upgrade.yml",
+  ]) {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows", name), "utf8"),
+    ) as {
+      on: {
+        pull_request: { types: string[] };
+        workflow_dispatch: unknown;
+        schedule?: unknown;
+        push?: unknown;
+      };
+      jobs: Record<string, { if?: string; needs?: string | string[] }>;
+    };
+    expect(workflow.on).toHaveProperty("workflow_dispatch");
+    if (name === "desktop-signing.yml") {
+      expect(workflow.on.pull_request.types).toContain("labeled");
+    } else {
+      expect(workflow.on.pull_request.types).toEqual([
+        "opened",
+        "synchronize",
+        "reopened",
+      ]);
+    }
+    const condition =
+      workflow.jobs[name === "desktop-upgrade.yml" ? "upgrade" : "checks"]?.if;
+    expect(condition).toContain("desktop-certification");
+    expect(condition).toContain("full-ci");
+    expect(condition).toContain("github.event_name != 'pull_request'");
+    if (name === "desktop-upgrade.yml") {
+      expect(workflow.on).toHaveProperty("schedule");
+      expect(condition).toContain("needs.legs.result == 'success'");
+    } else {
+      expect(workflow.jobs.sign?.needs).toBe("checks");
+      if (name === "desktop-signing.yml")
+        expect(condition).toContain(
+          "github.event.label.name == 'windows-signing'",
+        );
+      else expect(workflow.on).toHaveProperty("push");
+    }
+  }
+});
+
 describe("everything runs", () => {
   test("on any event but a pull request: main, the release's call, a schedule", () => {
     const decision = decide("ci", undefined, deps({ passed: {}, changes: {} }));
@@ -729,6 +939,122 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 
+  test("ci.yml: WebKit shards keep every file once and isolate timing-sensitive tests", () => {
+    const parsed = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      jobs: Record<
+        string,
+        {
+          strategy: { matrix: { shard: number[] } };
+          steps: { run?: string; if?: string }[];
+        }
+      >;
+    };
+    const job = parsed.jobs["app-browser-webkit"];
+    expect(job?.strategy.matrix.shard).toEqual([1, 2, 3, 4]);
+    const run =
+      job?.steps.find((step) => step.run?.includes("case "))?.run ?? "";
+    const files = run.match(/app\/tests\/[^\s]+\.test\.tsx?\b/g) ?? [];
+    expect(files).toHaveLength(47);
+    expect(new Set(files).size).toBe(files.length);
+    for (const file of files) expect(existsSync(join(ROOT, file))).toBe(true);
+    expect(run).toContain("workers=4");
+    const timing = run.match(/4\)\s+files=\(([\s\S]*?)\)\s+workers=1/)?.[1];
+    expect(timing?.trim().split(/\s+/)).toEqual([
+      "app/tests/organization-moving.test.tsx",
+      "app/tests/first-message-thinking.test.tsx",
+    ]);
+    expect(
+      job?.steps.find((step) => step.run?.includes("copies with one press"))
+        ?.if,
+    ).toBe("matrix.shard == 1");
+    const budgets = JSON.parse(
+      readFileSync(join(ROOT, ".github/ci-budgets.json"), "utf8"),
+    ) as { CI: { jobs: Record<string, number> } };
+    for (const shard of [1, 2, 3, 4]) {
+      expect(budgets.CI.jobs[`app (real browser, WebKit ${shard})`]).toBe(12);
+    }
+  });
+
+  test("desktop.yml limits automatic PRs to native inputs and makes certification explicit", () => {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/desktop.yml"), "utf8"),
+    ) as {
+      on: {
+        pull_request: { paths: string[] };
+        workflow_call: {
+          inputs: {
+            native_certification: { type: string; default: boolean };
+          };
+        };
+        workflow_dispatch: {
+          inputs: {
+            native_certification: { type: string; default: boolean };
+          };
+        };
+      };
+      concurrency: { group: string; "cancel-in-progress": string };
+      jobs: {
+        core: { if?: string; steps: { if?: string; run?: string }[] };
+        app: { if: string };
+        live: { if: string };
+      };
+    };
+    expect(Object.keys(workflow.on).sort()).toEqual([
+      "pull_request",
+      "workflow_call",
+      "workflow_dispatch",
+    ]);
+    // Compare the ordered list: a broad glob or later negation changes the policy.
+    expect(workflow.on.pull_request.paths).toEqual([
+      "desktop/**",
+      "shared/harnesses.json",
+      "shared/marks/**",
+      "shared/recorder-extension.json",
+      "shared/fixtures/client-version/**",
+      "shared/redaction-cases.json",
+      "shared/security-floor.json",
+      "shared/security-floor.ts",
+      "shared/desktop-updates.ts",
+      "shared/openbot-for-business.ts",
+      "shared/agent-orb.ts",
+      "package.json",
+      "release-policy.json",
+      "backend-images.env",
+      ".github/workflows/desktop.yml",
+      ".github/workflows/desktop-build.yml",
+    ]);
+    for (const trigger of ["workflow_call", "workflow_dispatch"] as const) {
+      expect(workflow.on[trigger].inputs.native_certification).toMatchObject({
+        type: "boolean",
+        default: true,
+      });
+    }
+    expect(workflow.concurrency.group).toBe(
+      expression(
+        "github.event_name == 'pull_request' && inputs.native_certification != true && (github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-pr-{0}', github.ref)) || format('desktop-request-{0}', github.run_id)",
+      ),
+    );
+    expect(workflow.concurrency["cancel-in-progress"]).toBe(
+      expression(
+        "github.event_name == 'pull_request' && inputs.native_certification != true && github.event.pull_request.head.repo.full_name == github.repository",
+      ),
+    );
+    const gate = "inputs.native_certification == true";
+    expect(workflow.jobs.app.if).toBe(gate);
+    expect(workflow.jobs.live.if).toBe(gate);
+    expect(workflow.jobs.core.if).toBeUndefined();
+    for (const run of [
+      "cargo test --locked --lib --bins",
+      "cargo test --locked --test recorder_host",
+    ]) {
+      expect(
+        workflow.jobs.core.steps.find((step) => step.run === run)?.if,
+      ).toBe("inputs.native_certification != true");
+    }
+  });
+
   test("desktop.yml: core, each platform the shared build makes, and the live tests beside them", () => {
     const names = jobNames("desktop.yml");
     expect(names).toContain("core");
@@ -746,8 +1072,8 @@ describe("the rules name the jobs the workflows run", () => {
     expect(DESKTOP_RULES.find((rule) => rule.output === "app")?.checks).toEqual(
       [...platforms.map((platform) => `app / app (${platform})`), ...live],
     );
-    // The live jobs stand on the app's gate, so a commit that skips the builds skips them too.
-    expect(parsed.jobs.live.if).toBe("needs.changes.outputs.app == 'true'");
+    // Live tests and installer builds share the explicit certification gate.
+    expect(parsed.jobs.live.if).toBe("inputs.native_certification == true");
   });
 
   // The Docker regression tests moved out of the Linux build into desktop.yml's live jobs. Every

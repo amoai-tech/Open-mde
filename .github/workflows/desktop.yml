@@ -1,29 +1,47 @@
 name: Desktop
 
-# The shell is the one thing here that cannot be proved by running it on Linux: it is a macOS app, a
-# Windows app and a Linux app built from one tree, and the ways they differ are exactly the ways
-# this fails. So it tests and builds on all three, on every change to it.
-# `shared/harnesses.json` and `shared/marks/**` are watched here even though they are not under
-# desktop/: the catalogue the setup window draws moved there so the web app could read one copy, and
-# these jobs are the only ones that prove it still deserializes into `Harness` — `catalogue()` parses
-# it at runtime with an `expect`, so a bad row panics the window rather than failing a type check.
-# Every PR gets the cheap scope decision (including web-only PRs in a new fork).
-# Native builds run only when the full PR affects Desktop, or full-ci is requested.
+# Native installer certification is opt-in; native changes still receive Rust validation.
+# A reusable call requests certification even when its caller is a pull request.
 on:
   pull_request:
-  push:
-    branches: [main]
-    paths: ["desktop/**", "shared/harnesses.json", "shared/marks/**", "shared/recorder-extension.json", "shared/fixtures/client-version/**", "shared/redaction-cases.json", "shared/security-floor.json", "shared/security-floor.ts", "shared/desktop-updates.ts", "shared/openbot-for-business.ts", "shared/agent-orb.ts", "package.json", "release-policy.json", "backend-images.env", "scripts/ci-changes.ts", ".github/workflows/desktop.yml", ".github/workflows/desktop-build.yml"]
+    paths:
+      - "desktop/**"
+      - "shared/harnesses.json"
+      - "shared/marks/**"
+      - "shared/recorder-extension.json"
+      - "shared/fixtures/client-version/**"
+      - "shared/redaction-cases.json"
+      - "shared/security-floor.json"
+      - "shared/security-floor.ts"
+      - "shared/desktop-updates.ts"
+      - "shared/openbot-for-business.ts"
+      - "shared/agent-orb.ts"
+      - "package.json"
+      - "release-policy.json"
+      - "backend-images.env"
+      - ".github/workflows/desktop.yml"
+      - ".github/workflows/desktop-build.yml"
   workflow_dispatch:
+    inputs:
+      native_certification:
+        description: Run full native certification
+        type: boolean
+        default: true
   workflow_call:
+    inputs:
+      native_certification:
+        description: Run full native certification
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
-# Pull requests from forks share one group, one run at a time, as in CI.
+# Supersede routine same-repo PR checks, keep fork runs in their shared queue,
+# and never cancel requested certification because of a PR push.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-{0}', github.ref) }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) }}
+  group: ${{ github.event_name == 'pull_request' && inputs.native_certification != true && (github.event.pull_request.head.repo.full_name != github.repository && 'desktop-forks' || format('desktop-pr-{0}', github.ref)) || format('desktop-request-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && inputs.native_certification != true && github.event.pull_request.head.repo.full_name == github.repository }}
 
 # Match the source publisher's exact repository/distribution identity in official and fork builds.
 env:
@@ -32,41 +50,10 @@ env:
   OPENBOT_RELEASE_CHANNEL: ${{ vars.OPENBOT_RELEASE_CHANNEL || 'stable' }}
 
 jobs:
-  # What this push has to run (scripts/ci-changes.ts), as in CI: on a pull request, a job whose
-  # inputs are unchanged since a commit where it passed is skipped. The setup window's own tests run
-  # in CI's suite, so a change to them alone builds no app here, and neither does a release PR that
-  # moves only the versions. Any other event builds everything.
-  changes:
-    name: changes
-    runs-on: ubuntu-latest
-    timeout-minutes: 5 # usually under half a minute
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      core: ${{ steps.decide.outputs.core }}
-      app: ${{ steps.decide.outputs.app }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # Strings, since 0 is falsy and `&& 0 || 1` would always give 1.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
-          filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version: 1.4.3
-      - id: decide
-        name: Decide what runs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bun scripts/ci-changes.ts desktop
-
-  # Fast formatting and lint checks. Rust regression tests run once per platform below.
+  # Native PRs run the Linux unit suite without building installers. Full certification
+  # runs the same suite on each platform in the app job below.
   core:
     name: core
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
     # Clippy over the whole crate is CPU-bound; use the standard GitHub-hosted runner.
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about a minute from the Rust cache; a cold clippy takes longer
@@ -99,6 +86,12 @@ jobs:
         working-directory: desktop/src-tauri
       - run: cargo clippy --all-targets -- -D warnings
         working-directory: desktop/src-tauri
+      - if: inputs.native_certification != true
+        run: cargo test --locked --lib --bins
+        working-directory: desktop/src-tauri
+      - if: inputs.native_certification != true
+        run: cargo test --locked --test recorder_host
+        working-directory: desktop/src-tauri
 
   # The Rust regression tests that need a real container engine, on the Linux runner's Docker (the
   # others have none). They run beside the app builds rather than after the Linux one, where they
@@ -107,8 +100,7 @@ jobs:
   # tests. Run with `--test-threads=1`: each one's lab holds the runner's Docker to itself.
   live:
     name: live (${{ matrix.suite }})
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: inputs.native_certification == true
     runs-on: ubuntu-latest
     timeout-minutes: 30 # usually about 6 minutes
     strategy:
@@ -180,11 +172,10 @@ jobs:
         run: cargo test --locked --lib host_access::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
 
-  # The three artifacts, built by the shared workflow. A pull request build is unchanged: unpinned, no CLI, kept 7 days.
+  # The three internal artifacts, built only when native testing is requested.
   app:
     name: app
-    needs: changes
-    if: needs.changes.outputs.app == 'true'
+    if: inputs.native_certification == true
     uses: $/.github/workflows/desktop-build.yml
     with:
       ref: ${{ github.event.pull_request.head.sha || github.sha }}

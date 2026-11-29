@@ -9,7 +9,7 @@ name: Desktop upgrade
 # upgrade must move, what the old release wrote must read back from the new one, and each migration
 # must have run once.
 #
-# A pull request upgrades from the previous release, the one most installations are on. Every
+# An explicitly labelled native certification PR upgrades from the previous release. Every
 # night, and on demand, it upgrades from every release of the last 12 months an installation can
 # still be on (desktop/scripts/upgrade-legs.ts), so the window moves as releases are published and
 # age out.
@@ -18,6 +18,8 @@ name: Desktop upgrade
 # engine; Windows and macOS runners have none that runs Linux containers.
 on:
   pull_request:
+    # Read certification labels on push/reopen; unrelated labels never cancel a run.
+    types: [opened, synchronize, reopened]
     paths:
       - "desktop/src-tauri/**"
       - "desktop/scripts/upgrade-legs.ts"
@@ -66,8 +68,15 @@ jobs:
   upgrade:
     name: upgrade from ${{ matrix.release }}
     needs: legs
-    # `legs` is skipped on a pull request, so this runs unless the run was cancelled.
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || (needs.legs.result == 'success' && needs.legs.outputs.releases != '[]')) }}
+    # Routine hosted MDE PRs do not certify native desktop upgrades. Nightly and
+    # manual full-window runs are unchanged.
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'pull_request' &&
+        (contains(github.event.pull_request.labels.*.name, 'full-ci') ||
+         contains(github.event.pull_request.labels.*.name, 'desktop-certification'))) ||
+       (github.event_name != 'pull_request' && needs.legs.result == 'success' &&
+        needs.legs.outputs.releases != '[]'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:

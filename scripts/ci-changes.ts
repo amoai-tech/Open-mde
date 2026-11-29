@@ -186,7 +186,7 @@ export const CI_RULES: Rule[] = [
     output: "app_browser",
     checks: [
       "app (real browser)",
-      "app (real browser, WebKit)",
+      ...[1, 2, 3, 4].map((shard) => `app (real browser, WebKit ${shard})`),
       "app (real browser, desktop setup window)",
     ],
     reads: isCode,
@@ -313,6 +313,8 @@ export type Decision = {
   webkitTests: string[];
   /** The desktop setup window's browser tests, run from desktop/. */
   desktopBrowserTests: string[];
+  /** Optional compatibility jobs: omitted means full coverage. */
+  compatibility?: { webkit: boolean; desktopBrowser: boolean };
   /** Why, a line per job, for the step summary. */
   reasons: string[];
 };
@@ -367,6 +369,18 @@ export function decide(
   if (!pr) return everything(rules, "Not a pull request: everything runs.");
   if (pr.labels.includes("full-ci")) {
     return everything(rules, "Labelled full-ci: everything runs.");
+  }
+
+  // CI changes must prove the actual workflow before merge, regardless of
+  // the hosted-MDE scope or a green ancestor. Inspect the complete PR diff.
+  if (workflow === "ci") {
+    const scope = deps.prDiff(pr.base, pr.head);
+    if (scope?.some((change) => ciInputs(change.path))) {
+      return everything(
+        rules,
+        "CI inputs changed: full compatibility validation.",
+      );
+    }
   }
 
   if (releaseShaped(pr)) {
@@ -482,7 +496,104 @@ export function decide(
   if (workflow === "ci") {
     decideSuite(decision, changesFor(SUITE_RULE), changesFor, deps);
   }
+  if (workflow === "ci") scopeMdeCompatibility(decision, pr, deps);
   return decision;
+}
+
+/**
+ * Hosted MDE PRs keep the upstream core suite, Chromium, API and build checks.
+ * Only the full PR diff can exempt unrelated platform/engine jobs; unknown scope
+ * fails closed. Main, explicit full-ci and release calls retain full coverage.
+ */
+function scopeMdeCompatibility(
+  decision: Decision,
+  pr: PullRequest,
+  deps: Deps,
+) {
+  const scope = deps.prDiff(pr.base, pr.head);
+  if (!scope || scope.some((change) => unusualPath(change.path))) return;
+  const paths = scope.map((change) => change.path);
+  const touches = (...patterns: string[]) => paths.some(matcher(...patterns));
+  const helperChanged = (pattern: string) =>
+    paths.some(
+      (path) =>
+        matcher(pattern)(path) &&
+        !isTestFile(path) &&
+        !isDocs(path) &&
+        !manualOnly(path),
+    );
+  const shared = touches("shared/**", "package.json", "bun.lock");
+  const relevant = {
+    mobile: shared || touches("mobile/**", "api/**"),
+    startup:
+      shared ||
+      touches(
+        "app/scripts/**",
+        "app/tests/build-cache.test.ts",
+        "app/package.json",
+      ),
+    langgraph_ts: shared || touches("agent-langgraph-ts/**"),
+    python_harness:
+      shared ||
+      touches(
+        ...PYTHON_HARNESSES.map((name) => `${name}/**`),
+        "docker-compose.yml",
+        "backend-images.env",
+        "tests/compose.test.ts",
+        ".env*",
+      ),
+  };
+  for (const [output, needed] of Object.entries(relevant)) {
+    if (!needed) {
+      decision.run[output] = false;
+      decision.reasons.push(
+        `MDE PR: ${output} not required; no relevant inputs changed.`,
+      );
+    }
+  }
+  const webkit =
+    shared ||
+    helperChanged("app/tests/**") ||
+    touches(
+      "app/src/**",
+      "app/public/**",
+      "app/vite.config.ts",
+      "app/package.json",
+      "app/tests/preload.ts",
+      "app/tests/fixtures/**",
+      "tokens/**",
+    );
+  const desktopBrowser =
+    shared ||
+    helperChanged("desktop/tests/**") ||
+    helperChanged("desktop/scripts/**") ||
+    touches(
+      "desktop/src/**",
+      "desktop/public/**",
+      "desktop/package.json",
+      "desktop/bun.lock",
+      "desktop/vite.config.ts",
+    );
+  decision.compatibility = { webkit, desktopBrowser };
+  // A changed browser test must still run on its requested engines even when
+  // the exhaustive WebKit/desktop suites are not needed for this PR.
+  for (const path of paths) {
+    if (!isBunTest(path) || !deps.read(path) || !isBrowserTest(path, deps))
+      continue;
+    if (path.startsWith("desktop/")) {
+      if (!desktopBrowser && !decision.desktopBrowserTests.includes(path))
+        decision.desktopBrowserTests.push(path);
+    } else if (!webkit && deps.read(path)?.includes("OPENBOT_APP_ENGINES")) {
+      if (!decision.browserTests.includes(path))
+        decision.browserTests.push(path);
+      if (!decision.webkitTests.includes(path)) decision.webkitTests.push(path);
+    }
+  }
+  if (decision.browserTests.length || decision.desktopBrowserTests.length)
+    decision.run.partial = true;
+  decision.reasons.push(
+    `MDE PR: exhaustive WebKit ${webkit ? "eligible" : "not required"}; desktop setup browser ${desktopBrowser ? "eligible" : "not required"}.`,
+  );
 }
 
 /** The suite, and the test files that run on their own when it does not. */
@@ -770,7 +881,10 @@ if (import.meta.main) {
         ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
         : {}
     ) as PullRequestEvent;
-    const pull = eventName === "pull_request" ? event.pull_request : undefined;
+    const pull =
+      eventName === "pull_request" && process.env.OPENBOT_FULL_CI !== "true"
+        ? event.pull_request
+        : undefined;
     const pr: PullRequest | undefined = pull && {
       labels: (pull.labels ?? []).map((label) => label.name),
       headRef: pull.head.ref,
@@ -801,6 +915,11 @@ if (import.meta.main) {
   for (const [output, value] of Object.entries(decision.run)) {
     writeOutput(output, String(value));
   }
+  writeOutput("full_webkit", String(decision.compatibility?.webkit ?? true));
+  writeOutput(
+    "desktop_browser",
+    String(decision.compatibility?.desktopBrowser ?? true),
+  );
   writeOutput("tests", JSON.stringify(decision.tests));
   writeOutput("browser_tests", JSON.stringify(decision.browserTests));
   writeOutput("webkit_tests", JSON.stringify(decision.webkitTests));
