@@ -1,6 +1,6 @@
 # MDE AI — Medellín concierge workspace
 
-**Stage: prelaunch development.** MDE is a white-label OpenBot tenant for customers and local businesses in Medellín. We are building one Ask MDE assistant for apartment discovery, events, restaurants, trips and authorized bookings, with business workspaces using the existing MDE identity and data.
+**Stage: prelaunch development.** MDE is a white-label OpenBot tenant for customers and local businesses in Medellín. We are building one Ask MDE assistant for apartment discovery, events, restaurants, trips and authorized bookings, with business workspaces preserving MDE identity and data through a planned migration to an independent backend.
 
 [**MDE tenant**](examples/mde/README.md) · [**Development instructions**](AGENTS.md) · [**Roadmap**](https://linear.app/amo100/view/mde-open-773f4550cec9) · [**CI**](https://github.com/amoai-tech/Open-mde/actions) · [**Existing MDE application**](https://www.mdeai.co)
 
@@ -35,7 +35,31 @@ flowchart TD
     M --> MEM["Isolated agent memory"]
 ```
 
-Dashed connections represent integration work, not functionality already proven. OpenBot is the workspace and conversation experience; Mastra runs agents and business tools; Supabase remains the identity and business-data authority. Use existing CopilotKit components where the pinned renderer supports them. In this baseline, the documented standard catalog excludes Map, Favicon, LinkCard and Citation; verify supported extensions rather than assuming those components are available. For example, a renter asks for a furnished apartment in Laureles, receives real prices and locations, and requests a viewing only when the authorized transaction workflow is connected and returns a persisted receipt.
+Dashed connections represent integration work, not functionality already proven. OpenBot is the workspace and conversation experience; Mastra runs agents and business tools; Supabase remains the identity and business-data authority during the transition. The new project becomes authoritative only after verified cutover. Use existing CopilotKit components where the pinned renderer supports them. In this baseline, the documented standard catalog excludes Map, Favicon, LinkCard and Citation; verify supported extensions rather than assuming those components are available. For example, a renter asks for a furnished apartment in Laureles, receives real prices and locations, and requests a viewing only when the authorized transaction workflow is connected and returns a persisted receipt.
+
+## New Supabase migration roadmap
+
+The target is an independent Open-mde application with a fresh Supabase business backend. The diagram above describes the transition foundation, not a completed migration. Keep the existing MDE service and database intact until cutover is proven.
+
+| Data domain | Target ownership |
+| --- | --- |
+| OpenBot operations | Native PostgreSQL migrations; new Supabase hosting only if compatibility is proven |
+| Customer conversations | Native OpenBot and CopilotKit Intelligence |
+| Mastra workflow state | Private, explicitly initialized PostgreSQL storage where required |
+| MDE business records | New Supabase project with selected canonical SQL, RLS, RPCs, pgvector and integrations |
+
+Reuse the maintained [native Mastra harness](agent-mastra/), not the older [demo](examples/mastra-bot/). The ten configured skills need real authorized business tools. Preserve one customer identity and verify signed actor scope; do not assume Supabase Auth is already integrated into OpenBot or that Mastra's default admin authorization fits customers.
+
+| Order | Task |
+| --- | --- |
+| 1 | [SAN-1758](https://linear.app/amo100/issue/SAN-1758): prove native PostgreSQL compatibility or use separate native PostgreSQL |
+| 2 | [SAN-1759](https://linear.app/amo100/issue/SAN-1759): inventory and select business dependencies (parallel with step 1) |
+| 3 | [SAN-1760](https://linear.app/amo100/issue/SAN-1760): one identity and secure actor scope |
+| 4 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761): isolated storage and selective business migration |
+| 5 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762): managed Mastra adapter and real workflows |
+| 6 | [SAN-1763](https://linear.app/amo100/issue/SAN-1763): safe release, reconciliation and cutover |
+
+See [migration epic](https://linear.app/amo100/issue/SAN-1757), [Mastra PostgreSQL](https://mastra.ai/integrations/databases/postgresql), [Mastra Supabase Auth](https://mastra.ai/integrations/auth/supabase) and [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres). These are planned changes, not instructions to point the local QA container at a hosted business database. No new project or deployment is implied.
 
 ## MDE local quick start
 
