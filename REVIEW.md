@@ -21,3 +21,6 @@ For each finding provide severity, file and line, concrete evidence, user impact
 - Check tests actually assert the behavior; do not confuse CI success with live journey proof.
 
 Local reviewers explicitly read this file; hosted review support depends on the installed service. Do not weaken required CI or security checks.
+
+## Review disposition
+Map the internal severity labels to the installed review service only after checking its supported format; do not assume a universal mapping. Recheck findings on the latest head. Record fixed, stale, incorrect or unresolved with evidence. Verify regression tests for valid defects; distinguish blocking correctness defects from optional suggestions.
