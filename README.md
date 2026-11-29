@@ -1,3 +1,135 @@
+# MDE AI — Medellín concierge workspace
+
+**Stage: prelaunch development.** MDE is a white-label OpenBot tenant for customers and local businesses in Medellín. We are building one Ask MDE assistant for apartment discovery, events, restaurants, trips and authorized bookings, with business workspaces using the existing MDE identity and data.
+
+[**MDE tenant**](examples/mde/README.md) · [**Development instructions**](AGENTS.md) · [**Roadmap**](https://linear.app/amo100/view/mde-open-773f4550cec9) · [**CI**](https://github.com/amoai-tech/Open-mde/actions) · [**Existing MDE application**](https://www.mdeai.co)
+
+## MDE development status
+
+| Capability | Current foundation / next step |
+| --- | --- |
+| Branded OpenBot workspace | Pinned OpenBot v1.2.2 base image, native web UI, one built-in Ask MDE and ten configured skills |
+| MDE data and operational storage | Separate operational database; connect canonical Supabase reads in SAN-1718 |
+| Shared login and isolation | SAN-1719: verify existing Supabase identity and per-user/business boundaries |
+| Mastra runtime and memory | SAN-1741 and SAN-1740: verify compatible versions and separate storage |
+| Business tools and interactive UI | SAN-1742 and SAN-1720: connect native Mastra transport and typed results |
+| Real rental journey | SAN-1721: search, compare, view details and persist one authorized viewing request |
+
+A configured skill is not proof that a tool, booking or transaction works. The existing MDE application remains in service. Follow linked Linear tasks and exact GitHub/runtime evidence for current implementation status.
+
+### Target architecture
+
+```mermaid
+flowchart TD
+    U["Customer or business user"] --> W["MDE OpenBot workspace"]
+    AUTH["Existing Supabase Auth"] -.-> W
+    W --> O["Separate OpenBot operational PostgreSQL"]
+    W --> I["CopilotKit Intelligence: conversations"]
+    W --> A["One Ask MDE and ten skills"]
+    A -.-> M["Native Mastra adapter and runtime"]
+    M --> S["Canonical MDE tools and workflows"]
+    S --> DB["Existing Supabase: RLS, RPCs, pgvector"]
+    S --> R["Maps and public research"]
+    M --> UI["Native CopilotKit UI"]
+    UI --> W
+    M --> MEM["Isolated agent memory"]
+```
+
+Dashed connections represent integration work, not functionality already proven. OpenBot is the workspace and conversation experience; Mastra runs agents and business tools; Supabase remains the identity and business-data authority. Use existing CopilotKit components where the pinned renderer supports them. In this baseline, the documented standard catalog excludes Map, Favicon, LinkCard and Citation; verify supported extensions rather than assuming those components are available. For example, a renter asks for a furnished apartment in Laureles, receives real prices and locations, and requests a viewing only when the authorized transaction workflow is connected and returns a persisted receipt.
+
+## MDE local quick start
+
+This is an **isolated, single-user, loopback-only QA** instance, not a customer deployment. Use synthetic data only until the shared-login and tool authorization paths are proven. Keep existing Fintech services and volumes untouched.
+
+Prerequisites: Docker, Bun **1.4.3** for source checks, an authorized separate development CopilotKit Intelligence project, and a model credential supported by the tenant. OpenBot Intelligence entitlement is required; the upstream application template's MIT license is separate from Intelligence licensing.
+
+From a new checkout (existing contributors should reuse their current worktree):
+
+```sh
+git clone https://github.com/amoai-tech/Open-mde.git
+cd Open-mde
+umask 077
+cp -n examples/mde/.env.example .env.mde.local
+chmod 600 .env.mde.local
+```
+
+Fill the blank values in the ignored local file from approved secret management. Only for a new empty volume, generate a fresh 32-byte base64 encryption key (`openssl rand -base64 32`) and a random install token (`openssl rand -hex 32`) privately. Choose a unique deployment identity; keep the key, token and identity stable across restart and restore. For an existing volume, reuse its original encryption key and deployment identity; do not regenerate them. Use the authorized QA Intelligence addresses and project key, not a production or Fintech project key. Never print secrets into shared logs or commit them.
+
+Build from the repository root:
+
+```sh
+docker build -f examples/mde/Dockerfile -t mde-openbot:dev .
+```
+
+Run with dedicated volume and network names; choose new names for a new deployment. Do not attach untrusted peers. Loopback port publishing alone does not isolate Docker peers; the host and Docker administrators are trusted. The explicit overrides keep the MDE tenant and operational database separate even if the env file was edited incorrectly. Only the local web port is published.
+
+```sh
+docker network create mde-guide-qa-net
+docker run -d --name mde-guide-qa --network mde-guide-qa-net \
+  --env-file .env.mde.local \
+  -e TENANT_PACKAGE_DIR=../examples/mde \
+  -e EMBEDDED_POSTGRES=on -e DATABASE_URL= \
+  -e OPENBOT_EDITION=team -e OPENBOT_SINGLE_USER=true \
+  -p 127.0.0.1:13312:3001 \
+  -v mde-guide-qa-data:/var/lib/postgresql \
+  mde-openbot:dev
+```
+
+Open `http://127.0.0.1:13312`. This team-edition single-user instance is not a sign-in boundary. A container requires an install token at startup; send the `X-OpenBot-Install-Token` header for scripted checks without putting reusable tokens in browser URLs or logs. Verify missing, invalid and correct token behavior on the pinned image; do not assume that token enforcement in the personal edition applies to every team-edition route. For authenticated browser testing use the supported identity provider, not public single-user mode. See [authentication configuration](docs/configuration.md#authentication).
+
+Wait for `/health` with a bounded retry (for example, `curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-max-time 120 --max-time 5 http://127.0.0.1:13312/health`); stop on failure and inspect sanitized logs. Then verify the MDE title, one Ask MDE, ten skills, a synthetic conversation and restart persistence. Stop or restart only this container:
+
+```sh
+docker ps --filter name=mde-guide-qa
+docker restart mde-guide-qa
+docker stop mde-guide-qa
+```
+
+Do not remove its volume during ordinary cleanup. Back up and restore into a different volume using the matching image and encryption key before upgrading.
+
+The root [`.env.example`](.env.example) and [upstream source setup](#run-from-source) remain the Fintech/reference workflow. For the MDE container use [`examples/mde/.env.example`](examples/mde/.env.example), not the root template. The MDE frontend brand is compiled by its Dockerfile; changing the runtime tenant alone does not rebrand prebuilt assets.
+
+### Environment and deployment boundaries
+
+| Setting | Purpose |
+| --- | --- |
+| `TENANT_PACKAGE_DIR` | Select the MDE tenant |
+| `EMBEDDED_POSTGRES` / `DATABASE_URL` | Local operational storage only; never the MDE business database |
+| `DEPLOYMENT_ID` | Unique, stable identity for the isolated deployment |
+| `KEY_ENCRYPTION_KEY`, `OPENBOT_INSTALL_TOKEN` | Protect stored credentials and the local administrator |
+| `INTELLIGENCE_API_URL`, `INTELLIGENCE_GATEWAY_WS_URL`, `CPK_INTELLIGENCE_API_KEY` | Authorized QA Intelligence connection |
+| `OPENAI_API_KEY` | Model provider credential; verify actual model entitlement |
+| `OPENBOT_PRODUCT_TELEMETRY` | Off for this QA template |
+
+For Railway, create a separate MDE development service from `examples/mde/Dockerfile` with its own persistent volume at `/var/lib/postgresql`, stable deployment identity, managed secrets and verified readiness. Keep the [Fintech reference](https://openbot-fintech-development.up.railway.app/) intact. Verify actual image digest, logs, health and restore before promotion. The local single-user template must **never** be used for a public Railway service. Use a supported authenticated deployment, exact trusted HTTPS origins, verified private computer/session isolation, and private networking for the Mastra service. No shared admin identity for customers. Business-data access belongs in the authorized server-side Mastra/data service, not OpenBot migration credentials or the web bundle. See [OpenBot deployment](docs/deployment.md), [Railway volumes](https://docs.railway.com/guides/volumes) and [private networking](https://docs.railway.com/guides/private-networking).
+
+## MDE repository and checks
+
+| Path | Responsibility |
+| --- | --- |
+| `examples/mde/` | Tenant brand, bot, skills, model, MDE image and local configuration |
+| `examples/fintech/` | Unmodified upstream reference |
+| `app/`, `shared/`, `api/` | Native OpenBot interface, contracts and shared code |
+| `agent-mastra/` | Maintained native Mastra harness; verify installed version before adapting |
+| `tests/`, `.github/workflows/` | Regression checks, CI, image validation and security |
+| `docs/`, `.claude/skills/` | Upstream architecture, compatibility, design and implementation guidance |
+
+Run relevant checks with the pinned Bun version:
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun test tests/mde-package.test.ts tests/mde-dev-guide.test.ts
+bun run format:check
+bun run lint
+bun run typecheck
+```
+
+Use [CONTRIBUTING.md](CONTRIBUTING.md) for scoped versus full CI. Record exact commit, tested user journey, positive/negative authorization evidence, and database receipt for actual writes. Passing a build or an AI review is not end-to-end proof. Follow [AGENTS.md](AGENTS.md) and verify relevant Linear dependencies.
+
+MDE is based on [CopilotKit/OpenBot](https://github.com/CopilotKit/OpenBot), retaining its [MIT license](LICENSE), original examples and compatibility rules. The upstream guide below is preserved for reference; its badges, installers, clone commands and release instructions refer to OpenBot, not an MDE release.
+
+---
+
 <div align="center">
 
 <img src="app/src/assets/openbot-logo.png" alt="" width="72">
