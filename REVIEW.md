@@ -24,3 +24,21 @@ Local reviewers explicitly read this file; hosted review support depends on the 
 
 ## Review disposition
 Map the internal severity labels to the installed review service only after checking its supported format; do not assume a universal mapping. Recheck findings on the latest head. Record fixed, stale, incorrect or unresolved with evidence. Verify regression tests for valid defects; distinguish blocking correctness defects from optional suggestions.
+
+## Evidence-based review flow
+
+```mermaid
+flowchart TD
+ A[Review finding] --> B{Supported by latest code and contracts?}
+ B -->|No| C[Record stale or incorrect with evidence]
+ B -->|Unknown| D[Investigate and record uncertainty]
+ B -->|Yes| E{Material user or system impact?}
+ E -->|No| F[Optional improvement]
+ E -->|Yes| G[Find root cause and minimal fix]
+ G --> H[Run regression scenario]
+ H --> I{Verified?}
+ I -->|Yes| J[Record actual evidence]
+ I -->|No| K[Keep unresolved or fix and retest]
+```
+
+Example: a reviewer alleges repeated viewing requests duplicate leads. Inspect the actual transaction and idempotency constraint, reproduce with two requests, then fix only if the defect remains. An unknown is not a false positive. Do not waive security findings because reproduction is unavailable.
