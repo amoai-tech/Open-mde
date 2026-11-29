@@ -16,3 +16,6 @@ Linear task: [link]
 
 ## Success signal
 [What observable result would establish that the problem is solved?]
+
+## Users and value
+[Persona, frequency of problem, baseline evidence, measurable target and how to measure it.]
