@@ -2,6 +2,8 @@
 
 **Reviewed:** 2026-11-29. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
+**Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — live catalog comparison, all 144 public table candidates, verified dependency risks and seven additional diagrams. The companion's Rentals ERD refines the earlier conceptual model below.
+
 ## 1. Current native OpenBot PostgreSQL setup
 
 Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). The MDE Dockerfile pins OpenBot v1.2.2 by image digest. Main documentation and Compose describe the following architecture; verify the actual pinned binary before treating it as a runtime contract.
