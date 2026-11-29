@@ -14,6 +14,7 @@ test("MDE QA environment selects only its tenant and separate operational storag
     DATABASE_URL: "",
     PORT: "3001",
     SERVER_PORT: "3001",
+    OPENBOT_EDITION: "team",
     OPENBOT_SINGLE_USER: "true",
     OPENBOT_APP_URL: "http://127.0.0.1:13312",
     TRUSTED_ORIGINS: "http://127.0.0.1:13312",
@@ -41,11 +42,19 @@ test("MDE QA environment selects only its tenant and separate operational storag
 });
 
 test("MDE guide uses its own image, loopback port, install token and volume", () => {
-  const guide = read("README.md").split("---\n\n<div align=")[0];
+  const sections = read("README.md")
+    .replace(/\r\n/g, "\n")
+    .split("---\n\n<div align=");
+  expect(sections).toHaveLength(2);
+  const guide = sections[0];
   expect(guide).toContain("examples/mde/.env.example");
   expect(guide).toContain("--env-file .env.mde.local");
   expect(guide).toContain("docker build -f examples/mde/Dockerfile");
   expect(guide).toContain("-p 127.0.0.1:13312:3001");
+  expect(guide).toContain("--network mde-guide-qa-net");
+  expect(guide).toContain("not a sign-in boundary");
+  expect(guide).toContain("reuse its original encryption key");
+  expect(guide).toContain("--retry-max-time 120");
   expect(guide).toContain("-v mde-guide-qa-data:/var/lib/postgresql");
   expect(guide).toContain("-e EMBEDDED_POSTGRES=on -e DATABASE_URL=");
   expect(guide).toContain("X-OpenBot-Install-Token");

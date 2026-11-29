@@ -53,7 +53,7 @@ cp -n examples/mde/.env.example .env.mde.local
 chmod 600 .env.mde.local
 ```
 
-Fill the blank values in the ignored local file from approved secret management. Generate a fresh 32-byte base64 encryption key (`openssl rand -base64 32`) and a random install token (`openssl rand -hex 32`) privately. Choose a unique deployment identity; keep the key, token and identity stable across restart and restore. Use the authorized QA Intelligence addresses and project key, not a production or Fintech project key. Never print secrets into shared logs or commit them.
+Fill the blank values in the ignored local file from approved secret management. Only for a new empty volume, generate a fresh 32-byte base64 encryption key (`openssl rand -base64 32`) and a random install token (`openssl rand -hex 32`) privately. Choose a unique deployment identity; keep the key, token and identity stable across restart and restore. For an existing volume, reuse its original encryption key and deployment identity; do not regenerate them. Use the authorized QA Intelligence addresses and project key, not a production or Fintech project key. Never print secrets into shared logs or commit them.
 
 Build from the repository root:
 
@@ -61,22 +61,23 @@ Build from the repository root:
 docker build -f examples/mde/Dockerfile -t mde-openbot:dev .
 ```
 
-Run with a dedicated volume name; choose a new name if it already belongs to another deployment. The explicit overrides keep the MDE tenant and operational database separate even if the env file was edited incorrectly. Only the local web port is published.
+Run with dedicated volume and network names; choose new names for a new deployment. Do not attach untrusted peers. Loopback port publishing alone does not isolate Docker peers; the host and Docker administrators are trusted. The explicit overrides keep the MDE tenant and operational database separate even if the env file was edited incorrectly. Only the local web port is published.
 
 ```sh
-docker run -d --name mde-guide-qa \
+docker network create mde-guide-qa-net
+docker run -d --name mde-guide-qa --network mde-guide-qa-net \
   --env-file .env.mde.local \
   -e TENANT_PACKAGE_DIR=../examples/mde \
   -e EMBEDDED_POSTGRES=on -e DATABASE_URL= \
-  -e OPENBOT_SINGLE_USER=true \
+  -e OPENBOT_EDITION=team -e OPENBOT_SINGLE_USER=true \
   -p 127.0.0.1:13312:3001 \
   -v mde-guide-qa-data:/var/lib/postgresql \
   mde-openbot:dev
 ```
 
-Open `http://127.0.0.1:13312`. The single-user container requires its install token: enter it once via the documented local browser path `/api/install/enter?token=YOUR_LOCAL_INSTALL_TOKEN&to=/`, or send the `X-OpenBot-Install-Token` header for local scripted tests. Do not share the token URL. See [authentication configuration](docs/configuration.md#authentication).
+Open `http://127.0.0.1:13312`. This team-edition single-user instance is not a sign-in boundary. A container requires an install token at startup; send the `X-OpenBot-Install-Token` header for scripted checks without putting reusable tokens in browser URLs or logs. Verify missing, invalid and correct token behavior on the pinned image; do not assume that token enforcement in the personal edition applies to every team-edition route. For authenticated browser testing use the supported identity provider, not public single-user mode. See [authentication configuration](docs/configuration.md#authentication).
 
-Check container status and sanitized startup logs, then verify the MDE title, one Ask MDE, ten skills, a synthetic conversation and restart persistence. Stop or restart only this container:
+Wait for `/health` with a bounded retry (for example, `curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-max-time 120 --max-time 5 http://127.0.0.1:13312/health`); stop on failure and inspect sanitized logs. Then verify the MDE title, one Ask MDE, ten skills, a synthetic conversation and restart persistence. Stop or restart only this container:
 
 ```sh
 docker ps --filter name=mde-guide-qa
