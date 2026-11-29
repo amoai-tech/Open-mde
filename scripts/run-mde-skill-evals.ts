@@ -19,7 +19,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 // files are exposed; the evaluation corpus and actual working tree stay out.
 const source = resolve(import.meta.dir, "../.claude/skills/evals.json");
 const prefix =
-  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. No global skills. Name primary local skill or none, evidence needed and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
+  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Name primary local skill or none, evidence needed and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
 const contextFiles = new Set([
   "AGENTS.md",
   "CLAUDE.md",
@@ -318,6 +318,9 @@ function main() {
   let failed = false;
   try {
     createEvalSnapshot(root, revision, snapshot);
+    // An empty synthetic Git root enables project discovery without copying
+    // the source repository history, remote config, hooks or credentials.
+    git(snapshot, ["init", "-q", "--template="]);
     const profile = engine === "codex" ? codexProfile(findCodexRuntime()) : [];
     if (engine === "codex") verifyCodexSandbox(snapshot, out, profile);
     for (const item of selected) {
