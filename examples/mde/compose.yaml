@@ -1,0 +1,27 @@
+# Isolated local tenant only. No MDE Supabase database credentials enter OpenBot.
+services:
+  mde:
+    image: ${MDE_LOCAL_IMAGE:-mde-openbot:dev}
+    build:
+      context: ../..
+      dockerfile: examples/mde/Dockerfile
+    ports:
+      - "127.0.0.1:${MDE_LOCAL_PORT:-13312}:3001"
+    environment:
+      EMBEDDED_POSTGRES: "on"
+      DATABASE_URL: ""
+      TENANT_PACKAGE_DIR: ../examples/mde
+      OPENBOT_SINGLE_USER: "true"
+      OPENBOT_INSTALL_TOKEN: ${OPENBOT_INSTALL_TOKEN:?set a local QA install token}
+      OPENBOT_APP_URL: "http://127.0.0.1:${MDE_LOCAL_PORT:-13312}"
+      TRUSTED_ORIGINS: "http://127.0.0.1:${MDE_LOCAL_PORT:-13312}"
+      KEY_ENCRYPTION_KEY: ${KEY_ENCRYPTION_KEY:?set an isolated QA encryption key}
+      CPK_INTELLIGENCE_API_KEY: ${CPK_INTELLIGENCE_API_KEY:?set an isolated QA Intelligence key}
+      INTELLIGENCE_API_URL: ${INTELLIGENCE_API_URL:?set Intelligence API URL}
+      INTELLIGENCE_GATEWAY_WS_URL: ${INTELLIGENCE_GATEWAY_WS_URL:?set Intelligence gateway URL}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEPLOYMENT_ID: ${MDE_QA_DEPLOYMENT_ID:?set a unique QA deployment ID}
+    volumes:
+      - mde-operational:/var/lib/postgresql
+volumes:
+  mde-operational:
