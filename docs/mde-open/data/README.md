@@ -51,35 +51,67 @@ select current_setting('server_version') as version,
        (select json_agg(extname order by extname) from pg_extension) as extensions;
 ```
 
-## 3. Target architecture — proposed, not deployed
+## 3. Target architecture — recommended, not deployed
 
-The latest SAN-1757 direction (2026-11-29) separates native Railway PostgreSQL from the new Supabase business database. Old MDE remains independently operational and is a read-only source for selective authorized import. This direction differs from the existing main AGENTS.md wording; [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) is the architecture reconciliation, open at review time. [PR #3](https://github.com/amoai-tech/Open-mde/pull/3) is superseded reference only.
+Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use Supabase JS, proven SQL/RPCs and Supabase CLI versioned business migrations instead. One migration owner per database.
+
+The pinned v1.2.2 image inspection found 184 SQL migration files and 177 tables in the final Drizzle snapshot. Migration 0000 creates vector, 0010 drops it and 0146 creates pg_trgm. Never run these migrations against either MDE business database. OpenBot's official deployment guide supports embedded or external PostgreSQL; isolated Railway PostgreSQL is the MDE-specific recommendation.
 
 ```mermaid
 flowchart TD
     U[Customer or business user] --> A[Native OpenBot workspace]
-    A --> H[Hono server and trusted session]
-    H --> P[(Railway native PostgreSQL)]
+    A --> H[Hono server and verified session]
+    H --> N[Existing native Drizzle]
+    N --> P[(Isolated Railway PostgreSQL)]
     H --> I[CopilotKit Intelligence]
-    H --> M[Managed Mastra harness]
-    H --> S[Authenticated MDE business service]
+    H --> M[Managed Mastra]
+    M --> W[(Private workflow storage)]
+    H --> S[Shared authenticated MDE business service]
     M --> S
-    M --> W[(Private durable workflow state)]
-    S --> D[(Fresh Supabase business database)]
-    D --> R[RLS grants and atomic RPCs]
+    S --> R[Supabase SDK and SQL RPCs]
+    R --> D[(Fresh Supabase business PostgreSQL)]
     D --> V[pgvector and hybrid search]
-    L[(Legacy MDE database)] -.->|Authorized selective import| D
+    D --> B[Business tables and RLS]
+    S --> O[Supabase Storage]
+    C[Supabase CLI versioned migrations] --> D
+    L[(Legacy MDE database)] -.->|Selective authorized import| D
 ```
 
-| Owner | Data | Configuration boundary |
+| Owner | Technology | Responsibility |
 | --- | --- | --- |
-| OpenBot | Operational product data and audit | Native DATABASE_URL mapped only into server |
-| Intelligence | Thread events, replay, entitled memory | Dedicated project and server credential |
-| Mastra | Required private workflow/checkpoint storage | Proposed MASTRA_DATABASE_URL, isolated ownership and ledger |
-| MDE business service | Profiles, roles, rentals, events, bookings, payments, search | Proposed MDE_DATABASE_URL or scoped Supabase API access |
-| Legacy MDE | Existing independent application and source records | Read-only during inventory; no dual writes |
+| Native OpenBot | Bundled Drizzle + Railway PostgreSQL | All native platform tables; automatic startup migrations |
+| Intelligence | Dedicated project | Conversation events, replay and entitled memory |
+| Mastra | Private workflow storage | Required execution state and checkpoints |
+| MDE business service | Supabase SDK + typed SQL RPCs | Business queries, transactions, RLS and Storage |
+| Business schema | Supabase CLI | One versioned SQL migration ledger; no second ORM runner |
+| Legacy MDE | Independent old database | Read-only inventory and authorized selective import |
 
-OPENBOT_DATABASE_URL, MASTRA_DATABASE_URL and MDE_DATABASE_URL are proposed deployment aliases, not asserted upstream settings. Do not add a second DATABASE_URL in the same environment. Supabase publishable keys are for supported client access, not native PostgreSQL. Never expose secret keys through VITE_ variables. Preserve encryption keys across restarts and restore. Use persistent direct/session connections for listeners, not transaction pooling.
+Single trusted identity authority is resolved under SAN-1760. A native session is not automatically a Supabase JWT: prove supported delegation or narrowly authorized server operations. Keep browser publishable keys separate from server credentials. No shared business approval gates during development.
+
+### Selected native relationships
+
+The following FK edges are taken from the packaged final Drizzle snapshot; cardinalities are simplified, and the full native schema is owned by OpenBot, not hand-created in Supabase.
+
+```mermaid
+flowchart LR
+    accounts --> users
+    sessions --> users
+    user_roles --> users
+    members --> organizations
+    members --> users
+    agent_profiles --> agents
+    agent_profiles --> users
+    skills --> users
+    skill_tools --> skills
+    channel_agents --> channels
+    channel_agents --> agents
+    channel_memberships --> channels
+    channel_memberships --> users
+    intelligence_channel_mappings --> channels
+    routine_runs --> routines
+```
+
+Official references: [OpenBot v1.2.2 deployment](https://github.com/CopilotKit/OpenBot/blob/v1.2.2/docs/deployment.md), [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase Drizzle integration (supported but not required)](https://supabase.com/docs/guides/database/drizzle).
 
 ## 4. Proposed business ER diagram — Rentals first
 
