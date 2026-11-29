@@ -1,0 +1,87 @@
+# MDE OpenBot — Troubleshooting
+
+[Architecture](ARCHITECTURE.md) · [Deployment](DEPLOYMENT.md) · [Testing](TESTING.md)
+
+## 1. Diagnose first
+
+Identify the failing boundary: build, tenant, operational database, Intelligence, auth, agent transport, business data, UI or transaction. Confirm exact commit, environment and actor; fix the owning layer rather than adding a duplicate system.
+
+```sh
+git status --short --branch
+git log -1 --oneline
+git worktree list
+docker ps -a --format '{{.Names}} {{.Status}} {{.Ports}}'
+gh pr list --repo amoai-tech/Open-mde --state open
+```
+
+Inspect only the intended service's logs. Redact secrets and private data before sharing. Never dump all env values, reset live databases, delete volumes or weaken RLS to make a test pass.
+
+## 2. Setup and deployment
+
+| Problem | Likely cause | Fix and proof |
+| --- | --- | --- |
+| Fintech appears instead of MDE | Wrong image or tenant override | Set TENANT_PACKAGE_DIR=../examples/mde, build MDE Dockerfile; check title and seed |
+| Title wrong but tenant correct | Branding compiled in web assets | Rebuild branded frontend; do not just copy YAML |
+| Install token refusal | Local single-user token missing | Configure fresh private token; test denial without it |
+| Public startup refused | Single-user mode or missing auth | Supported authenticated HTTPS and exact origins; never bypass |
+| 502 | Wrong port, DB/init, entitlement or startup | Verify /health, startup logs and authenticated API |
+| PostgreSQL init fails on nonempty directory | Volume mounted too deep (lost+found) | New isolated mount at /var/lib/postgresql, preserve source |
+| Extension owner/migration error | Incorrect DB target or incompatible history | Stop, inspect migration contract; restore compatible backup; never change MDE business DB for OpenBot |
+| Lost workspace after restart | Missing volume or different deployment identity | Compare mount, keys and Intelligence scope; restore |
+| Duplicate bot | Reused seed identity/Fintech volume | Preserve history; verify migration plan; use fresh isolated QA |
+| Healthy URL shows old code | Wrong service or stale image | Compare exact commit, digest, tenant and API |
+| Provider refuses model | Wrong key, entitlement, endpoint or model | Verify actual supported provider; do not silently switch |
+| Build fails | Wrong Bun/lock/cache | Pinned Bun 1.4.3, frozen install; inspect exact error |
+| Railway health green then service fails | Deployment check is not continuous monitoring | Inspect logs and configure independent monitoring |
+
+See [Railway healthchecks](https://docs.railway.com/deployments/healthchecks) and [volumes](https://docs.railway.com/volumes).
+
+## 3. Identity and data
+
+| Problem | Likely cause | Fix and proof |
+| --- | --- | --- |
+| Existing customer cannot log in | OAuth callback, domain routing, unsupported token bridge | Verify pinned provider and actor contract in SAN-1719; no second login |
+| Private chats/files visible to others | Shared default org or computer treated as isolation | Disable affected access; prove two-user isolation |
+| Broker reads another business | Membership or RLS missing | Resolve actual membership/ownership server-side; test direct denial |
+| Supabase 401/403 | Token or policy failure | Verify actor, expiry, project and RLS; no service-role fallback |
+| Rental search empty | Missing inventory, filters, embeddings or stale business predicate | Compare structured/semantic results and canonical phase; fix owner |
+| Hybrid search fails | Embedding provider/dimension/RPC mismatch | Verify existing model and vector(768) contract; fallback only for retrieval failure |
+| Price/pin missing | Projection incomplete or unknown data | Hydrate canonical record through same actor; preserve null |
+| Development event hidden | Existing public SELECT publication restriction | Fix canonical event development-phase behavior while retaining private protections |
+
+## 4. Mastra and interactive UI
+
+| Problem | Likely cause | Fix and proof |
+| --- | --- | --- |
+| Ask MDE cannot search | Built-in bot or unconnected skill | Verify actual Mastra tool grant and streamed result |
+| Remote bot absent | Empty endpoint omitted by seed | Confirm private reachable endpoint before switching stable bot |
+| Agent 401 | Service credential mismatch | Verify x-openbot-agent-token contract; deny missing/invalid |
+| Missing method/protocol error | Wrong CopilotKit runtime route | Use native Mastra HTTP adapter, no second runtime |
+| Agent sees wrong user | Service token mistaken for user identity | Verify per-run actor and resource/thread scope |
+| Plain JSON instead of cards | Wrong schema/renderer or missing grant | Verify installed native A2UI catalog and actual typed payload |
+| Map absent | Baseline standard catalog excludes Map, or missing coordinates | Verify supported extension; honest text fallback |
+| Refresh loses transcript | Wrong Intelligence thread mapping or replay | Verify canonical mapping and reconnect |
+| Stop/Retry duplicates action | Missing stable idempotency key | Retry canonical action contract; verify one receipt |
+
+## 5. Transactions and CI
+
+| Problem | Fix |
+| --- | --- |
+| Booking claimed without DB record | Treat as failed; verify authorized atomic transaction and receipt |
+| Duplicate lead/showing/ticket | Fix canonical idempotency/uniqueness and concurrent retry |
+| Stripe webhook/payment failure | Use authorized test account; validate event signature/identity and persisted state |
+| CI verify fails | Open exact failing job; reproduce and correct real failure, rerun |
+| Optional checks skipped | Verify classifier and affected paths; distinguish missing proof |
+| Merge blocked | Inspect exact required checks and head; override is not validation |
+| Worktree behind | Fetch base, check dependencies and dirty state; sync without overwriting work |
+
+## 6. Escalation checklist
+
+- [ ] Reproduce exact commit, isolated target, verified QA actor.
+- [ ] Identify first failing boundary and existing Linear owner.
+- [ ] Record sanitized error, affected file/API/RPC, expected versus observed.
+- [ ] Apply smallest correction and focused regression plus real boundary test.
+- [ ] Confirm no technical security bypass, new business gate or unrelated data changes.
+- [ ] Attach proof, remaining blocker and next action to existing issue/PR.
+
+[Upstream deployment](../deployment.md) · [Configuration](../configuration.md) · [API rules](../api-and-migrations.md) · [CI guidance](../../CONTRIBUTING.md) · [MDE roadmap](https://linear.app/amo100/view/mde-open-773f4550cec9).
