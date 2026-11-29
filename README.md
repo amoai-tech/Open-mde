@@ -4,6 +4,44 @@
 
 [**MDE tenant**](examples/mde/README.md) · [**Development instructions**](AGENTS.md) · [**Roadmap**](https://linear.app/amo100/view/mde-open-773f4550cec9) · [**CI**](https://github.com/amoai-tech/Open-mde/actions) · [**Existing MDE application**](https://www.mdeai.co)
 
+
+## Real-world use cases
+
+These are planned customer outcomes, not verified live functionality.
+
+| User | Example request | Expected outcome |
+| --- | --- | --- |
+| Renter | Find a furnished apartment in Laureles under COP 3 million | Grounded rental cards, map and persisted viewing request |
+| Tourist | Plan a three-day Medellín trip | Personalized itinerary with grounded places |
+| Event customer | Find salsa events this weekend | Event details, supported checkout and ticket after verified payment |
+| Restaurant customer | Find a romantic rooftop restaurant | Grounded recommendations and supported reservation request |
+| Business owner | Show my upcoming bookings | Authorized business dashboard |
+| Super Admin | Import apartment listings | Persisted records available for development search |
+
+### Planned product ecosystem
+
+```mermaid
+flowchart TD
+ U[Customer or business] --> A[Ask MDE]
+ A --> R[Rentals]
+ A --> E[Events]
+ A --> D[Local discovery]
+ A --> T[Trips]
+ A --> C[Concierge]
+ A --> B[Business management]
+ R --> M[Authorized Mastra tools and workflows]
+ E --> M
+ D --> M
+ T --> M
+ C --> M
+ B --> M
+ M --> S[Canonical Supabase]
+ M --> G[Maps when needed]
+ M --> P[Stripe for supported payments]
+```
+
+A configured skill is not a working transaction. Prove each journey before claiming availability or success.
+
 ## MDE development status
 
 | Capability | Current foundation / next step |
