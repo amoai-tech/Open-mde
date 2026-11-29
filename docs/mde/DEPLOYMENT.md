@@ -6,7 +6,7 @@
 
 Read-only Railway inspection on November 28, 2026: project `mde-openbot-dev`, environment `development`, currently contains only `openbot-fintech`. Its latest deployment status is SUCCESS; no staged changes. This is not the new MDE image.
 
-[Railway reference service](https://railway.com/project/255e1f45-798c-49e1-b268-9d01b530ce39/service/aa24b700-2b25-43ca-94c2-f93392fa5604?environmentId=2f058b11-c64c-4747-8008-f09a82961aee) · [Reference URL](https://openbot-fintech-development.up.railway.app/)
+Locate the reference by project, environment and service name in the authorized Railway workspace. Keep operational URLs and identifiers in the linked Linear task or private runbook.
 
 | Setting | Existing reference (observed) | Recommendation for separate MDE service |
 | --- | --- | --- |
@@ -57,26 +57,28 @@ Use Docker and pinned Bun 1.4.3. Build from root:
 docker build -f examples/mde/Dockerfile -t mde-openbot:dev .
 ```
 
-PR #4 supplies `examples/mde/.env.example`; PR #3 supplies `examples/mde/compose.yaml`. Verify both are merged before using them. Prefer their existing Compose workflow once unified; do not create another startup engine. The Compose file currently expects MDE_QA_DEPLOYMENT_ID, while the template uses DEPLOYMENT_ID; explicitly map and validate them before use, without printing secrets.
+PR #4 supplies `examples/mde/.env.example`; PR #3 supplies `examples/mde/compose.yaml`. Verify both are merged before using them. Prefer their existing Compose workflow once unified; do not create another startup engine. Both configurations must use `DEPLOYMENT_ID` as the single stable deployment identity (the earlier Compose draft used `MDE_QA_DEPLOYMENT_ID`). Verify the accepted PRs agree before running Compose; do not print the rendered configuration or secrets.
 
-For isolated loopback QA, prepare ignored private `.env.mde.local` with the tenant, fresh local install token, 32-byte base64 encryption key, unique stable deployment identity, authorized isolated Intelligence settings and model key. Set OPENBOT_APP_URL and TRUSTED_ORIGINS to http://127.0.0.1:13312. Keep the secret file outside build inputs and restrict its permissions. Never copy live Fintech credentials wholesale.
+For isolated loopback QA, prepare ignored private `.env.mde.local` with the tenant, local install token, 32-byte base64 encryption key, unique stable deployment identity, authorized isolated Intelligence settings and model key. Set OPENBOT_APP_URL and TRUSTED_ORIGINS to http://127.0.0.1:13312. Generate a fresh key/identity only for an empty new volume; reuse the original key/identity for an existing volume. Keep the secret file outside build inputs and restrict its permissions. Never copy live Fintech credentials wholesale.
 
-Check name, volume and port are unused before first start:
+Check name, network, volume and port are unused before first start. Prefer the project-specific Compose network once available. A standalone equivalent uses a dedicated bridge with no untrusted peers; loopback publishing does not block other containers on the same network. Docker and host administrators remain trusted.
 
 ```sh
-docker run -d --name mde-docs-qa \
+docker network create mde-docs-qa-net
+docker run -d --name mde-docs-qa --network mde-docs-qa-net \
   --env-file .env.mde.local \
   -e TENANT_PACKAGE_DIR=../examples/mde \
   -e EMBEDDED_POSTGRES=on -e DATABASE_URL= \
-  -e OPENBOT_SINGLE_USER=true \
+  -e OPENBOT_EDITION=team -e OPENBOT_SINGLE_USER=true \
   -p 127.0.0.1:13312:3001 \
   -v mde-docs-qa-data:/var/lib/postgresql \
   mde-openbot:dev
 docker ps --filter name=mde-docs-qa
-curl --fail --silent --show-error http://127.0.0.1:13312/health
+curl --fail --silent --show-error --retry 30 --retry-connrefused \
+  --retry-max-time 120 --max-time 5 http://127.0.0.1:13312/health
 ```
 
-Local only. Use the [documented install-token flow](../configuration.md#authentication) for access; do not share token URLs, session cookies or logs containing credentials. Verify one Ask MDE, ten skills and a synthetic chat. Restart only this container, retaining its dedicated volume. Do not expose the QA template to the public internet.
+Local synthetic QA only. Stop and inspect sanitized logs if readiness times out. Team single-user mode has a fixed administrator, not a sign-in boundary. Container startup requires an install token; the pinned [authentication documentation](../configuration.md#authentication) describes personal-edition request enforcement separately. Use the `X-OpenBot-Install-Token` header for scripted checks; do not put reusable tokens in URLs. Test correct, missing and invalid token against a protected route on the pinned image and test reachability from an unrelated Docker network. Record observed status codes; do not infer enforcement from startup or health. If token denial is not proven, treat this as unauthenticated isolated QA only, and use a supported identity provider for authenticated or shared QA. Verify one Ask MDE, ten skills and a synthetic chat. Restart only this container, retaining its dedicated volume. Do not expose the QA template to the public internet.
 
 ## 4. Deployment and recovery checkpoints
 
@@ -85,7 +87,7 @@ Local only. Use the [documented install-token flow](../configuration.md#authenti
 3. Check /health, authenticated API, unique bot seed, real model stream; as integrations become available check private Mastra connection and actor-scoped Supabase reads.
 4. Prove restart, history replay, two-user denial and applicable user journeys. Health alone is insufficient.
 5. Restore proof: inventory OpenBot operational database, Intelligence conversations, new Mastra memory and canonical Supabase separately. Back up each using its supported method. The OpenBot volume alone does not back up remote conversations or business data.
-6. Take consistent backups before migrations; protect encryption key, deployment identity, checksum and image/schema compatibility. Restore into an isolated target with matching image and keys. Verify actual records, grants, audit and conversation history, not just bot IDs.
+6. Before migration, quiesce workspace writes, channels, routines and agent runs; drain in-flight work. Capture OpenBot, Intelligence and Mastra snapshots at a coordinated checkpoint using supported provider methods, and record their timestamps, mapping counts, checksums, encryption key reference, deployment identity and image/schema versions in a private manifest. If a provider cannot export a consistent snapshot, record the limitation and do not claim complete recoverability. Resume writes after the checkpoint. Restore into an isolated target with matching image and keys; reconcile channel/thread and resource mappings, verify transcript replay and grants, and check for orphan or duplicate records. Do not roll back the canonical shared business database as part of a workspace restore; reconcile business action receipts separately.
 7. On failure, stop promotion, preserve logs and existing data; verify schema compatibility before rollback. Do not downgrade against a migrated DB or delete migration journal rows. Never destroy the Fintech volume.
 
 Public launch needs explicit authorization; development work can proceed now without deferred business gates while preserving technical security.

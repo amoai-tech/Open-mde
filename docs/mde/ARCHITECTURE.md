@@ -122,4 +122,4 @@ No deferred business ownership, broker verification, moderation, freshness, publ
 
 [Upstream architecture](../architecture.md) · [Tenant package](../configuration.md#tenant-package) · [Agent frameworks](../agent-frameworks.md) · [API/migration rules](../api-and-migrations.md) · [Design system](../design-system.md) · [Mastra](https://mastra.ai/docs) · [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) · [Supabase OAuth](https://supabase.com/docs/guides/auth/oauth-server) · [CopilotKit catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog).
 
-Existing business reference: [mdeai](https://github.com/amoai-tech/mdeai), local /home/sk/mdeai/. Read its AGENTS.md before changing it.
+Existing business reference: [mdeai](https://github.com/amoai-tech/mdeai), your configured local checkout. Read its AGENTS.md before changing it.

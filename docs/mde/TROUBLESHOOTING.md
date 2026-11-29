@@ -22,12 +22,12 @@ Inspect only the intended service's logs. Redact secrets and private data before
 | --- | --- | --- |
 | Fintech appears instead of MDE | Wrong image or tenant override | Set TENANT_PACKAGE_DIR=../examples/mde, build MDE Dockerfile; check title and seed |
 | Title wrong but tenant correct | Branding compiled in web assets | Rebuild branded frontend; do not just copy YAML |
-| Install token refusal | Local single-user token missing | Configure fresh private token; test denial without it |
+| Install token refusal | Local single-user token missing | Configure the private startup token; verify protected-route status with missing, invalid and valid tokens. Team single-user mode is not a sign-in boundary. Use dedicated network and supported auth for shared QA |
 | Public startup refused | Single-user mode or missing auth | Supported authenticated HTTPS and exact origins; never bypass |
-| 502 | Wrong port, DB/init, entitlement or startup | Verify /health, startup logs and authenticated API |
+| 502 | Wrong port, DB/init, entitlement or startup | Wait for /health with bounded retry; inspect startup logs and protected API separately |
 | PostgreSQL init fails on nonempty directory | Volume mounted too deep (lost+found) | New isolated mount at /var/lib/postgresql, preserve source |
 | Extension owner/migration error | Incorrect DB target or incompatible history | Stop, inspect migration contract; restore compatible backup; never change MDE business DB for OpenBot |
-| Lost workspace after restart | Missing volume or different deployment identity | Compare mount, keys and Intelligence scope; restore |
+| Lost workspace after restart | Missing volume or different deployment identity | Compare mount, original keys, deployment identity and Intelligence scope; restore from a coordinated checkpoint and reconcile thread mappings |
 | Duplicate bot | Reused seed identity/Fintech volume | Preserve history; verify migration plan; use fresh isolated QA |
 | Healthy URL shows old code | Wrong service or stale image | Compare exact commit, digest, tenant and API |
 | Provider refuses model | Wrong key, entitlement, endpoint or model | Verify actual supported provider; do not silently switch |

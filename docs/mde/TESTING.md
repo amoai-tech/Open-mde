@@ -41,14 +41,15 @@ After the respective PRs merge, include tests/mde-data.test.ts (PR #3) and tests
 
 The upstream bun run test:smoke is opt-in and exercises a computer/action/audit journey. It defaults to Fintech's Risk Analyst and requires the correct bot ID, deployment and credentials. Read [the smoke test](../../tests/smoke/journey.test.ts) before running. Use a disposable authorized environment; do not enable shared customer computers to pass a test. MDE business journeys require separate proof.
 
-Follow [CONTRIBUTING.md](../../CONTRIBUTING.md) for scoped PR CI and full compatibility runs. Currently required checks: verify, MDE branded image and Static analysis (zizmor). Recheck live settings. An admin override is not validation.
+Follow [CONTRIBUTING.md](../../CONTRIBUTING.md) for scoped PR CI and full compatibility runs. Distinguish required aggregate checks (verify, MDE branded image and Static analysis (zizmor), subject to live branch settings) from their constituent jobs. Routine code PRs retain the core Bun suite, API compatibility, Chromium and format/lint/type checks; documentation-only diffs may run only applicable changed-file tests. Native/mobile, alternate browsers and startup jobs are conditional; use full-ci for CI-input changes and full compatibility when needed. Record skipped jobs and why; recheck live settings. An admin override is not validation.
 
 ## 3. Foundation checkpoints
 
 | Checkpoint | Success criteria | Failure test |
 | --- | --- | --- |
 | Tenant | MDE title, one Ask MDE, ten skills | Reseed/restart no duplicates, detect wrong tenant |
-| Storage | Dedicated volume and restore proof | No Fintech/business volume changes; preserve encryption key |
+| Storage | Dedicated volume and coordinated restore proof | No Fintech/business volume changes; preserve encryption key and thread mappings |
+| Local QA access | Dedicated project network, explicit edition, bounded readiness | Unrelated peer unreachable; record protected API status for missing, invalid and valid token |
 | Identity | Two existing MDE accounts sign in | Foreign chats, credentials, files, roles and computer sessions denied |
 | Data | Real canonical IDs, prices, currency, coordinates | Denial vs empty vs timeout; structured fallback on vector failure |
 | Agent | Real streamed native Mastra tool call with actor context | Missing token, forged actor or foreign resource rejected |
