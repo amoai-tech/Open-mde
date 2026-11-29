@@ -9,6 +9,17 @@ import {
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 const validName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+// Portable Agent Skills metadata limits: https://agentskills.io/specification
+const validSkillName = (name: string) =>
+  name.length <= 64 && validName.test(name);
+const maxDescriptionLength = 1024;
+// Preserve ordinary multiline prompts; NUL and other non-text controls are invalid.
+const validPrompt = (value: unknown): value is string =>
+  nonempty(value) &&
+  !Array.from(value).some((character) => {
+    const code = character.charCodeAt(0);
+    return (code < 32 && ![9, 10, 13].includes(code)) || code === 127;
+  });
 const inside = (root: string, path: string) =>
   path === root || path.startsWith(root + sep);
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -29,7 +40,7 @@ export function checkMdeSkills(rootPath: string): string[] {
   const isDir = (path: string) =>
     existsSync(path) && lstatSync(path).isDirectory();
   for (const path of [canonical, mirror]) {
-    if (!isDir(path) || !inside(root, realpathSync(path))) {
+    if (!isDir(path) || realpathSync(path) !== path) {
       report(path, "missing real skill directory");
     }
   }
@@ -38,6 +49,7 @@ export function checkMdeSkills(rootPath: string): string[] {
   const descriptions = new Set<string>();
 
   function checkLinks(file: string) {
+    const destinations: string[] = [];
     const markdown = readFileSync(file, "utf8");
     for (const match of markdown.matchAll(
       /\]\((<?[^\s)>]+>?)(?:\s+"[^"]*")?\)/g,
@@ -46,23 +58,25 @@ export function checkMdeSkills(rootPath: string): string[] {
       if (!href || href.startsWith("#") || /^(https?:|mailto:)/i.test(href))
         continue;
       let target: string;
+      let decoded: string;
       try {
-        target = resolve(
-          dirname(file),
-          decodeURIComponent(href.split("#")[0] ?? ""),
-        );
+        decoded = decodeURIComponent(href.split("#")[0] ?? "");
+        target = resolve(dirname(file), decoded);
       } catch {
         report(file, `invalid link: ${href}`);
         continue;
       }
-      if (isAbsolute(href) || !inside(root, target)) {
+      if (isAbsolute(decoded) || !inside(root, target)) {
         report(file, `link escapes repository: ${href}`);
       } else if (!existsSync(target)) {
         report(file, `missing local link: ${href}`);
       } else if (!inside(root, realpathSync(target))) {
         report(file, `link escapes repository through symlink: ${href}`);
+      } else {
+        destinations.push(target);
       }
     }
+    return destinations;
   }
 
   // Canonical supporting files must be actual files/directories. Mirror links
@@ -90,7 +104,7 @@ export function checkMdeSkills(rootPath: string): string[] {
     if (entry.isFile() && ["INDEX.md", "evals.json"].includes(entry.name))
       continue;
     const folder = join(canonical, entry.name);
-    if (!entry.isDirectory() || !validName.test(entry.name)) {
+    if (!entry.isDirectory() || !validSkillName(entry.name)) {
       report(folder, "invalid canonical skill directory");
       continue;
     }
@@ -110,7 +124,10 @@ export function checkMdeSkills(rootPath: string): string[] {
         } else {
           if (meta.name !== name)
             report(definition, "name must match directory");
-          if (!nonempty(meta.description) || meta.description.length > 1024) {
+          if (
+            !nonempty(meta.description) ||
+            meta.description.length > maxDescriptionLength
+          ) {
             report(definition, "description must contain 1–1024 characters");
           } else if (descriptions.has(meta.description)) {
             report(definition, "duplicate description");
@@ -161,10 +178,10 @@ export function checkMdeSkills(rootPath: string): string[] {
   }
   const index = join(canonical, "INDEX.md");
   if (existsSync(index) && lstatSync(index).isFile()) {
-    checkLinks(index);
-    const links = [
-      ...readFileSync(index, "utf8").matchAll(/\]\(([a-z0-9-]+)\/SKILL\.md\)/g),
-    ].map((match) => match[1]);
+    const links = checkLinks(index)
+      .map((target) => relative(canonical, target))
+      .map((target) => /^([a-z0-9-]+)[/\\]SKILL\.md$/.exec(target)?.[1])
+      .filter((name): name is string => name !== undefined);
     for (const name of names) {
       if (links.filter((link) => link === name).length !== 1) {
         report(index, `must index ${name} exactly once`);
@@ -189,7 +206,7 @@ export function checkMdeSkills(rootPath: string): string[] {
         !object(item) ||
         !nonempty(item.id) ||
         !validName.test(item.id) ||
-        !nonempty(item.prompt) ||
+        !validPrompt(item.prompt) ||
         !nonempty(item.owner) ||
         !strings(item.evidence) ||
         !strings(item.forbidden)

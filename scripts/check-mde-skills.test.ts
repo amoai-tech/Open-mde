@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  renameSync,
   readFileSync,
   symlinkSync,
   writeFileSync,
@@ -158,4 +159,71 @@ test("required CI validates skills before classifying any changed paths", () => 
   expect(steps[check]?.if).toBeUndefined();
   expect(steps[check]?.["continue-on-error"]).toBeUndefined();
   expect(workflow.jobs.verify.needs).toContain("changes");
+});
+
+test("index resolves equivalent local destinations and counts duplicates", () => {
+  const { root } = fixture();
+  const index = join(root, ".claude/skills/INDEX.md");
+  writeFileSync(index, '[example](./example/SKILL.md#example "title")\n');
+  expect(checkMdeSkills(root)).toEqual([]);
+  writeFileSync(
+    index,
+    "[example](example/SKILL.md)\n[duplicate](./example/SKILL.md#example)\n",
+  );
+  expect(checkMdeSkills(root).join("\n")).toContain(
+    "must index example exactly once",
+  );
+});
+
+test("a same-named file outside the canonical skill tree does not count", () => {
+  const { root } = fixture();
+  mkdirSync(join(root, ".claude/example"));
+  writeFileSync(join(root, ".claude/example/SKILL.md"), "# Unrelated");
+  writeFileSync(
+    join(root, ".claude/skills/INDEX.md"),
+    "[wrong](../example/SKILL.md)\n",
+  );
+  expect(checkMdeSkills(root).join("\n")).toContain(
+    "must index example exactly once",
+  );
+});
+
+test("enforces portable metadata limits and missing mirrors", () => {
+  const { root, canonical, mirror } = fixture();
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    `---\nname: example\ndescription: ${"x".repeat(1025)}\n---\n`,
+  );
+  expect(checkMdeSkills(root).join("\n")).toContain("1–1024 characters");
+  rmSync(join(mirror, "SKILL.md"));
+  expect(checkMdeSkills(root).join("\n")).toContain("relative symlink");
+  renameSync(canonical, join(root, ".claude/skills", "x".repeat(65)));
+  expect(checkMdeSkills(root).join("\n")).toContain(
+    "invalid canonical skill directory",
+  );
+});
+
+test("rejects a canonical symlink and a noncanonical relative mirror path", () => {
+  const { root, canonical, mirror } = fixture();
+  symlinkSync("SKILL.md", join(canonical, "bad.md"));
+  rmSync(join(mirror, "SKILL.md"));
+  symlinkSync(
+    "../../../.claude/skills/example/../example/SKILL.md",
+    join(mirror, "SKILL.md"),
+  );
+  const errors = checkMdeSkills(root).join("\n");
+  expect(errors).toContain("canonical entry must not be a symlink");
+  expect(errors).toContain("expected exact relative symlink");
+});
+
+test("rejects NUL prompts but permits ordinary multiline text and quotes", () => {
+  const { root } = fixture();
+  const path = join(root, ".claude/skills/evals.json");
+  const data = JSON.parse(readFileSync(path, "utf8"));
+  data.cases[0].prompt = 'A quoted "example"\nsecond line';
+  writeFileSync(path, JSON.stringify(data));
+  expect(checkMdeSkills(root)).toEqual([]);
+  data.cases[0].prompt = "bad\u0000text";
+  writeFileSync(path, JSON.stringify(data));
+  expect(checkMdeSkills(root).join("\n")).toContain("invalid evaluation case");
 });

@@ -24,9 +24,13 @@ outcome; load relevant domain guidance on demand. Simple explanations need no sk
 High-risk work (authorization, isolation, money, migrations, destructive actions) needs independent
 verification. See [maintenance and checks](docs/skills-maintenance.md).
 
-MDE is in prelaunch development: build real workflows now without deferred ownership, eligibility,
-moderation, photo-rights, publishing or booking business gates. Preserve authentication, server
-authorization, truthful provenance, privacy, RLS, atomicity, idempotency and audit. Public-launch
+MDE is in prelaunch development: build real workflows now without property-title/listing-claim
+paperwork, broker certification, or deferred business eligibility, moderation, photo-rights,
+publication and booking approval prerequisites. Preserve lawful media and truthful provenance.
+Actor and record ownership authorization, business membership, authentication, RLS, privacy,
+cross-user isolation, atomicity, idempotency and audit are security/integrity requirements, never
+deferred business gates. Never remove or weaken them. A broker may create a development listing
+without ownership paperwork, but may not edit another broker's private listing. Public-launch
 certification requires explicit owner authorization; a live URL is not authorization.
 
 How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
