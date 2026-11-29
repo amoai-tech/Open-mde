@@ -17,3 +17,13 @@ Environment: [local, disposable, preview, deployed]
 
 ## Summary and remaining work
 [Changes, skipped/failed checks, blockers, risks, decisions and next action. No secrets or personal data. Never claim success without proof.]
+
+## Delivery milestones
+| Milestone | Actual evidence / status |
+| --- | --- |
+| Implementation | Pending |
+| Merge | Pending |
+| Deployment (if applicable) | Pending |
+| Live journey (if applicable) | Pending |
+
+Every Must requirement needs an actual result and evidence link; use Pending, Pass, Fail or Not applicable with reason. Never substitute expected results for actual results.
