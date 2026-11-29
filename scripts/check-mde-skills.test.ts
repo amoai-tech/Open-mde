@@ -69,6 +69,51 @@ test("accepts a valid miniature library", () => {
   expect(checkMdeSkills(fixture().root)).toEqual([]);
 });
 
+test("resolves balanced, nested and escaped parentheses in real Markdown links", () => {
+  const { root, canonical, mirror } = fixture();
+  mkdirSync(join(canonical, "references"));
+  symlinkSync(
+    "../../../.claude/skills/example/references",
+    join(mirror, "references"),
+  );
+  for (const file of [
+    "guide(v2).md",
+    "guide(v2(draft)).md",
+    "plain.md",
+    "with space.md",
+  ]) {
+    writeFileSync(join(canonical, "references", file), "# Guide\n");
+  }
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    [
+      "---\nname: example\ndescription: Use when testing.\n---\n",
+      "[plain](references/plain.md)",
+      "[guide](references/guide(v2).md)",
+      '[nested](references/guide(v2(draft)).md "title")',
+      "[escaped](references/guide\\(v2\\).md)",
+      "[space](<references/with space.md>)",
+      "[ref][guide-ref]\n\n[guide-ref]: references/guide(v2).md",
+      "\x60[example only](not-a-real-file.md)\x60",
+    ].join("\n\n"),
+  );
+  expect(checkMdeSkills(root)).toEqual([]);
+});
+
+test("parenthesized missing, encoded absolute and escaping links still fail closed", () => {
+  const { root, canonical } = fixture();
+  writeFileSync(
+    join(canonical, "SKILL.md"),
+    "---\nname: example\ndescription: Use when testing.\n---\n\n[missing](references/missing(v2).md)\n[escape](../../../../outside(v2).md)\n[absolute](%2Foutside(v2).md)\n",
+  );
+  const errors = checkMdeSkills(root).join("\n");
+  expect(errors).toContain("missing local link: references/missing(v2).md");
+  expect(errors).toContain(
+    "link escapes repository: ../../../../outside(v2).md",
+  );
+  expect(errors).toContain("link escapes repository: %2Foutside(v2).md");
+});
+
 test("rejects a copied mirror and invalid frontmatter", () => {
   const { root, canonical, mirror } = fixture();
   rmSync(join(mirror, "SKILL.md"));

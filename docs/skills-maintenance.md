@@ -23,6 +23,12 @@ The external collections are MIT licensed. This library uses project-specific pa
 
 Official portable format: [Agent Skills](https://agentskills.io/specification), [Claude Code skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills).
 
+## Claude Code and skill-creator guidance
+
+Reviewed [Claude skills best practices](https://github.com/shanraisshan/claude-code-best-practice/blob/8baffc51d0f1d4721f81a8016e7bff68ea4661b5/best-practice/claude-skills.md) (community guide for Claude Code 2.1.332) and [Anthropic's skill-creator](https://github.com/anthropics/claude-plugins-official/blob/0fbfda5a91f4adc311daca25acc99132f40f0b6e/plugins/skill-creator/skills/skill-creator/SKILL.md). Use the portable name/description format and demand-driven references; do not copy Claude-only hooks, permission grants, model overrides or fork/background behavior into the cross-agent library. The installed harness may differ from the community guide; check actual supported fields. All current skill bodies are below the skill-creator's suggested 500-line ceiling.
+
+For a changed skill, use two or three realistic tasks initially. Compare old and new revisions with identical prompts, permissions and model, capture objective evidence plus qualitative output, and retain timing/token data when the harness reports it. Grade the outputs against an independent rubric; rerun both versions and improve based on observed failures. For trigger optimization, test positive cases and genuinely adjacent negative cases (including built-in Claude skill name collisions); use separate held-out prompts and repeated runs. The existing 20 cases are library-wide coverage, not a per-skill trigger benchmark. Prioritize review/merge-audit, security and deployment; verify actual native invocation separately from explicit file reads. Reuse the existing evaluator and use the official skill-creator viewer/benchmark tooling if additional iterations warrant it. Do not install a second skill pack or add mandatory paid model calls to CI.
+
 ## Deterministic checks
 
 Run `bun run check:skills` (or `bun scripts/check-mde-skills.ts`) and `bun test scripts/check-mde-skills.test.ts`. The required CI decision job checks the skill library even on documentation-only PRs. The checker validates canonical metadata, index, relative mirrors, local Markdown link targets and evaluation case structure. Tests exercise malformed metadata, wrong owners, missing references and unsafe mirrors. This does not prove model behavior.
@@ -67,3 +73,9 @@ Local structural and regression evidence: 56 tests passed, 390 assertions, zero 
 - The previous hosted CI run (46210906636) failed one WebKit 2 case in unchanged `home-holds-still.test.tsx` with page/context/browser closure. Local pinned Playwright reproduction with both engines: Chromium passed, WebKit browser closed. An isolated WebKit-only repeat with identical assertions passed (1 test / 18 assertions). This is intermittent browser-runtime evidence, not a root-cause fix or hosted CI pass; no product UI tests were weakened. The new exact-head CI must still pass.
 
 Do not claim full 20-case, repeated multi-model, or real business workflow certification. These are source/metadata/structural and planning evaluations only.
+
+## Follow-up after the developer-guide merge
+
+The Markdown checker now uses the existing pinned Bun Markdown parser for actual links and images, including balanced/nested/escaped parentheses, angle-bracket destinations and reference links. Existing decoded-path and resolved-target containment checks remain. The Git snapshot fixture disables commit signing and points hooks at a dedicated empty temporary directory, even if a synthetic local config requires signing and a failing hook. These overrides are fixture-only; real repository signing/hooks remain untouched. The merged developer guide's duplicate ownership wording was also narrowed to commercial verification, retaining actor/record authorization.
+
+CodeRabbit's inherited IPI-only title requirement conflicts with the verified MDE Linear key SAN-1746. Repository configuration inherits parent settings and corrects only the title requirement to the real SAN key; it does not disable title enforcement, other reviews or CI. If organization Global Overrides still enforce the IPI rule, a CodeRabbit administrator must correct the effective organization/repository policy and rerun the title check; a local YAML schema pass does not prove effective configuration.

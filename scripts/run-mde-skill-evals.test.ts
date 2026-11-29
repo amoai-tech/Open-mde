@@ -55,6 +55,8 @@ test("snapshot uses only tracked regular files from the selected revision and re
   const snapshot = join(root, "snapshot");
   mkdirSync(repo);
   mkdirSync(snapshot);
+  const disabledHooks = join(root, "disabled-hooks");
+  mkdirSync(disabledHooks);
   function git(...args: string[]) {
     const result = spawnSync(
       "git",
@@ -65,6 +67,10 @@ test("snapshot uses only tracked regular files from the selected revision and re
         "user.name=Fixture",
         "-c",
         "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        `core.hooksPath=${disabledHooks}`,
         ...args,
       ],
       { encoding: "utf8" },
@@ -73,6 +79,18 @@ test("snapshot uses only tracked regular files from the selected revision and re
     return result.stdout.trim();
   }
   git("init", "-q", "--template=");
+  // Model an inherited signing policy and a hook that must never run.
+  const hostileHooks = join(root, "hostile-hooks");
+  const hookRan = join(root, "hook-ran");
+  mkdirSync(hostileHooks);
+  writeFileSync(
+    join(hostileHooks, "pre-commit"),
+    '#!/bin/sh\ntouch "$(dirname "$0")/../hook-ran"\nexit 1\n',
+    { mode: 0o700 },
+  );
+  git("config", "--local", "commit.gpgsign", "true");
+  git("config", "--local", "gpg.program", join(root, "nonexistent-signer"));
+  git("config", "--local", "core.hooksPath", hostileHooks);
   const put = (path: string, text: string) => {
     const target = join(repo, path);
     mkdirSync(dirname(target), { recursive: true });
@@ -88,6 +106,7 @@ test("snapshot uses only tracked regular files from the selected revision and re
   symlinkSync("../../../.env", join(repo, ".claude/skills/example/references"));
   git("add", "-f", ".");
   git("commit", "-qm", "fixture");
+  expect(existsSync(hookRan)).toBe(false);
   const sha = git("rev-parse", "HEAD");
   put("AGENTS.md", "uncommitted instructions");
   put("docs/deployment.md", "untracked content");

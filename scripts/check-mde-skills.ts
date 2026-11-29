@@ -51,10 +51,22 @@ export function checkMdeSkills(rootPath: string): string[] {
   function checkLinks(file: string) {
     const destinations: string[] = [];
     const markdown = readFileSync(file, "utf8");
-    for (const match of markdown.matchAll(
-      /\]\((<?[^\s)>]+>?)(?:\s+"[^"]*")?\)/g,
-    )) {
-      const href = match[1]?.replace(/^<|>$/g, "");
+    // Reuse the pinned Bun Markdown parser rather than truncating valid
+    // balanced parentheses, titles, reference links or code-span examples.
+    const hrefs: string[] = [];
+    Bun.markdown.render(markdown, {
+      link: (_text, { href }) => {
+        hrefs.push(href);
+        return "";
+      },
+      image: (_text, { src }) => {
+        hrefs.push(src);
+        return "";
+      },
+    });
+    for (const rawHref of hrefs) {
+      // The render callback preserves Markdown backslash escapes.
+      const href = rawHref.replace(/\\([!-/:-@[-`{-~])/g, "$1");
       if (!href || href.startsWith("#") || /^(https?:|mailto:)/i.test(href))
         continue;
       let target: string;
