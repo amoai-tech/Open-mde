@@ -139,20 +139,36 @@ const columns = {
     "id,name,city,event_start_time,ticket_price_min,currency,latitude,longitude",
 } as const;
 type Table = keyof typeof columns;
-function input(q: SearchInput) {
+function input(table: Table, q: SearchInput) {
+  if (!q || typeof q !== "object" || Array.isArray(q))
+    return fail("invalid_input");
+  if (
+    (q.text !== undefined && typeof q.text !== "string") ||
+    (q.neighborhood !== undefined && typeof q.neighborhood !== "string") ||
+    (q.limit !== undefined && typeof q.limit !== "number")
+  )
+    return fail("invalid_input");
   const text = q.text?.trim() ?? "";
   const neighborhood = q.neighborhood?.trim() ?? "";
   const limit = q.limit ?? 8;
+  const vector = q.embedding;
   if (
     !Number.isInteger(limit) ||
     limit < 1 ||
     limit > 50 ||
     text.length > 300 ||
-    neighborhood.length > 100
+    neighborhood.length > 100 ||
+    (table === "events" && neighborhood) ||
+    (vector !== undefined &&
+      (!text ||
+        !Array.isArray(vector) ||
+        vector.length !== 768 ||
+        !Array.from(vector).every(Number.isFinite) ||
+        !vector.some((value) => value !== 0)))
   )
-    fail("invalid_input");
-  // Exact neighborhood predicate; do not interpolate user input into PostgREST OR syntax.
-  return { text, neighborhood, limit };
+    return fail("invalid_input");
+  // Exact neighborhood predicate; never interpolate into PostgREST OR syntax.
+  return { text, neighborhood, limit, vector };
 }
 /**
  * Validate through Supabase Auth before constructing a scoped reader. Decoding a
@@ -215,10 +231,11 @@ export async function createMdeReader(
     table: Table,
     q: SearchInput,
   ): Promise<SearchResult<Row>> {
-    const { text, neighborhood, limit } = input(q);
+    const { text, neighborhood, limit, vector } = input(table, q);
     const params = new URLSearchParams({
       select: columns[table],
       limit: String(limit),
+      // Stable first-page fallback, not relevance-ranked.
       order: "id.asc",
     });
     if (table === "apartments" && neighborhood)
@@ -231,50 +248,44 @@ export async function createMdeReader(
         rows: rows(await request(`/rest/v1/${table}`, params)),
       };
     };
-    const vector = q.embedding;
-    // MDE's existing gemini-embedding-001 index is 768-dimensional.
-    if (
-      !text ||
-      !vector ||
-      vector.length !== 768 ||
-      !vector.every(Number.isFinite)
-    )
-      return structured();
+    if (vector === undefined) return structured();
+    let reason: "no_hits" | "unavailable" = "no_hits";
     try {
       const rpc =
         table === "apartments"
-          ? "hybrid_search_listings"
-          : "hybrid_search_events";
+          ? "mde_hybrid_search_listings"
+          : "mde_hybrid_search_events";
+      // The canonical business DB ranks and projects in one STABLE statement.
+      // PostgREST ordering is explicit even when the RPC is wrapped by the API.
       const ranked = rows(
-        await request(`/rest/v1/rpc/${rpc}`, undefined, {
-          query_text: text,
-          query_embedding: JSON.stringify(vector),
-          match_count: Math.min(limit * 4, 50),
-        }),
+        await request(
+          `/rest/v1/rpc/${rpc}`,
+          new URLSearchParams({ order: "similarity.desc,id.asc" }),
+          {
+            query_text: text,
+            query_embedding: JSON.stringify(vector),
+            match_count: limit,
+            ...(table === "apartments"
+              ? { query_neighborhood: neighborhood || null }
+              : {}),
+          },
+        ),
       );
-      const ids = [...new Set(ranked.map((row) => row.id))];
-      if (ids.length) {
-        // The RPC does not return every display field (notably currency/coordinates).
-        // Hydrate through the same actor's RLS and preserve the database ranking.
-        const hydration = new URLSearchParams(params);
-        hydration.set("id", `in.(${ids.join(",")})`);
-        hydration.set("limit", String(ids.length));
-        const found = rows(await request(`/rest/v1/${table}`, hydration));
-        const byId = new Map(found.map((row) => [row.id, row]));
-        const ordered = ids
-          .flatMap((id) => {
-            const row = byId.get(id);
-            return row ? [row] : [];
-          })
-          .slice(0, limit);
-        if (ordered.length)
-          return { source: "supabase", strategy: "hybrid", rows: ordered };
-      }
+      if (ranked.length)
+        return {
+          source: "supabase",
+          strategy: "hybrid",
+          rows: ranked.slice(0, limit),
+        };
     } catch (error) {
       // Permission denial is not an embedding failure and must never be bypassed.
       if (!(error instanceof MdeDataError) || error.code !== "unavailable")
         throw error;
+      reason = "unavailable";
     }
+    // Bounded low-cardinality signal only: never log query text, token, IDs,
+    // embedding values or raw provider errors.
+    console.warn("MDE data: hybrid fallback", { table, reason });
     return structured();
   }
   return {

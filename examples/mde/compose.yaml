@@ -21,7 +21,7 @@ services:
       INTELLIGENCE_API_URL: ${INTELLIGENCE_API_URL:?set Intelligence API URL}
       INTELLIGENCE_GATEWAY_WS_URL: ${INTELLIGENCE_GATEWAY_WS_URL:?set Intelligence gateway URL}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      DEPLOYMENT_ID: ${DEPLOYMENT_ID:?set a unique stable QA deployment ID}
+      DEPLOYMENT_ID: ${MDE_QA_DEPLOYMENT_ID:?set a unique stable QA deployment ID}
     networks:
       - qa
     volumes:
