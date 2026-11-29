@@ -118,6 +118,8 @@ export function createEvalSnapshot(
 const restrictedTools = "Read,Glob,Grep";
 export const claudeArgs = (prompt: string, model?: string) => [
   "--restricted",
+  "--setting-sources",
+  "project",
   "--strict-mcp-config",
   "--mcp-config",
   '{"mcpServers":{}}',

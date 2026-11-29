@@ -129,6 +129,7 @@ test("restricted tools, profile and prompt are explicit arguments, not shell sou
   const prompt = 'quote " and newline\nnext line';
   const claude = claudeArgs(prompt);
   expect(claude).toContain("--restricted");
+  expect(claude[claude.indexOf("--setting-sources") + 1]).toBe("project");
   expect(claude).toContain("--strict-mcp-config");
   expect(claude).toContain('{"mcpServers":{}}');
   expect(claude).toContain("Read,Glob,Grep");
