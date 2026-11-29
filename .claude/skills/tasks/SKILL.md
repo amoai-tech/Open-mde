@@ -8,7 +8,7 @@ description: "Use when executing a substantial MDE Linear task, coordinating dep
 Read [AGENTS](../../../AGENTS.md) and [CONTRIBUTING](../../../CONTRIBUTING.md). Linear is the task scope, not proof of implementation.
 
 1. Verify exact SAN title, status, dependencies, current PR/base/head, and clean or dirty worktrees. Reuse the owning branch. Do not duplicate a task or overwrite another agent's changes.
-2. Define a testable user outcome, risk level and smallest deliverable. Choose native configuration or existing owner before new code. S0 is direct; S1 uses [implement](../implement/SKILL.md).
+2. Follow the issue's single numbered implementation plan; if missing or conflicting, use [linear-task](../linear-task/SKILL.md) to consolidate it within authorized scope before execution. Keep step-specific references, matching Mermaid diagrams and one acceptance matrix. Define a testable user outcome, risk level and smallest deliverable. Choose native configuration or existing owner before new code. S0 is direct; S1 uses [implement](../implement/SKILL.md).
 3. For S2–S4, sequence dependency-safe vertical slices. Parallelize only independent work with distinct write ownership. Read one relevant specialist for each affected contract; avoid loading the whole library.
 4. For version-sensitive work, inspect manifests, lockfiles and installed types/source; verify official versioned documentation. Do not install latest to match a stale example.
 5. Implement → focused test → read back actual result → continue. Stop expanding scope when the requirement is proven.

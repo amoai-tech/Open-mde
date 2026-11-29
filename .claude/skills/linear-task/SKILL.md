@@ -1,17 +1,20 @@
 ---
 name: linear-task
-description: "Use when creating, rewriting, auditing or reporting the status of Linear tasks and dependencies. Not for direct code implementation, PR review, or routine explanation."
+description: "Use when creating, rewriting, auditing, normalizing or reporting Linear issues and dependencies, including numbered implementation plans, Mermaid diagrams, step-specific official references and acceptance evidence. Not for direct code implementation, PR review or routine explanations."
 ---
 
-# Linear task — clear outcome and honest status
+# Linear task — one authoritative plan
 
-1. Read exact existing issue, parent/dependencies, status, related PRs and implementation evidence. Search for duplicates before creating work. Separate developer skills from customer Bot capabilities.
-2. Use the verified SAN key and plain-English title; never invent an IPI key or replace a real task identity.
-3. State user outcome and a concrete example. Include scope, exclusions, canonical owner, ordered implementation steps, dependency edges and observable acceptance criteria.
-4. For multiple changes, split into demoable vertical slices only when independently reviewable; do not create tasks for every verification step. Reuse existing issues; record follow-up in the owning task.
-5. Classify defects, risks and unknowns. Development blockers differ from public-launch blockers. Respect the owner's prelaunch policy and technical security boundaries.
-6. Update only relevant fields/comments, retain unrelated requirements, and link exact PR/commit/test proof. Do not mark Done from estimates, a status label or old CI.
+Read [AGENTS](../../../AGENTS.md) and the [task template](references/template.md). For a substantial task, see the [SAN-1758 example](references/example-san-1758.md). These are developer instructions, not Ask MDE customer skills.
 
-Example: "One existing MDE account signs in and only sees its own conversations and bookings." Proof: two QA users, authorized and denied read/write paths, durable identity binding.
+1. Fetch the full exact issue, not a truncated list preview. Verify SAN title, status, parent, blocking edges, linked PRs, existing code and evidence. Search for duplicates before creating work. Respect the requested mode: draft/read-only audit does not authorize mutation.
+2. Preserve the real issue identity, scope, priority, labels, assignment, comments, attachments and verified evidence. Change metadata or dependencies only when requested or necessary within authorized scope; check both directions and cycles before applying relationship changes.
+3. Consolidate conflicting plans into ONE implementation sequence. Use the template for major work: objective, real-world scenario, verified current state, dependencies/scope, numbered implementation phases, one acceptance matrix, delivery evidence. Small fixes may use fewer phases and criteria. Never append a competing plan or duplicate checklist. Archive necessary historical evidence by link or concise dated note; never erase unique requirements.
+4. Number each actionable substep with explicit bold identifiers **1.1**, **1.2**, **2.1**, **2.2**, etc. Each phase has one clear output. Order work by actual technical prerequisites, name parallel-safe work and its join point. Use real files/contracts; mark unconfirmed paths or commands as investigation, not facts.
+5. Place official documentation, applicable SKILL.md, MCP/tool choice and concrete reading instructions inside the phase where used. Always verify relevant official docs and pinned versions. Use Context7 for version/API research, Firecrawl for official public docs, specialist MCP for domain contracts/live evidence as applicable. Use GitHub and Linear to verify source and task; no secrets/private customer data in public queries. If unavailable, use verified source or CLI and report the limitation. No compulsory calls to irrelevant tools.
+6. Place actual fenced Mermaid blocks inside the relevant phase. Use numbered flow nodes for implementation, sequence/state/ER diagrams when useful. Match action numbers to written steps and branch/join logic to actual dependencies. Use separate non-step IDs for participants/decision nodes. Validate syntax with an available renderer/parser and compare semantics to the plan; report if only source inspection was possible.
+7. Assign stable requirement IDs, map each to substeps and named positive, negative or recovery tests where applicable. Use one acceptance matrix; distinguish expected from actual. Mark pending/skipped/failed explicitly. Never claim completion from an example, a diagram, CI alone or a previous test.
+8. Before saving, re-read the current full issue, reconcile concurrent edits and preserve user-authored requirements. Replace the description as a coherent whole when authorized, not by adding another plan; re-fetch to verify headings, numbering, Mermaid fences, references and unchanged metadata. Verify affected related issues after dependency edits.
+9. Link the existing PR, exact evidence, remaining blocker and next action. Use [tasks](../tasks/SKILL.md) for execution and [task-verifier](../task-verifier/SKILL.md) for independent high-risk proof. Development business gates are forbidden; actor authorization, consent, security, atomicity, idempotency and audit remain mandatory.
 
-**Output:** SAN key · exact title → outcome → steps/dependencies → evidence/status → next action.
+**Output:** SAN key · exact title → outcome → single numbered plan and references → measurable acceptance → evidence/status → next action.
