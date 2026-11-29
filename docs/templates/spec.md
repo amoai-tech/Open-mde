@@ -19,3 +19,6 @@ Intent: [link if applicable]
 
 ## Dependencies and open decisions
 [Links, constraints and unresolved questions.]
+
+## Traceability and priorities
+Assign stable requirement IDs and Must/Should/Could priority. Map each Must to a plan step, named test and verification row. Record canonical data owner, typed tool inputs/outputs, actor scope, empty/error cases and retry behavior. Mark deferred requirements explicitly.
