@@ -57,3 +57,6 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 - Failed or skipped checks, risks and next action:
 
 Follow [the MDE development workflow](../docs/development-workflow.md) and [review instructions](../REVIEW.md). Do not include secrets or personal data.
+
+- Requirement IDs and test evidence (when applicable):
+- Implementation / merge / deployment / live verification status:
