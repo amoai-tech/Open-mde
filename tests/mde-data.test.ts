@@ -132,6 +132,12 @@ test("isolated MDE compose never inherits business DB credentials or Fintech vol
   expect(service.ports).toEqual([`127.0.0.1:\${MDE_LOCAL_PORT:-13312}:3001`]);
   expect(service.volumes).toEqual(["mde-operational:/var/lib/postgresql"]);
   expect(compose.volumes).toEqual({ "mde-operational": null });
+  expect(service.environment.OPENBOT_EDITION).toBe("team");
+  expect(service.environment.DEPLOYMENT_ID).toBe(
+    `\${DEPLOYMENT_ID:?set a unique stable QA deployment ID}`,
+  );
+  expect(service.networks).toEqual(["qa"]);
+  expect(compose.networks).toEqual({ qa: { driver: "bridge" } });
   expect(service.env_file).toBeUndefined();
   expect(
     Object.keys(service.environment).some((key) => key.includes("SUPABASE")),

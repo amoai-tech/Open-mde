@@ -11,6 +11,7 @@ services:
       EMBEDDED_POSTGRES: "on"
       DATABASE_URL: ""
       TENANT_PACKAGE_DIR: ../examples/mde
+      OPENBOT_EDITION: team
       OPENBOT_SINGLE_USER: "true"
       OPENBOT_INSTALL_TOKEN: ${OPENBOT_INSTALL_TOKEN:?set a local QA install token}
       OPENBOT_APP_URL: "http://127.0.0.1:${MDE_LOCAL_PORT:-13312}"
@@ -20,8 +21,13 @@ services:
       INTELLIGENCE_API_URL: ${INTELLIGENCE_API_URL:?set Intelligence API URL}
       INTELLIGENCE_GATEWAY_WS_URL: ${INTELLIGENCE_GATEWAY_WS_URL:?set Intelligence gateway URL}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      DEPLOYMENT_ID: ${MDE_QA_DEPLOYMENT_ID:?set a unique QA deployment ID}
+      DEPLOYMENT_ID: ${DEPLOYMENT_ID:?set a unique stable QA deployment ID}
+    networks:
+      - qa
     volumes:
       - mde-operational:/var/lib/postgresql
+networks:
+  qa:
+    driver: bridge
 volumes:
   mde-operational:
