@@ -13,3 +13,7 @@ Prerequisite for a fresh Supabase environment: enable automatic RLS for new publ
 From the repository root, run `psql -X -v ON_ERROR_STOP=1 -f supabase/probes/security_defaults.sql` with the explicitly verified dedicated business connection already configured in libpq. The probe is intentionally outside the pgTAP directory used by `supabase test db`. It requires pgvector to be available in the target, in the `extensions` schema if already installed. This rollback-only probe checks new table RLS and denies automatic table, sequence and function permissions for API roles. It also tests authenticated pgvector distance calls, installing pgvector inside the transaction only if absent. It creates no durable data. Check the Supabase security advisor afterwards. Do not run the probe against native OpenBot or legacy MDE databases.
 
 Next: tenant identity, membership and per-table RLS under SAN-1760/SAN-1761. Zero advisor findings on an empty database does not establish tenant isolation.
+
+## Draft business SQL
+
+Files under `supabase/drafts/` are deliberately excluded from CLI migration discovery. Copy a draft into a separate disposable QA project only for testing. Move it into the active migration directory in a reviewed change once the actual native identity transport and restricted runtime are proven. Never copy QA bootstrap or drafts into a linked hosted project for testing.
