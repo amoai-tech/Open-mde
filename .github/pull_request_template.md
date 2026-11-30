@@ -48,3 +48,15 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 ## Proof
 
 <!-- What you ran, and what you saw. Screenshots or a recording for anything with a surface. -->
+
+## MDE task and acceptance (when applicable)
+
+- Linear task and mode (quick / standard / advanced):
+- Linked spec, plan and verification where applicable:
+- Real-world example and acceptance evidence:
+- Failed or skipped checks, risks and next action:
+
+Follow [the MDE development workflow](../docs/development-workflow.md) and [review instructions](../REVIEW.md). Do not include secrets or personal data.
+
+- Requirement IDs and test evidence (when applicable):
+- Implementation / merge / deployment / live verification status:

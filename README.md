@@ -188,6 +188,12 @@ The root [`.env.example`](.env.example) and [upstream source setup](#run-from-so
 
 For Railway, create a separate MDE development service from `examples/mde/Dockerfile` with its own persistent volume at `/var/lib/postgresql`, stable deployment identity, managed secrets and verified readiness. Keep the [Fintech reference](https://openbot-fintech-development.up.railway.app/) intact. Verify actual image digest, logs, health and restore before promotion. The local single-user template must **never** be used for a public Railway service. Use a supported authenticated deployment, exact trusted HTTPS origins, verified private computer/session isolation, and private networking for the Mastra service. No shared admin identity for customers. Business-data access belongs in the authorized server-side Mastra/data service, not OpenBot migration credentials or the web bundle. See [OpenBot deployment](docs/deployment.md), [Railway volumes](https://docs.railway.com/guides/volumes) and [private networking](https://docs.railway.com/guides/private-networking).
 
+## Developer documentation
+
+- [Development workflow](docs/development-workflow.md) and [templates](docs/templates/)
+- [MDE architecture](docs/mde-architecture.md) and [skills](docs/mde-skills.md)
+- [User journey tests](docs/testing/mde-user-journeys.md) and [review rules](REVIEW.md)
+
 ## MDE repository and checks
 
 | Path | Responsibility |

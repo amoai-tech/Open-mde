@@ -30,6 +30,8 @@ How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Development workflow
 
+Follow [the AI-native workflow](docs/development-workflow.md) and [skills guide](docs/mde-skills.md). For major features use real customer/operator scenarios, measurable requirements, positive/negative/recovery tests and appropriate Mermaid diagrams; see [journey library](docs/testing/mde-user-journeys.md). Keep quick fixes lightweight. Use [templates](docs/templates/) only when needed; Linear owns status. Read [REVIEW.md](REVIEW.md) before reviewing code.
+
 1. Check the exact task, dependencies, current branch, open PRs and dirty changes.
 2. Reuse a clean worktree under the sibling `mde-open-wt/` directory; name new ones `san-NNNN-short-name`. Owner workstation: `/home/sk/mde-open/`, `/home/sk/mde-open-wt/`, legacy `/home/sk/mdeai/`. Elsewhere use the equivalent checkout paths.
 3. Read relevant skills, code, installed package versions and official documentation before changing implementation. Read nested instruction files for affected paths; resolve conflicts before editing.
