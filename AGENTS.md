@@ -18,6 +18,21 @@ that starts from Figma. The design system stays compatible with shadcn, in light
 Skills for coding agents live in `.claude/skills/<name>/SKILL.md`. Claude Code finds them on its
 own. Other agents: when a task matches a skill, read its `SKILL.md` before starting.
 
+MDE developer skill routing: [skill index](.claude/skills/INDEX.md). Codex uses the relative
+`.agents/skills/` mirror; edit canonical files only. Choose one primary owner by the requested
+outcome; load relevant domain guidance on demand. Simple explanations need no skill.
+High-risk work (authorization, isolation, money, migrations, destructive actions) needs independent
+verification. See [maintenance and checks](docs/skills-maintenance.md).
+
+MDE is in prelaunch development: build real workflows now without property-title/listing-claim
+paperwork, broker certification, or deferred business eligibility, moderation, photo-rights,
+publication and booking approval prerequisites. Preserve lawful media and truthful provenance.
+Actor and record ownership authorization, business membership, authentication, RLS, privacy,
+cross-user isolation, atomicity, idempotency and audit are security/integrity requirements, never
+deferred business gates. Never remove or weaken them. A broker may create a development listing
+without ownership paperwork, but may not edit another broker's private listing. Public-launch
+certification requires explicit owner authorization; a live URL is not authorization.
+
 How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 
@@ -28,7 +43,7 @@ These rules supplement, not replace, the upstream API, migration, application an
 - **Reuse first.** Use native OpenBot workspace, bots, skills, apps, channels, conversation history, memory and routines. Configure `examples/mde/` before changing shared code. Preserve upstream examples and compatibility; verify the pinned release and supported extension points. The released backend image is not editable server source in this checkout.
 - **One identity and business-data source.** Reuse existing MDE Supabase Auth, profiles, roles, memberships, RLS, RPCs and pgvector. Keep OpenBot operational storage and new Mastra storage isolated from existing MDE business and legacy Mastra tables. Never point OpenBot migrations at MDE Supabase. No duplicate customer accounts, search/eligibility engines, or generic privileged data proxies.
 - **One Ask MDE.** Keep the existing stable bot identity and ten customer skills. Connect the maintained native Mastra adapter and adapt proven business tools/workflows; do not introduce a second CopilotKit runtime or require the existing Vercel API. Verify installed versions and actual request contracts. Prefer native CopilotKit core/advanced components only when supported by the pinned renderer; adapt missing domain behavior minimally.
-- **Development now, certification later.** Do not add business eligibility, ownership, broker verification, property/photo rights, moderation, freshness, publication, launch-ready or booking approval flags that block development search, maps, details, leads or viewing requests. Fix stale business predicates at the canonical owner; retain truthful provenance and lawful media. Test grant/reject/revoke/restore without blocking development. Only explicit owner authorization initiates public-launch certification. A deployment URL or NODE_ENV does not authorize launch.
+- **Development now, certification later.** Do not add commercial eligibility, property-title/listing-claim paperwork, broker certification, property/photo rights approval, moderation, freshness, publication, launch-ready or booking approval flags that block development search, maps, details, leads or viewing requests. Actor/record ownership authorization, membership, RLS and cross-user isolation remain mandatory security checks, never deferred commercial gates. Fix stale business predicates at the canonical owner; retain truthful provenance and lawful media. Test grant/reject/revoke/restore without blocking development. Only explicit owner authorization initiates public-launch certification. A deployment URL or NODE_ENV does not authorize launch.
 - **Keep security and transactions real.** Authenticate and authorize server-side, scope chats, files, credentials, memory, saved places, tools and computer sessions to the verified user/business. Shared bots/computers are not isolation boundaries. Restrict admin actions to authorized Super Admins, validate roles against canonical data, protect secrets, preserve RLS, idempotency, audit and atomic writes. User consent to a specific action is distinct from a business approval gate. Never invent prices, pins, availability, verification, ownership, bookings or payment success.
 - **Search and UI.** Search canonical MDE inventory first; use existing structured fallback when semantic search fails. External Maps/Exa/Firecrawl research supplements public discovery with provenance, not internal availability. Use real returned IDs and coordinates. No private data to public research providers. Use typed tool results and action receipts, verify Stop/Retry, refresh, mobile layout and safe empty/error states.
 - **Execution.** Use the configured checkout and sibling `mde-open-wt/` worktree directory (reuse clean existing worktrees; new names `san-NNNN-short-name`). On the owner workstation retain the existing configured paths; on other machines use their equivalent local layout. Check current branches, open PRs, dirty changes and dependencies before editing. Preserve concurrent changes; synchronize prerequisites without force. Reference the configured local checkout of `mdeai` and read its AGENTS.md before modifying it. Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) and GitHub evidence; do not create duplicate tasks. Verify review findings against code.
