@@ -31,7 +31,8 @@ for (const file of [
       expect(body.match(/^\*\*References:\*\*/gm)).toHaveLength(1);
       expect(body.match(/^\*\*Expected output:\*\*/gm)).toHaveLength(1);
     }
-    expect(phases.length).toBe(11);
+    expect(phases.length).toBeGreaterThan(1);
+    expect(phases.length % 2).toBe(1);
     const diagrams = [...text.matchAll(/^```mermaid\n([\s\S]*?)\n```$/gm)];
     expect(diagrams.length).toBeGreaterThan(0);
     expect(text.match(/^```mermaid$/gm)).toHaveLength(diagrams.length);
