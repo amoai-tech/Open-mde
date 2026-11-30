@@ -55,6 +55,8 @@ export const isDocs = matcher(
   "**/*.md",
   "docs/**",
   ".claude/**",
+  // Mirror-only changes are docs; the changes job validates every link before classification.
+  ".agents/skills/**",
   "LICENSE",
   "LICENSE.*",
 );

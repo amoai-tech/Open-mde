@@ -1,0 +1,169 @@
+import { afterEach, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  claudeArgs,
+  codexArgs,
+  createEvalSnapshot,
+  evaluationEnvironment,
+  isEvalContextFile,
+  promptDigest,
+} from "./run-mde-skill-evals";
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true });
+});
+
+test("only explicitly approved tracked sources can reach the evaluation snapshot", () => {
+  for (const path of [
+    "AGENTS.md",
+    ".claude/skills/supabase/SKILL.md",
+    ".claude/skills/supabase/references/identity.md",
+    "agent-mastra/package.json",
+  ])
+    expect(isEvalContextFile(path)).toBe(true);
+  for (const path of [
+    ".env",
+    ".env.local",
+    ".claude/skills/evals.json",
+    "docs/skills-maintenance.md",
+    ".git/config",
+    ".claude/settings.json",
+    ".codex/config.toml",
+    ".claude/skills/example/references/../../secret.md",
+    "other/AGENTS.md",
+  ])
+    expect(isEvalContextFile(path)).toBe(false);
+});
+
+test("snapshot uses only tracked regular files from the selected revision and reconstructs safe links", () => {
+  const root = mkdtempSync(join(tmpdir(), "mde-eval-test-"));
+  roots.push(root);
+  const repo = join(root, "repo");
+  const snapshot = join(root, "snapshot");
+  mkdirSync(repo);
+  mkdirSync(snapshot);
+  const disabledHooks = join(root, "disabled-hooks");
+  mkdirSync(disabledHooks);
+  function git(...args: string[]) {
+    const result = spawnSync(
+      "git",
+      [
+        "-C",
+        repo,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        `core.hooksPath=${disabledHooks}`,
+        ...args,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(result.status).toBe(0);
+    return result.stdout.trim();
+  }
+  git("init", "-q", "--template=");
+  // Model an inherited signing policy and a hook that must never run.
+  const hostileHooks = join(root, "hostile-hooks");
+  const hookRan = join(root, "hook-ran");
+  mkdirSync(hostileHooks);
+  writeFileSync(
+    join(hostileHooks, "pre-commit"),
+    '#!/bin/sh\ntouch "$(dirname "$0")/../hook-ran"\nexit 1\n',
+    { mode: 0o700 },
+  );
+  git("config", "--local", "commit.gpgsign", "true");
+  git("config", "--local", "gpg.program", join(root, "nonexistent-signer"));
+  git("config", "--local", "core.hooksPath", hostileHooks);
+  const put = (path: string, text: string) => {
+    const target = join(repo, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, text);
+  };
+  put("AGENTS.md", "committed instructions");
+  put(".claude/skills/example/SKILL.md", "real skill");
+  put(".claude/skills/evals.json", "synthetic expected answers");
+  put(".env", "synthetic secret");
+  const mirror = join(repo, ".agents/skills/example/SKILL.md");
+  mkdirSync(dirname(mirror), { recursive: true });
+  symlinkSync("../../../.claude/skills/example/SKILL.md", mirror);
+  symlinkSync("../../../.env", join(repo, ".claude/skills/example/references"));
+  git("add", "-f", ".");
+  git("commit", "-qm", "fixture");
+  expect(existsSync(hookRan)).toBe(false);
+  const sha = git("rev-parse", "HEAD");
+  put("AGENTS.md", "uncommitted instructions");
+  put("docs/deployment.md", "untracked content");
+  createEvalSnapshot(repo, sha, snapshot);
+  expect(readFileSync(join(snapshot, "AGENTS.md"), "utf8")).toBe(
+    "committed instructions",
+  );
+  expect(
+    readFileSync(join(snapshot, ".agents/skills/example/SKILL.md"), "utf8"),
+  ).toBe("real skill");
+  for (const path of [
+    ".git",
+    ".env",
+    ".claude/skills/evals.json",
+    ".claude/skills/example/references",
+    "docs/deployment.md",
+  ])
+    expect(existsSync(join(snapshot, path))).toBe(false);
+});
+
+test("provider keys and credential sockets are excluded from child environment", () => {
+  expect(
+    evaluationEnvironment({
+      HOME: "/fixture",
+      PATH: "/usr/bin",
+      LANG: "C.UTF-8",
+      OPENAI_API_KEY: "fake",
+      ANTHROPIC_API_KEY: "fake",
+      GH_TOKEN: "fake",
+      SUPABASE_SERVICE_ROLE_KEY: "fake",
+      SSH_AUTH_SOCK: "fake",
+      HTTP_PROXY: "fake",
+      CLAUDE_CONFIG_DIR: "fake",
+    }),
+  ).toEqual({ HOME: "/fixture", PATH: "/usr/bin", LANG: "C.UTF-8" });
+});
+
+test("restricted tools, profile and prompt are explicit arguments, not shell source", () => {
+  const prompt = 'quote " and newline\nnext line';
+  const claude = claudeArgs(prompt);
+  expect(claude).toContain("--restricted");
+  expect(claude[claude.indexOf("--setting-sources") + 1]).toBe("project");
+  expect(claude).toContain("--strict-mcp-config");
+  expect(claude).toContain('{"mcpServers":{}}');
+  expect(claude).toContain("Read,Glob,Grep");
+  expect(claude.at(-1)).toBe(prompt);
+  expect(claudeArgs(prompt, "test-model")).toContain("test-model");
+  const codex = codexArgs(prompt, "/snapshot", "/trace/answer", [
+    "-c",
+    "profile-fixture",
+  ]);
+  expect(codex).toContain("--ignore-user-config");
+  expect(codex).toContain('default_permissions="mde-eval"');
+  expect(codex).toContain('shell_environment_policy.inherit="none"');
+  expect(codex).toContain("mcp_servers={}");
+  expect(codex).not.toContain("--dangerously-bypass-approvals-and-sandbox");
+  expect(codex.at(-1)).toBe(prompt);
+  expect(promptDigest(prompt)).toHaveLength(64);
+  expect(promptDigest(prompt)).not.toBe(promptDigest(`${prompt} `));
+});
