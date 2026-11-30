@@ -69,7 +69,8 @@ export async function verifyOpenBotPerson(
     !("revoked" in person) ||
     person.revoked !== false ||
     !("name" in person) ||
-    (person.name !== null && typeof person.name !== "string")
+    (person.name !== null &&
+      (typeof person.name !== "string" || [...person.name].length > 100))
   ) {
     throw new Error("Invalid or revoked OpenBot identity");
   }

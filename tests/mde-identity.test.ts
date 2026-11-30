@@ -68,6 +68,7 @@ test("denies revoked and malformed identity responses", async () => {
   for (const value of [
     { ...person, revoked: true },
     { ...person, id: "" },
+    { ...person, name: "x".repeat(101) },
     { ...person, revoked: undefined },
   ]) {
     await expect(
@@ -93,4 +94,19 @@ test("rejects untrusted origin shape and path traversal", async () => {
   await expect(verifyOpenBotPerson(authority, cookie, "..")).rejects.toThrow(
     "Invalid OpenBot authority",
   );
+});
+
+test("accepts the native 100-character name boundary and null", async () => {
+  for (const name of ["😀".repeat(100), null]) {
+    expect(
+      (
+        await verifyOpenBotPerson(
+          authority,
+          cookie,
+          "business-a",
+          response(200, { person: { ...person, name } }),
+        )
+      ).name,
+    ).toBe(name);
+  }
 });
