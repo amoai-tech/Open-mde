@@ -54,4 +54,5 @@ MDE_PROFILE_QA_URL="postgresql://mde_profile_qa_login:${qa_password}@127.0.0.1:$
 count="$(sql -At -c 'select count(*) from public.profiles;')"
 test "$count" = 2
 test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 26
+test "$(sql -At -c "select count(*) from mde_private.profile_provision_audit where runtime_login = 'mde_profile_qa_login';")" = 26
 echo 'Canonical identity SQL, ACL probe, and concurrent Bun adapter: PASS (exactly two profiles).'

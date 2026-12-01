@@ -1,6 +1,12 @@
--- Draft identity foundation: activate only after the native actor transport is proven.
+-- Draft identity foundation: PostgreSQL 17+ required (runtime transaction_timeout).
+-- Activate only after native actor transport and identity reconciliation are proven.
 set local lock_timeout = '5s';
 set local statement_timeout = '30s';
+do $$ begin
+  if current_setting('server_version_num')::integer < 170000 then
+    raise exception 'MDE identity requires PostgreSQL 17 or newer';
+  end if;
+end $$;
 
 create table public.profiles (
   id uuid primary key default gen_random_uuid(),
@@ -79,6 +85,7 @@ create policy profile_writer_update on public.profiles
 create table mde_private.profile_provision_audit (
   id uuid primary key default gen_random_uuid(),
   profile_id uuid not null references public.profiles(id),
+  runtime_login name not null default session_user,
   occurred_at timestamptz not null default clock_timestamp()
 );
 alter table mde_private.profile_provision_audit enable row level security;
