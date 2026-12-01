@@ -1,0 +1,37 @@
+[
+  {
+    "jobname": "chat-lead-followup-check",
+    "schedule": "0 14 * * *",
+    "active": true
+  },
+  {
+    "jobname": "mastra_anonymous_regression_check",
+    "schedule": "15 * * * *",
+    "active": true
+  },
+  {
+    "jobname": "mastra_span_retention",
+    "schedule": "20 4 * * *",
+    "active": true
+  },
+  {
+    "jobname": "mde_cron_history_retention",
+    "schedule": "30 2 * * *",
+    "active": true
+  },
+  {
+    "jobname": "mdeai_analytics_daily_snapshot",
+    "schedule": "10 3 * * *",
+    "active": true
+  },
+  {
+    "jobname": "mdeai_embedding_jobs_tick",
+    "schedule": "* * * * *",
+    "active": true
+  },
+  {
+    "jobname": "wait_list_expire_holds",
+    "schedule": "*/5 * * * *",
+    "active": true
+  }
+]

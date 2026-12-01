@@ -1,0 +1,8 @@
+[
+  {
+    "view_schema": "public",
+    "view_name": "landlord_profiles_public",
+    "table_schema": "public",
+    "table_name": "landlord_profiles"
+  }
+]
