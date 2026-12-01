@@ -17,7 +17,7 @@ Choose one primary owner by the requested outcome; read its SKILL.md and only ne
 | [errors](errors/SKILL.md) | Unknown failure/root cause |
 | [testing](testing/SKILL.md) | Design and execute regression/browser tests |
 | [task-verifier](task-verifier/SKILL.md) | Independently prove Done, security, journey or release |
-| [linear-task](linear-task/SKILL.md) | Create/audit/update issues and dependencies |
+| [linear-task](linear-task/SKILL.md) | Create/audit/update issues; one numbered plan, Mermaid, step references and acceptance |
 | [supabase](supabase/SKILL.md) | Auth, database, RLS, RPC, pgvector |
 | [mastra](mastra/SKILL.md) | Native agent harness, tools and memory |
 | [copilotkit](copilotkit/SKILL.md) | Native AG-UI and generative rendering |
