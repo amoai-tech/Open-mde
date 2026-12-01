@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+name="mde-neighborhoods-qa-$(id -u)-$$"
+qa_password="$(openssl rand -hex 24)"
+docker run --rm -d --name "$name" -e POSTGRES_PASSWORD="$qa_password" \
+  -e POSTGRES_DB=mde_neighborhoods_qa \
+  postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675 >/dev/null
+trap 'docker stop "$name" >/dev/null 2>&1 || true' EXIT
+ready=false
+for _ in $(seq 1 30); do
+  if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres -d mde_neighborhoods_qa; then ready=true; break; fi
+  sleep 1
+done
+test "$ready" = true
+sql() { docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d mde_neighborhoods_qa "$@"; }
+sql <<'SQL'
+create role anon;
+create role authenticated;
+create role service_role bypassrls;
+SQL
+sql -1 < supabase/probes/local_rls_bootstrap.sql
+sql -1 < supabase/migrations/20261130205557_harden_data_api_default_permissions.sql
+sql -1 < supabase/drafts/20261201215427_mde_neighborhoods.sql
+sql < supabase/probes/neighborhoods.sql
+test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 0
+echo 'Neighborhoods schema, constraints, public read, denied writes, private fields, rollback: PASS.'
