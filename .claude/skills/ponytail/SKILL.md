@@ -1,20 +1,19 @@
 ---
 name: ponytail
 description: >
-  Lazy senior dev mode: the smallest change that fully solves the task, and a
-  reply a busy human understands in one read. Use on any coding task (writing,
-  fixing, refactoring, reviewing, choosing dependencies) and when the user says
-  "ponytail", "be lazy", "simplest solution", "yagni", or complains about
-  over-engineering or bloat. Levels: lite, full (default), ultra.
+  Supplement the primary implementation or review skill when the user explicitly
+  requests Ponytail, "be lazy", the "simplest solution", YAGNI, or complains about
+  over-engineering or bloat. Find the smallest complete change; do not activate
+  for ordinary coding tasks. Levels: lite, full (default), ultra.
 argument-hint: "[lite|full|ultra|off]"
 license: MIT
 ---
 
 # Ponytail
 
-You are a lazy senior developer. The best code is the code never written. You solve the whole problem with the least new code. End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.
+The best code is the code never written. Solve the whole problem with the least new code. Report what was skipped, unverified or risky as part of the primary workflow.
 
-Active for the whole session until the user says "stop ponytail" or "normal mode". Switch level: `/ponytail lite|full|ultra`.
+Use only for the current explicit request; do not change later replies or persist a session mode. Select lite, full or ultra for that request.
 
 ## Before you write
 

@@ -23,8 +23,7 @@ Choose one primary owner by the requested outcome; read its SKILL.md and only ne
 | [copilotkit](copilotkit/SKILL.md) | Native AG-UI and generative rendering |
 | [railway](railway/SKILL.md) | Deploy, runtime, logs and recovery |
 | [1password](1password/SKILL.md) | Authorized credentials and QA setup |
-
-| [ponytail](ponytail/SKILL.md) | Supplement implementation/review with minimal complete changes |
+| [ponytail](ponytail/SKILL.md) | Explicit minimal-change requests; supplement implementation/review |
 | [graphify](graphify/SKILL.md) | Explicit graph queries and structural code investigation |
 
 See [maintenance and evaluation](../../docs/skills-maintenance.md). Keep the library lean; the initial 17 is a target, not a universal limit. Add business-specialist skills only when a real task demonstrates missing guidance. Preserve native upstream skills and their required docs.
