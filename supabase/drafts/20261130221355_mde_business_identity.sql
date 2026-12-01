@@ -28,6 +28,10 @@ begin
         and (rolcanlogin or rolinherit or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)
     ) or exists (
       select 1 from pg_auth_members m join pg_roles p on p.oid = m.member where p.rolname = r
+    ) or exists (
+      select 1 from pg_auth_members m join pg_roles p on p.oid = m.roleid
+      join pg_roles member on member.oid = m.member
+      where p.rolname = r and member.rolname <> 'postgres'
     ) or pg_has_role('anon', r, 'MEMBER')
       or pg_has_role('authenticated', r, 'MEMBER')
       or pg_has_role('service_role', r, 'MEMBER') then
@@ -52,7 +56,7 @@ create policy profile_issuer_lookup on mde_private.profile_issuers
   for select to mde_profile_writer using (runtime_login = session_user);
 
 grant usage on schema public, mde_private to mde_profile_writer;
-grant select (id, identity_issuer, identity_subject),
+grant select (id, identity_issuer, identity_subject, updated_at),
       insert (identity_issuer, identity_subject, email, full_name),
       update (updated_at) on public.profiles to mde_profile_writer;
 
@@ -71,13 +75,27 @@ create policy profile_writer_update on public.profiles
   with check (identity_issuer = current_setting('mde.actor_issuer', true)
      and identity_subject = current_setting('mde.actor_subject', true));
 
+-- An append-only receipt for every successful provisioning, including repeat calls.
+create table mde_private.profile_provision_audit (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid not null references public.profiles(id),
+  occurred_at timestamptz not null default clock_timestamp()
+);
+alter table mde_private.profile_provision_audit enable row level security;
+revoke all on mde_private.profile_provision_audit from public, anon, authenticated, service_role, mde_profile_runtime;
+grant insert (profile_id) on mde_private.profile_provision_audit to mde_profile_writer;
+create policy profile_audit_insert on mde_private.profile_provision_audit
+  for insert to mde_profile_writer with check (
+    exists (select 1 from public.profiles p where p.id = profile_id)
+  );
+
 create function mde_private.ensure_profile(p_issuer text, p_subject text, p_email text, p_name text)
 returns uuid
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare profile_id uuid;
+declare v_profile_id uuid;
 begin
   if not exists (
     select 1 from mde_private.profile_issuers
@@ -97,9 +115,10 @@ begin
   insert into public.profiles (identity_issuer, identity_subject, email, full_name)
   values (p_issuer, p_subject, p_email, p_name)
   on conflict (identity_issuer, identity_subject) do update
-    set updated_at = pg_catalog.now()
-  returning id into profile_id;
-  return profile_id;
+    set updated_at = greatest(profiles.updated_at, pg_catalog.clock_timestamp())
+  returning id into v_profile_id;
+  insert into mde_private.profile_provision_audit (profile_id) values (v_profile_id);
+  return v_profile_id;
 end;
 $$;
 -- The owner is not the table owner, has no BYPASSRLS, and cannot log in.

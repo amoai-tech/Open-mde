@@ -3,12 +3,19 @@
  */
 // The scope is deployment-owned native authorization, not business eligibility.
 type Authority = { origin: string; issuer: string; organizationId: string };
-type VerifiedPerson = {
+declare const verified: unique symbol;
+type VerifiedPerson = Readonly<{
+  [verified]: true;
   issuer: string;
   subject: string;
   email: string;
   name: string | null;
-};
+}>;
+const verifiedPeople = new WeakSet<object>();
+export function assertVerifiedPerson(person: VerifiedPerson): void {
+  if (!verifiedPeople.has(person))
+    throw new Error("Native identity verification required");
+}
 
 export async function verifyOpenBotPerson(
   authority: Authority,
@@ -16,6 +23,8 @@ export async function verifyOpenBotPerson(
   request: typeof fetch = fetch,
 ): Promise<VerifiedPerson> {
   const url = new URL(authority.origin);
+  const issuer = authority.issuer.trim();
+  const organization = authority.organizationId;
   if (
     url.protocol !== "https:" ||
     url.username ||
@@ -23,9 +32,16 @@ export async function verifyOpenBotPerson(
     url.pathname !== "/" ||
     url.search ||
     url.hash ||
-    !authority.issuer.trim() ||
-    authority.issuer.length > 256 ||
-    !/^[A-Za-z0-9_-]{1,200}$/.test(authority.organizationId)
+    !issuer ||
+    issuer.length > 256 ||
+    !organization.trim() ||
+    organization === "." ||
+    organization === ".." ||
+    organization.includes("/") ||
+    organization.includes("\\") ||
+    [...organization].some(
+      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+    )
   ) {
     throw new Error("Invalid OpenBot authority or organization");
   }
@@ -45,7 +61,7 @@ export async function verifyOpenBotPerson(
   // The native endpoint must validate the session and membership of this configured scope.
   const response = await request(
     new URL(
-      `/api/v2/organizations/${encodeURIComponent(authority.organizationId)}/people/me`,
+      `/api/v2/organizations/${encodeURIComponent(organization)}/people/me`,
       url,
     ),
     {
@@ -75,15 +91,21 @@ export async function verifyOpenBotPerson(
     !("revoked" in person) ||
     person.revoked !== false ||
     !("name" in person) ||
-    (person.name !== null &&
-      (typeof person.name !== "string" || [...person.name].length > 100))
+    (person.name !== null && typeof person.name !== "string")
   ) {
     throw new Error("Invalid or revoked OpenBot identity");
   }
-  return {
-    issuer: authority.issuer,
+  // A provider display name may exceed the local editable-name constraint.
+  // Do not block identity creation or silently truncate a person's name.
+  const result = Object.freeze({
+    issuer,
     subject: person.id,
     email: person.email,
-    name: person.name,
-  };
+    name:
+      person.name !== null && [...person.name].length > 100
+        ? null
+        : person.name,
+  }) as VerifiedPerson;
+  verifiedPeople.add(result);
+  return result;
 }

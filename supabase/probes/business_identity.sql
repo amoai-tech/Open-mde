@@ -50,6 +50,9 @@ reset role;
 do $$
 declare r text;
 begin
+  if (select count(*) from mde_private.profile_provision_audit) <> 3 then
+    raise exception 'Unexpected provisioning receipt count';
+  end if;
   if (select count(*) from public.profiles where identity_issuer='qa-openbot') <> 2 then
     raise exception 'Unexpected profile count';
   end if;

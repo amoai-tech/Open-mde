@@ -32,6 +32,18 @@ create role service_role bypassrls;
 SQL
 sql -1 < supabase/probes/local_rls_bootstrap.sql
 sql -1 < supabase/migrations/20261130205557_harden_data_api_default_permissions.sql
+# A hostile pre-existing writer membership must abort the migration atomically.
+sql <<'SQL'
+create role mde_profile_writer nologin noinherit;
+create role mde_qa_untrusted;
+grant mde_profile_writer to mde_qa_untrusted;
+SQL
+if sql -1 < supabase/drafts/20261130221355_mde_business_identity.sql > /dev/null 2>&1; then
+  echo "Unsafe pre-existing writer membership accepted" >&2
+  exit 1
+fi
+test "$(sql -At -c "select to_regclass('public.profiles') is null;")" = t
+sql -c 'drop role mde_qa_untrusted; drop role mde_profile_writer;'
 sql -1 < supabase/drafts/20261130221355_mde_business_identity.sql
 sql < supabase/probes/business_identity.sql
 printf "create role mde_profile_qa_login login noinherit password '%s'; grant mde_profile_runtime to mde_profile_qa_login with inherit false, set true; insert into mde_private.profile_issuers values ('mde_profile_qa_login','qa-openbot');\n" "$qa_password" | sql
@@ -41,4 +53,5 @@ MDE_PROFILE_QA_URL="postgresql://mde_profile_qa_login:${qa_password}@127.0.0.1:$
   bun test tests/mde-profile-postgres.integration.test.ts
 count="$(sql -At -c 'select count(*) from public.profiles;')"
 test "$count" = 2
+test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 26
 echo 'Canonical identity SQL, ACL probe, and concurrent Bun adapter: PASS (exactly two profiles).'

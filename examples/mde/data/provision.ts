@@ -1,5 +1,5 @@
 import type { SQL } from "bun";
-import { verifyOpenBotPerson } from "./identity";
+import { assertVerifiedPerson, verifyOpenBotPerson } from "./identity";
 
 type Authority = Parameters<typeof verifyOpenBotPerson>[0];
 
@@ -11,8 +11,12 @@ export type ProfileStore = (person: Profile) => Promise<string>;
  * The database checks the login-to-issuer binding; the server verifies the subject.
  */
 export function profileStore(sql: SQL): ProfileStore {
-  return (person) =>
-    sql.begin(async (tx) => {
+  return async (person) => {
+    assertVerifiedPerson(person);
+    return sql.begin(async (tx) => {
+      await tx`set local statement_timeout = '8s'`;
+      await tx`set local lock_timeout = '2s'`;
+      await tx`set local transaction_timeout = '15s'`;
       const [login] = await tx`
         select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole,
                rolcreatedb, rolreplication, rolinherit,
@@ -44,6 +48,7 @@ export function profileStore(sql: SQL): ProfileStore {
       if (!id) throw new Error("Profile provisioning failed");
       return id;
     });
+  };
 }
 
 /** For a supported same-origin server handler only. The handler must validate

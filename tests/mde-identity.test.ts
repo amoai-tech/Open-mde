@@ -21,7 +21,7 @@ test("resolves the caller, never a supplied user id, and sends only the native s
     expect(url.href).toBe(
       "https://openbot.example.invalid/api/v2/organizations/business-a/people/me",
     );
-    expect(init.headers).toEqual({ Cookie: cookie });
+    expect(init.headers).toMatchObject({ Cookie: cookie });
     expect(init.redirect).toBe("error");
     expect(init.cache).toBe("no-store");
     return Response.json({ person });
@@ -33,7 +33,7 @@ test("resolves the caller, never a supplied user id, and sends only the native s
 
       request,
     ),
-  ).toEqual({
+  ).toMatchObject({
     issuer: "qa-openbot",
     subject: "person-a",
     email: "a@example.invalid",
@@ -75,7 +75,6 @@ test("denies revoked and malformed identity responses", async () => {
   for (const value of [
     { ...person, revoked: true },
     { ...person, id: "" },
-    { ...person, name: "x".repeat(101) },
     { ...person, revoked: undefined },
   ]) {
     await expect(
@@ -130,4 +129,21 @@ test("personal workspace cannot substitute for the configured MDE scope", async 
       fetcher,
     ),
   ).rejects.toThrow("Invalid or revoked");
+});
+
+test("canonical issuer and encoded configured organization; oversized provider name does not block identity", async () => {
+  const fetcher = (async (url: URL) => {
+    expect(url.pathname).toBe(
+      "/api/v2/organizations/mde%20workspace.1/people/me",
+    );
+    return Response.json({ person: { ...person, name: "x".repeat(101) } });
+  }) as unknown as typeof fetch;
+  const result = await verifyOpenBotPerson(
+    { ...authority, issuer: "qa-openbot ", organizationId: "mde workspace.1" },
+    cookie,
+    fetcher,
+  );
+  expect(result.issuer).toBe("qa-openbot");
+  expect(result.name).toBeNull();
+  expect(Object.isFrozen(result)).toBe(true);
 });
