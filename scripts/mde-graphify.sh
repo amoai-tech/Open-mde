@@ -8,6 +8,8 @@ cli="$venv/bin/graphify"
 # Keep the graph private and isolated to this worktree.
 umask 077
 export GRAPHIFY_BACKEND=none GRAPHIFY_OUT=graphify-out GRAPHIFY_QUERY_LOG_DISABLE=1
+# The pinned CLI otherwise refreshes user-scope agent skills during commands.
+export GRAPHIFY_NO_AUTO_REFRESH=1
 
 case "${1:-}" in
   install)

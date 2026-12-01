@@ -29,7 +29,7 @@ test.skipIf(process.platform === "win32")(
       const calls = join(bin, "calls");
       writeFileSync(
         join(bin, "graphify"),
-        '#!/bin/sh\nprintf "%s\\n" "$@" > "$(dirname "$0")/calls"\n',
+        '#!/bin/sh\n[ "$GRAPHIFY_NO_AUTO_REFRESH" = 1 ] || exit 99\nprintf "%s\\n" "$@" > "$(dirname "$0")/calls"\n',
         { mode: 0o700 },
       );
       const query = (question: string) =>

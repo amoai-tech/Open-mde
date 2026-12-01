@@ -36,7 +36,7 @@ Example: for a broken rental search, trace actual search callers, adapter and fi
 
 ## Safety and rollback
 
-The wrapper fixes GRAPHIFY_BACKEND=none, code-only extraction and disables query logging. No provider or live database credentials needed for graph extraction. Review the scan scope and ignore patterns first: ignore rules are defense in depth, not a security boundary. Never index sensitive files or use semantic extraction on private data. Generated output and the local venv are ignored by Git and Docker. No hooks, cloud sync or watch mode are enabled. To uninstall, remove only the selected worktree's .mde-dev-tools/graphify and graphify-out directories after checking their contents; removing repository skills is a normal reviewed Git change.
+The wrapper fixes GRAPHIFY_BACKEND=none, code-only extraction, disables query logging and sets GRAPHIFY_NO_AUTO_REFRESH=1 to prevent upstream user-scope skill/plugin refreshes. No provider or live database credentials needed for graph extraction. Review the scan scope and ignore patterns first: ignore rules are defense in depth, not a security boundary. Never index sensitive files or use semantic extraction on private data. Generated output and the local venv are ignored by Git, Docker and Biome. No hooks, cloud sync or watch mode are enabled. To uninstall, remove only the selected worktree's .mde-dev-tools/graphify and graphify-out directories after checking their contents; removing repository skills is a normal reviewed Git change.
 
 ## Verification
 
