@@ -1,7 +1,8 @@
 /** Server-side candidate only. Do not import into the browser or expose as an endpoint.
  * The caller must be a trusted same-origin integration, not an agent/tool argument.
  */
-type Authority = { origin: string; issuer: string };
+// The scope is deployment-owned native authorization, not business eligibility.
+type Authority = { origin: string; issuer: string; organizationId: string };
 type VerifiedPerson = {
   issuer: string;
   subject: string;
@@ -12,7 +13,6 @@ type VerifiedPerson = {
 export async function verifyOpenBotPerson(
   authority: Authority,
   cookieHeader: string,
-  organization: string,
   request: typeof fetch = fetch,
 ): Promise<VerifiedPerson> {
   const url = new URL(authority.origin);
@@ -25,21 +25,27 @@ export async function verifyOpenBotPerson(
     url.hash ||
     !authority.issuer.trim() ||
     authority.issuer.length > 256 ||
-    !/^[A-Za-z0-9_-]{1,200}$/.test(organization)
+    !/^[A-Za-z0-9_-]{1,200}$/.test(authority.organizationId)
   ) {
     throw new Error("Invalid OpenBot authority or organization");
   }
   const cookies = cookieHeader
     .split(";")
     .map((value) => value.trim())
-    .filter((value) => value.startsWith("__Secure-better-auth.session_token="));
-  if (cookies.length !== 1 || !cookies[0]?.split("=")[1]) {
+    .filter((value) =>
+      /^(?:__Secure-)?better-auth\.session_token=/.test(value),
+    );
+  if (
+    cookies.length !== 1 ||
+    !/^__Secure-better-auth\.session_token=[^;\s,]+$/.test(cookies[0])
+  ) {
     throw new Error("OpenBot session required");
   }
-  // The native endpoint validates both the session and membership. Always request "me".
+  // Never select the active personal organization or trust a client-selected scope.
+  // The native endpoint must validate the session and membership of this configured scope.
   const response = await request(
     new URL(
-      `/api/v2/organizations/${encodeURIComponent(organization)}/people/me`,
+      `/api/v2/organizations/${encodeURIComponent(authority.organizationId)}/people/me`,
       url,
     ),
     {

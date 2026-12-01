@@ -13,6 +13,28 @@ export type ProfileStore = (person: Profile) => Promise<string>;
 export function profileStore(sql: SQL): ProfileStore {
   return (person) =>
     sql.begin(async (tx) => {
+      const [login] = await tx`
+        select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole,
+               rolcreatedb, rolreplication, rolinherit,
+               current_user = session_user as original_login,
+               pg_has_role(session_user, 'mde_profile_runtime', 'MEMBER') as runtime_member,
+               pg_has_role(session_user, 'mde_profile_writer', 'MEMBER') as writer_member
+        from pg_roles where rolname = session_user
+      `;
+      if (
+        !login?.rolcanlogin ||
+        !login.original_login ||
+        !login.runtime_member ||
+        login.writer_member ||
+        login.rolsuper ||
+        login.rolbypassrls ||
+        login.rolcreaterole ||
+        login.rolcreatedb ||
+        login.rolreplication ||
+        login.rolinherit
+      ) {
+        throw new Error("Dedicated identity database login required");
+      }
       await tx`set local role mde_profile_runtime`;
       const rows = await tx<{ id: string }[]>`
         select mde_private.ensure_profile(
@@ -31,15 +53,9 @@ export function profileStore(sql: SQL): ProfileStore {
 export async function provisionOpenBotProfile(
   authority: Authority,
   cookieHeader: string,
-  organization: string,
   store: ProfileStore,
   request: typeof fetch = fetch,
 ): Promise<{ profileId: string }> {
-  const person = await verifyOpenBotPerson(
-    authority,
-    cookieHeader,
-    organization,
-    request,
-  );
+  const person = await verifyOpenBotPerson(authority, cookieHeader, request);
   return { profileId: await store(person) };
 }

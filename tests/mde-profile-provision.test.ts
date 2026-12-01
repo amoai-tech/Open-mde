@@ -4,6 +4,7 @@ import { provisionOpenBotProfile } from "../examples/mde/data/provision";
 const authority = {
   origin: "https://openbot.example.invalid",
   issuer: "qa-openbot",
+  organizationId: "business-a",
 };
 const session = "__Secure-better-auth.session_token=synthetic";
 const nativeResponse = (id: string) =>
@@ -24,7 +25,7 @@ test("provision only the actor verified by native OpenBot", async () => {
     await provisionOpenBotProfile(
       authority,
       session,
-      "business-a",
+
       store,
       nativeResponse("native-person-a"),
     ),
@@ -40,10 +41,10 @@ test("never provision an anonymous or unauthorized person", async () => {
   const denied = (async () =>
     Response.json({}, { status: 403 })) as unknown as typeof fetch;
   await expect(
-    provisionOpenBotProfile(authority, session, "business-b", store, denied),
+    provisionOpenBotProfile(authority, session, store, denied),
   ).rejects.toThrow("not verified");
   await expect(
-    provisionOpenBotProfile(authority, "", "business-b", store, denied),
+    provisionOpenBotProfile(authority, "", store, denied),
   ).rejects.toThrow("session required");
   expect(writes).toBe(0);
 });
@@ -53,7 +54,7 @@ test("database failure never returns a fake success", async () => {
     provisionOpenBotProfile(
       authority,
       session,
-      "business-a",
+
       async () => {
         throw new Error("database offline");
       },

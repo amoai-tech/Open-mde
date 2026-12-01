@@ -4,6 +4,7 @@ import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 const authority = {
   origin: "https://openbot.example.invalid",
   issuer: "qa-openbot",
+  organizationId: "business-a",
 };
 const cookie = "__Secure-better-auth.session_token=synthetic";
 const person = {
@@ -29,7 +30,7 @@ test("resolves the caller, never a supplied user id, and sends only the native s
     await verifyOpenBotPerson(
       authority,
       `other=ignored; ${cookie}`,
-      "business-a",
+
       request,
     ),
   ).toEqual({
@@ -44,9 +45,15 @@ test("denies missing or ambiguous sessions before fetching", async () => {
   const request = (() => {
     throw new Error("unexpected fetch");
   }) as unknown as typeof fetch;
-  for (const value of ["", `${cookie}; ${cookie}`]) {
+  for (const value of [
+    "",
+    `${cookie}; ${cookie}`,
+    `${cookie}; better-auth.session_token=x`,
+    "better-auth.session_token=x",
+    "__Secure-better-auth.session_token=bad value",
+  ]) {
     await expect(
-      verifyOpenBotPerson(authority, value, "business-a", request),
+      verifyOpenBotPerson(authority, value, request),
     ).rejects.toThrow("session required");
   }
 });
@@ -57,7 +64,7 @@ test("denies invalid session and unauthorized organization", async () => {
       verifyOpenBotPerson(
         authority,
         cookie,
-        "business-b",
+
         response(status, {}),
       ),
     ).rejects.toThrow("not verified");
@@ -75,7 +82,7 @@ test("denies revoked and malformed identity responses", async () => {
       verifyOpenBotPerson(
         authority,
         cookie,
-        "business-a",
+
         response(200, { person: value }),
       ),
     ).rejects.toThrow("Invalid or revoked");
@@ -88,12 +95,12 @@ test("rejects untrusted origin shape and path traversal", async () => {
     "https://openbot.example.invalid/path",
   ]) {
     await expect(
-      verifyOpenBotPerson({ ...authority, origin }, cookie, "business-a"),
+      verifyOpenBotPerson({ ...authority, origin }, cookie),
     ).rejects.toThrow("Invalid OpenBot authority");
   }
-  await expect(verifyOpenBotPerson(authority, cookie, "..")).rejects.toThrow(
-    "Invalid OpenBot authority",
-  );
+  await expect(
+    verifyOpenBotPerson({ ...authority, organizationId: ".." }, cookie),
+  ).rejects.toThrow("Invalid OpenBot authority");
 });
 
 test("accepts the native 100-character name boundary and null", async () => {
@@ -103,10 +110,24 @@ test("accepts the native 100-character name boundary and null", async () => {
         await verifyOpenBotPerson(
           authority,
           cookie,
-          "business-a",
+
           response(200, { person: { ...person, name } }),
         )
       ).name,
     ).toBe(name);
   }
+});
+
+test("personal workspace cannot substitute for the configured MDE scope", async () => {
+  const fetcher = (async (url: URL) => {
+    expect(url.pathname).toBe("/api/v2/organizations/business-a/people/me");
+    return Response.json({ person: { ...person, revoked: true } });
+  }) as unknown as typeof fetch;
+  await expect(
+    verifyOpenBotPerson(
+      authority,
+      `activeOrganization=personal; ${cookie}`,
+      fetcher,
+    ),
+  ).rejects.toThrow("Invalid or revoked");
 });
