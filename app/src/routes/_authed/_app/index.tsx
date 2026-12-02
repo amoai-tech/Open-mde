@@ -42,6 +42,7 @@ import {
   useAttachmentLimits,
 } from "@/lib/deployment/queries";
 import { editionOf } from "@/lib/edition-guard";
+import { appConfig } from "@/lib/generated/application-config";
 import { useClearWhenHoldEnds } from "@/lib/held-ends";
 import {
   type Failure,
@@ -51,6 +52,11 @@ import {
   loadFailure,
   unavailableSaid,
 } from "@/lib/load-failure";
+import {
+  MDE_DISCOVERY_COPY,
+  mdeDiscoveryLocale,
+  mdeDiscoveryPrompts,
+} from "@/lib/mde-discovery";
 import { modelCatalogueQueryOptions } from "@/lib/models/queries";
 import { usePickedBotModel } from "@/lib/models/run-model";
 import { newId } from "@/lib/new-id";
@@ -58,8 +64,6 @@ import { takeInvitationLink } from "@/lib/organizations/invitation-link";
 import { useAnyBotSkillCommands } from "@/lib/plugins/skill-commands";
 import { loadFirstScreen } from "@/lib/route-data";
 import { cn } from "@/lib/utils";
-import { appConfig } from "@/lib/generated/application-config";
-import { mdeDiscoveryPrompts } from "@/lib/mde-discovery";
 
 /** How many Bots the home page shows before pointing to the rest. Two rows of two. */
 const EXPLORE_SHOWN = 4;
@@ -169,9 +173,14 @@ function RouteComponent() {
     isError: failed,
     error: agentsError,
   } = useQuery(agentListQueryOptions());
+  const discoveryLocale = mdeDiscoveryLocale(
+    typeof navigator === "undefined" ? undefined : navigator.language,
+  );
+  const discoveryCopy = MDE_DISCOVERY_COPY[discoveryLocale];
   const discoveryPrompts = mdeDiscoveryPrompts(
     appConfig.brand.tenantId,
     agents,
+    discoveryLocale,
   );
   const explore = agents?.filter(isSharedWithYou);
   const capabilities = useQuery(deploymentCapabilitiesQueryOptions());
@@ -383,11 +392,17 @@ function RouteComponent() {
           <div className="flex flex-col items-center" data-intro="heading">
             {discoveryPrompts ? (
               <>
-                <h1 className="text-2xl font-semibold tracking-tight text-center">
-                  Discover Medellín
+                <h1
+                  lang={discoveryLocale}
+                  className="text-2xl font-semibold tracking-tight text-center"
+                >
+                  {discoveryCopy.title}
                 </h1>
-                <p className="mt-2 text-sm text-muted-foreground text-center">
-                  Find your next apartment, experience or adventure.
+                <p
+                  lang={discoveryLocale}
+                  className="mt-2 text-sm text-muted-foreground text-center"
+                >
+                  {discoveryCopy.description}
                 </p>
               </>
             ) : (
@@ -429,13 +444,16 @@ function RouteComponent() {
               className="w-full max-w-2xl"
               disabled={!fallback}
               starterPrompts={discoveryPrompts}
+              starterPromptCopy={
+                discoveryPrompts
+                  ? { ...discoveryCopy, lang: discoveryLocale }
+                  : undefined
+              }
               onStarterPrompt={() => {
                 draftInteracted.current = true;
               }}
               placeholder={
-                discoveryPrompts
-                  ? "What would you like to discover?"
-                  : undefined
+                discoveryPrompts ? discoveryCopy.placeholder : undefined
               }
               // The box reads its words once, when it mounts; a start that fails while this page is
               // open is a new box with them in it.

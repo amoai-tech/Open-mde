@@ -3,7 +3,10 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { Composer, type ComposerDraft } from "@/components/channels/composer";
 import {
+  MDE_DISCOVERY_COPY,
   MDE_DISCOVERY_PROMPTS,
+  MDE_DISCOVERY_PROMPTS_ES,
+  mdeDiscoveryLocale,
   mdeDiscoveryPrompts,
 } from "@/lib/mde-discovery";
 import { navigationFor } from "@/lib/navigation";
@@ -182,4 +185,49 @@ test("discovery prompts have stable unique identities and a navigable heading", 
     }),
   ).toBeTruthy();
   expect(view.getByRole("region", { name: "Discovery topics" })).toBeTruthy();
+});
+
+test("Spanish discovery copy follows the browser language and preserves stable topic IDs", async () => {
+  expect(mdeDiscoveryLocale("es-CO")).toBe("es");
+  expect(mdeDiscoveryLocale("en-US")).toBe("en");
+  expect(mdeDiscoveryLocale(undefined)).toBe("en");
+  expect(mdeDiscoveryLocale("fr-FR")).toBe("en");
+  expect(
+    mdeDiscoveryPrompts("openbot", [{ packageBotId: "ask-mde" }], "es"),
+  ).toBeUndefined();
+  expect(mdeDiscoveryPrompts("mde", [{ packageBotId: "ask-mde" }], "es")).toBe(
+    MDE_DISCOVERY_PROMPTS_ES,
+  );
+  expect(MDE_DISCOVERY_PROMPTS_ES.map((p) => p.id)).toEqual(
+    MDE_DISCOVERY_PROMPTS.map((p) => p.id),
+  );
+  for (const prompt of MDE_DISCOVERY_PROMPTS_ES) {
+    const sent: ComposerDraft[] = [];
+    const view = render(
+      <Composer
+        starterPrompts={MDE_DISCOVERY_PROMPTS_ES}
+        starterPromptCopy={{ ...MDE_DISCOVERY_COPY.es, lang: "es" }}
+        onSubmit={(draft) => {
+          sent.push(draft);
+        }}
+      />,
+    );
+    expect(
+      view
+        .getByRole("region", { name: "Temas para descubrir" })
+        .getAttribute("lang"),
+    ).toBe("es");
+    fireEvent.click(
+      view.getByRole("button", {
+        name: MDE_DISCOVERY_COPY.es.promptLabel(prompt.label),
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        view.getByRole("textbox", { name: "Message" }).textContent,
+      ).toContain(prompt.message),
+    );
+    expect(sent).toHaveLength(0);
+    view.unmount();
+  }
 });
