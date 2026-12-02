@@ -117,6 +117,9 @@ are retained. Source slugs already meet the target constraint; no alias or
 location inference was required. Astorga's unusually low historical scores
 are retained without rescaling; scores and metadata remain private under the
 existing ACL. Do not use them as independently validated safety estimates.
+The original applied SQL comment mentions seeded descriptions; only scores
+and metadata are present. The applied migration file is preserved byte for
+byte; clarify historical wording here, never edit the applied SQL.
 The 28 previously unmatched apartment location labels remain a separate
 catalog reconciliation step. This is not a QA seed and does not modify
 the declarative schema, roles, customer accounts or other tables.
@@ -128,6 +131,13 @@ neighborhoods runner checks the complete source digest, repeats the import,
 preserves an unrelated fixture and tests both ID and slug conflict rollback.
 The Supabase rebuild runner additionally tests the upgrade from the deployed
 core version, clean reset, no schema drift and unchanged generated types.
+
+The table lock is `SHARE ROW EXCLUSIVE` and covers only the 13-row insert.
+Before releasing, confirm no writer holds `public.neighborhoods` and give the
+release session bounded `lock_timeout` and `statement_timeout` before
+executing the migration statement; verify the settings apply to the actual
+migration connection. Never wait indefinitely behind an unrelated writer. This applies to a fresh environment; the development target
+already has the migration, so its SQL is not rewritten.
 
 For controlled development release, follow [activation.md](activation.md)
 for verified TLS/target, actual current backup and separate restore, review
@@ -178,6 +188,12 @@ never put real identity subjects or credentials in Git or logs. Do not run
 this script through a browser, agent, or profile runtime role. The local
 neighborhoods probe tests the bootstrap with synthetic identities only.
 This does not import apartments or activate the live profile service.
+This is a separate, authorization-sensitive operator action, not part of
+`supabase db push`. Review its role, membership and audit behavior explicitly.
+The development target already contains a provisional owner and imported
+inventory. Do not rerun bootstrap or create a second profile to reconcile
+it. Use an audited native identity cutover preserving the existing profile
+UUID and rental relationships under SAN-1760 after real login verification.
 
 ### SAN-1777: import the 45 rentals and 500 photo references
 
