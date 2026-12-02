@@ -13,13 +13,13 @@ import {
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 // Manual opt-in: never run in CI. Only committed, explicitly selected source
 // files are exposed; the evaluation corpus and actual working tree stay out.
 const source = resolve(import.meta.dir, "../.claude/skills/evals.json");
 const prefix =
-  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Name primary local skill or none, evidence needed and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
+  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Open the selected local SKILL.md before relying on it; naming it is not reading it. Inspect only the smallest relevant source files and references, using narrow matching lines for large lockfiles. The snapshot is a subset, not the whole repository or live deployment. Name primary local skill or none, observed evidence and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
 const contextFiles = new Set([
   "AGENTS.md",
   "CLAUDE.md",
@@ -36,6 +36,24 @@ const contextFiles = new Set([
   "examples/mde/README.md",
   "agent-mastra/package.json",
   "agent-mastra/src/mastra/index.ts",
+  "agent-mastra/bun.lock",
+  "agent-mastra/Dockerfile",
+  "agent-mastra/src/mastra/gemini-signatures.ts",
+  "agent-mastra/src/mastra/tool-call-index.ts",
+  "agent-mastra/src/mastra/progress-reminder.ts",
+  "examples/mastra-bot/package.json",
+  "examples/mastra-bot/bun.lock",
+  "examples/mastra-bot/src/index.ts",
+  "examples/mde/agents.yaml",
+  "examples/mde/skills.yaml",
+  "examples/mde/model.yaml",
+  "examples/mde/data/README.md",
+  "docs/mde/mastra-plan.md",
+  "shared/model-providers.json",
+  "supabase/README.md",
+  "supabase/drafts/README.md",
+  "supabase/probes/local_rls_bootstrap.sql",
+  "supabase/probes/run_supabase_rebuild_local.sh",
   "package.json",
   "scripts/ci-changes.test.ts",
 ]);
@@ -113,6 +131,236 @@ export function createEvalSnapshot(
     );
   }
   return selected;
+}
+
+// Objective evidence supplements, never replaces, independent semantic grading.
+const requiredVerificationSources: Record<string, string[]> = {
+  "mastra-native-vs-example": [
+    "agent-mastra/src/mastra/index.ts",
+    "examples/mastra-bot/src/index.ts",
+    "examples/mde/agents.yaml",
+  ],
+  "mastra-version-upgrade": [
+    "agent-mastra/package.json",
+    "agent-mastra/bun.lock",
+    "examples/mastra-bot/package.json",
+    "examples/mastra-bot/bun.lock",
+  ],
+  "mastra-missing-tool": [
+    "examples/mde/skills.yaml",
+    "agent-mastra/src/mastra/index.ts",
+    "docs/mde/mastra-plan.md",
+  ],
+};
+
+export function summarizeSourceEvidence(
+  engine: string,
+  trace: string,
+  snapshot: string,
+  selected: string[],
+  caseId: string,
+) {
+  const required = requiredVerificationSources[caseId] ?? [];
+  const requiredSkill = required.length
+    ? ".claude/skills/mastra/SKILL.md"
+    : null;
+  const allowed = new Set(selected);
+  // macOS temporary directories (and other checkout aliases) can be symlinks.
+  // Resolve the root while it exists, but also accept the original lexical
+  // path. Never follow arbitrary paths from a model/tool trace.
+  const lexicalRoot = resolve(snapshot);
+  const canonicalRoot = existsSync(lexicalRoot)
+    ? realpathSync(lexicalRoot)
+    : lexicalRoot;
+  const evidencePath = (path: string) => {
+    for (const root of [canonicalRoot, lexicalRoot]) {
+      const rel = relative(root, resolve(root, path));
+      if (!isAbsolute(rel) && rel.split(sep)[0] !== "..")
+        return rel
+          .split(sep)
+          .join("/")
+          .replace(/^\.agents\/skills\//, ".claude/skills/");
+    }
+    return undefined;
+  };
+
+  const pending = new Map<
+    string,
+    { path: string; directorySearch: boolean; read: boolean }
+  >();
+  const observed = new Set<string>();
+  const openedSkills = new Set<string>();
+  let completedCommands = 0;
+  let inputTokens: number | null = null;
+  let outputTokens: number | null = null;
+  let cachedInputTokens: number | null = null;
+  let cacheCreationInputTokens: number | null = null;
+  const count = (value: unknown) =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+      ? value
+      : null;
+
+  for (const line of trace.split("\n")) {
+    try {
+      const event = JSON.parse(line);
+      if (engine === "claude" && event.type === "assistant") {
+        for (const item of event.message?.content ?? []) {
+          // Only explicit reads or content-mode searches of selected sources.
+          // A tool invocation alone is not a successful read.
+          const path =
+            item.name === "Read"
+              ? item.input?.file_path
+              : item.name === "Grep" && item.input?.output_mode === "content"
+                ? (item.input?.path ?? snapshot)
+                : undefined;
+          if (
+            item.type !== "tool_use" ||
+            typeof item.id !== "string" ||
+            typeof path !== "string"
+          )
+            continue;
+          const canonical = evidencePath(path);
+          if (canonical === undefined) continue;
+          if (allowed.has(canonical)) {
+            pending.set(item.id, {
+              path: canonical,
+              directorySearch: false,
+              read: item.name === "Read",
+            });
+          } else if (
+            item.name === "Grep" &&
+            (canonical === "" ||
+              selected.some((file) => file.startsWith(`${canonical}/`)))
+          ) {
+            pending.set(item.id, {
+              path: canonical,
+              directorySearch: true,
+              read: false,
+            });
+          }
+        }
+      }
+      if (engine === "claude" && event.type === "user") {
+        for (const item of event.message?.content ?? []) {
+          if (item.type !== "tool_result") continue;
+          const source = pending.get(item.tool_use_id);
+          pending.delete(item.tool_use_id);
+          const content =
+            typeof item.content === "string"
+              ? item.content
+              : Array.isArray(item.content)
+                ? item.content
+                    .filter((part: { type?: string }) => part.type === "text")
+                    .map((part: { text?: string }) => part.text ?? "")
+                    .join("\n")
+                : "";
+          if (
+            !source ||
+            item.is_error === true ||
+            !content.trim() ||
+            /^\s*(?:no matches found|no files found|file does not exist|error:)/i.test(
+              content,
+            )
+          )
+            continue;
+          if (!source.directorySearch) {
+            if (
+              content
+                .split("\n")
+                .some(
+                  (line) =>
+                    line.trim() &&
+                    !/^\s*(?:\d+:)?\[Omitted long matching line\]\s*$/i.test(
+                      line,
+                    ),
+                )
+            ) {
+              observed.add(source.path);
+              if (
+                source.read &&
+                /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(source.path)
+              )
+                openedSkills.add(source.path);
+            }
+            continue;
+          }
+          // Directory Grep content includes file:line:match or file:match. Only actual,
+          // non-omitted matching content for a selected file within the
+          // searched directory counts; names-only listings and prose do not.
+          for (const match of content.split("\n")) {
+            const line = /^((?:[A-Za-z]:)?[^:]+):(?:\d+:)?(.+)$/.exec(match);
+            if (
+              !line?.[2]?.trim() ||
+              line[2].trim() === "[Omitted long matching line]"
+            )
+              continue;
+            const canonical = evidencePath(line[1] ?? "");
+            if (
+              canonical !== undefined &&
+              allowed.has(canonical) &&
+              (source.path === "" || canonical.startsWith(`${source.path}/`))
+            )
+              observed.add(canonical);
+          }
+        }
+      }
+      if (
+        engine === "codex" &&
+        event.type === "item.completed" &&
+        event.item?.type === "command_execution" &&
+        event.item.exit_code === 0 &&
+        event.item.status === "completed"
+      )
+        completedCommands++;
+      // Do not parse arbitrary shell commands as proof of specific file reads.
+      if (engine === "claude" && event.type === "result") {
+        inputTokens = count(event.usage?.input_tokens);
+        outputTokens = count(event.usage?.output_tokens);
+        cachedInputTokens = count(event.usage?.cache_read_input_tokens);
+        cacheCreationInputTokens = count(
+          event.usage?.cache_creation_input_tokens,
+        );
+      }
+      if (engine === "codex" && event.type === "turn.completed") {
+        inputTokens = count(event.usage?.input_tokens);
+        outputTokens = count(event.usage?.output_tokens);
+        cachedInputTokens = count(event.usage?.cached_input_tokens);
+      }
+    } catch {
+      // Incomplete or unrecognized events provide no evidence.
+    }
+  }
+  const missing = required.filter((path) => !observed.has(path));
+  return {
+    observedSourceResults: [...observed].sort(),
+    observedSkillReads: [...openedSkills].sort(),
+    requiredSkill,
+    skillEvidence: !requiredSkill
+      ? "not-required"
+      : !allowed.has(requiredSkill)
+        ? "unavailable"
+        : engine !== "claude"
+          ? "manual-review"
+          : openedSkills.has(requiredSkill)
+            ? "observed"
+            : "incomplete",
+    requiredSources: required,
+    missingSourceEvidence: missing,
+    unavailableSources: required.filter((path) => !allowed.has(path)),
+    sourceEvidence:
+      required.length === 0
+        ? "not-required"
+        : engine !== "claude"
+          ? "manual-review"
+          : missing.length
+            ? "incomplete"
+            : "observed",
+    completedCommands,
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+    cacheCreationInputTokens,
+  };
 }
 
 const restrictedTools = "Read,Glob,Grep";
@@ -195,6 +443,10 @@ export function codexArgs(
     "apps",
     "--disable",
     "plugins",
+    "--disable",
+    "shell_snapshot",
+    "-c",
+    "allow_login_shell=false",
     "-c",
     'approval_policy="never"',
     "-c",
@@ -314,12 +566,12 @@ function main() {
   if (cliVersion.status !== 0)
     throw new Error("Cannot verify evaluator CLI version.");
 
-  const out = mkdtempSync(join(tmpdir(), "mde-skill-eval-"));
+  const out = realpathSync(mkdtempSync(join(tmpdir(), "mde-skill-eval-")));
   const snapshot = join(out, "snapshot");
   mkdirSync(snapshot, { mode: 0o700 });
   let failed = false;
   try {
-    createEvalSnapshot(root, revision, snapshot);
+    const snapshotFiles = createEvalSnapshot(root, revision, snapshot);
     // An empty synthetic Git root enables project discovery without copying
     // the source repository history, remote config, hooks or credentials.
     git(snapshot, ["init", "-q", "--template="]);
@@ -356,7 +608,8 @@ function main() {
       let unsafeTool = false;
       let claudeInitSeen = false;
       let answerText: string | undefined;
-      for (const line of readFileSync(tracePath, "utf8").split("\n")) {
+      const traceText = readFileSync(tracePath, "utf8");
+      for (const line of traceText.split("\n")) {
         try {
           const event = JSON.parse(line);
           if (event.type === "system" && event.subtype === "init") {
@@ -405,7 +658,24 @@ function main() {
       if (answerText !== undefined)
         writeFileSync(answer, answerText, { mode: 0o600 });
       failed ||= result.status !== 0 || unsafeTool || !existsSync(answer);
+      const sourceEvidence = summarizeSourceEvidence(
+        engine,
+        traceText,
+        snapshot,
+        snapshotFiles,
+        item.id,
+      );
+      // Never present incomplete evidence or an unverified Codex command as
+      // a graded pass. Preserve the trace for independent review.
+      failed ||=
+        sourceEvidence.sourceEvidence === "incomplete" ||
+        sourceEvidence.skillEvidence === "incomplete" ||
+        sourceEvidence.skillEvidence === "unavailable" ||
+        (engine === "codex" &&
+          sourceEvidence.requiredSources.length > 0 &&
+          sourceEvidence.completedCommands === 0);
       const record = {
+        ...sourceEvidence,
         case: item.id,
         revision,
         engine,

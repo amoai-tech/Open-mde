@@ -1,20 +1,35 @@
 ---
 name: mastra
-description: "Use when implementing or debugging the OpenBot-native Mastra harness, agent tools, workflows, model routing, memory, streaming or agent-specific integration failures."
+description: "Use for native OpenBot Mastra harness, agents, tools, workflows, RequestContext, memory/storage, models, streaming, recovery, runtime skills, MCP, observability, evaluations and Mastra-specific errors. Supplement the execution owner; conceptual questions need no workflow."
 ---
 
-# Mastra — one native agent backend
+# Mastra — native MDE agent backend
 
-Read [native agent framework integration](../../../docs/agent-frameworks.md), [harness entry](../../../agent-mastra/src/mastra/index.ts), [manifest](../../../agent-mastra/package.json), lockfile and exact Linear scope.
+Read [AGENTS](../../../AGENTS.md), [native integration contract](../../../docs/agent-frameworks.md), [MDE plan](../../../docs/mde/mastra-plan.md) and exact Linear scope. Inspect the owning manifest, lockfile, installed docs/types and actual code before implementing. Use [reference index](references/index.md) on demand. For verification questions, actually read the relevant source/lockfile before giving a verdict; if unavailable, label the evidence gap instead of repeating a documented snapshot as verified fact.
 
-- SAN-1720 and SAN-1741 target a clean Mastra 1.86 runtime with compatible pins; this is a target, not installed-version proof. Inspect installed exports/types and lockfile before changing anything; current harness manifest may use wildcards.
-- OpenBot is the native AG-UI owner. Preserve its Mastra transport; do not add a parallel `registerCopilotKit` route or require the legacy Vercel API.
-- Adapt proven MDE business logic and typed contracts, not old Next.js UI or a duplicate search/booking engine. Search canonical inventory first, external discovery only with truthful provenance.
-- Resolve verified actor on the server, scope tools and memory to actual user/thread/business, and enforce authorization at the canonical data/action owner. Model messages are not trusted identity.
-- Validate tool inputs/outputs. Use persisted receipts for writes; handle retry, partial errors, cancellation, streaming order and resume without duplicate actions.
-- Use [Mastra docs](https://mastra.ai/docs), installed source and the AG-UI receiver contract. Verify role/tool guidance on each continuation and an actual read-only round trip before writes.
-- Tests: real tool return IDs, unauthorized rejection, two-user isolation, memory refresh/restart, provider errors, idempotent actions; no mock response as real success.
+## Boundaries
 
-See [integration and proof](references/integration.md). Use [supabase](../supabase/SKILL.md) for data boundaries; [copilotkit](../copilotkit/SKILL.md) for browser transport/rendering.
+- Reuse [agent-mastra](../../../agent-mastra/src/mastra/index.ts), the managed Mastra HTTP server. OpenBot owns native AG-UI translation. [examples/mastra-bot](../../../examples/mastra-bot/src/index.ts) is a separate protocol example, not the managed runtime. [examples/mde](../../../examples/mde/README.md) is the native tenant, not a second Mastra app.
+- Derive resolved versions separately from each owning lockfile; compare installed packages and deployed revision when relevant. Follow [version and migration guidance](references/versions-and-migrations.md) and SAN-1741 for the runtime upgrade. Never assume a target version is installed. No automatic package upgrade or scaffolding.
+- One Ask MDE and ten native customer skills; developer skills are not customer instructions. Do not copy legacy Next.js/Vercel bridge, add a second CopilotKit route, gateway, history store, scheduler or runtime skill registry.
+- Native Google/Better Auth and verified server actor/membership govern business access. Preserve fresh Supabase as canonical business truth, native PostgreSQL separately, OpenBot Intelligence history and optional private Mastra checkpoints. Service token/model arguments alone are not customer authority.
+- Search canonical inventory first, preserve returned IDs, typed results, provenance and structured fallback; never invent availability or actions. Verify actual tool bindings; viewing/bookings instructions alone do not execute transactions.
+- Use atomic canonical transactions, actor-scoped idempotency and persisted receipts. Handle stop, retry, cancellation, stream order and resume; prove unauthorized denial and two-user isolation. No commercial development gates; retain technical auth, privacy, consent and integrity.
+- Keep OpenBot gateway and Railway. Do not activate Mastra Platform/Factory, execute imported scripts, transmit external feedback or private data without explicit authorization.
 
-**Output:** pinned contract → implementation → actual tool/run evidence → remaining gap.
+## Read only relevant references
+
+| Work | Start here |
+| --- | --- |
+| Native vs standalone vs MDE tenant | [Integration](references/integration.md) |
+| Installed APIs, upgrade | [Embedded docs](references/embedded-docs.md), [Versions](references/versions-and-migrations.md) |
+| Agents, search, UI outputs | [Agents](references/agents.md), [Tools](references/tools.md), [Structured output](references/structured-output.md) |
+| Workflow writes, recovery | [Workflows](references/workflows.md), [Idempotency](references/idempotency.md), [Durability](references/durable-execution.md) |
+| Actor, permissions, state | [Request context](references/request-context.md), [Authentication](references/authentication.md), [Memory](references/memory.md) |
+| Provider/transport | [Provider routing](references/provider-routing.md), [Gemini](references/gemini.md), [Streaming](references/streaming.md) |
+| Runtime skills, extensions | [Skill boundaries](references/skills-and-sandboxes.md), [Tool selection](references/runtime-tool-selection.md) |
+| Errors, traces, quality, release | [Common errors](references/common-errors.md), [Observability](references/observability.md), [Testing gates](references/testing-gates.md) |
+
+Use [Supabase](../supabase/SKILL.md) for business SQL/RLS, [CopilotKit](../copilotkit/SKILL.md) for rendering, [Railway](../railway/SKILL.md) for deployment and [task verifier](../task-verifier/SKILL.md) for independent high-risk proof. Use installed docs/source, Mastra docs MCP or Context7, and [official docs](https://mastra.ai/llms.txt) as appropriate. Do not run diagnostics against an implicit hosted target.
+
+**Output:** actual version/owner → minimal change → verified tool/run/receipt evidence → remaining gap.
