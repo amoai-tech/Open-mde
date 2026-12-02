@@ -1,0 +1,437 @@
+[
+  {
+    "tablename": "apartments",
+    "indexname": "apartments_fts_idx",
+    "indexdef": "CREATE INDEX apartments_fts_idx ON public.apartments USING gin (fts_content)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "apartments_moderation_idx",
+    "indexdef": "CREATE INDEX apartments_moderation_idx ON public.apartments USING btree (moderation_status, created_at DESC)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "apartments_pkey",
+    "indexdef": "CREATE UNIQUE INDEX apartments_pkey ON public.apartments USING btree (id)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "apartments_slug_key",
+    "indexdef": "CREATE UNIQUE INDEX apartments_slug_key ON public.apartments USING btree (slug)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_available_from",
+    "indexdef": "CREATE INDEX idx_apartments_available_from ON public.apartments USING btree (available_from)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_bedrooms",
+    "indexdef": "CREATE INDEX idx_apartments_bedrooms ON public.apartments USING btree (bedrooms)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_created_by",
+    "indexdef": "CREATE INDEX idx_apartments_created_by ON public.apartments USING btree (created_by)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_freshness_status",
+    "indexdef": "CREATE INDEX idx_apartments_freshness_status ON public.apartments USING btree (freshness_status) WHERE (freshness_status IS NOT NULL)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_furnished",
+    "indexdef": "CREATE INDEX idx_apartments_furnished ON public.apartments USING btree (furnished)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_host_id",
+    "indexdef": "CREATE INDEX idx_apartments_host_id ON public.apartments USING btree (host_id)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_landlord_id",
+    "indexdef": "CREATE INDEX idx_apartments_landlord_id ON public.apartments USING btree (landlord_id) WHERE (landlord_id IS NOT NULL)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_last_checked_at",
+    "indexdef": "CREATE INDEX idx_apartments_last_checked_at ON public.apartments USING btree (last_checked_at DESC NULLS LAST)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_location",
+    "indexdef": "CREATE INDEX idx_apartments_location ON public.apartments USING gist (location)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_neighborhood",
+    "indexdef": "CREATE INDEX idx_apartments_neighborhood ON public.apartments USING btree (neighborhood)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_price_daily_active",
+    "indexdef": "CREATE INDEX idx_apartments_price_daily_active ON public.apartments USING btree (price_daily) WHERE ((status = 'active'::text) AND (price_daily IS NOT NULL))"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_price_monthly",
+    "indexdef": "CREATE INDEX idx_apartments_price_monthly ON public.apartments USING btree (price_monthly)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_rental_search",
+    "indexdef": "CREATE INDEX idx_apartments_rental_search ON public.apartments USING btree (neighborhood, bedrooms, price_monthly) WHERE (status = 'active'::text)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_rental_search_daily",
+    "indexdef": "CREATE INDEX idx_apartments_rental_search_daily ON public.apartments USING btree (neighborhood, bedrooms, price_daily) WHERE (status = 'active'::text)"
+  },
+  {
+    "tablename": "apartments",
+    "indexname": "idx_apartments_status",
+    "indexdef": "CREATE INDEX idx_apartments_status ON public.apartments USING btree (status)"
+  },
+  {
+    "tablename": "embedding_jobs",
+    "indexname": "embedding_jobs_claim_idx",
+    "indexdef": "CREATE INDEX embedding_jobs_claim_idx ON public.embedding_jobs USING btree (next_attempt_at, created_at) WHERE (status = ANY (ARRAY['pending'::text, 'processing'::text]))"
+  },
+  {
+    "tablename": "embedding_jobs",
+    "indexname": "embedding_jobs_dedup_uidx",
+    "indexdef": "CREATE UNIQUE INDEX embedding_jobs_dedup_uidx ON public.embedding_jobs USING btree (entity_type, entity_id, content_hash) WHERE (status = ANY (ARRAY['pending'::text, 'processing'::text]))"
+  },
+  {
+    "tablename": "embedding_jobs",
+    "indexname": "embedding_jobs_pkey",
+    "indexdef": "CREATE UNIQUE INDEX embedding_jobs_pkey ON public.embedding_jobs USING btree (id)"
+  },
+  {
+    "tablename": "embedding_jobs",
+    "indexname": "embedding_jobs_status_created_idx",
+    "indexdef": "CREATE INDEX embedding_jobs_status_created_idx ON public.embedding_jobs USING btree (status, created_at) WHERE (status = 'pending'::text)"
+  },
+  {
+    "tablename": "idempotency_keys",
+    "indexname": "idempotency_keys_pkey",
+    "indexdef": "CREATE UNIQUE INDEX idempotency_keys_pkey ON public.idempotency_keys USING btree (key)"
+  },
+  {
+    "tablename": "idempotency_keys",
+    "indexname": "idx_idempotency_keys_created",
+    "indexdef": "CREATE INDEX idx_idempotency_keys_created ON public.idempotency_keys USING btree (created_at)"
+  },
+  {
+    "tablename": "idempotency_keys",
+    "indexname": "idx_idempotency_keys_user_id",
+    "indexdef": "CREATE INDEX idx_idempotency_keys_user_id ON public.idempotency_keys USING btree (user_id) WHERE (user_id IS NOT NULL)"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "indexname": "landlord_profiles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX landlord_profiles_pkey ON public.landlord_profiles USING btree (id)"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "indexname": "landlord_profiles_status_idx",
+    "indexdef": "CREATE INDEX landlord_profiles_status_idx ON public.landlord_profiles USING btree (verification_status)"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "indexname": "landlord_profiles_user_id_key",
+    "indexdef": "CREATE UNIQUE INDEX landlord_profiles_user_id_key ON public.landlord_profiles USING btree (user_id)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_apartment_id",
+    "indexdef": "CREATE INDEX idx_leads_apartment_id ON public.leads USING btree (apartment_id) WHERE (apartment_id IS NOT NULL)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_assigned_agent",
+    "indexdef": "CREATE INDEX idx_leads_assigned_agent ON public.leads USING btree (assigned_agent_id)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_created_at",
+    "indexdef": "CREATE INDEX idx_leads_created_at ON public.leads USING btree (created_at DESC)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_followup",
+    "indexdef": "CREATE INDEX idx_leads_followup ON public.leads USING btree (next_followup_at) WHERE (pipeline_stage <> ALL (ARRAY['closed_won'::text, 'closed_lost'::text]))"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_guest_idempotency_unique",
+    "indexdef": "CREATE UNIQUE INDEX idx_leads_guest_idempotency_unique ON public.leads USING btree (idempotency_key) WHERE ((user_id IS NULL) AND (idempotency_key IS NOT NULL))"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_hot",
+    "indexdef": "CREATE INDEX idx_leads_hot ON public.leads USING btree (created_at DESC) WHERE ((score >= (80)::numeric) AND (hot_lead_alerted = false))"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_intent",
+    "indexdef": "CREATE INDEX idx_leads_intent ON public.leads USING btree (intent)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_intent_apartment",
+    "indexdef": "CREATE INDEX idx_leads_intent_apartment ON public.leads USING btree (intent, apartment_id) WHERE (intent = 'rental'::text)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_listing",
+    "indexdef": "CREATE INDEX idx_leads_listing ON public.leads USING btree (listing_kind, listing_id) WHERE (listing_id IS NOT NULL)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_neighborhood_id",
+    "indexdef": "CREATE INDEX idx_leads_neighborhood_id ON public.leads USING btree (neighborhood_id)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_partner_status",
+    "indexdef": "CREATE INDEX idx_leads_partner_status ON public.leads USING btree (partner_id, status, created_at DESC) WHERE (partner_id IS NOT NULL)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_pipeline",
+    "indexdef": "CREATE INDEX idx_leads_pipeline ON public.leads USING btree (pipeline_stage, score DESC NULLS LAST)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_status",
+    "indexdef": "CREATE INDEX idx_leads_status ON public.leads USING btree (status)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_status_created_at",
+    "indexdef": "CREATE INDEX idx_leads_status_created_at ON public.leads USING btree (status, created_at DESC)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_trip_id",
+    "indexdef": "CREATE INDEX idx_leads_trip_id ON public.leads USING btree (trip_id) WHERE (trip_id IS NOT NULL)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_user_id",
+    "indexdef": "CREATE INDEX idx_leads_user_id ON public.leads USING btree (user_id)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "idx_leads_user_idempotency_unique",
+    "indexdef": "CREATE UNIQUE INDEX idx_leads_user_idempotency_unique ON public.leads USING btree (user_id, idempotency_key) WHERE (idempotency_key IS NOT NULL)"
+  },
+  {
+    "tablename": "leads",
+    "indexname": "leads_pkey",
+    "indexdef": "CREATE UNIQUE INDEX leads_pkey ON public.leads USING btree (id)"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "indexname": "idx_listing_embeddings_listing_id",
+    "indexdef": "CREATE UNIQUE INDEX idx_listing_embeddings_listing_id ON public.listing_embeddings USING btree (listing_id)"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "indexname": "listing_embeddings_hnsw",
+    "indexdef": "CREATE INDEX listing_embeddings_hnsw ON public.listing_embeddings USING hnsw (embedding vector_cosine_ops) WITH (m='16', ef_construction='64')"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "indexname": "listing_embeddings_pkey",
+    "indexdef": "CREATE UNIQUE INDEX listing_embeddings_pkey ON public.listing_embeddings USING btree (id)"
+  },
+  {
+    "tablename": "neighborhoods",
+    "indexname": "idx_neighborhoods_city",
+    "indexdef": "CREATE INDEX idx_neighborhoods_city ON public.neighborhoods USING btree (city)"
+  },
+  {
+    "tablename": "neighborhoods",
+    "indexname": "idx_neighborhoods_name",
+    "indexdef": "CREATE INDEX idx_neighborhoods_name ON public.neighborhoods USING btree (name)"
+  },
+  {
+    "tablename": "neighborhoods",
+    "indexname": "neighborhoods_pkey",
+    "indexdef": "CREATE UNIQUE INDEX neighborhoods_pkey ON public.neighborhoods USING btree (id)"
+  },
+  {
+    "tablename": "neighborhoods",
+    "indexname": "neighborhoods_slug_key",
+    "indexdef": "CREATE UNIQUE INDEX neighborhoods_slug_key ON public.neighborhoods USING btree (slug)"
+  },
+  {
+    "tablename": "partner_members",
+    "indexname": "idx_partner_members_profile_id",
+    "indexdef": "CREATE INDEX idx_partner_members_profile_id ON public.partner_members USING btree (profile_id)"
+  },
+  {
+    "tablename": "partner_members",
+    "indexname": "partner_members_pkey",
+    "indexdef": "CREATE UNIQUE INDEX partner_members_pkey ON public.partner_members USING btree (partner_id, profile_id)"
+  },
+  {
+    "tablename": "partner_organizations",
+    "indexname": "idx_partner_organizations_display_name",
+    "indexdef": "CREATE INDEX idx_partner_organizations_display_name ON public.partner_organizations USING btree (display_name)"
+  },
+  {
+    "tablename": "partner_organizations",
+    "indexname": "partner_organizations_pkey",
+    "indexdef": "CREATE UNIQUE INDEX partner_organizations_pkey ON public.partner_organizations USING btree (id)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "idx_partners_landlord_profile_id",
+    "indexdef": "CREATE INDEX idx_partners_landlord_profile_id ON public.partners USING btree (landlord_profile_id) WHERE (landlord_profile_id IS NOT NULL)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "idx_partners_organization_id",
+    "indexdef": "CREATE INDEX idx_partners_organization_id ON public.partners USING btree (organization_id) WHERE (organization_id IS NOT NULL)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "idx_partners_profile_type",
+    "indexdef": "CREATE UNIQUE INDEX idx_partners_profile_type ON public.partners USING btree (profile_id, type)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "idx_partners_sponsor_organization_id",
+    "indexdef": "CREATE INDEX idx_partners_sponsor_organization_id ON public.partners USING btree (sponsor_organization_id) WHERE (sponsor_organization_id IS NOT NULL)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "idx_partners_status",
+    "indexdef": "CREATE INDEX idx_partners_status ON public.partners USING btree (status)"
+  },
+  {
+    "tablename": "partners",
+    "indexname": "partners_pkey",
+    "indexdef": "CREATE UNIQUE INDEX partners_pkey ON public.partners USING btree (id)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "idx_profiles_last_active",
+    "indexdef": "CREATE INDEX idx_profiles_last_active ON public.profiles USING btree (last_active_at DESC) WHERE (deleted_at IS NULL)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "idx_profiles_role",
+    "indexdef": "CREATE INDEX idx_profiles_role ON public.profiles USING btree (role) WHERE (role <> 'user'::user_role)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_email_key",
+    "indexdef": "CREATE UNIQUE INDEX profiles_email_key ON public.profiles USING btree (email)"
+  },
+  {
+    "tablename": "profiles",
+    "indexname": "profiles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"
+  },
+  {
+    "tablename": "rental_listing_images",
+    "indexname": "idx_rental_listing_images_listing_id",
+    "indexdef": "CREATE INDEX idx_rental_listing_images_listing_id ON public.rental_listing_images USING btree (listing_id)"
+  },
+  {
+    "tablename": "rental_listing_images",
+    "indexname": "idx_rental_listing_images_sort",
+    "indexdef": "CREATE INDEX idx_rental_listing_images_sort ON public.rental_listing_images USING btree (listing_id, sort_order)"
+  },
+  {
+    "tablename": "rental_listing_images",
+    "indexname": "rental_listing_images_pkey",
+    "indexdef": "CREATE UNIQUE INDEX rental_listing_images_pkey ON public.rental_listing_images USING btree (id)"
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "indexname": "idx_rental_listing_sources_enabled",
+    "indexdef": "CREATE INDEX idx_rental_listing_sources_enabled ON public.rental_listing_sources USING btree (is_enabled) WHERE (is_enabled = true)"
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "indexname": "rental_listing_sources_pkey",
+    "indexdef": "CREATE UNIQUE INDEX rental_listing_sources_pkey ON public.rental_listing_sources USING btree (id)"
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "indexname": "rental_listing_sources_source_key_key",
+    "indexdef": "CREATE UNIQUE INDEX rental_listing_sources_source_key_key ON public.rental_listing_sources USING btree (source_key)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_apartment_id",
+    "indexdef": "CREATE INDEX idx_showings_apartment_id ON public.showings USING btree (apartment_id)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_lead_apt_day",
+    "indexdef": "CREATE UNIQUE INDEX idx_showings_lead_apt_day ON public.showings USING btree (lead_id, apartment_id, (((scheduled_at AT TIME ZONE 'America/Bogota'::text))::date))"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_lead_id",
+    "indexdef": "CREATE INDEX idx_showings_lead_id ON public.showings USING btree (lead_id)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_lead_scheduled",
+    "indexdef": "CREATE INDEX idx_showings_lead_scheduled ON public.showings USING btree (lead_id, scheduled_at DESC)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_scheduled_at",
+    "indexdef": "CREATE INDEX idx_showings_scheduled_at ON public.showings USING btree (scheduled_at)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_status",
+    "indexdef": "CREATE INDEX idx_showings_status ON public.showings USING btree (status)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "idx_showings_trip_id",
+    "indexdef": "CREATE INDEX idx_showings_trip_id ON public.showings USING btree (trip_id) WHERE (trip_id IS NOT NULL)"
+  },
+  {
+    "tablename": "showings",
+    "indexname": "showings_pkey",
+    "indexdef": "CREATE UNIQUE INDEX showings_pkey ON public.showings USING btree (id)"
+  },
+  {
+    "tablename": "user_roles",
+    "indexname": "idx_user_roles_granted_by",
+    "indexdef": "CREATE INDEX idx_user_roles_granted_by ON public.user_roles USING btree (granted_by)"
+  },
+  {
+    "tablename": "user_roles",
+    "indexname": "idx_user_roles_role",
+    "indexdef": "CREATE INDEX idx_user_roles_role ON public.user_roles USING btree (role)"
+  },
+  {
+    "tablename": "user_roles",
+    "indexname": "idx_user_roles_user_id",
+    "indexdef": "CREATE INDEX idx_user_roles_user_id ON public.user_roles USING btree (user_id)"
+  },
+  {
+    "tablename": "user_roles",
+    "indexname": "user_roles_pkey",
+    "indexdef": "CREATE UNIQUE INDEX user_roles_pkey ON public.user_roles USING btree (id)"
+  },
+  {
+    "tablename": "user_roles",
+    "indexname": "user_roles_user_id_role_key",
+    "indexdef": "CREATE UNIQUE INDEX user_roles_user_id_role_key ON public.user_roles USING btree (user_id, role)"
+  }
+]
