@@ -1,0 +1,98 @@
+# Activate the first MDE business schema in development
+
+Owner: SAN-1761 / SAN-1763. This is schema-only activation, not public launch,
+data import, a native OpenBot migration or a runtime credential grant.
+
+## Exact release package
+
+Use Supabase CLI 3.2.0, PostgreSQL 17, and the declarative files in
+`supabase/schemas/`. The two reviewed migrations from PR #17 have been moved
+byte-for-byte into `supabase/migrations/`. The existing applied baseline must
+not be edited, renumbered or replayed. The role prerequisite creates four
+NOLOGIN, NOINHERIT, NOBYPASSRLS roles and a restricted schema. The generated
+second migration creates 12 public and three private tables, functions,
+indexes and policies; transfers the profile function to its restricted
+owner; and revokes the temporary schema CREATE permission. No runtime login
+or issuer binding is provisioned. Release the two files together and in
+order; if the second fails, stop and investigate the actual ledger/ACL state.
+
+## Technical release checks
+
+1. Confirm the reviewed activation PR and exact main revision. Compare the
+   migrated files to PR #17 merge 1393ba51; retain their original timestamps.
+   Run the existing three disposable runners. The Supabase runner now verifies
+   baseline-only reset, exact pending CLI dry-run, incremental migration up,
+   exact ledger, repeated dry-run with no pending files, clean reset, RLS/seed,
+   generated types, advisors and declarative zero drift.
+2. Verify target through the authenticated Supabase management API: project
+   `gczueoawsjyockieqqqg` (mdeai open). Read-only catalog: zero public tables,
+   no preexisting mde capability roles, original security ledger only,
+   no existing private business schema. Compare Auth/Storage counts. Never
+   select the legacy project or OpenBot operational DATABASE_URL.
+3. Obtain a verified backup of this actual target and restore it on separate
+   disposable infrastructure; compare the ledger, user schema/data, security
+   defaults and relevant managed configuration. The local synthetic restore
+   is useful regression evidence but not a managed hosted backup. Record
+   backup artifact/access controls, restoration evidence, recovery owner and
+   plan. Never restore over the hosted target to test recovery. Do not create
+   paid infrastructure without explicit cost authorization.
+4. Use a single authorized release operator with an authenticated CLI and
+   approved secret-store credentials. For IPv4-only workstations use the
+   **session** pooler from the exact target's Dashboard Connect panel, not a
+   guessed hostname or transaction-pooling DSN. Validate the ref in the
+   direct hostname or pooler username and require TLS with verified server
+   certificate. Do not reuse runtime credentials or log connection strings.
+   Keep CLI 3.2.0 and explicit target on every remote command. Obtain
+   independent security/release review before applying.
+
+## CLI commands (approved release operator only)
+
+Use a clean checkout of the reviewed activation PR after merge. The following
+assume the CLI has verified access to the explicit project. If direct IPv6 is
+unavailable, substitute the approved, verified target session-pooler
+connection string for the ref via the protected secret store; never paste a
+password into the repository or shared shell history.
+
+```bash
+supabase --version
+supabase migration list --remote=gczueoawsjyockieqqqg
+supabase db push --remote=gczueoawsjyockieqqqg --dry-run --skip-vault
+```
+
+Confirm the dry-run lists exactly
+`20261202041647_mde_business_roles.sql` and
+`20261202041853_mde_core_schema.sql`. Recheck the remote ledger and backup
+immediately before the sole release writer applies:
+
+```bash
+supabase db push --remote=gczueoawsjyockieqqqg --skip-vault
+supabase migration list --remote=gczueoawsjyockieqqqg
+supabase db push --remote=gczueoawsjyockieqqqg --dry-run --skip-vault
+```
+
+Use the CLI confirmation, not blanket --yes. Do not use --include-all,
+--include-roles, --include-seed, migration repair, remote reset, direct
+SQL-editor DDL or a separate MCP migration writer. If connectivity or
+authorization is unavailable, stop; never skip the checks or create a
+replacement ledger timestamp. Keep legacy migrations and Railway volumes
+untouched. No direct access for application users until SAN-1760 verifies
+trusted actor isolation.
+
+## Readback and recovery
+
+Use read-only catalog queries, not synthetic write probes on hosted. Expect
+the original baseline and exactly two new ledger receipts, 12 public
+business tables with RLS and three private support tables with RLS, expected
+constraints/indexes/ACLs, restricted function owner and no lingering CREATE
+permission, no runtime login, no imported records. Compare catalog
+fingerprints against disposable rehearsal and run hosted security/performance
+advisors. Confirm legacy ledger unchanged. On failure, record exact applied
+versions, error and ACL state; stop further deployment, retain the backup
+and use a reviewed forward repair or approved recovery. Never blindly
+rerun, delete ledger receipts, drop business objects or restore live without
+a verified recovery plan.
+
+References: [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations),
+[declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas),
+[database backups](https://supabase.com/docs/guides/platform/backups),
+[CLI migration creation guidance](https://supabase.com/docs/guides/ai-tools/ai-prompts/database-create-migration).

@@ -1,19 +1,19 @@
-# Pending generated business schema
+# Historical drafts and promoted business schema
 
 The desired state now lives in [../schemas](../schemas). The original four
 draft SQL files are frozen review evidence (including the identity draft merged
 in PR #13); do not edit them or apply them in addition to the generated package.
 
-The pending package is:
-- `generated/20261202041647_mde_business_roles.sql` — guarded cluster-role and
+The promoted package (unchanged SQL, now in ../migrations) is:
+- `../migrations/20261202041647_mde_business_roles.sql` — guarded cluster-role and
   temporary function-owner prerequisites, a CLI-named compatibility exception.
-- `generated/20261202041853_mde_core_schema.sql` — pg-delta-generated 12 public
+- `../migrations/20261202041853_mde_core_schema.sql` — pg-delta-generated 12 public
   tables and three private support tables, comments, indexes, constraints,
   functions, RLS and grants. One documented owner-order correction preserves
   final least privilege on managed PostgreSQL.
 
-Both are intentionally outside the active migration ledger until reviewed
-activation. See [the business database workflow](../README.md) for generation,
+Both are promoted to the active ledger by the dedicated activation PR; hosted application remains a separate reviewed release.
+See [the business database workflow](../README.md) for generation,
 drift testing, security exceptions and release prerequisites. Reuse the
 existing probes, which now exercise the generated package rather than these
 old drafts. All tests run against disposable local databases only.
