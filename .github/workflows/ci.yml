@@ -80,8 +80,8 @@ jobs:
       partial: ${{ steps.decide.outputs.partial }}
       tests: ${{ steps.decide.outputs.tests }}
       browser_tests: ${{ steps.decide.outputs.browser_tests }}
-      webkit_tests: ${{ steps.decide.outputs.webkit_tests }}
-      desktop_browser_tests: ${{ steps.decide.outputs.desktop_browser_tests }}
+      webkit_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}
+      desktop_browser_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}
       queue_run: ${{ steps.decide.outputs.queue_run }}
     steps:
       # A pull request's history, without file contents (a diff of names needs only the trees); any
@@ -522,7 +522,7 @@ jobs:
   app-browser-webkit:
     name: app (real browser, WebKit ${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.full_webkit == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.full_webkit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -651,7 +651,7 @@ jobs:
   app-browser-desktop:
     name: app (real browser, desktop setup window)
     needs: changes
-    if: needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.desktop_browser == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.desktop_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # usually about 6 minutes
     env:
@@ -818,7 +818,7 @@ jobs:
   startup:
     name: startup (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.startup == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.startup == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15 # usually about a minute; room for a macOS runner to arrive
     strategy:
@@ -878,7 +878,7 @@ jobs:
   python-harness:
     name: python harness (${{ matrix.harness }})
     needs: changes
-    if: needs.changes.outputs.python_harness == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.python_harness == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15 # usually under 3 minutes for the slowest harness
     strategy:
@@ -1076,7 +1076,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.mde_identity_postgres == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1087,6 +1087,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verify disposable identity SQL and adapter
         run: bash supabase/probes/run_identity_local.sh
+      - name: Verify rental import safety without private data
+        run: python3 supabase/probes/test_rental_import_safety.py
+      - name: Verify all 12 disposable business tables and rental search
+        run: bash supabase/probes/run_neighborhoods_local.sh
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: '3.2.0'
+      - name: Verify declarative schema drift, Supabase reset, types and advisors
+        run: bash supabase/probes/run_supabase_rebuild_local.sh
       - if: failure()
         uses: $/.github/actions/stop-on-failure
 

@@ -1,0 +1,3 @@
+CREATE SCHEMA "mde_private";
+
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_reader", "mde_profile_runtime", "mde_profile_writer", "mde_rental_reader";

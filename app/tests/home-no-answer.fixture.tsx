@@ -13,6 +13,7 @@ import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
+import { appConfig } from "@/lib/generated/application-config";
 import { setCurrentOrganization } from "@/lib/organizations/current";
 import { queryClient } from "@/query-client";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
@@ -26,6 +27,9 @@ import { Route as HomeRoute } from "@/routes/_authed/_app/index";
  * Started in `default`, the organization those routes answer for, as every test does.
  */
 setCurrentOrganization("default");
+// Exercise the branded home with the same native route and mocked server.
+const mde = new URLSearchParams(window.location.search).has("mde");
+if (mde) appConfig.brand.tenantId = "mde";
 
 const bot: AgentProfile = {
   assignedToMe: false,
@@ -42,7 +46,8 @@ const bot: AgentProfile = {
   hidden: false,
   pinned: false,
   mine: true,
-  name: "Terra Bot",
+  name: mde ? "Ask MDE" : "Terra Bot",
+  packageBotId: mde ? "ask-mde" : undefined,
   roleDescription: "Answers on OpenBot's model.",
   systemOwned: false,
   title: "Analyst",

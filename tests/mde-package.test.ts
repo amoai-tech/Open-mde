@@ -58,6 +58,70 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
   });
 });
 
+test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
+  const { agents } = parse(read("agents.yaml"));
+  const { skills } = parse(read("skills.yaml"));
+  const prompt: string = agents[0].system_prompt;
+  expect(prompt).toContain("Use native render_ui by default");
+  expect(prompt).toContain(
+    "Do not wait for the customer to ask for components",
+  );
+  expect(prompt).toContain("even for a single recommendation");
+  expect(prompt).toContain("Respect an explicit request for text only");
+  expect(prompt).toContain("Prefer concise text for simple questions");
+  expect(prompt).toMatch(/render_ui is unavailable or rejected/i);
+  expect(prompt).toMatch(/source-backed text/i);
+  const expected = {
+    rentals: ["EntityCard", "Carousel"],
+    compare: ["Table"],
+    viewing: ["Form", "DateTimeInput"],
+    events: ["EntityCard"],
+    restaurants: ["EntityCard"],
+    explore: ["EntityCard"],
+    trip: ["Tabs", "List", "Breakdown"],
+    investment: ["Table", "Chart"],
+    venues: ["EntityCard", "Table"],
+    bookings: ["Table", "Badge"],
+  };
+  for (const [slug, components] of Object.entries(expected)) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill).toBeDefined();
+    for (const name of components) {
+      expect(skill.instructions).toContain(name);
+    }
+  }
+});
+
+test("Ask MDE avoids nonfunctional filters and untrusted inline media", () => {
+  const { agents } = parse(read("agents.yaml"));
+  const { skills } = parse(read("skills.yaml"));
+  const prompt: string = agents[0].system_prompt;
+  expect(prompt).toContain("Never embed arbitrary external image URLs");
+  expect(prompt).toContain(
+    "omit inline images if trusted media is unavailable",
+  );
+  expect(prompt).toContain(
+    "Do not present a search filter as working without a supported Apply action",
+  );
+  for (const slug of ["rentals", "events"]) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill.instructions).toContain(
+      "Refine with a text follow-up and rerun the connected search",
+    );
+  }
+  for (const slug of [
+    "rentals",
+    "events",
+    "restaurants",
+    "explore",
+    "trip",
+    "venues",
+  ]) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill.instructions).toContain("trusted media");
+  }
+});
+
 test("MDE image pins upstream and explicitly selects its own tenant", () => {
   const dockerfile = read("Dockerfile");
   expect(dockerfile).toMatch(

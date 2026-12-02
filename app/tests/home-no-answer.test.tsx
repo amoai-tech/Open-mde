@@ -184,11 +184,17 @@ function answer(route: Route, trail: Trail) {
   });
 }
 
-async function open(engine: string, theme: Theme, trail: Trail): Promise<Page> {
+async function open(
+  engine: string,
+  theme: Theme,
+  trail: Trail,
+  mde = false,
+  width = 1280,
+): Promise<Page> {
   const browser = browsers.get(engine);
   if (!browser) throw new Error(`no ${engine}`);
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
+    viewport: { width, height: 800 },
     colorScheme: theme,
     reducedMotion: "reduce",
   });
@@ -207,7 +213,7 @@ async function open(engine: string, theme: Theme, trail: Trail): Promise<Page> {
       body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body><div id="root"></div><script type="module" src="/screens.js"></script></body></html>`,
     });
   });
-  await page.goto(`${ORIGIN}/`);
+  await page.goto(`${ORIGIN}/${mde ? "?mde=1" : ""}`);
   return page;
 }
 
@@ -265,3 +271,65 @@ describe.skipIf(!asked)("A message sent from home that gets no answer", () => {
         }
       }, 60_000);
 });
+
+describe.skipIf(!asked)(
+  "MDE discovery home in the native browser fixture",
+  () => {
+    for (const engine of engines)
+      for (const theme of THEMES)
+        test(`discovery prompts edit one draft without sending, ${engine}, ${theme}`, async () => {
+          const trail: Trail = { routed: 0, unanswered: 0 };
+          const width = theme === "light" ? 1440 : 390;
+          const page = await open(engine, theme, trail, true, width);
+          try {
+            await page
+              .getByRole("heading", { name: "Discover Medellín" })
+              .waitFor();
+            const topics = page.getByRole("region", {
+              name: "Discovery topics",
+            });
+            await topics.waitFor();
+            await style(page);
+            expect(await topics.getByRole("button").count()).toBe(6);
+            expect(
+              await page.getByRole("textbox", { name: "Message" }).count(),
+            ).toBe(1);
+            expect(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            ).toBe(true);
+            const rentals = topics.getByRole("button", {
+              name: "Add Rentals prompt",
+            });
+            expect(
+              (await rentals.boundingBox())?.height,
+            ).toBeGreaterThanOrEqual(44);
+            await rentals.focus();
+            await page.keyboard.press("Enter");
+            const box = page.getByRole("textbox", { name: "Message" });
+            expect(await box.textContent()).toBe(
+              "Find furnished apartments in Laureles.",
+            );
+            expect(trail).toEqual({ routed: 0, unanswered: 0 });
+            if (shots) {
+              mkdirSync(shots, { recursive: true });
+              await page.screenshot({
+                path: join(
+                  shots,
+                  `mde-discovery-${engine}-${width}-${theme}.png`,
+                ),
+              });
+            }
+            await page.getByRole("button", { name: "Send message" }).click();
+            await page.getByRole("alert").waitFor();
+            expect(await box.textContent()).toBe(
+              "Find furnished apartments in Laureles.",
+            );
+            expect(trail).toEqual({ routed: 1, unanswered: 1 });
+          } finally {
+            await page.close();
+          }
+        }, 60_000);
+  },
+);
