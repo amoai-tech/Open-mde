@@ -284,7 +284,7 @@ export type ComposerProps = {
   stoppable?: boolean;
   initialValue?: string;
   /** Optional editable starter questions on a full-size composer. Never sends a message. */
-  starterPrompts?: readonly { label: string; message: string }[];
+  starterPrompts?: readonly { id: string; label: string; message: string }[];
   onStarterPrompt?: () => void;
   /**
    * Files a caller's queue left behind, and WHY, reported so they read as a refusal rather than
@@ -2207,13 +2207,13 @@ export function Composer({
       </div>
       {starterPrompts?.length ? (
         <section aria-label="Discovery topics" className="mt-3 w-full">
-          <p className="mb-2 text-center text-xs text-muted-foreground">
+          <h2 className="mb-2 text-center text-xs font-normal text-muted-foreground">
             Choose a topic to add a question to your draft.
-          </p>
+          </h2>
           <div className="flex flex-wrap justify-center gap-2">
             {starterPrompts.map((prompt) => (
               <Button
-                key={prompt.label}
+                key={prompt.id}
                 aria-label={`Add ${prompt.label} prompt`}
                 className="min-h-11"
                 disabled={

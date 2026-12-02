@@ -203,10 +203,10 @@ function RouteComponent() {
     setError((shown) => (shown === error ? null : shown)),
   );
   /*
-   * Whether the person has typed in the box since it was last filled. A start that fails while they
+   * Whether the person has interacted with the draft since it was last filled. A start that fails while they
    * are writing something else does not overwrite it: it stays stashed, for the next home page.
    */
-  const typed = useRef(false);
+  const draftInteracted = useRef(false);
   /* The message box's area, which the orb's field behind the page follows. */
   const area = useRef<HTMLDivElement>(null);
   const intro = useHomeIntro();
@@ -224,7 +224,7 @@ function RouteComponent() {
   useEffect(
     () =>
       onFailedStart(() => {
-        if (typed.current) return;
+        if (draftInteracted.current) return;
         const failed = takeFailedStart();
         if (!failed) return;
         setRestored(failed);
@@ -399,10 +399,10 @@ function RouteComponent() {
             data-intro="box"
             ref={area}
             onKeyDownCapture={() => {
-              typed.current = true;
+              draftInteracted.current = true;
             }}
             onPasteCapture={() => {
-              typed.current = true;
+              draftInteracted.current = true;
             }}
           >
             <StarterSuggestions
@@ -430,7 +430,7 @@ function RouteComponent() {
               disabled={!fallback}
               starterPrompts={discoveryPrompts}
               onStarterPrompt={() => {
-                typed.current = true;
+                draftInteracted.current = true;
               }}
               placeholder={
                 discoveryPrompts

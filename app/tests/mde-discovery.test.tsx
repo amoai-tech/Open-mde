@@ -162,3 +162,24 @@ test("unknown MDE role keeps native navigation until the server answers", () => 
     ),
   ).toBe(false);
 });
+
+test("discovery prompts have stable unique identities and a navigable heading", () => {
+  expect(MDE_DISCOVERY_PROMPTS.map((prompt) => prompt.id)).toEqual([
+    "rentals",
+    "restaurants",
+    "events",
+    "nightlife",
+    "explore",
+    "trips",
+  ]);
+  const view = render(
+    <Composer starterPrompts={MDE_DISCOVERY_PROMPTS} onSubmit={() => {}} />,
+  );
+  expect(
+    view.getByRole("heading", {
+      level: 2,
+      name: "Choose a topic to add a question to your draft.",
+    }),
+  ).toBeTruthy();
+  expect(view.getByRole("region", { name: "Discovery topics" })).toBeTruthy();
+});
