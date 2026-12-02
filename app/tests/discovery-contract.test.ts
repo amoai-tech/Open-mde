@@ -49,10 +49,41 @@ describe("identity", () => {
     expect(parsed.map((item) => item.ref.provider)).toEqual(["mde", "exa"]);
   });
 
-  test("a record without a version is rejected", () => {
-    const broken = result();
-    delete (broken.ref as Record<string, unknown>).recordVersion;
-    expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+  test("a record without a version is accepted, and says so", () => {
+    // Absence is the honest state when the source cannot version a record; inventing one is worse.
+    const bare = result();
+    delete (bare.ref as Record<string, unknown>).recordVersion;
+    const parsed = parseDiscoveryPage(page({ results: [bare] }));
+    expect(parsed.results[0].ref.recordVersion).toBeUndefined();
+  });
+
+  test("a Date and an offset timestamp normalize to one version", () => {
+    const asDate = result({
+      ref: {
+        ...result().ref,
+        recordVersion: new Date("2026-12-02T17:00:00Z"),
+      },
+    });
+    const asOffset = result({
+      ref: {
+        ...result().ref,
+        recordVersion: "2026-12-02T12:00:00-05:00",
+      },
+    });
+    const a = parseDiscoveryPage(page({ results: [asDate] })).results[0].ref;
+    const b = parseDiscoveryPage(page({ results: [asOffset] })).results[0].ref;
+    expect(a.recordVersion).toBe("2026-12-02T17:00:00.000Z");
+    expect(a.recordVersion).toBe(b.recordVersion);
+  });
+
+  test("an opaque token is kept verbatim", () => {
+    const tagged = result({
+      ref: { ...result().ref, recordVersion: "etag-abc" },
+    });
+    expect(
+      parseDiscoveryPage(page({ results: [tagged] })).results[0].ref
+        .recordVersion,
+    ).toBe("etag-abc");
   });
 
   test("an unknown provider is rejected", () => {
@@ -210,6 +241,12 @@ const row = {
 };
 
 describe("search_rentals row mapping", () => {
+  test("a row mapped without a version carries none", () => {
+    const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {});
+    expect(mapped.ref.recordVersion).toBeUndefined();
+    expect(mapped.ref.recordId).toBe(row.id);
+  });
+
   test("numeric strings from Postgres become numbers", () => {
     const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {
       recordVersion: "2026-12-02T17:00:00Z",
@@ -228,7 +265,7 @@ describe("search_rentals row mapping", () => {
       precision: "unknown",
     });
     expect(mapped.ref.provider).toBe("mde");
-    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
+    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00.000Z");
   });
 
   test("a row without a price has no price", () => {

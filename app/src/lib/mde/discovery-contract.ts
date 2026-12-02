@@ -44,6 +44,28 @@ const httpsUrl = z.string().refine((value) => {
   }
 }, "must be an https URL with no embedded credentials");
 
+/** A full timestamp, as opposed to an opaque token such as an ETag. */
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+
+/**
+ * One canonical form for a version, whichever access path produced it.
+ *
+ * PostgREST returns `2026-12-02T17:00:00.123456+00:00`, node-postgres returns a `Date`, and the same
+ * moment can arrive with either offset. All three become the same UTC ISO string, so two versions
+ * can be compared. A value that is not a timestamp (an ETag, `v1`) is kept verbatim.
+ */
+export function normalizeRecordVersion(value: string | Date): string {
+  if (value instanceof Date) return value.toISOString();
+  if (!ISO_TIMESTAMP.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+}
+
+const recordVersion = z
+  .union([z.string(), z.date()])
+  .transform(normalizeRecordVersion)
+  .refine((value) => value.trim().length > 0, "must not be empty");
+
 export const RecordRefSchema = z
   .object({
     provider: z.enum(RECORD_PROVIDERS),
@@ -51,10 +73,14 @@ export const RecordRefSchema = z
     /** Stable within provider + kind. Never an array index and never a display position. */
     recordId: nonEmpty,
     /**
-     * The record's own version, when the source can supply one. `search_rentals` does not return
-     * `updated_at` today, so the caller supplies what it has rather than inventing a value.
+     * The record's own version, when the source can supply one. Optional, because inventing one is
+     * worse than having none: a fetch time makes the same listing a new record on every search,
+     * and a constant hides real changes. `search_rentals` does not return `updated_at` today.
+     *
+     * Absent means "this source cannot tell you whether the record changed". Identity is still
+     * provider + kind + id; only change detection and "changed while open" warnings are unavailable.
      */
-    recordVersion: nonEmpty,
+    recordVersion: recordVersion.optional(),
   })
   .strict();
 export type RecordRef = z.infer<typeof RecordRefSchema>;
@@ -270,7 +296,7 @@ const toNumber = (value: number | string | null): number | undefined => {
  */
 export function searchRentalToResult(
   row: SearchRentalRow,
-  options: { recordVersion: string; media?: Media[] },
+  options: { recordVersion?: string | Date; media?: Media[] },
 ): DiscoveryResult {
   const amount = toNumber(row.price_monthly);
   const currency = row.currency;
@@ -302,13 +328,14 @@ export function searchRentalToResult(
   if (row.description !== null) facts.description = { value: row.description };
   // The source URL is a typed destination, not a fact to be re-parsed.
 
+  const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
+  // Only carry a version the caller actually has; never substitute a fetch time or a constant.
+  if (options.recordVersion !== undefined) {
+    ref.recordVersion = normalizeRecordVersion(options.recordVersion);
+  }
+
   const result: DiscoveryResult = {
-    ref: {
-      provider: "mde",
-      kind: "rental",
-      recordId: row.id,
-      recordVersion: options.recordVersion,
-    },
+    ref,
     title: row.title,
     media: options.media ?? [],
     // Price and currency arrive together in the data; a half-price is not representable.
