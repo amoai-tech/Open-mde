@@ -8,7 +8,9 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { takeFirstMessage } from "@/components/channels/transcript-messages";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset } from "@/components/ui/sidebar";
@@ -55,7 +57,29 @@ const bot: AgentProfile = {
   id: "terra-bot",
   runsOnOpenBotModel: true,
 };
-queryClient.setQueryData(agentKeys.list(false), [bot]);
+// Put a different public bot first: neither roster order nor display name is identity.
+const other = {
+  ...bot,
+  id: "other-bot",
+  name: "Other Bot",
+  packageBotId: undefined,
+};
+const missing = new URLSearchParams(window.location.search).has("missing");
+queryClient.setQueryData(
+  agentKeys.list(false),
+  mde ? (missing ? [other] : [other, { ...bot, id: "org-ask-mde" }]) : [bot],
+);
+
+function StartedConversation() {
+  const { channelId } = conversationRoute.useParams();
+  const [first] = useState(() => takeFirstMessage(channelId));
+  return <p data-testid="started-message">{first?.text}</p>;
+}
+const conversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/channel/$channelId",
+  component: StartedConversation,
+});
 
 /** The app's frame around the page, as `_app` draws it, without the sidebar's own lists. */
 const rootRoute = createRootRoute({
@@ -76,6 +100,7 @@ const router = createRouter({
       validateSearch: HomeRoute.options.validateSearch,
       component: HomeRoute.options.component,
     }),
+    conversationRoute,
     createRoute({
       getParentRoute: () => rootRoute,
       path: "/start/$startId",

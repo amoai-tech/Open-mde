@@ -151,7 +151,12 @@ afterAll(async () => {
 });
 
 /** What the server was asked, and what never reached it. */
-type Trail = { routed: number; unanswered: number };
+type Trail = {
+  routed: number;
+  unanswered: number;
+  creates?: string[][];
+  succeed?: boolean;
+};
 
 /**
  * One OpenBot's server, as far as home asks it: the message is routed to the Bot, and the request
@@ -165,7 +170,7 @@ function answer(route: Route, trail: Trail) {
     trail.routed += 1;
     return route.fulfill({
       json: {
-        botId: "terra-bot",
+        botId: trail.creates ? "other-bot" : "terra-bot",
         name: "Terra Bot",
         reason: "matched",
         fallback: false,
@@ -174,6 +179,22 @@ function answer(route: Route, trail: Trail) {
     });
   }
   if (path === CONVERSATIONS && request.method() === "POST") {
+    const botIds = request.postDataJSON().botIds as string[];
+    trail.creates?.push(botIds);
+    if (trail.succeed)
+      return route.fulfill({
+        status: 201,
+        json: {
+          conversation: {
+            id: "created-channel",
+            name: "Ask MDE",
+            botIds,
+            threadId: "created-thread",
+            active: true,
+            lastMessageAt: null,
+          },
+        },
+      });
     trail.unanswered += 1;
     return route.abort("failed");
   }
@@ -190,6 +211,7 @@ async function open(
   trail: Trail,
   mde = false,
   width = 1280,
+  missing = false,
 ): Promise<Page> {
   const browser = browsers.get(engine);
   if (!browser) throw new Error(`no ${engine}`);
@@ -213,7 +235,9 @@ async function open(
       body: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body><div id="root"></div><script type="module" src="/screens.js"></script></body></html>`,
     });
   });
-  await page.goto(`${ORIGIN}/${mde ? "?mde=1" : ""}`);
+  await page.goto(
+    `${ORIGIN}/${mde ? `?mde=1${missing ? "&missing=1" : ""}` : ""}`,
+  );
   return page;
 }
 
@@ -326,10 +350,128 @@ describe.skipIf(!asked)(
             expect(await box.textContent()).toBe(
               "Find furnished apartments in Laureles.",
             );
-            expect(trail).toEqual({ routed: 1, unanswered: 1 });
+            expect(trail).toEqual({ routed: 0, unanswered: 1 });
           } finally {
             await page.close();
           }
         }, 60_000);
   },
 );
+
+describe.skipIf(!asked)("MDE Discover recipient", () => {
+  for (const engine of engines)
+    test(`edited shortcut starts exactly one Ask MDE conversation, ${engine}`, async () => {
+      const trail: Trail = {
+        routed: 0,
+        unanswered: 0,
+        creates: [],
+        succeed: true,
+      };
+      const page = await open(engine, "light", trail, true, 1440);
+      try {
+        await page.getByRole("button", { name: "Add Rentals prompt" }).click();
+        const box = page.getByRole("textbox", { name: "Message" });
+        await box.fill("Find two-bedroom apartments under COP 3M.");
+        expect(trail.creates).toEqual([]);
+        expect(trail.routed).toBe(0);
+        // Two synchronous presses exercise the native in-flight guard before rerender.
+        await page
+          .getByRole("button", { name: "Send message" })
+          .evaluate((button) => {
+            (button as HTMLButtonElement).click();
+            (button as HTMLButtonElement).click();
+          });
+        await page.getByTestId("started-message").waitFor();
+        expect(trail.creates).toEqual([["org-ask-mde"]]);
+        expect(trail.routed).toBe(0);
+        expect(new URL(page.url()).pathname).toBe("/channel/created-channel");
+        expect(await page.getByTestId("started-message").textContent()).toBe(
+          "Find two-bedroom apartments under COP 3M.",
+        );
+      } finally {
+        await page.close();
+      }
+    }, 60000);
+});
+
+describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
+  for (const engine of engines) {
+    test(`failed start restores text and held file, then retry keeps Ask MDE, ${engine}`, async () => {
+      const trail: Trail = { routed: 0, unanswered: 0, creates: [] };
+      const page = await open(engine, "dark", trail, true, 390);
+      try {
+        const box = page.getByRole("textbox", { name: "Message" });
+        await page.getByRole("button", { name: "Add Rentals prompt" }).click();
+        await page.locator('input[type="file"]').setInputFiles({
+          name: "requirements.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("Two bedrooms"),
+        });
+        await page
+          .getByRole("button", { name: /Remove requirements.txt/ })
+          .waitFor();
+        expect(trail.creates).toEqual([]);
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          await page.getByRole("button", { name: "Send message" }).click();
+          await page.getByRole("alert").waitFor();
+          expect(await box.textContent()).toBe(
+            "Find furnished apartments in Laureles.",
+          );
+          await page
+            .getByRole("button", { name: /Remove requirements.txt/ })
+            .waitFor();
+          expect(trail.creates).toEqual(
+            Array.from({ length: attempt }, () => ["org-ask-mde"]),
+          );
+        }
+        expect(trail.routed).toBe(0);
+      } finally {
+        await page.close();
+      }
+    }, 60000);
+    test(`missing Ask MDE refuses an unaddressed send but preserves text, ${engine}`, async () => {
+      const trail: Trail = { routed: 0, unanswered: 0, creates: [] };
+      const page = await open(engine, "light", trail, true, 768, true);
+      try {
+        await send(page, "Find apartments");
+        await page.getByRole("alert").waitFor();
+        expect(await page.getByRole("alert").textContent()).toContain(
+          "Ask MDE is unavailable",
+        );
+        expect(
+          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        ).toBe("Find apartments");
+        expect(trail.creates).toEqual([]);
+        expect(trail.routed).toBe(0);
+      } finally {
+        await page.close();
+      }
+    }, 60000);
+    test(`explicit recipient survives a failed start and retry, ${engine}`, async () => {
+      const trail: Trail = {
+        routed: 0,
+        unanswered: 0,
+        creates: [],
+        succeed: false,
+      };
+      const page = await open(engine, "light", trail, true, 320);
+      try {
+        const box = page.getByRole("textbox", { name: "Message" });
+        await box.click();
+        await page.keyboard.type("@Other");
+        await page.getByRole("option", { name: /Other Bot/ }).click();
+        await page.keyboard.type("hello");
+        await page.getByRole("button", { name: "Send message" }).click();
+        await page.getByRole("alert").waitFor();
+        expect(trail.creates).toEqual([["other-bot"]]);
+        expect(await box.textContent()).toContain("@Other Bot");
+        trail.succeed = true;
+        await page.getByRole("button", { name: "Send message" }).click();
+        await page.getByTestId("started-message").waitFor();
+        expect(trail.creates).toEqual([["other-bot"], ["other-bot"]]);
+      } finally {
+        await page.close();
+      }
+    }, 60000);
+  }
+});

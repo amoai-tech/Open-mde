@@ -28,12 +28,46 @@ export const MDE_DISCOVERY_PROMPTS = [
   { id: "trips", label: "Trips", message: "Plan a three-day Medellín trip." },
 ] as const;
 
+/** Resolve the caller's actual package bot, including organization-specific copies.
+ * A missing or ambiguous package identity must not silently pick a different Bot.
+ */
+export function mdeAskBot<
+  T extends {
+    packageBotId?: string | null;
+    hidden?: boolean;
+    withheld?: boolean;
+  },
+>(tenantId: string, agents: readonly T[] | undefined): T | undefined {
+  if (tenantId !== "mde") return undefined;
+  const matches = agents?.filter(
+    (agent) =>
+      agent.packageBotId === "ask-mde" && !agent.hidden && !agent.withheld,
+  );
+  return matches?.length === 1 ? matches[0] : undefined;
+}
+
 export function mdeDiscoveryPrompts(
   tenantId: string,
-  agents: readonly { packageBotId?: string | null }[] | undefined,
+  agents:
+    | readonly {
+        packageBotId?: string | null;
+        hidden?: boolean;
+        withheld?: boolean;
+      }[]
+    | undefined,
 ) {
-  return tenantId === "mde" &&
-    agents?.some((agent) => agent.packageBotId === "ask-mde")
-    ? MDE_DISCOVERY_PROMPTS
-    : undefined;
+  return mdeAskBot(tenantId, agents) ? MDE_DISCOVERY_PROMPTS : undefined;
+}
+
+/** Keep native routing for explicit chips and plain-text addresses restored after a failed start. */
+export function usesMdeHomeDefault(draft: {
+  agentId: string | null;
+  commandIds: readonly string[];
+  text: string;
+}) {
+  return (
+    !draft.agentId &&
+    draft.commandIds.length === 0 &&
+    !/(?:^|\s)@\S|(?:^|\n)\s*\/\S/.test(draft.text)
+  );
 }

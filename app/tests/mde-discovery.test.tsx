@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { Composer, type ComposerDraft } from "@/components/channels/composer";
 import {
   MDE_DISCOVERY_PROMPTS,
+  mdeAskBot,
   mdeDiscoveryPrompts,
+  usesMdeHomeDefault,
 } from "@/lib/mde-discovery";
 import { navigationFor } from "@/lib/navigation";
 
@@ -182,4 +184,36 @@ test("discovery prompts have stable unique identities and a navigable heading", 
     }),
   ).toBeTruthy();
   expect(view.getByRole("region", { name: "Discovery topics" })).toBeTruthy();
+});
+
+test("Ask MDE is selected by unique caller-visible package identity, not name or position", () => {
+  const other = { id: "other", name: "Ask MDE", packageBotId: null };
+  const ask = {
+    id: "organization-copy",
+    name: "Renamed Bot",
+    packageBotId: "ask-mde",
+  };
+  expect(mdeAskBot("mde", [other, ask])?.id).toBe(ask.id);
+  expect(mdeAskBot("openbot", [other, ask])).toBeUndefined();
+  expect(mdeAskBot("mde", [other])).toBeUndefined();
+  expect(mdeAskBot("mde", undefined)).toBeUndefined();
+  expect(mdeAskBot("mde", [ask, { ...ask, id: "duplicate" }])).toBeUndefined();
+  expect(mdeAskBot("mde", [{ ...ask, hidden: true }])).toBeUndefined();
+  expect(mdeAskBot("mde", [{ ...ask, withheld: true }])).toBeUndefined();
+});
+
+test("ordinary discovery defaults to Ask MDE without swallowing explicit native addresses", () => {
+  const draft = { agentId: null, commandIds: [], text: "Find apartments" };
+  expect(usesMdeHomeDefault(draft)).toBe(true);
+  expect(
+    usesMdeHomeDefault({ ...draft, text: "Email hello@example.com" }),
+  ).toBe(true);
+  expect(usesMdeHomeDefault({ ...draft, agentId: "other" })).toBe(false);
+  expect(usesMdeHomeDefault({ ...draft, commandIds: ["search"] })).toBe(false);
+  expect(usesMdeHomeDefault({ ...draft, text: "@Other Bot hello" })).toBe(
+    false,
+  );
+  expect(usesMdeHomeDefault({ ...draft, text: "/search apartments" })).toBe(
+    false,
+  );
 });

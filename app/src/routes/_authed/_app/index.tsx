@@ -42,6 +42,7 @@ import {
   useAttachmentLimits,
 } from "@/lib/deployment/queries";
 import { editionOf } from "@/lib/edition-guard";
+import { appConfig } from "@/lib/generated/application-config";
 import { useClearWhenHoldEnds } from "@/lib/held-ends";
 import {
   type Failure,
@@ -51,6 +52,11 @@ import {
   loadFailure,
   unavailableSaid,
 } from "@/lib/load-failure";
+import {
+  mdeAskBot,
+  mdeDiscoveryPrompts,
+  usesMdeHomeDefault,
+} from "@/lib/mde-discovery";
 import { modelCatalogueQueryOptions } from "@/lib/models/queries";
 import { usePickedBotModel } from "@/lib/models/run-model";
 import { newId } from "@/lib/new-id";
@@ -58,8 +64,6 @@ import { takeInvitationLink } from "@/lib/organizations/invitation-link";
 import { useAnyBotSkillCommands } from "@/lib/plugins/skill-commands";
 import { loadFirstScreen } from "@/lib/route-data";
 import { cn } from "@/lib/utils";
-import { appConfig } from "@/lib/generated/application-config";
-import { mdeDiscoveryPrompts } from "@/lib/mde-discovery";
 
 /** How many Bots the home page shows before pointing to the rest. Two rows of two. */
 const EXPLORE_SHOWN = 4;
@@ -169,6 +173,8 @@ function RouteComponent() {
     isError: failed,
     error: agentsError,
   } = useQuery(agentListQueryOptions());
+  const mdeHome = appConfig.brand.tenantId === "mde";
+  const askMde = mdeAskBot(appConfig.brand.tenantId, agents);
   const discoveryPrompts = mdeDiscoveryPrompts(
     appConfig.brand.tenantId,
     agents,
@@ -257,9 +263,8 @@ function RouteComponent() {
    * Pick the Bot and make the channel behind the placeholder `pendingId`.
    *
    * A channel is pinned to one coworker for the life of its thread, so the coworker is chosen now,
-   * before it is created. An `@` is an explicit choice and is honoured as-is. With no `@`, the
-   * message is routed to the coworker it is for; if that routing cannot run, it falls back to the
-   * same default the composer used to always use.
+   * before it is created. An `@` is an explicit choice and is honoured as-is. Ordinary MDE home messages use Ask MDE.
+   * Explicit skill or textual address requests and other tenants retain native routing.
    *
    * Runs on after this page has unmounted, which is the point. A failure goes back to the home
    * composer with the words and the reason, and the person is taken there only if they are still
@@ -283,6 +288,24 @@ function RouteComponent() {
         const { pick, notUsed } = await pickFor(draft.agentId);
         await startChosen(
           draft.agentId,
+          draft.text,
+          pick,
+          pendingId,
+          draft.attachments,
+        );
+        notUsed?.();
+        return;
+      }
+      // Discover has a known default assistant. Preserve explicit choices above and native
+      // skill routing below. Do not record the default as a user-selected @ mention.
+      if (mdeHome && usesMdeHomeDefault(draft)) {
+        if (!askMde)
+          throw new Error(
+            "Ask MDE is unavailable. Try again or choose a Bot with @.",
+          );
+        const { pick, notUsed } = await pickFor(askMde.id);
+        await typedStart.start(
+          askMde.id,
           draft.text,
           pick,
           pendingId,
@@ -335,7 +358,9 @@ function RouteComponent() {
     const pendingId = newId();
     beginPendingStart(pendingId, {
       text: draft.text,
-      agentId: draft.agentId,
+      agentId:
+        draft.agentId ??
+        (usesMdeHomeDefault(draft) ? (askMde?.id ?? null) : null),
     });
     await navigate({
       params: { startId: pendingId },
@@ -387,7 +412,7 @@ function RouteComponent() {
                   Discover Medellín
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground text-center">
-                  Find your next apartment, experience or adventure.
+                  Your AI concierge for everything Medellín.
                 </p>
               </>
             ) : (
@@ -501,13 +526,24 @@ function RouteComponent() {
                 <p
                   className={cn(
                     "mt-2 w-full max-w-2xl text-xs text-muted-foreground text-center",
-                    !fallback && "invisible",
+                    !fallback && (!mdeHome || loading) && "invisible",
                   )}
                 >
                   {discoveryPrompts ? (
                     <>
-                      Ask MDE about Medellín. Review your question before
-                      sending.
+                      Questions go to Ask MDE by default. Type <code>@</code> to
+                      choose another Bot.
+                    </>
+                  ) : mdeHome ? (
+                    <>
+                      Ask MDE is unavailable.{" "}
+                      {fallback ? (
+                        <>
+                          Type <code>@</code> to choose another Bot.
+                        </>
+                      ) : (
+                        "Try again in a moment."
+                      )}
                     </>
                   ) : (
                     <>
