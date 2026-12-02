@@ -1,0 +1,95 @@
+"""Public CI: synthetic data only; no private manifest, secrets or network."""
+import hashlib
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "import"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+stage = load("stage_rental_photos")
+render = load("render_rental_import")
+BODY = b"synthetic photo bytes"
+ROW = {
+    "image_id": "synthetic-image",
+    "target_path": "test/photo.jpg",
+    "source_bucket": "listing-photos",
+    "source_key": "test/photo.jpg",
+    "sha256": hashlib.sha256(BODY).hexdigest(),
+    "bytes": str(len(BODY)),
+    "content_type": "image/jpeg",
+}
+
+
+class ImportSafety(unittest.TestCase):
+    def test_existing_identical_photo_is_not_overwritten(self):
+        with patch.object(stage, "request", return_value=(200, BODY)) as req:
+            stage.upload(ROW, BODY, stage.TARGET, "synthetic-key")
+        self.assertEqual(req.call_count, 1)
+        self.assertEqual(req.call_args.args[1], "GET")
+
+    def test_conflicting_photo_is_not_overwritten(self):
+        with patch.object(stage, "request", return_value=(200, b"other")) as req:
+            with self.assertRaisesRegex(RuntimeError, "conflicting existing object"):
+                stage.upload(ROW, BODY, stage.TARGET, "synthetic-key")
+        self.assertEqual(req.call_count, 1)
+
+    def test_new_photo_uses_no_upsert_and_readback(self):
+        with patch.object(stage, "request", side_effect=[(404, b""), (200, b""), (200, BODY)]) as req:
+            stage.upload(ROW, BODY, stage.TARGET, "synthetic-key")
+        self.assertEqual(req.call_args_list[1].args[2]["x-upsert"], "false")
+
+    def test_readback_mismatch_is_rejected(self):
+        with patch.object(stage, "request", side_effect=[(404, b""), (200, b""), (200, b"other")]):
+            with self.assertRaisesRegex(RuntimeError, "read-back hash mismatch"):
+                stage.upload(ROW, BODY, stage.TARGET, "synthetic-key")
+
+    def test_source_mismatch_is_rejected(self):
+        with patch.object(stage, "request", return_value=(200, b"other")):
+            with self.assertRaisesRegex(RuntimeError, "bytes do not match"):
+                stage.fetch_source(ROW, stage.LEGACY, "synthetic-key")
+
+    def test_unreviewed_payload_and_manifest_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "tampered.json"
+            path.write_text("[]")
+            with self.assertRaisesRegex(ValueError, "reviewed SHA-256"):
+                render.render("apartments", path)
+            with self.assertRaises(SystemExit):
+                stage.read_manifest(path, None)
+
+    def test_wrong_target_refused_before_network(self):
+        with patch.object(stage, "read_manifest", return_value=[ROW]), patch.object(stage, "request") as req:
+            with patch.dict(stage.os.environ, {
+                "LEGACY_SUPABASE_URL": stage.LEGACY,
+                "LEGACY_SERVICE_ROLE_KEY": "synthetic",
+                "TARGET_SUPABASE_URL": stage.LEGACY,
+            }), patch("sys.argv", ["stage", "--manifest", "unused", "--apply"]):
+                with self.assertRaisesRegex(SystemExit, "Unexpected development target"):
+                    stage.main()
+            req.assert_not_called()
+
+    def test_existing_public_bucket_refused(self):
+        with patch.object(stage, "read_manifest", return_value=[ROW]), patch.object(stage, "request", return_value=(200, b'{"public":true}')) as req:
+            with patch.dict(stage.os.environ, {
+                "LEGACY_SUPABASE_URL": stage.LEGACY,
+                "LEGACY_SERVICE_ROLE_KEY": "synthetic",
+                "TARGET_SUPABASE_URL": stage.TARGET,
+                "TARGET_SERVICE_ROLE_KEY": "synthetic",
+            }), patch("sys.argv", ["stage", "--manifest", "unused", "--apply"]):
+                with self.assertRaisesRegex(SystemExit, "not private"):
+                    stage.main()
+            self.assertEqual(req.call_count, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
