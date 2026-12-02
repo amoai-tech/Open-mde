@@ -93,9 +93,11 @@ marketplace modules are separate. No public launch or real listing import.
 Role grants, revocations, restorations and modifications produce a private
 append-only audit event with before/after state, operator profile when supplied
 by trusted server code, database login and timestamp. Update/delete/truncate
-of the audit trail and role deletion are refused. The migration owner may
-perform maintenance with a NULL operator; future scoped admin RPCs must set a
-verified transaction-local operator and authorize the action. No admin write
+of the audit trail and role deletion are refused. Actorless maintenance requires an explicit transaction-local opt-in by the
+postgres migration owner and is recorded as maintenance. Ordinary changes,
+including those by postgres, require an operator. Future scoped admin RPCs
+must set a verified transaction-local operator and authorize the action. Never
+use postgres credentials in the application runtime. No admin write
 endpoint is exposed here.
 
 The committed local config uses PostgreSQL 17 and distinct ports. Native

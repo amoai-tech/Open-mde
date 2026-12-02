@@ -43,7 +43,9 @@ do $$ begin
     or (select array_agg(id) from public.showings) is distinct from array['70000000-0000-4000-8000-000000000002'::uuid] then raise exception 'Broker B isolation failed'; end if;
 end $$;
 reset role;
+select set_config('mde.role_maintenance','on',true);
 update public.user_roles set revoked_at=clock_timestamp() where user_id='10000000-0000-4000-8000-000000000004' and role='broker';
+select set_config('mde.role_maintenance','off',true);
 set local role mde_business_reader;
 do $$ begin
   if (select count(id) from public.leads) <> 0 or (select count(id) from public.showings) <> 0 then raise exception 'Revoked broker access'; end if;

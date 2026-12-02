@@ -52,6 +52,7 @@ export type Database = {
           action: string;
           actor_id: string | null;
           id: number;
+          maintenance: boolean;
           new_state: NonNullable<Json>;
           occurred_at: string;
           previous_state: Json | null;
@@ -63,6 +64,7 @@ export type Database = {
           action: string;
           actor_id?: string | null;
           id?: never;
+          maintenance?: boolean;
           new_state: NonNullable<Json>;
           occurred_at?: string;
           previous_state?: Json | null;
@@ -73,6 +75,7 @@ export type Database = {
           action?: string;
           actor_id?: string | null;
           id?: never;
+          maintenance?: boolean;
           new_state?: NonNullable<Json>;
           occurred_at?: string;
           previous_state?: Json | null;

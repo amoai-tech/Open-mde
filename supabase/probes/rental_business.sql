@@ -23,7 +23,13 @@ begin
     (customer_b,'qa-business','customer-b','b@example.invalid'),
     (broker_a,'qa-business','broker-a','broker-a@example.invalid'),
     (broker_b,'qa-business','broker-b','broker-b@example.invalid');
+  begin
+    insert into public.user_roles(user_id,role) values (customer_a,'super_admin');
+    raise exception 'Actorless privileged grant accepted';
+  exception when insufficient_privilege then null; end;
+  perform set_config('mde.role_maintenance','on',true);
   insert into public.user_roles(user_id,role) values (customer_a,'user');
+  perform set_config('mde.role_maintenance','off',true);
   perform set_config('mde.role_actor_id',broker_b::text,true);
   insert into public.user_roles(user_id,role,granted_by) values (broker_a,'broker',broker_b);
   begin
@@ -49,7 +55,7 @@ begin
     raise exception 'Role audit history lost';
   end if;
   if (select count(*) from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
-      where r.user_id=broker_a and e.actor_id=broker_b and e.runtime_login=session_user) <> 3 then
+      where r.user_id=broker_a and e.actor_id=broker_b and not e.maintenance and e.runtime_login=session_user) <> 3 then
     raise exception 'Role audit actor attribution failed';
   end if;
   if not exists(select 1 from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
@@ -57,9 +63,18 @@ begin
     raise exception 'Original revocation lost';
   end if;
   perform set_config('mde.role_actor_id','',true);
+  begin
+    update public.user_roles set revoked_at=clock_timestamp() where user_id=broker_a;
+    raise exception 'Actorless revoke accepted';
+  exception when insufficient_privilege then null; end;
+  if not exists(select 1 from public.user_roles where user_id=broker_a and revoked_at is null) then
+    raise exception 'Denied revoke changed persisted role';
+  end if;
+  perform set_config('mde.role_maintenance','on',true);
   update public.user_roles set expires_at=clock_timestamp()+interval '1 day' where user_id=broker_a;
+  perform set_config('mde.role_maintenance','off',true);
   if not exists(select 1 from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
-      where r.user_id=broker_a and e.action='change' and e.actor_id is null and e.runtime_login=session_user) then
+      where r.user_id=broker_a and e.action='change' and e.actor_id is null and e.maintenance and e.runtime_login=session_user) then
     raise exception 'Stale operator attribution';
   end if;
   begin update mde_private.user_role_events set action='change'; raise exception 'Audit mutation accepted';

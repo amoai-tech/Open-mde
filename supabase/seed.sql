@@ -32,8 +32,10 @@ begin
     (ba,'mde-local-fixture','broker-a','broker-a@example.invalid','QA Broker A'),
     (bb,'mde-local-fixture','broker-b','broker-b@example.invalid','QA Broker B')
     on conflict (id) do nothing;
+  perform set_config('mde.role_maintenance','on',true);
   insert into public.user_roles(user_id,role) values (ca,'user'),(cb,'user'),(ba,'broker'),(bb,'broker')
     on conflict (user_id,role) do nothing;
+  perform set_config('mde.role_maintenance','off',true);
   insert into public.neighborhoods(id,slug,name) values
     (na,'qa-laureles','QA Laureles'),(nb,'qa-poblado','QA Poblado') on conflict (id) do nothing;
   insert into public.landlord_profiles(id,user_id,kind,display_name) values

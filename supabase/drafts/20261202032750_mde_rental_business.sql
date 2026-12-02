@@ -23,12 +23,13 @@ create index user_roles_granted_by on public.user_roles(granted_by);
 -- Private append-only audit. No client/runtime grant. Privileged role changes
 -- must set a transaction-local verified operator (mde.role_actor_id) in trusted
 -- server code. Do not carry an actor column over from an earlier write.
--- The migration owner may perform seed/maintenance with a NULL actor; the
--- SQL session_user is always recorded. No runtime mutation grants exist yet.
+-- Actorless maintenance requires explicit transaction-local opt-in by postgres.
+-- Record maintenance separately from operator actions; never use postgres in runtime.
 create table mde_private.user_role_events (
   id bigint generated always as identity primary key,
   user_role_id uuid not null references public.user_roles(id) on delete restrict,
   actor_id uuid references public.profiles(id) on delete restrict,
+  maintenance boolean not null default false check (maintenance = (actor_id is null)),
   runtime_login name not null default session_user,
   action text not null check (action in ('grant','revoke','restore','change')),
   previous_state jsonb,
@@ -46,13 +47,15 @@ returns trigger language plpgsql security invoker set search_path = '' as $$
 declare
   event_action text;
   operator_id uuid := nullif(current_setting('mde.role_actor_id',true),'')::uuid;
+  maintenance_mode boolean := coalesce(current_setting('mde.role_maintenance',true) = 'on',false);
 begin
-  if operator_id is null and session_user <> 'postgres' then
+  if (operator_id is null and not (session_user = 'postgres' and maintenance_mode))
+     or (operator_id is not null and maintenance_mode) then
     raise exception 'Verified role change actor required' using errcode='42501';
   end if;
   if tg_op = 'INSERT' then
-    insert into mde_private.user_role_events(user_role_id,actor_id,action,new_state)
-    values (new.id,operator_id,'grant',to_jsonb(new));
+    insert into mde_private.user_role_events(user_role_id,actor_id,maintenance,action,new_state)
+    values (new.id,operator_id,maintenance_mode,'grant',to_jsonb(new));
     return new;
   end if;
   if new.id is distinct from old.id or new.user_id is distinct from old.user_id
@@ -66,8 +69,8 @@ begin
   event_action := case when old.revoked_at is null and new.revoked_at is not null then 'revoke'
     when old.revoked_at is not null and new.revoked_at is null then 'restore'
     else 'change' end;
-  insert into mde_private.user_role_events(user_role_id,actor_id,action,previous_state,new_state)
-  values (new.id,operator_id,event_action,to_jsonb(old),to_jsonb(new));
+  insert into mde_private.user_role_events(user_role_id,actor_id,maintenance,action,previous_state,new_state)
+  values (new.id,operator_id,maintenance_mode,event_action,to_jsonb(old),to_jsonb(new));
   return new;
 end $$;
 revoke all on function mde_private.audit_user_role() from public, anon, authenticated, service_role;
