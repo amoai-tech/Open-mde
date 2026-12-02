@@ -34,8 +34,10 @@ run the linters, and `bun run typecheck` checks the types.
 
 Routine MDE pull requests retain the core Bun suite, API compatibility, Chromium,
 format/lint/type checks, the branded MDE image, and workflow security checks.
-The complete PR diff determines whether native mobile, Windows/macOS startup,
-desktop setup browser and alternate engine jobs are relevant.
+The complete PR diff determines whether native mobile and other automatic jobs
+are relevant. Windows/macOS startup, desktop setup browser (including targeted
+tests), and all 13 Python agent harness jobs are certification-only, like WebKit.
+The shared Compose configuration check and Mastra coverage remain automatic.
 WebKit execution (including targeted WebKit tests) is disabled on automatic PR,
 merge-group and main-push runs. Manually dispatch CI or use the full release
 workflow to run the existing Chromium/WebKit shards. Routine CI retains the
@@ -45,7 +47,7 @@ Native Rust changes retain the separate Desktop core workflow.
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label
 changes alone do not restart required CI. Changes to CI inputs always require
-full validation of automatic checks before merge. WebKit remains opt-in via
+full validation of automatic checks before merge. These compatibility checks remain opt-in via
 manual CI or full release calls, even on a `full-ci` PR. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests

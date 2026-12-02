@@ -618,6 +618,18 @@ describe("MDE hosted PR compatibility scope", () => {
     expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
       "needs.changes.outputs.desktop_browser",
     );
+    for (const job of ["app-browser-desktop", "startup", "python-harness"]) {
+      expect(workflow.jobs[job]?.if).toContain(
+        "github.event_name == 'workflow_dispatch' || inputs.full_ci == true",
+      );
+      expect(workflow.jobs.verify?.needs).toContain(job);
+    }
+    expect(source).toContain(
+      "desktop_browser_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}",
+    );
+    expect(workflow.jobs["python-harness-compose"]?.if).toBe(
+      "needs.changes.outputs.python_harness == 'true'",
+    );
     for (const job of [
       "changes",
       "static",

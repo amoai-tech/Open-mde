@@ -81,7 +81,7 @@ jobs:
       tests: ${{ steps.decide.outputs.tests }}
       browser_tests: ${{ steps.decide.outputs.browser_tests }}
       webkit_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}
-      desktop_browser_tests: ${{ steps.decide.outputs.desktop_browser_tests }}
+      desktop_browser_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}
       queue_run: ${{ steps.decide.outputs.queue_run }}
     steps:
       # A pull request's history, without file contents (a diff of names needs only the trees); any
@@ -651,7 +651,7 @@ jobs:
   app-browser-desktop:
     name: app (real browser, desktop setup window)
     needs: changes
-    if: needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.desktop_browser == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.desktop_browser == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25 # usually about 6 minutes
     env:
@@ -818,7 +818,7 @@ jobs:
   startup:
     name: startup (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.startup == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.startup == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15 # usually about a minute; room for a macOS runner to arrive
     strategy:
@@ -878,7 +878,7 @@ jobs:
   python-harness:
     name: python harness (${{ matrix.harness }})
     needs: changes
-    if: needs.changes.outputs.python_harness == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.python_harness == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15 # usually under 3 minutes for the slowest harness
     strategy:
