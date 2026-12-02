@@ -6,9 +6,7 @@
     "table_name": "landlord_profiles",
     "verified_date": "2026-12-01",
     "definition": "SELECT id, display_name, avatar_url, bio, primary_neighborhood, languages, verification_status = 'approved'::text AS is_verified, verified_at, active_listings, total_leads_received, median_response_time_minutes FROM landlord_profiles WHERE verification_status = ANY (ARRAY['approved'::text, 'pending'::text]);",
-    "reloptions": [
-      "security_invoker=true"
-    ],
+    "reloptions": ["security_invoker=true"],
     "owner": "postgres",
     "direct_acl": {
       "postgres": [
