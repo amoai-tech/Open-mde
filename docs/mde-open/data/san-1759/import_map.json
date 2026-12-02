@@ -1,0 +1,323 @@
+{
+  "source_revision": "74a33065a6836ed3d3d795022199aa4ea6c98f11",
+  "scope": "Rentals-first; aggregate metadata only; no row export. Counts are not approved import counts.",
+  "digest_contract": "For each approved source and target projection, transform to identical typed canonical fields, sort by stable key (composite when needed), SHA-256 UTF-8 canonical JSON lines; compare count, digest and mapped FK anti-joins. Exclude secrets and raw PII from committed evidence; run private rehearsal before hosted import.",
+  "tables": [
+    {
+      "table": "rental_runtime_settings",
+      "package": 1,
+      "whole_source_count": 1,
+      "decision": "seed",
+      "notes": "Never copy legacy phase; create development singleton.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "neighborhoods",
+      "package": 1,
+      "whole_source_count": 13,
+      "decision": "selective_import",
+      "notes": "Preserve canonical UUID/slug after reference-data validation.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "profiles",
+      "package": 2,
+      "whole_source_count": 1411,
+      "decision": "identity_reconcile",
+      "notes": "Use explicit verified native issuer/subject to legacy UUID map; no email-only linking. Never copy credentials or unreviewed private fields.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "user_roles",
+      "package": 2,
+      "whole_source_count": 4,
+      "decision": "authorization_reconcile",
+      "notes": "Re-authorize mapped roles and grantor; no blind privilege import.",
+      "foreign_keys": [
+        {
+          "constraint": "user_roles_granted_by_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        },
+        {
+          "constraint": "user_roles_user_id_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "partner_organizations",
+      "package": 3,
+      "whole_source_count": 0,
+      "decision": "selective_import",
+      "notes": "Preserve business UUID after authorization review; no current source rows.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "landlord_profiles",
+      "package": 3,
+      "whole_source_count": 9,
+      "decision": "identity_reconcile",
+      "notes": "Map user to canonical profile; exclude documents and unreviewed sensitive fields.",
+      "foreign_keys": [
+        {
+          "constraint": "landlord_profiles_user_id_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "partners",
+      "package": 3,
+      "whole_source_count": 14,
+      "decision": "identity_reconcile",
+      "notes": "Map profile, organization and landlord IDs; preserve sponsor link only in private deferred mapping, do not silently drop selected non-null values.",
+      "foreign_keys": [
+        {
+          "constraint": "partners_landlord_profile_id_fkey",
+          "source_target": "landlord_profiles",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "partners_organization_id_fkey",
+          "source_target": "partner_organizations",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "partners_profile_id_fkey",
+          "source_target": "profiles",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "partners_sponsor_organization_id_fkey",
+          "source_target": "sponsor.organizations",
+          "decision": "defer_non_null_reference"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "partner_members",
+      "package": 3,
+      "whole_source_count": 8,
+      "decision": "authorization_reconcile",
+      "notes": "Map both composite keys and verify current owner/member authority.",
+      "foreign_keys": [
+        {
+          "constraint": "partner_members_partner_id_fkey",
+          "source_target": "partners",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "partner_members_profile_id_fkey",
+          "source_target": "profiles",
+          "decision": "preserve_or_map"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "rental_listing_sources",
+      "package": 4,
+      "whole_source_count": 0,
+      "decision": "selective_import",
+      "notes": "Import source registry first; current source is empty. Do not invent source rows.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "apartments",
+      "package": 4,
+      "whole_source_count": 45,
+      "decision": "selective_import",
+      "notes": "Preserve listing ID/source identity and lawful provenance; map actor and landlord IDs; regenerate location/FTS; no commercial gating.",
+      "foreign_keys": [
+        {
+          "constraint": "apartments_created_by_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        },
+        {
+          "constraint": "apartments_host_id_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        },
+        {
+          "constraint": "apartments_landlord_id_fkey",
+          "source_target": "landlord_profiles",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "apartments_published_by_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        },
+        {
+          "constraint": "apartments_workflow_changed_by_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "rental_listing_images",
+      "package": 4,
+      "whole_source_count": 500,
+      "decision": "selective_import",
+      "notes": "Preserve image/listing IDs and lawful source; verify each selected object checksum/ACL separately.",
+      "foreign_keys": [
+        {
+          "constraint": "rental_listing_images_listing_id_fkey",
+          "source_target": "apartments",
+          "decision": "preserve_or_map"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "idempotency_keys",
+      "package": 5,
+      "whole_source_count": 121,
+      "decision": "archive",
+      "notes": "Do not replay old requests or keys; preserve only authorized historical reconciliation outside active queue.",
+      "foreign_keys": [
+        {
+          "constraint": "idempotency_keys_user_id_fkey",
+          "source_target": "auth.users",
+          "decision": "map_canonical_profile"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "leads",
+      "package": 5,
+      "whole_source_count": 19,
+      "decision": "selective_import",
+      "notes": "Map verified actor/broker/listing/neighborhood; exclude unsupported trip or other listing-kind rows to private reconciliation; no replay of notifications.",
+      "foreign_keys": [
+        {
+          "constraint": "leads_apartment_id_fkey",
+          "source_target": "apartments",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "leads_assigned_agent_id_fkey",
+          "source_target": "profiles",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "leads_neighborhood_id_fkey",
+          "source_target": "neighborhoods",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "leads_partner_id_fkey",
+          "source_target": "partners",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "leads_trip_id_fkey",
+          "source_target": "trips",
+          "decision": "defer_non_null_reference"
+        },
+        {
+          "constraint": "leads_user_id_fkey",
+          "source_target": "profiles",
+          "decision": "preserve_or_map"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "showings",
+      "package": 5,
+      "whole_source_count": 8,
+      "decision": "selective_import",
+      "notes": "Preserve lead and listing FK and status; exclude unsupported non-null trip rows to reconciliation; do not trigger new bookings.",
+      "foreign_keys": [
+        {
+          "constraint": "showings_apartment_id_fkey",
+          "source_target": "apartments",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "showings_lead_id_fkey",
+          "source_target": "leads",
+          "decision": "preserve_or_map"
+        },
+        {
+          "constraint": "showings_trip_id_fkey",
+          "source_target": "trips",
+          "decision": "defer_non_null_reference"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "listing_embeddings",
+      "package": 6,
+      "whole_source_count": 45,
+      "decision": "regenerate",
+      "notes": "Regenerate after listing import; reuse only with independently verified identical model/dimension/document hash, not assumed.",
+      "foreign_keys": [
+        {
+          "constraint": "listing_embeddings_listing_id_fkey",
+          "source_target": "apartments",
+          "decision": "preserve_or_map"
+        }
+      ],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    },
+    {
+      "table": "embedding_jobs",
+      "package": 6,
+      "whole_source_count": 818,
+      "decision": "regenerate",
+      "notes": "Do not import live leases or shared Events/Restaurants queue; enqueue selected rentals exactly once.",
+      "foreign_keys": [],
+      "authorized_selection": "pending",
+      "target_count": "pending",
+      "target_digest": "pending"
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+[
+  {
+    "policyname": "identity_docs_delete_own",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'identity-docs'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))",
+    "with_check": null
+  },
+  {
+    "policyname": "identity_docs_insert_own",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'identity-docs'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))"
+  },
+  {
+    "policyname": "identity_docs_select_own",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'identity-docs'::text) AND (((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)) OR ( SELECT is_admin() AS is_admin)))",
+    "with_check": null
+  },
+  {
+    "policyname": "identity_docs_service_role",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "(bucket_id = 'identity-docs'::text)",
+    "with_check": "(bucket_id = 'identity-docs'::text)"
+  },
+  {
+    "policyname": "identity_docs_update_own",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'identity-docs'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))",
+    "with_check": null
+  },
+  {
+    "policyname": "listing_photos_delete_own",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'listing-photos'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))",
+    "with_check": null
+  },
+  {
+    "policyname": "listing_photos_insert_own",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'listing-photos'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))"
+  },
+  {
+    "policyname": "listing_photos_service_role",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "(bucket_id = 'listing-photos'::text)",
+    "with_check": "(bucket_id = 'listing-photos'::text)"
+  },
+  {
+    "policyname": "listing_photos_update_own",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'listing-photos'::text) AND ((storage.foldername(name))[1] = ( SELECT (auth.uid())::text AS uid)))",
+    "with_check": null
+  },
+  {
+    "policyname": "partner_assets_storage_delete_member",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'partner-assets'::text) AND (((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))) OR ( SELECT is_admin() AS is_admin)))",
+    "with_check": null
+  },
+  {
+    "policyname": "partner_assets_storage_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'partner-assets'::text) AND ((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))))"
+  },
+  {
+    "policyname": "partner_assets_storage_select_member",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'partner-assets'::text) AND (((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))) OR ( SELECT is_admin() AS is_admin)))",
+    "with_check": null
+  },
+  {
+    "policyname": "partner_assets_storage_update_member",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'partner-assets'::text) AND (((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))) OR ( SELECT is_admin() AS is_admin)))",
+    "with_check": "((bucket_id = 'partner-assets'::text) AND (((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))) OR ( SELECT is_admin() AS is_admin)))"
+  },
+  {
+    "policyname": "restaurant_photos_storage_delete",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'restaurant-photos'::text) AND ((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))))",
+    "with_check": null
+  },
+  {
+    "policyname": "restaurant_photos_storage_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "((bucket_id = 'restaurant-photos'::text) AND ((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))))"
+  },
+  {
+    "policyname": "restaurant_photos_storage_service_role",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "(bucket_id = 'restaurant-photos'::text)",
+    "with_check": "(bucket_id = 'restaurant-photos'::text)"
+  },
+  {
+    "policyname": "restaurant_photos_storage_update",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'restaurant-photos'::text) AND ((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))))",
+    "with_check": "((bucket_id = 'restaurant-photos'::text) AND ((storage.foldername(name))[1] IN ( SELECT (pid.pid)::text AS pid\n   FROM partner_ids_for_user() pid(pid))))"
+  },
+  {
+    "policyname": "sponsor_assets_delete_own",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((bucket_id = 'sponsor-assets'::text) AND (owner = ( SELECT auth.uid() AS uid)))",
+    "with_check": null
+  },
+  {
+    "policyname": "sponsor_assets_insert_authenticated",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(bucket_id = 'sponsor-assets'::text)"
+  },
+  {
+    "policyname": "sponsor_assets_public_get",
+    "roles": "{anon,authenticated}",
+    "cmd": "SELECT",
+    "qual": "((bucket_id = 'sponsor-assets'::text) AND (name IS NOT NULL) AND (octet_length(name) > 0))",
+    "with_check": null
+  },
+  {
+    "policyname": "sponsor_assets_update_own",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((bucket_id = 'sponsor-assets'::text) AND (owner = ( SELECT auth.uid() AS uid)))",
+    "with_check": "((bucket_id = 'sponsor-assets'::text) AND (owner = ( SELECT auth.uid() AS uid)))"
+  }
+]
