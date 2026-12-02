@@ -1523,5 +1523,54 @@
         }
       ]
     }
+  ],
+  "additional_dependencies": [
+    {
+      "name": "rental_runtime_settings",
+      "classification": "required phase-control dependency; verified source migration and read-only live catalog",
+      "source": "https://github.com/amoai-tech/mdeai/blob/74a33065a6836ed3d3d795022199aa4ea6c98f11/supabase/migrations/20261016101500_san1502_development_rental_gates.sql",
+      "source_columns": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "primary_key": true,
+          "default": true,
+          "check": "singleton"
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "required": true,
+          "check": "phase in ('development','launch')"
+        },
+        {
+          "name": "changed_at",
+          "type": "timestamptz",
+          "required": true,
+          "default": "now()"
+        }
+      ],
+      "target_seed": {
+        "singleton": true,
+        "phase": "development"
+      },
+      "target_rls": true,
+      "target_mutation_authority": "trusted migration/operator only; revoke all from PUBLIC, anon, authenticated, service_role and ordinary runtime roles; verify effective memberships",
+      "dependency_order": "before any retained rental_development_active reader and dependent functions, policies, triggers",
+      "decision": "adapt singleton only; remove unnecessary commercial approval branches; preserve security and provenance; explicit owner authorization required for launch",
+      "verification": "source migration and legacy live catalog/ACL verified; target migration, effective grants and disposable target proof pending SAN-1761",
+      "legacy_catalog": {
+        "rls": true,
+        "owner": "postgres",
+        "direct_acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "policy_count": 0,
+        "constraints": [
+          "CHECK ((phase = ANY (ARRAY['development'::text, 'launch'::text])))",
+          "PRIMARY KEY (singleton)",
+          "CHECK (singleton)"
+        ],
+        "verified_date": "2026-12-01"
+      }
+    }
   ]
 }
