@@ -1,12 +1,12 @@
 # MDE Open — PostgreSQL and Supabase data architecture
 
-**Reviewed:** 2026-11-29. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
+**Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-01. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
 **Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — live catalog comparison, all 144 public table candidates, verified dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to the pending PR #17 schema. Historical observations are not current deployment claims.
 
-## 1. Current native OpenBot PostgreSQL setup
+## 1. Native OpenBot PostgreSQL setup — historical snapshot and current pin
 
-Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). The MDE Dockerfile pins OpenBot v1.2.2 by image digest. Main documentation and Compose describe the following architecture; verify the actual pinned binary before treating it as a runtime contract.
+Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). That snapshot pinned OpenBot v1.2.2 by image digest. Main advanced via merged PR #18 to v1.2.7 (backend-images.env and examples/mde/Dockerfile). The table and native FK diagram below describe the earlier verified snapshot, not a new physical-schema inspection of v1.2.7. SAN-1716/SAN-1758 own current-image runtime, migration and rollback certification.
 
 | Component | Source-backed finding |
 | --- | --- |
@@ -55,7 +55,7 @@ select current_setting('server_version') as version,
 
 Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use restricted PostgreSQL connections and typed SQL/RPCs for business data; use Supabase SDK for supported scoped services such as Storage. Use declarative schema management and CLI-generated migrations as proposed in PR #17. One migration owner per database.
 
-The pinned v1.2.2 image inspection found 184 SQL migration files and 177 tables in the final Drizzle snapshot. Migration 0000 creates vector, 0010 drops it and 0146 creates pg_trgm. Never run these migrations against either MDE business database. OpenBot's official deployment guide supports embedded or external PostgreSQL; isolated Railway PostgreSQL is the MDE-specific recommendation.
+The historical v1.2.2 image inspection found 184 SQL migration files and 177 tables in the final Drizzle snapshot. Migration 0000 creates vector, 0010 drops it and 0146 creates pg_trgm. Never run these migrations against either MDE business database. OpenBot's official deployment guide supports embedded or external PostgreSQL; isolated Railway PostgreSQL is the MDE-specific recommendation.
 
 ```mermaid
 flowchart TD
@@ -115,7 +115,7 @@ flowchart LR
     routine_runs --> routines
 ```
 
-Official references: [OpenBot v1.2.2 deployment](https://github.com/CopilotKit/OpenBot/blob/v1.2.2/docs/deployment.md), [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase Drizzle integration (supported but not required)](https://supabase.com/docs/guides/database/drizzle).
+Official references: [OpenBot v1.2.7 deployment](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/deployment.md), [historical OpenBot v1.2.2 deployment](https://github.com/CopilotKit/OpenBot/blob/v1.2.2/docs/deployment.md), [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase Drizzle integration (supported but not required)](https://supabase.com/docs/guides/database/drizzle).
 
 ## 4. Rentals business schema — one reference
 
