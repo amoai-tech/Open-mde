@@ -74,8 +74,14 @@ sql() { docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres 
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
 test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-plan.log" 2>&1
-grep -F '20261202041647_mde_business_roles.sql' "$qa/upgrade-plan.log"
-grep -F '20261202041853_mde_core_schema.sql' "$qa/upgrade-plan.log"
+# Reject additional, missing or reordered migration versions in the first release.
+expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql)"
+actual_plan="$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-plan.log")"
+if [[ "$actual_plan" != "$expected_plan" ]]; then
+  echo 'Unexpected migration plan; expected exactly the reviewed activation pair in order' >&2
+  exit 1
+fi
+printf '%s\n' "$actual_plan"
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
 supabase --workdir "$qa" migration up --agent no >"$qa/upgrade.log" 2>&1 || { echo 'Incremental upgrade failed' >&2; tail -12 "$qa/upgrade.log" >&2; exit 1; }
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public' and rowsecurity;")" = 12
