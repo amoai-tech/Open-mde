@@ -635,7 +635,7 @@ describe("MDE hosted PR compatibility scope", () => {
     );
     const source = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
     expect(source).toContain(
-      "webkit_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}",
+      `webkit_tests: \${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}`,
     );
     expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
       "needs.changes.outputs.desktop_browser",
@@ -647,7 +647,7 @@ describe("MDE hosted PR compatibility scope", () => {
       expect(workflow.jobs.verify?.needs).toContain(job);
     }
     expect(source).toContain(
-      "desktop_browser_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}",
+      `desktop_browser_tests: \${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}`,
     );
     expect(workflow.jobs["python-harness-compose"]?.if).toBe(
       "needs.changes.outputs.python_harness == 'true'",
