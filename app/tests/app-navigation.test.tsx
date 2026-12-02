@@ -25,6 +25,7 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { agentKeys } from "@/lib/agents/queries";
 import { authKeys } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
+import { appConfig } from "@/lib/generated/application-config";
 import { botLifecycleKeys } from "@/lib/bot-lifecycle/queries";
 import { channelKeys } from "@/lib/channels/queries";
 import { deploymentKeys } from "@/lib/deployment/queries";
@@ -562,4 +563,29 @@ test("the sidebar has no command palette row: Cmd/Ctrl+K opens it", async () => 
   await view.findByRole("link", { name: "Routines" });
   expect(view.queryByRole("button", { name: /Command palette/ })).toBeNull();
   expect(view.queryByRole("button", { name: /Search and jump/ })).toBeNull();
+});
+
+test("MDE customer navigation offers Discover and retains advanced tools without an admin entry", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  try {
+    const { view, user } = renderSidebar("user");
+    const discover = await view.findByRole("link", { name: "Discover" });
+    expect(discover.getAttribute("href")).toBe("/");
+    const footer = await view.findByRole("navigation", { name: "Sections" });
+    expect(links(footer).map(({ to }) => to)).toEqual(["/memory"]);
+    await user.click(view.getByRole("button", { name: /Maya Chen/ }));
+    const menu = await view.findByRole("menu");
+    expect(links(menu).map(({ to }) => to)).toEqual([
+      "/routines",
+      "/skills",
+      "/connections",
+      "/teams",
+      "/settings",
+    ]);
+    expect(within(menu).queryByRole("menuitem", { name: "Admin" })).toBeNull();
+  } finally {
+    cleanup();
+    appConfig.brand.tenantId = originalTenant;
+  }
 });

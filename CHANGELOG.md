@@ -8,6 +8,8 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
+- **MDE discovery home.** MDE customers can open Discover and add editable starter questions for rentals, restaurants, events, nightlife, local discovery and trips. The member navigation keeps advanced tools in the account menu; native admin navigation and the fallback bot list remain available.
+
 ## 1.2.7
 
 **Before upgrading.**
