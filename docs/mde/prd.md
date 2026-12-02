@@ -55,7 +55,7 @@ Verified baseline reviewed December 1, 2026; not runtime certification. The tena
 | Decision / durable reference | Product implication |
 | --- | --- |
 | [Tenant README](../../examples/mde/README.md), [#1](https://github.com/amoai-tech/Open-mde/pull/1), [#18](https://github.com/amoai-tech/Open-mde/pull/18) | Retain tenant and native features; prove isolated upgrade/reseed/restore |
-| [#3](https://github.com/amoai-tech/Open-mde/pull/3), [#7](https://github.com/amoai-tech/Open-mde/pull/7) | Treat superseded legacy-target migrations as reference only; reconcile the target database and identity policy |
+| [#3](https://github.com/amoai-tech/Open-mde/pull/3), [#7](https://github.com/amoai-tech/Open-mde/pull/7) | Treat superseded legacy-target migrations as reference only; follow the merged identity/database policy in #7 and verify integration |
 | [#12](https://github.com/amoai-tech/Open-mde/pull/12), [#13](https://github.com/amoai-tech/Open-mde/pull/13), [#14](https://github.com/amoai-tech/Open-mde/pull/14) | Preserve security baseline and consolidated identity implementation; prove current membership and independent users |
 | [#11](https://github.com/amoai-tech/Open-mde/pull/11), [#16](https://github.com/amoai-tech/Open-mde/pull/16), [#17](https://github.com/amoai-tech/Open-mde/pull/17) | Reuse dependency inventory, rental and neighborhood data contracts; reconcile IDs and media |
 | [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Technical Mastra companion; verify installed harness and actor transport |
@@ -63,7 +63,7 @@ Verified baseline reviewed December 1, 2026; not runtime certification. The tena
 
 Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. SAN-1721 was marked Done at the review date while SAN-1762 was Todo: reconcile the earlier proof with the new target and rerun the vertical journey before asserting current readiness. Do not reopen or duplicate tasks based on status alone.
 
-**Decision conflict:** main AGENTS.md and tenant notes still describe reusing existing Supabase Auth/business data. The newer verified Linear [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1719](https://linear.app/amo100/issue/SAN-1719) and PRs #7/#19 specify native Google/Better Auth and a fresh business Supabase project, with stable issuer+subject mapping. This PRD adopts that newer direction as the **proposed target**, not a claim that main implements it. Reconcile authoritative repo instructions, supported auth contract, provisioning and migration approvals in those existing tasks before activating customer data. Preserve legacy application and records; do not silently change identity authority or copy private accounts. The fresh project's current provisioning and live runtime were not checked in this docs review.
+**Identity and database decision (target architecture; runtime proof pending):** PR #7 is now merged and current main [AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) explicitly specifies native OpenBot Google/Better Auth, verified issuer + subject mapped to one stable profile UUID in the fresh MDE business Supabase, and separate native operational PostgreSQL. This agrees with [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760) and [SAN-1719](https://linear.app/amo100/issue/SAN-1719). The older PR branch may still contain the previous reuse-existing-Supabase policy; synchronize with merged main before integration. All fresh-Supabase ownership and native identity references below describe the agreed target, not a second active authority or verified runtime. Verify the actual session mapping, current membership, provisioning, migration and isolation under those tasks before activating private customer data. Preserve legacy MDE independently until explicitly authorized cutover; no email-only linking, parallel customer login or indiscriminate copying of private accounts.
 
 ### Upstream release value
 
@@ -171,9 +171,9 @@ Native availability, provider entitlement, app grants, user isolation and the su
 
 ### Development policy (mandatory)
 
-Build real development paths now. No commercial approval, ownership paperwork, broker certification, freshness, moderation, verification, external-candidate, publication or launch-ready flag may block development search, maps, details, viewing or bookings. Super Admin can create, import, activate, publish, update, unpublish and restore development records. Test grant/reject/revoke/restore without a commercial gating dependency. Truthful provenance, lawful media, authenticated actor/record authorization, membership, RLS, explicit transaction consent, payment integrity, audit and idempotency remain required. Development unpublish/status transitions must work; do not confuse lifecycle state with eligibility certification.
+Build real development paths now. No commercial approval, ownership paperwork, broker certification, freshness, moderation, verification, publication or launch-ready flag may block development search, maps, details, viewing or bookings for canonical development records. An external-candidate provenance flag alone must not block discovery or a valid canonical transaction. Super Admin can create, import, activate, publish, update, unpublish and restore development records. Test grant/reject/revoke/restore without a commercial gating dependency. Truthful provenance, lawful media, authenticated actor/record authorization, membership, RLS, explicit transaction consent, payment integrity, audit and idempotency remain required. Development unpublish/status transitions must work; do not confuse lifecycle state with eligibility certification.
 
-External public research may be displayed as labeled external results, not confirmed internal inventory. Offer original source for external-only rentals; an imported canonical development record can use the real MDE workflow with correct provenance and assignment. Unknown price, availability and amenities remain unknown. No false owner verification or fabricated reservation.
+External public research may be displayed as labeled external results, not confirmed internal inventory. For external-only rentals, offer the original source; never expose an internal viewing action or create a lead/showing without a canonical MDE listing and actual authorized broker assignment. An imported external candidate that has a real canonical record, truthful provenance and correct assignment can use the MDE workflow regardless of commercial eligibility flags. For other bookings, require a canonical target and supported authorized transaction path; public research alone cannot confirm availability. These are transaction integrity requirements, not deferred business approval gates. Unknown price, availability and amenities remain unknown. No false owner verification or fabricated reservation.
 
 Public-launch certification begins only on explicit owner authorization, including rights, business eligibility, publication, availability/freshness, safety, payments and removing or isolating development behavior. A live URL, successful deploy or production environment name does not authorize launch.
 
@@ -182,14 +182,14 @@ Public-launch certification begins only on explicit owner authorization, includi
 ```mermaid
 flowchart TD
   U["Customer or authorized business user"] --> O["Native OpenBot workspace"]
-  O --> I["Verified native login and business actor mapping"]
+  O --> I["Target native login and verified actor mapping - SAN-1760 proof pending"]
   O --> H["OpenBot operations PostgreSQL and Intelligence history"]
   I --> A["One Ask MDE and ten skills"]
   I --> P["Manual discovery and operational pages"]
   A --> M["Native Mastra adapter / supported AG-UI transport"]
   M --> S["Shared authorized MDE business services"]
   P --> S
-  S --> DB["Fresh Supabase business data, RLS, RPC and pgvector"]
+  S --> DB["Target fresh Supabase business data - SAN-1757 integration pending"]
   S --> G["Maps / Places and public research"]
   S --> T["Stripe test checkout and verified webhooks"]
   S --> R["Typed results, scoped metrics and receipts"]
@@ -202,10 +202,10 @@ flowchart TD
 | Layer | Technology and ownership |
 | --- | --- |
 | Frontend | Native OpenBot web app (React/Vite/TypeScript), existing router and query client, tenant configuration, native design system and supported generative UI; keep upstream examples unchanged |
-| Identity | Target native Google/Better Auth, stable issuer+subject mapping to one business profile; canonical roles/memberships verified server-side |
+| Identity | Agreed target per merged PR #7 / SAN-1757: native Google/Better Auth, stable issuer+subject mapping to one business profile; SAN-1760/1719 runtime verification pending; roles/memberships validated server-side |
 | Orchestration | Native OpenBot managed Mastra harness, one concierge initially, typed tools, deterministic workflows; freeze supported package baseline and test candidates in isolation |
 | Agent transport | Native managed adapter and documented AG-UI bridge; no second CopilotKit runtime; verify per-run actor context |
-| Business DB | Fresh Supabase PostgreSQL, CLI migrations, RLS, grants, RPC, Storage, pgvector; selective imports with reconciliation |
+| Business DB | Agreed target per merged PR #7 / SAN-1757, integration pending: fresh Supabase PostgreSQL, CLI migrations, RLS, grants, RPC, Storage, pgvector; selective imports with reconciliation |
 | Operational DB | Dedicated native OpenBot PostgreSQL and native migrations; separate from business Supabase |
 | History / memory | Native OpenBot / CopilotKit Intelligence contract where configured and licensed; scoped preferences; separate Mastra checkpoints only where necessary |
 | Geo and public research | Google Maps/Places/Routes, Exa, Firecrawl and supported search providers; official IDs/coordinates, attribution, field masks and quota controls |
@@ -470,11 +470,13 @@ Broker logs in → listings, lead inbox and viewing schedule load without AI →
 
 ## 10. Backend, data and workflow reliability
 
-| Data family | Canonical owner | Requirements |
+The following ownership table specifies the target architecture per merged PR #7 and SAN-1757, not currently proven deployment or permission to activate another identity source.
+
+| Data family | Target canonical owner | Requirements |
 | --- | --- | --- |
 | Operational workspace, grants, artifact metadata | OpenBot PostgreSQL | Native migrations only, encrypted backups, version-compatible restore |
 | Conversation and preferences | Supported native history/memory | User/thread binding, correction/delete, scoped access |
-| Profiles, roles, memberships | New business Supabase | Stable verified issuer+subject mapping, unique profile, revocation, no email-only linking |
+| Profiles, roles, memberships | Fresh business Supabase (target; SAN-1757/1760 integration proof pending) | Stable verified issuer+subject mapping, unique profile, revocation, no email-only linking |
 | Rental inventory, leads, showings | Canonical business schema/RPCs | Real record links and provenance, atomic transaction, idempotency and assignment |
 | Events, tiers, orders, tickets | Business Supabase + Stripe | Signed events, idempotent fulfillment, capacity integrity, reconciliation |
 | Venues, reservations, packages | Business Supabase | Owned records, real requests/status and partner routing |
@@ -492,7 +494,7 @@ Linear owns live status, exact dependencies and implementation acceptance. These
 
 | Phase | Existing owner / dependency | Outcome |
 | --- | --- | --- |
-| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; PR #7 policy reconciliation | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
+| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
 | B — Identity and agent | SAN-1760 / #13, SAN-1719, SAN-1761, SAN-1741, SAN-1740, SAN-1742, SAN-1720 / #19 | One identity, separate stores, verified per-run actor, compatible Mastra |
 | C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1765, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views |
 | D — Core expansion | SAN-1729/1731, SAN-1730/1732, SAN-1726, SAN-1770/1773 | Events payment/ticketing, local discovery/request and business operations |
@@ -559,7 +561,7 @@ Evidence for implementation: exact commit, PR and Linear owner, commands/output,
 
 | Risk or open decision | Mitigation / owner |
 | --- | --- |
-| Conflicting identity and existing-vs-fresh Supabase rules | Reconcile PR #7 and SAN-1757/1760/1719 before activation; no identity change by documentation alone |
+| Identity/database integration or stale branch policy | Follow merged PR #7, sync main, and prove SAN-1757/1760/1719 before activation; no identity change by documentation alone |
 | Draft upstream branch may remove MDE work | Reconcile #18 with current main, pinned manifest, generated files and isolated backup/restore |
 | Unsupported map or actor extension | Verify native contract; minimal adapter, no imaginary APIs or generic privileged proxy |
 | Provider or semantic search failure | Structured fallback, typed failures, sources, quota and regression evaluation |
@@ -575,7 +577,7 @@ Advanced/post-MVP candidates: deeper neighborhood intelligence, sponsor CRM and 
 
 | Decision | Existing owner / smallest next step |
 | --- | --- |
-| Identity authority and fresh versus existing business DB | SAN-1757/1760/1719 and PR #7; reconcile AGENTS/tenant documentation, confirm actual mapping and environment before activating private data |
+| Identity mapping and fresh business DB integration | SAN-1757/1760/1719; merged PR #7 settles the target; sync main, confirm actual mapping and environment before activating private data |
 | Native renderer, map and shell | SAN-1722/1723/1768; inspect pinned catalog, supported extension and generated/native client |
 | Search quality and embedding lifecycle | SAN-1762/1765; canonical structured fallback, evaluate derived embeddings independently |
 | Current first Rentals proof | SAN-1721/1762/1727/1728; reconcile earlier Done evidence against new runtime and actual records |
