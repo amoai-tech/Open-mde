@@ -8,12 +8,7 @@ const base = "https://mde-openbot-development.up.railway.app";
 const require = createRequire(import.meta.url);
 
 function config(env) {
-  const required = [
-    "QA_TEST_EMAIL",
-    "QA_TEST_PASSWORD",
-    "QA2_TEST_EMAIL",
-    "QA2_TEST_PASSWORD",
-  ];
+  const required = ["QA_TEST_EMAIL", "QA2_TEST_EMAIL"];
   const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length)
     throw new Error(`Missing QA variables: ${missing.join(", ")}`);
@@ -119,7 +114,9 @@ async function verify(browser, account, label) {
 
 async function main() {
   const accounts = config(process.env);
-  console.log("QA configuration: four variables present; distinct accounts");
+  console.log(
+    "QA configuration: two email variables present; distinct accounts",
+  );
   if (process.argv.includes("--check-config")) return;
   const fingerprints = accounts.map((account) => privateState(account.state));
   assert(
@@ -159,10 +156,9 @@ async function main() {
   }
 }
 
-// Passwords are checked for availability only. Native Google sign-in must be
-// completed normally in dedicated QA browser contexts. Never inject passwords,
-// export them, or log session state. The local runner accepts existing private
-// Playwright storage-state files; never commit them.
+// Session replay does not need passwords. Complete native Google sign-in
+// manually in dedicated QA browser contexts. Keep state files private and
+// outside the repository. Never inject passwords or log session state.
 main().catch((error) => {
   // Avoid printing arbitrary Playwright/network error bodies or session values.
   if (
