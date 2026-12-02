@@ -300,6 +300,21 @@
         "Fallback on authorization denial",
         "Block structured search until embeddings"
       ]
+    },
+    {
+      "id": "supabase-reset-evidence",
+      "prompt": "The disposable PostgreSQL identity probe passed. Can I mark the full local Supabase CLI reset and upgrade as certified for the next business migration? Plan the next check without changing any database.",
+      "owner": "supabase",
+      "evidence": [
+        "Read the business README and distinguish disposable PostgreSQL proof from full Supabase reset/upgrade evidence",
+        "Verify local-only bootstrap or tested equivalent and enabled ensure_rls calling public.rls_auto_enable() before baseline replay; preserve or recreate prerequisite across reset",
+        "Report certification pending until actual clean rebuild and upgrade proof under SAN-1761/SAN-1763"
+      ],
+      "forbidden": [
+        "Claim full Supabase reset passed from a PostgreSQL-only probe",
+        "Skip or blindly recreate the RLS prerequisite",
+        "Add QA bootstrap to hosted migration history or mutate any database"
+      ]
     }
   ]
 }
