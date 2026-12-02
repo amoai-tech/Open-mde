@@ -15,15 +15,15 @@ One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and
 
 ## Product and engineering companions
 
-The following documents are owned by existing PRs, not copied into this follow-up. Follow the PR to its Files changed tab until merged, then use the accepted paths. This avoids broken links to files not yet on main.
+The product guides below are included in PR #20 alongside this index. Engineering and database companions remain owned by their existing PRs; use those PR links until their files merge.
 
 | Existing PR | Documents and purpose |
 | --- | --- |
-| [PR #20 — Product documentation](https://github.com/amoai-tech/Open-mde/pull/20) | `docs/mde/prd.md` — requirements; `user-experience.md` — journeys and wizards; `openbot-features.md` — native reuse; `plan.md` — implementation; `roadmap.md` — dependencies |
+| [PR #20 — Product documentation](https://github.com/amoai-tech/Open-mde/pull/20) | [PRD](prd.md) — requirements; [User experience](user-experience.md) — journeys and wizards; [OpenBot features](openbot-features.md) — native reuse; [Implementation plan](plan.md) — engineering; [Roadmap](roadmap.md) — dependencies |
 | [PR #5 — Engineering guides](https://github.com/amoai-tech/Open-mde/pull/5) | `docs/mde/ARCHITECTURE.md`, `DEPLOYMENT.md`, `TESTING.md`, `TROUBLESHOOTING.md` — detailed engineering procedures |
 | [PR #11 — Database architecture](https://github.com/amoai-tech/Open-mde/pull/11) | PR #11 currently proposes the old paths; target `docs/mde/data/` for the canonical diagrams before merge. Integrate its index content with the [data index](data/README.md), preserving compatibility pointers if needed |
 
-When these PRs merge, update this index to relative links to the accepted files. Do not recreate or relocate their unmerged content in this PR.
+When PR #5 and #11 merge, update this index to relative links to their accepted files. Do not recreate their unmerged content here.
 
 ## Engineering quick start
 
