@@ -18,6 +18,7 @@ import {
   evaluationEnvironment,
   isEvalContextFile,
   promptDigest,
+  summarizeSourceEvidence,
 } from "./run-mde-skill-evals";
 
 const roots: string[] = [];
@@ -212,4 +213,117 @@ test("restricted tools, profile and prompt are explicit arguments, not shell sou
   expect(codex.at(-1)).toBe(prompt);
   expect(promptDigest(prompt)).toHaveLength(64);
   expect(promptDigest(prompt)).not.toBe(promptDigest(`${prompt} `));
+});
+
+test("source evidence requires a successful matched tool result, not an answer claim", () => {
+  const paths = [
+    "agent-mastra/package.json",
+    "agent-mastra/bun.lock",
+    "examples/mastra-bot/package.json",
+    "examples/mastra-bot/bun.lock",
+  ];
+  const call = (id: string, path: string, name = "Read") => ({
+    type: "assistant",
+    message: {
+      content: [
+        {
+          type: "tool_use",
+          id,
+          name,
+          input:
+            name === "Read"
+              ? { file_path: path }
+              : { path, output_mode: "content" },
+        },
+      ],
+    },
+  });
+  const result = (id: string, content: string, isError = false) => ({
+    type: "user",
+    message: {
+      content: [
+        { type: "tool_result", tool_use_id: id, content, is_error: isError },
+      ],
+    },
+  });
+  const events = [
+    call("a", "/snapshot/agent-mastra/package.json"),
+    result("a", "manifest"),
+    call("b", "agent-mastra/bun.lock", "Grep"),
+    result("b", "resolved package line"),
+    call("c", paths[2]),
+    result("c", "permission denied", true),
+    call("d", paths[3]),
+    call("outside", "/outside/secret.md"),
+    result("outside", "not selected"),
+    call("empty", paths[3], "Grep"),
+    result("empty", "No matches found"),
+    {
+      type: "result",
+      result: "I read everything",
+      usage: { input_tokens: 21, output_tokens: 3, cache_read_input_tokens: 9 },
+    },
+  ];
+  const trace = events.map((event) => JSON.stringify(event)).join("\n");
+  const evidence = summarizeSourceEvidence(
+    "claude",
+    trace,
+    "/snapshot",
+    paths,
+    "mastra-version-upgrade",
+  );
+  expect(evidence.observedSourceResults).toEqual([...paths.slice(0, 2)].sort());
+  expect(evidence.missingSourceEvidence).toEqual(paths.slice(2));
+  expect(evidence.sourceEvidence).toBe("incomplete");
+  expect(evidence.inputTokens).toBe(21);
+  expect(evidence.cachedInputTokens).toBe(9);
+  const success = [
+    ...events,
+    call("e", paths[2]),
+    result("e", "manifest"),
+    result("d", "lockfile"),
+  ];
+  expect(
+    summarizeSourceEvidence(
+      "claude",
+      success.map((event) => JSON.stringify(event)).join("\n"),
+      "/snapshot",
+      paths,
+      "mastra-version-upgrade",
+    ).sourceEvidence,
+  ).toBe("observed");
+});
+
+test("Codex shell completion is not file-read proof and missing source is explicit", () => {
+  const events = [
+    {
+      type: "item.completed",
+      item: {
+        type: "command_execution",
+        exit_code: 0,
+        status: "completed",
+        command: "cat examples/mde/skills.yaml",
+      },
+    },
+    {
+      type: "item.completed",
+      item: { type: "command_execution", exit_code: 1, status: "failed" },
+    },
+    {
+      type: "turn.completed",
+      usage: { input_tokens: 30, cached_input_tokens: 10, output_tokens: 4 },
+    },
+  ];
+  const evidence = summarizeSourceEvidence(
+    "codex",
+    events.map((event) => JSON.stringify(event)).join("\n"),
+    "/snapshot",
+    [],
+    "mastra-missing-tool",
+  );
+  expect(evidence.completedCommands).toBe(1);
+  expect(evidence.observedSourceResults).toEqual([]);
+  expect(evidence.unavailableSources).toEqual(["examples/mde/skills.yaml"]);
+  expect(evidence.sourceEvidence).toBe("manual-review");
+  expect(evidence.outputTokens).toBe(4);
 });

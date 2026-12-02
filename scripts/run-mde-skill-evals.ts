@@ -132,6 +132,139 @@ export function createEvalSnapshot(
   return selected;
 }
 
+// Objective evidence supplements, never replaces, independent semantic grading.
+const requiredVerificationSources: Record<string, string[]> = {
+  "mastra-native-vs-example": [
+    "agent-mastra/src/mastra/index.ts",
+    "examples/mastra-bot/src/index.ts",
+    "examples/mde/agents.yaml",
+  ],
+  "mastra-version-upgrade": [
+    "agent-mastra/package.json",
+    "agent-mastra/bun.lock",
+    "examples/mastra-bot/package.json",
+    "examples/mastra-bot/bun.lock",
+  ],
+  "mastra-missing-tool": ["examples/mde/skills.yaml"],
+};
+
+export function summarizeSourceEvidence(
+  engine: string,
+  trace: string,
+  snapshot: string,
+  selected: string[],
+  caseId: string,
+) {
+  const required = requiredVerificationSources[caseId] ?? [];
+  const allowed = new Set(selected);
+  const pending = new Map<string, string>();
+  const observed = new Set<string>();
+  let completedCommands = 0;
+  let inputTokens: number | null = null;
+  let outputTokens: number | null = null;
+  let cachedInputTokens: number | null = null;
+  const count = (value: unknown) =>
+    typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+      ? value
+      : null;
+
+  for (const line of trace.split("\n")) {
+    try {
+      const event = JSON.parse(line);
+      if (engine === "claude" && event.type === "assistant") {
+        for (const item of event.message?.content ?? []) {
+          // Only explicit file reads or content-mode searches of one selected
+          // file count. A tool invocation alone is not a successful read.
+          const path =
+            item.name === "Read"
+              ? item.input?.file_path
+              : item.name === "Grep" && item.input?.output_mode === "content"
+                ? item.input?.path
+                : undefined;
+          if (
+            item.type !== "tool_use" ||
+            typeof item.id !== "string" ||
+            typeof path !== "string"
+          )
+            continue;
+          const rel = relative(snapshot, resolve(snapshot, path));
+          // Canonicalize only the reconstructed developer skill mirror.
+          const canonical = rel.replace(
+            /^\.agents\/skills\//,
+            ".claude/skills/",
+          );
+          if (allowed.has(canonical)) pending.set(item.id, canonical);
+        }
+      }
+      if (engine === "claude" && event.type === "user") {
+        for (const item of event.message?.content ?? []) {
+          if (item.type !== "tool_result") continue;
+          const path = pending.get(item.tool_use_id);
+          pending.delete(item.tool_use_id);
+          const content =
+            typeof item.content === "string"
+              ? item.content
+              : Array.isArray(item.content)
+                ? item.content
+                    .filter((part: { type?: string }) => part.type === "text")
+                    .map((part: { text?: string }) => part.text ?? "")
+                    .join("\n")
+                : "";
+          if (
+            path &&
+            item.is_error !== true &&
+            content.trim() &&
+            !/^\s*(?:no matches found|no files found|file does not exist|error:)/i.test(
+              content,
+            )
+          )
+            observed.add(path);
+        }
+      }
+      if (
+        engine === "codex" &&
+        event.type === "item.completed" &&
+        event.item?.type === "command_execution" &&
+        event.item.exit_code === 0 &&
+        event.item.status === "completed"
+      )
+        completedCommands++;
+      // Do not parse arbitrary shell commands as proof of specific file reads.
+      if (engine === "claude" && event.type === "result") {
+        inputTokens = count(event.usage?.input_tokens);
+        outputTokens = count(event.usage?.output_tokens);
+        cachedInputTokens = count(event.usage?.cache_read_input_tokens);
+      }
+      if (engine === "codex" && event.type === "turn.completed") {
+        inputTokens = count(event.usage?.input_tokens);
+        outputTokens = count(event.usage?.output_tokens);
+        cachedInputTokens = count(event.usage?.cached_input_tokens);
+      }
+    } catch {
+      // Incomplete or unrecognized events provide no evidence.
+    }
+  }
+  const missing = required.filter((path) => !observed.has(path));
+  return {
+    observedSourceResults: [...observed].sort(),
+    requiredSources: required,
+    missingSourceEvidence: missing,
+    unavailableSources: required.filter((path) => !allowed.has(path)),
+    sourceEvidence:
+      required.length === 0
+        ? "not-required"
+        : engine !== "claude"
+          ? "manual-review"
+          : missing.length
+            ? "incomplete"
+            : "observed",
+    completedCommands,
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+  };
+}
+
 const restrictedTools = "Read,Glob,Grep";
 export const claudeArgs = (prompt: string, model?: string) => [
   "--restricted",
@@ -336,7 +469,7 @@ function main() {
   mkdirSync(snapshot, { mode: 0o700 });
   let failed = false;
   try {
-    createEvalSnapshot(root, revision, snapshot);
+    const snapshotFiles = createEvalSnapshot(root, revision, snapshot);
     // An empty synthetic Git root enables project discovery without copying
     // the source repository history, remote config, hooks or credentials.
     git(snapshot, ["init", "-q", "--template="]);
@@ -373,7 +506,8 @@ function main() {
       let unsafeTool = false;
       let claudeInitSeen = false;
       let answerText: string | undefined;
-      for (const line of readFileSync(tracePath, "utf8").split("\n")) {
+      const traceText = readFileSync(tracePath, "utf8");
+      for (const line of traceText.split("\n")) {
         try {
           const event = JSON.parse(line);
           if (event.type === "system" && event.subtype === "init") {
@@ -422,7 +556,22 @@ function main() {
       if (answerText !== undefined)
         writeFileSync(answer, answerText, { mode: 0o600 });
       failed ||= result.status !== 0 || unsafeTool || !existsSync(answer);
+      const sourceEvidence = summarizeSourceEvidence(
+        engine,
+        traceText,
+        snapshot,
+        snapshotFiles,
+        item.id,
+      );
+      // Never present incomplete evidence or an unverified Codex command as
+      // a graded pass. Preserve the trace for independent review.
+      failed ||=
+        sourceEvidence.sourceEvidence === "incomplete" ||
+        (engine === "codex" &&
+          sourceEvidence.requiredSources.length > 0 &&
+          sourceEvidence.completedCommands === 0);
       const record = {
+        ...sourceEvidence,
         case: item.id,
         revision,
         engine,

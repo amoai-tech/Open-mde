@@ -5,3 +5,7 @@ Use installed createTool input/output types and stable tool-map keys. Resolve ac
 Rentals: query canonical Supabase first; structured fallback for unavailable vectors, not auth denial. Public Exa/Firecrawl/Maps supplement with provenance. Viewing: validate selected listing and date, invoke the existing authorized transaction, return persisted receipt only. Follow [runtime tool selection](runtime-tool-selection.md): inspect the current tenant tool declarations, connected implementation and actor-specific grants. Report missing or unavailable authorized bindings truthfully; a configured tool or a plan is not an executed action. Require a persisted receipt.
 
 Test invalid schema, missing tool, wrong user, result IDs, empty vs failure, and same-key retries. See [structured output](structured-output.md), [idempotency](idempotency.md) and [Supabase](../../supabase/SKILL.md). Official: [tools](https://mastra.ai/docs/agents/tools).
+
+## Example contract, not an installed tool
+
+For apartment search, validate neighborhood, maximum COP/month and bedroom count; return listing IDs, price/currency/period and sourced coordinates. Unknown balcony or availability stays unknown. For viewing, accept listing ID and requested slot plus a stable operation key; get actor from verified server context, not model input. A canonical transaction returns the existing or newly persisted lead/showing receipt. Exercise missing grant, wrong actor, invalid slot, and a repeated key; no new Mastra registration or SQL is implied by this example.
