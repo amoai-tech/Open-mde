@@ -1,6 +1,6 @@
-import { IconX } from "@/components/icons";
 import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { IconX } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { EASE_OUT } from "@/lib/motion";
@@ -118,6 +118,8 @@ export function DetailPanel({
         <motion.div
           animate={{ width: open ? detailWidth : 0 }}
           className="shrink-0 overflow-hidden"
+          // Keep the closing animation, but remove the collapsed pane from keyboard and AT access.
+          inert={!open}
           // No entry animation on first paint: URL-opened panels should appear as initial state.
           initial={false}
           transition={{

@@ -8,11 +8,14 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AppSidebar } from "@/components/app-sidebar/app-sidebar";
 import { ChannelChat } from "@/components/channels/channel-chat";
 import { Composer } from "@/components/channels/composer/composer";
+import { DetailPanel } from "@/components/layout/detail-panel";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
+import { Button } from "@/components/ui/button";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { type AuthenticatedUser, authKeys } from "@/lib/auth/queries";
@@ -139,11 +142,38 @@ const homeRoute = createRoute({
   ),
 });
 
+/** A shared native panel and composer in the same real sidebar frame. */
+function PanelFixture() {
+  const [open, setOpen] = useState(false);
+  return (
+    <DetailPanel
+      title="Test details"
+      open={open}
+      onClose={() => setOpen(false)}
+      detail={<p>Selected record</p>}
+    >
+      <Button onClick={() => setOpen(true)}>Open test details</Button>
+      <Composer
+        draftKey="panel-test"
+        holdsFilesUntilSent
+        onSubmit={async () => {}}
+      />
+    </DetailPanel>
+  );
+}
+
+const panelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "panel-test",
+  component: PanelFixture,
+});
+
 const router = createRouter({
   history: createBrowserHistory(),
   routeTree: rootRoute.addChildren([
     conversationRoute,
     homeRoute,
+    panelRoute,
     createRoute({
       getParentRoute: () => rootRoute,
       path: "$",

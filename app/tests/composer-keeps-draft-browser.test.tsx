@@ -566,3 +566,86 @@ describe.skipIf(!asked)("an unsent reply stays with its conversation", () => {
       }
     }, 120_000);
 });
+
+describe.skipIf(!asked)("shared native details preserve the composer", () => {
+  for (const engine of engines)
+    for (const theme of ["light", "dark"] as const)
+      test(`closed details cannot receive focus and resize preserves the draft, ${engine}, ${theme}`, async () => {
+        const browser = browsers.get(engine);
+        if (!browser) throw new Error(`no ${engine}`);
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 800 },
+          colorScheme: theme,
+          reducedMotion: "reduce",
+        });
+        const page = await context.newPage();
+        const applyStyles = async () => {
+          const classes = await page.evaluate(() =>
+            [...document.querySelectorAll("[class]")].flatMap((node) => [
+              ...node.classList,
+            ]),
+          );
+          await page.addStyleTag({
+            content: await stylesheet([...new Set(classes)]),
+          });
+          await still(page);
+        };
+        try {
+          await page.goto(`${origin()}/panel-test?theme=${theme}`);
+          const trigger = page.getByRole("button", {
+            name: "Open test details",
+          });
+          await trigger.waitFor();
+          await applyStyles();
+          const hiddenClose = page.locator(
+            '[data-slot="detail-pane"] button[aria-label="Close details"]',
+          );
+          await hiddenClose.waitFor({ state: "attached" });
+          await trigger.focus();
+          expect(
+            await hiddenClose.evaluate((node) => {
+              (node as HTMLElement).focus();
+              return document.activeElement === node;
+            }),
+          ).toBe(false);
+          await message(page).fill(REPLY);
+          await trigger.click();
+          await page.getByText("Selected record").waitFor();
+          await applyStyles();
+          expect(
+            await page
+              .getByRole("button", { name: "Close details" })
+              .isVisible(),
+          ).toBe(true);
+          for (const width of [768, 390, 320]) {
+            await page.setViewportSize({ width, height: 800 });
+            await page.getByRole("dialog", { name: "Test details" }).waitFor();
+            await applyStyles();
+            expect(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            ).toBe(true);
+            expect(await message(page).innerText()).toContain(REPLY);
+            expect(await message(page).count()).toBe(1);
+            await shoot(page, `panel-${width}`, `${engine}-${theme}`);
+          }
+          await page.keyboard.press("Escape");
+          await page
+            .getByRole("dialog", { name: "Test details" })
+            .waitFor({ state: "hidden" });
+          expect(await message(page).innerText()).toContain(REPLY);
+          await page.setViewportSize({ width: 1440, height: 800 });
+          await hiddenClose.waitFor({ state: "attached" });
+          expect(
+            await hiddenClose.evaluate((node) => {
+              (node as HTMLElement).focus();
+              return document.activeElement === node;
+            }),
+          ).toBe(false);
+          await shoot(page, "panel-1440", `${engine}-${theme}`);
+        } finally {
+          await context.close();
+        }
+      }, 120_000);
+});
