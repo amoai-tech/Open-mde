@@ -48,15 +48,18 @@ Native Rust changes retain the separate Desktop core workflow.
 
 Automatic component Docker checks retain Mastra, LangGraph TypeScript,
 LangGraph AG-UI and OpenAI Agents. The other 11 published agent images are
-checked during manual CI or full release calls, not automatic development runs.
-The existing PR label trigger, full published-image manifest validation and
-release image publishing remain unchanged.
+checked on explicitly labelled `full-ci` PRs, manual CI and actual releases,
+not routine main pushes or merge groups. Their caches may expire between
+certifications and breakage can first surface there. The deferred list is
+validated against the full published-image manifest; publishing is unchanged.
+Actual releases run full CI rather than reusing reduced main CI.
 
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label
 changes alone do not restart required CI. Changes to CI inputs always require
-full validation of automatic checks before merge. These compatibility checks remain opt-in via
-manual CI or full release calls, even on a `full-ci` PR. No test files are deleted.
+full validation of automatic checks before merge. WebKit, desktop startup and
+Python harness tests remain opt-in via manual CI or full release calls, even on
+a `full-ci` PR. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests
 are opt-in on PRs: apply `desktop-certification` or `full-ci` before the next

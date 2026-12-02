@@ -175,9 +175,17 @@ export function decide(
   sha: string,
   repository: string,
   deps: GateDeps,
-  { waitSeconds = 2400, pollSeconds = 30 } = {},
+  { waitSeconds = 2400, pollSeconds = 30, requireFull = false } = {},
 ): Decision {
   const parent = deps.parent(sha);
+  if (requireFull) {
+    return {
+      fullChecks: true,
+      parent,
+      reason:
+        "MDE development CI defers compatibility checks; full release certification is required.",
+    };
+  }
   const violations = releaseFileViolations(deps.changes(parent, sha));
   if (violations.length > 0) {
     return {
@@ -268,6 +276,7 @@ if (import.meta.main) {
       {
         waitSeconds: Number(process.env.CI_WAIT_SECONDS ?? 2400),
         pollSeconds: Number(process.env.CI_POLL_SECONDS ?? 30),
+        requireFull: process.env.OPENBOT_REQUIRE_FULL_RELEASE_CI === "true",
       },
     );
     console.log(decision.reason);

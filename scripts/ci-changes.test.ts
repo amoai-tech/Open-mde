@@ -686,7 +686,7 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
     (step) => step.id === "list",
   );
   expect(step?.env?.FULL_CERTIFICATION).toBe(
-    `\${{ github.event_name == 'workflow_dispatch' || inputs.full_ci == true }}`,
+    `\${{ github.event_name == 'workflow_dispatch' || inputs.full_ci == true || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}`,
   );
   const manifest = JSON.parse(
     readFileSync(join(ROOT, ".github/published-images.json"), "utf8"),
@@ -724,6 +724,19 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
   ]);
   expect(select(true)).toEqual(manifest);
   expect(manifest).toHaveLength(15);
+  const deferred = JSON.parse(
+    readFileSync(join(ROOT, ".github/deferred-agent-images.json"), "utf8"),
+  );
+  expect(deferred).toHaveLength(11);
+  expect(new Set(deferred).size).toBe(11);
+  expect(
+    manifest.filter((name: string) => deferred.includes(name)).sort(),
+  ).toEqual([...deferred].sort());
+  const release = readFileSync(
+    join(ROOT, ".github/workflows/publish-release.yml"),
+    "utf8",
+  );
+  expect(release).toContain('OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"');
 });
 
 test("native signing and upgrade certification are opt-in for PRs", () => {
