@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CACHE_WRITERS,
@@ -664,6 +671,192 @@ describe("MDE hosted PR compatibility scope", () => {
       expect(workflow.jobs.verify?.needs).toContain(job);
     }
   });
+});
+
+test("Docker matrix defers exactly the requested alternative frameworks, preserving certification", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+  ) as {
+    jobs: Record<
+      string,
+      { steps?: { id?: string; run?: string; env?: Record<string, string> }[] }
+    >;
+  };
+  const step = workflow.jobs["component-list"]?.steps?.find(
+    (step) => step.id === "list",
+  );
+  expect(step?.env?.FULL_CERTIFICATION).toBe(
+    `\${{ github.event_name == 'workflow_dispatch' || inputs.full_ci == true || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}`,
+  );
+  const manifest = JSON.parse(
+    readFileSync(join(ROOT, ".github/published-images.json"), "utf8"),
+  );
+  const select = (certification: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "mde-docker-matrix-"));
+    const output = join(dir, "output");
+    try {
+      const result = Bun.spawnSync(["bash", "-c", step?.run ?? "exit 1"], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          FULL_CERTIFICATION: String(certification),
+          GITHUB_OUTPUT: output,
+        },
+      });
+      expect({
+        exitCode: result.exitCode,
+        stderr: result.stderr.toString(),
+      }).toEqual({ exitCode: 0, stderr: "" });
+      return JSON.parse(
+        readFileSync(output, "utf8")
+          .trim()
+          .replace(/^components=/, ""),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  expect(select(false)).toEqual([
+    "agent-langgraph-agui",
+    "agent-langgraph-ts",
+    "agent-adk",
+    "agent-claude-sdk",
+    "agent-openai-agents",
+    "agent-mastra",
+  ]);
+  expect(select(true)).toEqual(manifest);
+  expect(manifest).toHaveLength(15);
+  const deferred = JSON.parse(
+    readFileSync(join(ROOT, ".github/deferred-agent-images.json"), "utf8"),
+  );
+  expect(deferred).toHaveLength(9);
+  expect(new Set(deferred).size).toBe(9);
+  expect(
+    manifest.filter((name: string) => deferred.includes(name)).sort(),
+  ).toEqual([...deferred].sort());
+  const release = readFileSync(
+    join(ROOT, ".github/workflows/publish-release.yml"),
+    "utf8",
+  );
+  expect(release).toContain('OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"');
+});
+
+test("Model Lock retains plan dependencies and validates changed deferred lock records", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(ROOT, ".github/workflows/model-lock.yml"), "utf8"),
+  ) as {
+    jobs: Record<
+      string,
+      {
+        if?: string;
+        steps?: { id?: string; run?: string; env?: Record<string, string> }[];
+      }
+    >;
+  };
+  const step = workflow.jobs.changed?.steps?.find((step) => step.id === "list");
+  expect(workflow.jobs.changed?.if).toContain(
+    "github.event.pull_request.head.repo.full_name == github.repository",
+  );
+  expect(workflow.jobs.changed?.if).toContain(
+    "github.ref == 'refs/heads/main'",
+  );
+  expect(step?.env?.FULL_CERTIFICATION).toContain("'full-ci'");
+  const lock = JSON.parse(
+    readFileSync(join(ROOT, "shared/model-lock.json"), "utf8"),
+  );
+  const run = (
+    certification: boolean,
+    changed: string[],
+    changedEngine?: string,
+  ) => {
+    const dir = mkdtempSync(join(tmpdir(), "mde-model-lock-"));
+    const output = join(dir, "output");
+    try {
+      // Stub only the diff input: execute the actual selector with the real lock,
+      // harness discovery and shared deferred policy, without calling providers.
+      const result = Bun.spawnSync(
+        [
+          "bash",
+          "-c",
+          `git() {
+            case "$1" in
+              diff) printf '%s\\n' "$TEST_CHANGED" ;;
+              merge-base) printf '%s\\n' base ;;
+              show) if [ "$2" = base:shared/model-lock.json ]; then printf '%s' "$TEST_BEFORE"; else printf '%s' "$TEST_AFTER"; fi ;;
+              *) return 1 ;;
+            esac
+          }\n${step?.run ?? "exit 1"}`,
+        ],
+        {
+          cwd: ROOT,
+          env: {
+            ...process.env,
+            FULL_CERTIFICATION: String(certification),
+            BASE_SHA: "base",
+            HEAD_SHA: "head",
+            TEST_CHANGED: changed.join("\n"),
+            TEST_AFTER: JSON.stringify(lock),
+            TEST_BEFORE: JSON.stringify(
+              changedEngine
+                ? {
+                    ...lock,
+                    engines: {
+                      ...lock.engines,
+                      [changedEngine]: {
+                        ...lock.engines[changedEngine],
+                        clients: {},
+                      },
+                    },
+                  }
+                : lock,
+            ),
+            GITHUB_OUTPUT: output,
+          },
+        },
+      );
+      expect({
+        exitCode: result.exitCode,
+        stderr: result.stderr.toString(),
+      }).toEqual({ exitCode: 0, stderr: "" });
+      return JSON.parse(
+        readFileSync(output, "utf8")
+          .trim()
+          .replace(/^harnesses=/, ""),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  expect(run(false, ["shared/model-lock.json"])).toEqual([
+    "agent-adk",
+    "agent-claude-sdk",
+    "agent-langgraph-agui",
+    "agent-langgraph-ts",
+    "agent-mastra",
+  ]);
+  expect(run(false, ["shared/model-lock.json"], "agent-ag2")).toEqual([
+    "agent-adk",
+    "agent-ag2",
+    "agent-claude-sdk",
+    "agent-langgraph-agui",
+    "agent-langgraph-ts",
+    "agent-mastra",
+  ]);
+  expect(run(false, ["agent-claude-sdk/Dockerfile"])).toEqual([
+    "agent-claude-sdk",
+  ]);
+  expect(run(false, ["agent-adk/Dockerfile", "agent-ag2/Dockerfile"])).toEqual([
+    "agent-adk",
+  ]);
+  expect(run(false, ["agent-mastra/bun.lock"])).toEqual(["agent-mastra"]);
+  expect(run(false, ["agent-ag2/Dockerfile"])).toEqual([]);
+  expect(run(false, ["README.md"])).toEqual([]);
+  expect(run(true, [])).toEqual(
+    Object.keys(
+      JSON.parse(readFileSync(join(ROOT, "shared/model-lock.json"), "utf8"))
+        .engines,
+    ).sort(),
+  );
 });
 
 test("native signing and upgrade certification are opt-in for PRs", () => {
