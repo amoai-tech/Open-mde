@@ -121,3 +121,19 @@ Edge inventory: 41 active deployed functions; only 11 named deployed functions h
 - Other Edge Functions are explicitly deferred to their owning domain; verify each selected function's deployed/source equivalence, authentication and retry contract before activation.
 
 This is the required dependency boundary for the initial Rentals design, not complete platform-wide migration closure. Target DDL, independent review, source recovery for selected missing Edge Functions, authorized legacy identity reconciliation, actual import digest rehearsal and all runtime security tests remain with their owning tasks. No hosted changes or import were made.
+
+## Import mapping and historical ledger handoff
+
+Read-only legacy source counts and migration ledger were refreshed. The new metadata files are:
+
+- [source_counts.json](san-1759/source_counts.json): aggregate counts for 15 core tables plus phase settings; no private records exported. Counts are not approved import selections.
+- [legacy_applied_versions.json](san-1759/legacy_applied_versions.json) and [legacy_coverage.json](san-1759/legacy_coverage.json): all 260 applied migration versions match exactly one top-level file and Git blob at the pinned source revision. Archived files are excluded. Lexical table-name mentions identify candidate rental packages only; every migration still requires semantic review against its actual effects and the selected target migration. No blind replay.
+- [import_map.json](san-1759/import_map.json): dependency-ordered 16-table decisions, source-count baseline, explicit disposition for all 26 foreign keys, actor reconciliation, excluded trip/sponsor references, no replay of historical idempotency keys or job leases, and a canonical digest/anti-join contract. Import approval, actual selected counts, target digests and private identity mapping remain deliberately pending.
+
+The target remains empty. Run each selected package against a disposable target before a private authorized import rehearsal. Do not copy the legacy phase value, bulk grant roles, infer email identity, or re-trigger customer transactions. This completes the first machine-readable import planning increment, not semantic coverage of all historical migrations or a real migration.
+
+### Actual source reconciliation risks
+
+[source_integrity_counts.json](san-1759/source_integrity_counts.json) records aggregate source checks: 1,385 of 1,411 profile IDs lack a matching legacy Auth user; only 26 match by ID. These are not evidence of 1,411 login accounts. SAN-1760/SAN-1761 must distinguish customer identities from non-login business/contact records by verified provenance; neither email matching nor automatic promotion into login accounts is safe. One lead and one showing reference a trip; keep their relationship in reconciliation rather than importing a partial transaction. No partner has a non-null sponsor reference. Ten leads have no apartment; retain their actual intent and reconcile separately, not as fabricated rental viewings. Fourteen apartments lack a coordinate pair and six lack both external source identifiers; preserve these facts, do not invent pins or IDs, and do not use these observations as commercial discovery gates. All showings have a matching lead; all apartments have a landlord. Counts are a snapshot, not an import authorization.
+
+Run `bun test tests/mde-rental-inventory.test.ts` to verify ledger/file correspondence, package candidate consistency, 16-table/26-FK closure and source-count agreement. This is metadata validation, not a database restore or real import.

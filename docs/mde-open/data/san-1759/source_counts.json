@@ -1,0 +1,69 @@
+{
+  "scope": "Read-only aggregate counts, 2026-12-01. Whole source counts, not authorized import selection; no row data.",
+  "tables": [
+    {
+      "table_name": "apartments",
+      "source_count": 45
+    },
+    {
+      "table_name": "embedding_jobs",
+      "source_count": 818
+    },
+    {
+      "table_name": "idempotency_keys",
+      "source_count": 121
+    },
+    {
+      "table_name": "landlord_profiles",
+      "source_count": 9
+    },
+    {
+      "table_name": "leads",
+      "source_count": 19
+    },
+    {
+      "table_name": "listing_embeddings",
+      "source_count": 45
+    },
+    {
+      "table_name": "neighborhoods",
+      "source_count": 13
+    },
+    {
+      "table_name": "partner_members",
+      "source_count": 8
+    },
+    {
+      "table_name": "partner_organizations",
+      "source_count": 0
+    },
+    {
+      "table_name": "partners",
+      "source_count": 14
+    },
+    {
+      "table_name": "profiles",
+      "source_count": 1411
+    },
+    {
+      "table_name": "rental_listing_images",
+      "source_count": 500
+    },
+    {
+      "table_name": "rental_listing_sources",
+      "source_count": 0
+    },
+    {
+      "table_name": "rental_runtime_settings",
+      "source_count": 1
+    },
+    {
+      "table_name": "showings",
+      "source_count": 8
+    },
+    {
+      "table_name": "user_roles",
+      "source_count": 4
+    }
+  ]
+}
