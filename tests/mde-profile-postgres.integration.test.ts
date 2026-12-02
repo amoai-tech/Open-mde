@@ -71,9 +71,20 @@ test.skipIf(!url)(
         await tx`select id from public.profiles where id = ${ids[0]} for update`;
         await expect(stores[0]!(person)).rejects.toThrow(/lock timeout/i);
       });
+      // Occupy the sole pool slot. A queued request must abort before it can write.
+      const held = await first.reserve();
+      try {
+        const start = performance.now();
+        await expect(stores[0]!(person)).rejects.toThrow();
+        expect(performance.now() - start).toBeLessThan(7000);
+      } finally {
+        await held.release();
+      }
+      // No delayed write from the aborted waiter; the original pool is reusable.
       expect(await stores[0]!(person)).toBe(ids[0]!);
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
     }
   },
+  20000,
 );

@@ -13,41 +13,47 @@ export type ProfileStore = (person: Profile) => Promise<string>;
 export function profileStore(sql: SQL): ProfileStore {
   return async (person) => {
     assertVerifiedPerson(person);
-    return sql.begin(async (tx) => {
-      await tx`set local statement_timeout = '8s'`;
-      await tx`set local lock_timeout = '2s'`;
-      await tx`set local transaction_timeout = '15s'`;
-      const [login] = await tx`
-        select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole,
-               rolcreatedb, rolreplication, rolinherit,
-               current_user = session_user as original_login,
-               pg_has_role(session_user, 'mde_profile_runtime', 'MEMBER') as runtime_member,
-               pg_has_role(session_user, 'mde_profile_writer', 'MEMBER') as writer_member
-        from pg_roles where rolname = session_user
-      `;
-      if (
-        !login?.rolcanlogin ||
-        !login.original_login ||
-        !login.runtime_member ||
-        login.writer_member ||
-        login.rolsuper ||
-        login.rolbypassrls ||
-        login.rolcreaterole ||
-        login.rolcreatedb ||
-        login.rolreplication ||
-        login.rolinherit
-      ) {
-        throw new Error("Dedicated identity database login required");
-      }
-      await tx`set local role mde_profile_runtime`;
-      const rows = await tx<{ id: string }[]>`
-        select mde_private.ensure_profile(
-          ${person.issuer}, ${person.subject}, ${person.email}, ${person.name}
-        ) as id`;
-      const id = rows[0]?.id;
-      if (!id) throw new Error("Profile provisioning failed");
-      return id;
-    });
+    // Abort a queued reservation rather than racing an unbounded write.
+    const connection = await sql.reserve({ signal: AbortSignal.timeout(5000) });
+    try {
+      return await connection.begin(async (tx) => {
+        await tx`set local statement_timeout = '8s'`;
+        await tx`set local lock_timeout = '2s'`;
+        await tx`set local transaction_timeout = '15s'`;
+        const [login] = await tx`
+          select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole,
+                 rolcreatedb, rolreplication, rolinherit,
+                 current_user = session_user as original_login,
+                 pg_has_role(session_user, 'mde_profile_runtime', 'MEMBER') as runtime_member,
+                 pg_has_role(session_user, 'mde_profile_writer', 'MEMBER') as writer_member
+          from pg_roles where rolname = session_user
+        `;
+        if (
+          !login?.rolcanlogin ||
+          !login.original_login ||
+          !login.runtime_member ||
+          login.writer_member ||
+          login.rolsuper ||
+          login.rolbypassrls ||
+          login.rolcreaterole ||
+          login.rolcreatedb ||
+          login.rolreplication ||
+          login.rolinherit
+        ) {
+          throw new Error("Dedicated identity database login required");
+        }
+        await tx`set local role mde_profile_runtime`;
+        const rows = await tx<{ id: string }[]>`
+          select mde_private.ensure_profile(
+            ${person.issuer}, ${person.subject}, ${person.email}, ${person.name}
+          ) as id`;
+        const id = rows[0]?.id;
+        if (!id) throw new Error("Profile provisioning failed");
+        return id;
+      });
+    } finally {
+      await connection.release();
+    }
   };
 }
 
