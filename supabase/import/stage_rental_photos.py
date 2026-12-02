@@ -165,13 +165,13 @@ def target_credentials(create_bucket: bool) -> tuple[str, str]:
 
 
 def stage(rows: list[dict], legacy: str, legacy_key: str,
-          target: str | None, target_key: str | None, workers: int) -> int:
+          upload_to: tuple[str, str] | None, workers: int) -> int:
     """Fetch and, when applying, upload one object per worker."""
 
     def process(row: dict) -> str:
         row, body = fetch_source(row, legacy, legacy_key)
-        if target is not None and target_key is not None:
-            return upload(row, body, target, target_key)
+        if upload_to is not None:
+            return upload(row, body, *upload_to)
         return row["image_id"]
 
     staged = 0
@@ -182,8 +182,8 @@ def stage(rows: list[dict], legacy: str, legacy_key: str,
             future.result()
             staged += 1
             if staged % 25 == 0:
-                print(f"{'uploaded' if target else 'verified'} {staged}/{len(rows)}", flush=True)
-    except BaseException:
+                print(f"{'uploaded' if upload_to else 'verified'} {staged}/{len(rows)}", flush=True)
+    except Exception:  # noqa: BLE001 - cancel pending work and report
         for future in futures:
             future.cancel()
         pool.shutdown(wait=False, cancel_futures=True)
@@ -204,7 +204,8 @@ def main() -> int:
         target, target_key = target_credentials(args.create_bucket)
 
     try:
-        staged = stage(rows, legacy, legacy_key, target, target_key, args.workers)
+        staged = stage(rows, legacy, legacy_key,
+                       (target, target_key) if args.apply else None, args.workers)
     except Exception as error:  # noqa: BLE001 - operator tool reports and stops
         print(f"stopped: {error}", file=sys.stderr)
         return 1
