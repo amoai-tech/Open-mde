@@ -295,6 +295,25 @@ test("bounded concurrent native requests recover after errors", async () => {
   expect(calls).toBe(9);
 });
 
+function concurrentSessionFixtures(verified: string[]): typeof fetch {
+  // Synthetic session fixtures, not production credential verification.
+  const sessions = new Map<string, typeof fetch>([
+    ["tab-a", nativeResponse("person-a")],
+    ["tab-a-reloaded", nativeResponse("person-a")],
+    ["b", nativeResponse("person-b")],
+    [
+      "revoked",
+      (async () => Response.json({}, { status: 403 })) as typeof fetch,
+    ],
+  ]);
+  return (async (url: URL, init: RequestInit) => {
+    const token = new Headers(init.headers).get("Cookie")?.split("=")[1] ?? "";
+    verified.push(token);
+    const session = sessions.get(token);
+    return session ? session(url, init) : Response.json({}, { status: 401 });
+  }) as unknown as typeof fetch;
+}
+
 test("two tabs share the verified actor's in-flight result without a false sync failure", async () => {
   const aId = "10000000-0000-4000-8000-000000000001";
   const bId = "10000000-0000-4000-8000-000000000002";
@@ -308,22 +327,7 @@ test("two tabs share the verified actor's in-flight result without a false sync 
   });
   const verified: string[] = [];
   const writes: string[] = [];
-  // Synthetic session fixtures, not production credential verification.
-  const sessions = new Map<string, typeof fetch>([
-    ["tab-a", nativeResponse("person-a")],
-    ["tab-a-reloaded", nativeResponse("person-a")],
-    ["b", nativeResponse("person-b")],
-    [
-      "revoked",
-      (async () => Response.json({}, { status: 403 })) as typeof fetch,
-    ],
-  ]);
-  const native = (async (url: URL, init: RequestInit) => {
-    const token = new Headers(init.headers).get("Cookie")?.split("=")[1] ?? "";
-    verified.push(token);
-    const session = sessions.get(token);
-    return session ? session(url, init) : Response.json({}, { status: 401 });
-  }) as unknown as typeof fetch;
+  const native = concurrentSessionFixtures(verified);
   const handler = createProfileHandler(
     authority,
     async (person) => {
