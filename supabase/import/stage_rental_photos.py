@@ -30,7 +30,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 BUCKET = "listing-photos"
 MANIFEST_SHA256 = "46fed49f32185a00867ea222b74f87b31541e854494dffd0fd5339658e5acae8"
@@ -69,10 +69,19 @@ def read_manifest(manifest: pathlib.Path, limit: int | None) -> list[dict]:
     return rows[:limit] if limit else rows
 
 
+def https_url(url: str) -> str:
+    """Return url only when it is an absolute HTTPS URL, for urllib."""
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise ValueError("request URL must be HTTPS")
+    return url
+
+
 def request(url: str, method: str, headers: dict, body: bytes | None = None):
-    req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    req = urllib.request.Request(https_url(url), data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=120) as response:
+        # URL scheme is validated by https_url; Bandit cannot see that.
+        with urllib.request.urlopen(req, timeout=120) as response:  # nosec B310
             return response.status, response.read()
     except urllib.error.HTTPError as error:
         return error.code, error.read()
@@ -115,7 +124,7 @@ def upload(row: dict, body: bytes, target: str, key: str) -> str:
     return row["image_id"]
 
 
-def main() -> int:
+def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=pathlib.Path, required=True)
     parser.add_argument("--apply", action="store_true",
@@ -125,13 +134,66 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=None, help="process only N rows")
     parser.add_argument("--workers", type=int, default=6)
     args = parser.parse_args()
-
     if args.limit is not None and not 1 <= args.limit <= 500:
         parser.error("--limit must be 1–500")
     if not 1 <= args.workers <= 16:
         parser.error("--workers must be 1–16")
     if args.apply and args.limit is not None:
         parser.error("--apply requires the complete manifest")
+    return args
+
+
+def target_credentials(create_bucket: bool) -> tuple[str, str]:
+    target = env("TARGET_SUPABASE_URL")
+    if target != TARGET:
+        sys.exit("Unexpected development target project")
+    target_key = env("TARGET_SERVICE_ROLE_KEY")
+    headers = {"apikey": target_key, "Authorization": f"Bearer {target_key}"}
+    bucket_url = f"{target}/storage/v1/bucket/{BUCKET}"
+    status, body = request(bucket_url, "GET", headers)
+    if status in (400, 404) and create_bucket:
+        status, _ = request(
+            f"{target}/storage/v1/bucket", "POST",
+            {**headers, "Content-Type": "application/json"},
+            json.dumps({"id": BUCKET, "name": BUCKET, "public": False}).encode())
+        if status not in (200, 201, 400, 409):
+            sys.exit(f"could not create private bucket: HTTP {status}")
+        status, body = request(bucket_url, "GET", headers)
+    if status != 200 or json.loads(body).get("public") is not False:
+        sys.exit("Target bucket missing or not private")
+    return target, target_key
+
+
+def stage(rows: list[dict], legacy: str, legacy_key: str,
+          target: str | None, target_key: str | None, workers: int) -> int:
+    """Fetch and, when applying, upload one object per worker."""
+
+    def process(row: dict) -> str:
+        row, body = fetch_source(row, legacy, legacy_key)
+        if target is not None and target_key is not None:
+            return upload(row, body, target, target_key)
+        return row["image_id"]
+
+    staged = 0
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = {pool.submit(process, row) for row in rows}
+    try:
+        for future in as_completed(futures):
+            future.result()
+            staged += 1
+            if staged % 25 == 0:
+                print(f"{'uploaded' if target else 'verified'} {staged}/{len(rows)}", flush=True)
+    except BaseException:
+        for future in futures:
+            future.cancel()
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)
+    return staged
+
+
+def main() -> int:
+    args = parse_args()
     rows = read_manifest(args.manifest, args.limit)
     legacy = env("LEGACY_SUPABASE_URL")
     if legacy != LEGACY:
@@ -139,36 +201,12 @@ def main() -> int:
     legacy_key = env("LEGACY_SERVICE_ROLE_KEY")
     target = target_key = None
     if args.apply:
-        target = env("TARGET_SUPABASE_URL")
-        if target != TARGET:
-            sys.exit("Unexpected development target project")
-        target_key = env("TARGET_SERVICE_ROLE_KEY")
-        headers = {"apikey": target_key, "Authorization": f"Bearer {target_key}"}
-        bucket_url = f"{target}/storage/v1/bucket/{BUCKET}"
-        status, body = request(bucket_url, "GET", headers)
-        if status in (400, 404) and args.create_bucket:
-            status, _ = request(
-                f"{target}/storage/v1/bucket", "POST",
-                {**headers, "Content-Type": "application/json"},
-                json.dumps({"id": BUCKET, "name": BUCKET, "public": False}).encode())
-            if status not in (200, 201, 400, 409):
-                sys.exit(f"could not create private bucket: HTTP {status}")
-            status, body = request(bucket_url, "GET", headers)
-        if status != 200 or json.loads(body).get("public") is not False:
-            sys.exit("Target bucket missing or not private")
+        target, target_key = target_credentials(args.create_bucket)
 
-    staged = 0
     try:
-        with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
-            for row, body in pool.map(lambda r: fetch_source(r, legacy, legacy_key), rows):
-                if args.apply:
-                    upload(row, body, target, target_key)
-                staged += 1
-                if staged % 25 == 0:
-                    print(f"{'uploaded' if args.apply else 'verified'} {staged}/{len(rows)}",
-                          flush=True)
+        staged = stage(rows, legacy, legacy_key, target, target_key, args.workers)
     except Exception as error:  # noqa: BLE001 - operator tool reports and stops
-        print(f"stopped after {staged} objects: {error}", file=sys.stderr)
+        print(f"stopped: {error}", file=sys.stderr)
         return 1
 
     total = sum(int(row["bytes"]) for row in rows)
