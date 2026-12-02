@@ -7,6 +7,7 @@ import {
   useRouter,
   useSearch,
 } from "@tanstack/react-router";
+import type { Segment } from "prompt-area/helpers";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AgentCard } from "@/components/agents/agent-card";
@@ -22,11 +23,21 @@ import { BusinessLink } from "@/components/edition/business-link";
 import { HomeField, useHomeIntro } from "@/components/home/home-field";
 import { SidebarToggleBar } from "@/components/layout/sidebar-toggle";
 import { StarterSuggestions } from "@/components/starter-tour/starter-suggestions";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentListQueryOptions, isSharedWithYou } from "@/lib/agents/queries";
 import { firstConversationGreeting } from "@/lib/auth/greeting";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
+import { CreateRecoveryError } from "@/lib/channels/create-recovery";
 import {
   beginPendingStart,
   endPendingStart,
@@ -42,6 +53,7 @@ import {
   useAttachmentLimits,
 } from "@/lib/deployment/queries";
 import { editionOf } from "@/lib/edition-guard";
+import { appConfig } from "@/lib/generated/application-config";
 import { useClearWhenHoldEnds } from "@/lib/held-ends";
 import {
   type Failure,
@@ -51,6 +63,12 @@ import {
   loadFailure,
   unavailableSaid,
 } from "@/lib/load-failure";
+import {
+  mdeAskBot,
+  mdeDiscoveryPrompts,
+  mdeTextSkill,
+  usesMdeHomeDefault,
+} from "@/lib/mde-discovery";
 import { modelCatalogueQueryOptions } from "@/lib/models/queries";
 import { usePickedBotModel } from "@/lib/models/run-model";
 import { newId } from "@/lib/new-id";
@@ -58,8 +76,6 @@ import { takeInvitationLink } from "@/lib/organizations/invitation-link";
 import { useAnyBotSkillCommands } from "@/lib/plugins/skill-commands";
 import { loadFirstScreen } from "@/lib/route-data";
 import { cn } from "@/lib/utils";
-import { appConfig } from "@/lib/generated/application-config";
-import { mdeDiscoveryPrompts } from "@/lib/mde-discovery";
 
 /** How many Bots the home page shows before pointing to the rest. Two rows of two. */
 const EXPLORE_SHOWN = 4;
@@ -169,10 +185,13 @@ function RouteComponent() {
     isError: failed,
     error: agentsError,
   } = useQuery(agentListQueryOptions());
+  const mdeHome = appConfig.brand.tenantId === "mde";
+  const askMde = mdeAskBot(appConfig.brand.tenantId, agents);
   const discoveryPrompts = mdeDiscoveryPrompts(
     appConfig.brand.tenantId,
     agents,
   );
+  const ambiguousAskMde = Boolean(discoveryPrompts && !askMde);
   const explore = agents?.filter(isSharedWithYou);
   const capabilities = useQuery(deploymentCapabilitiesQueryOptions());
   const attachmentLimits = useAttachmentLimits();
@@ -183,7 +202,7 @@ function RouteComponent() {
    */
   const personal = capabilities.data?.edition === "personal";
   // The box's message is kept in its draft until its conversation has it; a suggestion has no draft.
-  const typedStart = useStartChannel("home");
+  const typedStart = useStartChannel("home", mdeHome);
   const { pending } = typedStart;
   const suggested = useStartChannel();
   const router = useRouter();
@@ -197,6 +216,7 @@ function RouteComponent() {
   const [asked] = useState(ask);
   const [restores, setRestores] = useState(0);
   const [error, setError] = useState<Failure | null>(restored?.error ?? null);
+  const [resolveOpen, setResolveOpen] = useState(false);
   // A hold is about now: said until the organization answers again, then gone (lib/held-ends.ts).
   // The words stay in the box to send again.
   useClearWhenHoldEnds(error, () =>
@@ -242,6 +262,7 @@ function RouteComponent() {
   const { commands: skillCommands } = useAnyBotSkillCommands(
     agents?.map((agent) => agent.id) ?? [],
   );
+  const skillSlugs = skillCommands.map((command) => command.id);
   /** Default recipient when the composer draft has no mention. */
   const fallback = fallbackBot(agents);
   /*
@@ -257,9 +278,8 @@ function RouteComponent() {
    * Pick the Bot and make the channel behind the placeholder `pendingId`.
    *
    * A channel is pinned to one coworker for the life of its thread, so the coworker is chosen now,
-   * before it is created. An `@` is an explicit choice and is honoured as-is. With no `@`, the
-   * message is routed to the coworker it is for; if that routing cannot run, it falls back to the
-   * same default the composer used to always use.
+   * before it is created. An `@` is an explicit choice and is honoured as-is. Ordinary MDE home messages use Ask MDE.
+   * Explicit skill or textual address requests and other tenants retain native routing.
    *
    * Runs on after this page has unmounted, which is the point. A failure goes back to the home
    * composer with the words and the reason, and the person is taken there only if they are still
@@ -272,11 +292,15 @@ function RouteComponent() {
     pendingId: string,
     draft: ComposerDraft,
     starter = false,
+    segments?: readonly Segment[],
   ) => {
-    const { startChosen, startPicked } = starter ? suggested : typedStart;
+    const { start, startChosen, startPicked } = starter
+      ? suggested
+      : typedStart;
     // A `/` skill stays at the start of the words, where the server finds it and gives the Bot its
     // instructions, only if the Bot holds it (server/src/plugins/picked-skill.ts).
     try {
+      if (!starter && !typedStart.isCurrent()) return;
       if (draft.agentId) {
         // Recorded and started as one sequence, shared with `/channel/new`: the person already
         // decided, and the trail has to say so wherever they decided it.
@@ -291,16 +315,37 @@ function RouteComponent() {
         notUsed?.();
         return;
       }
+      // Discover has a known default assistant. Preserve explicit choices above and native
+      // skill routing below. Do not record the default as a user-selected @ mention.
+      if (mdeHome && usesMdeHomeDefault(draft, agents, skillSlugs)) {
+        if (!askMde)
+          throw new Error(
+            ambiguousAskMde
+              ? "More than one Ask MDE Bot is available. Choose a Bot with @."
+              : "Ask MDE is unavailable. Try again or choose a Bot with @.",
+          );
+        const { pick, notUsed } = await pickFor(askMde.id);
+        await start(askMde.id, draft.text, pick, pendingId, draft.attachments);
+        notUsed?.();
+        return;
+      }
       // OpenBot picks, as it does for a new conversation started with nobody in To:.
+      const textualSkill = mdeHome
+        ? mdeTextSkill(draft.text, skillSlugs)
+        : undefined;
       await startPicked({
         text: draft.text,
-        skills: draft.commandIds,
+        skills:
+          textualSkill && !draft.commandIds.length
+            ? [textualSkill]
+            : draft.commandIds,
         roster: agents,
         files: draft.attachments,
         pendingId,
         pickFor,
       });
     } catch (caught) {
+      if (!starter && !typedStart.isCurrent()) return;
       stashFailedStart(
         starter
           ? {
@@ -309,6 +354,7 @@ function RouteComponent() {
             }
           : {
               text: draft.text,
+              ...(mdeHome && segments ? { segments } : {}),
               error: failureOf(
                 caught,
                 "Couldn't start the conversation. Try again.",
@@ -330,18 +376,34 @@ function RouteComponent() {
    * the Bot is picked and the channel made behind it; see `pending-start.ts`. Waiting here for both
    * is what kept send looking dead for seconds.
    */
-  const send = async (draft: ComposerDraft, starter = false) => {
+  const send = async (
+    draft: ComposerDraft,
+    starter = false,
+    segments?: readonly Segment[],
+  ) => {
+    if (!starter) {
+      try {
+        typedStart.assertReady();
+      } catch (caught) {
+        setError(failureOf(caught, "Couldn't start the conversation."));
+        throw caught;
+      }
+    }
     setError(null);
     const pendingId = newId();
     beginPendingStart(pendingId, {
       text: draft.text,
-      agentId: draft.agentId,
+      agentId:
+        draft.agentId ??
+        (usesMdeHomeDefault(draft, agents, skillSlugs)
+          ? (askMde?.id ?? null)
+          : null),
     });
     await navigate({
       params: { startId: pendingId },
       to: "/start/$startId",
     });
-    void startBehind(pendingId, draft, starter);
+    void startBehind(pendingId, draft, starter, segments);
   };
 
   return (
@@ -387,7 +449,7 @@ function RouteComponent() {
                   Discover Medellín
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground text-center">
-                  Find your next apartment, experience or adventure.
+                  Your AI concierge for everything Medellín.
                 </p>
               </>
             ) : (
@@ -456,12 +518,15 @@ function RouteComponent() {
               {...(restored
                 ? {
                     initialValue: restored.text,
+                    ...(restored.segments
+                      ? { initialSegments: restored.segments }
+                      : {}),
                     ...(restored.files ? { initialFiles: restored.files } : {}),
                   }
                 : asked
                   ? { initialValue: asked, autoFocus: true }
                   : {})}
-              onSubmit={(draft) => send(draft)}
+              onSubmit={(draft, segments) => send(draft, false, segments)}
             />
           </div>
           <div className="absolute inset-x-0 top-full flex flex-col items-center pb-8">
@@ -470,6 +535,57 @@ function RouteComponent() {
               className="flex w-full flex-col items-center"
               data-intro="hint"
             >
+              {mdeHome && error instanceof CreateRecoveryError && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setResolveOpen(true)}
+                  >
+                    Resolve previous start
+                  </Button>
+                  <Dialog open={resolveOpen} onOpenChange={setResolveOpen}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>
+                          Clear recovery after checking history?
+                        </DialogTitle>
+                        <DialogDescription>
+                          Check your conversations first. If the previous
+                          conversation exists, open it instead. Clearing
+                          recovery only forgets the pending create key on this
+                          tab. It does not delete a conversation or send a
+                          message. A later Send can start a separate
+                          conversation.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button
+                          variant="ghost"
+                          onClick={() => setResolveOpen(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            try {
+                              typedStart.resolveRecovery();
+                              setError(null);
+                            } catch (caught) {
+                              setError(
+                                failureOf(caught, "Couldn't clear recovery."),
+                              );
+                            }
+                            setResolveOpen(false);
+                          }}
+                        >
+                          I checked history — clear recovery
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </>
+              )}
               {error ? (
                 <p
                   className="mt-2 w-full max-w-2xl text-sm text-destructive"
@@ -501,13 +617,29 @@ function RouteComponent() {
                 <p
                   className={cn(
                     "mt-2 w-full max-w-2xl text-xs text-muted-foreground text-center",
-                    !fallback && "invisible",
+                    !fallback && (!mdeHome || loading) && "invisible",
                   )}
                 >
-                  {discoveryPrompts ? (
+                  {ambiguousAskMde ? (
                     <>
-                      Ask MDE about Medellín. Review your question before
-                      sending.
+                      More than one Ask MDE Bot is available. Choose a Bot with{" "}
+                      <code>@</code>.
+                    </>
+                  ) : discoveryPrompts ? (
+                    <>
+                      Questions go to Ask MDE by default. Type <code>@</code> to
+                      choose another Bot.
+                    </>
+                  ) : mdeHome ? (
+                    <>
+                      Ask MDE is unavailable.{" "}
+                      {fallback ? (
+                        <>
+                          Type <code>@</code> to choose another Bot.
+                        </>
+                      ) : (
+                        "Try again in a moment."
+                      )}
                     </>
                   ) : (
                     <>

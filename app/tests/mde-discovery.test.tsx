@@ -4,7 +4,9 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { Composer, type ComposerDraft } from "@/components/channels/composer";
 import {
   MDE_DISCOVERY_PROMPTS,
+  mdeAskBot,
   mdeDiscoveryPrompts,
+  usesMdeHomeDefault,
 } from "@/lib/mde-discovery";
 import { navigationFor } from "@/lib/navigation";
 
@@ -182,4 +184,70 @@ test("discovery prompts have stable unique identities and a navigable heading", 
     }),
   ).toBeTruthy();
   expect(view.getByRole("region", { name: "Discovery topics" })).toBeTruthy();
+});
+
+test("Ask MDE is selected by unique caller-visible package identity, not name or position", () => {
+  const other = { id: "other", name: "Ask MDE", packageBotId: null };
+  const ask = {
+    id: "organization-copy",
+    name: "Renamed Bot",
+    packageBotId: "ask-mde",
+  };
+  expect(mdeAskBot("mde", [other, ask])?.id).toBe(ask.id);
+  expect(mdeAskBot("openbot", [other, ask])).toBeUndefined();
+  expect(mdeAskBot("mde", [other])).toBeUndefined();
+  expect(mdeAskBot("mde", undefined)).toBeUndefined();
+  expect(mdeAskBot("mde", [ask, { ...ask, id: "duplicate" }])).toBeUndefined();
+  expect(mdeDiscoveryPrompts("mde", [ask, { ...ask, id: "duplicate" }])).toBe(
+    MDE_DISCOVERY_PROMPTS,
+  );
+  expect(mdeAskBot("mde", [{ ...ask, hidden: true }])).toBeUndefined();
+  expect(mdeAskBot("mde", [{ ...ask, withheld: true }])).toBeUndefined();
+});
+
+test("ordinary discovery defaults to Ask MDE without swallowing explicit native addresses", () => {
+  const draft = { agentId: null, commandIds: [], text: "Find apartments" };
+  const agents = [
+    { name: "Other Bot" },
+    { name: "Jazz" },
+    { name: "Private Bot", hidden: true },
+    { name: "Withheld Bot", withheld: true },
+  ];
+  for (const text of [
+    "Find apartments",
+    "Email hello@example.com",
+    "Is @provenzacafe open late?",
+    "Events by @medellinjazz",
+    "@Other Botany restaurant hours?",
+    "@Jazz.club tonight?",
+    "Is @jazz open late?",
+    "Tell me about @Private Bot",
+    "@Private Bot hello",
+    "@Withheld Bot hello",
+    "hello @other bot",
+    "/home/sk apartments",
+    "Rentals / month",
+  ]) {
+    expect(usesMdeHomeDefault({ ...draft, text }, agents, ["search"])).toBe(
+      true,
+    );
+  }
+  expect(usesMdeHomeDefault({ ...draft, agentId: "other" }, agents)).toBe(
+    false,
+  );
+  expect(usesMdeHomeDefault({ ...draft, commandIds: ["search"] }, agents)).toBe(
+    false,
+  );
+  for (const text of [
+    "@Other Bot hello",
+    "@Other Bot, hello",
+    "@Other Bot:hello",
+    "@Other Bot. Find rentals",
+    "@Other Bot.",
+    "/search apartments",
+  ]) {
+    expect(usesMdeHomeDefault({ ...draft, text }, agents, ["search"])).toBe(
+      false,
+    );
+  }
 });
