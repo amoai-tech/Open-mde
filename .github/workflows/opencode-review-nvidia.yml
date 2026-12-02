@@ -56,6 +56,10 @@ jobs:
           llm_protocol: openai
           llm_use_anthropic: 'false'
           ocr_version: '1.13.13'
+          # Match the proven MDE advisory baseline to bound review latency and quota.
+          # Low effort and an 8-minute per-task limit trade depth for speed; budget
+          # or timeout warnings are incomplete coverage, not a clean review.
+          # Tune using real review coverage and duration, not assumed quality.
           effort: low
           review_concurrency: '1'
           review_task_timeout: '8'
