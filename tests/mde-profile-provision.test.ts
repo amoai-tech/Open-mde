@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { syncMdeProfile } from "../app/src/lib/mde/profile-sync";
 import { provisionOpenBotProfile } from "../examples/mde/data/provision";
+import { profileRuntimeConfig } from "../examples/mde/data/server";
 
 const authority = {
   origin: "https://openbot.example.invalid",
@@ -61,4 +63,61 @@ test("database failure never returns a fake success", async () => {
       nativeResponse("native-person-a"),
     ),
   ).rejects.toThrow("database offline");
+});
+
+test("private profile service accepts only its dedicated hosted connection", () => {
+  const env = {
+    MDE_OPENBOT_ORIGIN: "https://openbot.example.invalid",
+    MDE_IDENTITY_ISSUER: "mde-native-development",
+    MDE_OPENBOT_ORGANIZATION_ID: "default",
+    MDE_PROFILE_DATABASE_URL:
+      "postgresql://mde_profile_login.gczueoawsjyockieqqqg:synthetic@aws-2-us-east-1.pooler.supabase.com:5432/postgres",
+    MDE_PROFILE_CA_PEM:
+      "-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----",
+  };
+  expect(profileRuntimeConfig(env).port).toBe(3002);
+  for (const MDE_PROFILE_DATABASE_URL of [
+    env.MDE_PROFILE_DATABASE_URL.replace("mde_profile_login.", "postgres."),
+    env.MDE_PROFILE_DATABASE_URL.replace(
+      "gczueoawsjyockieqqqg",
+      "zkwcbyxiwklihegjhuql",
+    ),
+    env.MDE_PROFILE_DATABASE_URL.replace(":5432", ":6543"),
+    `${env.MDE_PROFILE_DATABASE_URL}?sslmode=disable`,
+  ]) {
+    expect(() =>
+      profileRuntimeConfig({ ...env, MDE_PROFILE_DATABASE_URL }),
+    ).toThrow("Dedicated MDE profile session pooler required");
+  }
+  expect(() =>
+    profileRuntimeConfig({
+      ...env,
+      MDE_OPENBOT_ORIGIN: "http://openbot.example.invalid",
+    }),
+  ).toThrow();
+  expect(() =>
+    profileRuntimeConfig({ ...env, MDE_OPENBOT_ORGANIZATION_ID: "../default" }),
+  ).toThrow();
+});
+
+test("browser profile sync sends no actor data and rejects fake success", async () => {
+  const signal = new AbortController().signal;
+  await syncMdeProfile(signal, async (url, init) => {
+    expect(url).toBe("/mde/business/profile");
+    expect(init.method).toBe("POST");
+    expect(init.credentials).toBe("same-origin");
+    expect(init.cache).toBe("no-store");
+    expect(init.redirect).toBe("error");
+    expect(init.body).toBeUndefined();
+    expect(init.signal).toBe(signal);
+    expect(init.headers).toEqual({ "X-MDE-Profile-Request": "1" });
+    return Response.json({ profileId: "10000000-0000-4000-8000-000000000001" });
+  });
+  for (const result of [
+    Response.json({ error: "profile_unavailable" }, { status: 503 }),
+    Response.json({ profileId: "invalid" }),
+    new Response("<html>native fallback</html>"),
+  ]) {
+    await expect(syncMdeProfile(signal, async () => result)).rejects.toThrow();
+  }
 });

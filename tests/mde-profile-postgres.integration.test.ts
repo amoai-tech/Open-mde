@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { SQL } from "bun";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 import {
@@ -6,6 +7,7 @@ import {
   PROFILE_PATH,
 } from "../examples/mde/data/profile-http";
 import { profileStore } from "../examples/mde/data/provision";
+import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
 
@@ -66,6 +68,15 @@ test.skipIf(!url)(
         code: "ERR_POSTGRES_SERVER_ERROR",
         errno: "42501",
       });
+      // A dedicated profile login must not gain a broader business capability.
+      await admin`grant mde_rental_reader to mde_profile_qa_login with inherit false, set true`;
+      try {
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke mde_rental_reader from mde_profile_qa_login`;
+      }
       const stores = [profileStore(first), profileStore(second)];
       const ids = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
@@ -117,17 +128,101 @@ test.skipIf(!url)(
       }) as unknown as typeof fetch;
       const diagnostics: string[] = [];
       const report = (code: string) => diagnostics.push(code);
-      const server = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: createProfileHandler(
+      const server = serveProfile(
+        createProfileHandler(
           { origin, issuer: "qa-openbot", organizationId: "mde" },
           stores[0]!,
           native,
           report,
         ),
+        "127.0.0.1",
+        0,
+      );
+      // Exercise the same ingress configuration intended for deployment, with
+      // the actual HTTP handler and database behind it. The native upstream is
+      // deliberately a synthetic test authority; no live service is contacted.
+      const nativeUpstream = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(request) {
+          return Response.json({
+            path: new URL(request.url).pathname,
+            host: request.headers.get("host"),
+            proto: request.headers.get("x-forwarded-proto"),
+          });
+        },
       });
+      const reservation = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: () => new Response(null, { status: 503 }),
+      });
+      const port = reservation.port;
+      await reservation.stop(true);
+      const ingress = `mde-profile-ingress-qa-${process.pid}`;
+      const proxy = new URL(`http://127.0.0.1:${port}`);
+      let started = false;
       try {
+        expect((await fetch(new URL("/health", server.url))).status).toBe(200);
+        expect(
+          (
+            await fetch(
+              new URL("/api/v2/organizations/mde/people/me", server.url),
+            )
+          ).status,
+        ).toBe(404);
+        const docker = Bun.spawnSync([
+          "docker",
+          "run",
+          "--rm",
+          "-d",
+          "--network",
+          "host",
+          "--name",
+          ingress,
+          "-e",
+          `PORT=${port}`,
+          "-e",
+          "MDE_INGRESS_BIND=127.0.0.1",
+          "-e",
+          "MDE_PUBLIC_HOST=openbot.example.invalid",
+          "-e",
+          `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
+          "-e",
+          `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
+          "-v",
+          `${join(import.meta.dir, "..", "examples", "mde", "data", "Caddyfile")}:/etc/caddy/Caddyfile:ro`,
+          "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+        ]);
+        expect(docker.exitCode).toBe(0);
+        started = true;
+        let ready = false;
+        for (let i = 0; i < 40; i++) {
+          try {
+            const response = await fetch(new URL("/health", proxy), {
+              signal: AbortSignal.timeout(1000),
+            });
+            if (response.ok) {
+              expect(await response.json()).toEqual({
+                path: "/health",
+                host: "openbot.example.invalid",
+                proto: "https",
+              });
+              ready = true;
+              break;
+            }
+          } catch {
+            // Wait only for local ingress startup.
+          }
+          await Bun.sleep(100);
+        }
+        expect(ready).toBe(true);
+        const nativePath = "/api/v2/organizations/mde/people/me";
+        expect(await (await fetch(new URL(nativePath, proxy))).json()).toEqual({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+        });
         const call = (token: string, init: RequestInit = {}, suffix = "") => {
           const headers = new Headers({
             Origin: origin,
@@ -137,7 +232,7 @@ test.skipIf(!url)(
           });
           for (const [key, value] of new Headers(init.headers))
             headers.set(key, value);
-          return fetch(new URL(PROFILE_PATH + suffix, server.url), {
+          return fetch(new URL(PROFILE_PATH + suffix, proxy), {
             method: "POST",
             ...init,
             headers,
@@ -259,11 +354,13 @@ test.skipIf(!url)(
           (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
         expect(counts).toEqual({ profiles: 2, receipts: 26 });
       } finally {
+        if (started) Bun.spawnSync(["docker", "stop", ingress]);
+        await nativeUpstream.stop(true);
         await server.stop(true);
       }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
     }
   },
-  20000,
+  30000,
 );

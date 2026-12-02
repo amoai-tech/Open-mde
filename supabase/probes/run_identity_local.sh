@@ -53,6 +53,9 @@ sql < supabase/probes/business_identity.sql
 printf "create role mde_profile_qa_login login noinherit password '%s'; grant mde_profile_runtime to mde_profile_qa_login with inherit false, set true; insert into mde_private.profile_issuers values ('mde_profile_qa_login','qa-openbot');\n" "$qa_password" | sql
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 test -n "$port"
+# The existing identity integration test now exercises the pinned same-origin ingress.
+ingress_image='caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d'
+docker image inspect "$ingress_image" >/dev/null 2>&1 || docker pull "$ingress_image" >/dev/null
 MDE_PROFILE_QA_URL="postgresql://mde_profile_qa_login:${qa_password}@127.0.0.1:${port}/mde_profile_qa" \
   bun test tests/mde-profile-postgres.integration.test.ts
 count="$(sql -At -c 'select count(*) from public.profiles;')"

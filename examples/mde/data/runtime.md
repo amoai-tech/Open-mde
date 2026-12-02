@@ -1,0 +1,123 @@
+# Native MDE profile runtime — SAN-1760
+
+This change connects the existing verified native session adapter to a runnable
+private HTTP service and the authenticated web-app boundary. It does not
+replace Better Auth, issue a new user token, add a Supabase Auth login, or
+introduce a generic SQL endpoint. The business database is already activated
+(PR #23). The existing 12 public tables and three private tables are unchanged.
+
+## Deployment topology and configuration
+
+Use the existing trusted same-origin ingress where available. Railway's public
+domain targets a service/port, not a path; the supplied Caddy configuration is
+a candidate for a dedicated private-upstream ingress where path routing is
+otherwise unavailable. The existing native OpenBot image/runtime and OAuth
+configuration remain the authority. Do not expose the profile service or the
+native private upstream separately, deploy this by merging alone, or modify
+Fintech/legacy infrastructure. Review the routing and rollback plan before
+moving the existing public development domain. No new paid service without
+owner authorization.
+
+1. Build the private profile service from the repository root using
+   `docker build -f examples/mde/data/Dockerfile .`. Bun 1.4.3 is pinned by
+   the same digest as the MDE web build. Give the service only its own secret
+   connection, never the native DATABASE_URL, postgres owner URL, service-role
+   key or credentials from legacy. Its /health is process liveness only.
+2. Configure its server environment:
+
+   | Variable | Value |
+   | -- | -- |
+   | MDE_OPENBOT_ORIGIN | https://mde-openbot-development.up.railway.app |
+   | MDE_IDENTITY_ISSUER | mde-native-development (stable deployment identifier, confirmed once before creating bindings) |
+   | MDE_OPENBOT_ORGANIZATION_ID | default, only after proving intended ordinary customers are members of this native scope |
+   | MDE_PROFILE_DATABASE_URL | postgresql://mde_profile_login.gczueoawsjyockieqqqg:[URL-encoded password]@aws-2-us-east-1.pooler.supabase.com:5432/postgres |
+   | MDE_PROFILE_CA_PEM | Official Supabase root CA PEM from the verified connection settings |
+   | PORT | 3002 (or the selected private service port) |
+
+   Supply secrets only through the approved secret store/Railway variables on
+   the private service. The runtime forces verify-full, validates the exact
+   host, project, session port and role, rejects arbitrary URI options, limits
+   the connection pool to four, and keeps the existing adapter's bounded
+   reserve/statement/lock/transaction timeouts. Never print the URI or CA
+   environment, pass a credential to the browser, or disable TLS checks.
+3. Credential provisioning is a separate reviewed operator action, not a
+   rewrite of applied schema migrations. Reconfirm the exact target project,
+   all three migration versions, backup/recovery evidence and absent/conflict
+   state. Create the dedicated role with NOLOGIN NOINHERIT NOSUPERUSER
+   NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS, grant only
+   `mde_profile_runtime` WITH INHERIT FALSE, SET TRUE, ADMIN FALSE, and bind its
+   name to the chosen issuer in `mde_private.profile_issuers`. Set its password
+   securely (e.g. interactive psql password command via protected operator
+   connection), then enable LOGIN only for the isolated reviewed test/runtime.
+   Reject any preexisting conflicting role/binding rather than replacing it.
+   Verify the real login can only SET the profile capability and call
+   `mde_private.ensure_profile`, cannot select/modify business tables directly,
+   cannot SET another role, and cannot assert an unbound issuer. Do not grant
+   business/rental readers, admin capability or generic SQL execution. The
+   profile adapter now refuses extra role memberships and inherited/admin
+   grants. Provisioning has NOT been performed by this PR.
+4. Configure the trusted ingress to route exactly POST /mde/business/profile
+   to that private service (other methods fail 405); other /mde/business/
+   paths return 404. All native paths remain with OpenBot. If using the supplied
+   candidate, build `docker build -f examples/mde/data/Ingress.Dockerfile .`.
+   Set MDE_PUBLIC_HOST to the verified public hostname without scheme,
+   MDE_PROFILE_UPSTREAM to the actual private profile service host:port,
+   OPENBOT_UPSTREAM to the native service's actual private host:port, PORT to
+   the Railway ingress target port. Leave MDE_INGRESS_BIND at the IPv6
+   wildcard default for private networking; local tests bind loopback only.
+   Caddy terminates no TLS itself; this configuration assumes Railway HTTPS
+   termination and sets canonical forwarded host/proto. Never use it as a
+   public plaintext proxy. Preserve existing public OAuth callback, host,
+   native websockets, streaming, attachments, health and service volume.
+   Keep the prior public routing ready to restore.
+5. Test the actual isolated deployment before enabling automatic browser sync:
+   native health/root, OAuth redirect and login, native API/socket/streaming
+   parity, authenticated same-origin POST, denied anonymous and forged actor
+   requests, private service not independently public. Test two genuine
+   distinct approved native users in separate browser contexts, stable profile
+   IDs across reload/re-login, distinct persisted records, wrong scope and
+   revoked/logout denial, no orphan/duplicate profiles. If default does not
+   contain ordinary users, implement a verified native membership resolution
+   path instead of inventing membership or trusting a client-selected scope.
+6. Build the native MDE web image with
+   `docker build -f examples/mde/Dockerfile --build-arg VITE_MDE_PROFILE_SYNC=1 .`
+   only when the route and credential are ready. Default is 0, so ordinary
+   OpenBot and existing deployments are unaffected. The sync component mounts
+   inside the native authenticated organization boundary, sends a bounded
+   no-body same-origin POST, and reports a recoverable failure using the
+   native toast with retry. No profile UUID is stored in the browser or used
+   as an authorization token. Profile identity comes solely from a freshly
+   verified session on the server; logout or switch aborts the old UI request.
+7. Rollback: disable the web-build opt-in, restore the previous public routing
+   and image, disable the dedicated login and revoke its capability/binding
+   through the authorized operator, close its sessions, remove the private
+   service credential. Preserve committed profiles and audit history; do not
+   drop tables or reset hosted Supabase. Verify legacy and native DBs unchanged.
+   No public launch, business approval gates, automatic legacy identity import
+   or Mastra authority grant is included.
+
+## Verification
+
+The existing tests cover exact target configuration, malicious client input,
+no fake HTTP success, restricted login, extra-role refusal, wrong issuer,
+concurrent provisioning, two synthetic identities with the same email, timeout
+and revocation/foreign scope denial. The existing identity PostgreSQL runner
+also starts the pinned Caddy image on loopback, checks native passthrough,
+and sends the real profile HTTP calls through the configured ingress into
+the disposable database. Native responses in that test are synthetic.
+Both private service/ingress images build; do not confuse these results
+with the missing live two-user test or hosted service deployment.
+
+```bash
+bun test tests/mde-identity.test.ts tests/mde-profile-provision.test.ts tests/mde-package.test.ts api/client-boundary.test.ts
+bash supabase/probes/run_identity_local.sh
+bun run format:check
+bun run lint
+bun run typecheck
+```
+
+References: [OpenBot architecture](../../../docs/architecture.md),
+[Bun SQL TLS and pool settings](https://bun.com/docs/runtime/sql),
+[Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy),
+[Railway private networking](https://docs.railway.com/networking/private-networking),
+[Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).

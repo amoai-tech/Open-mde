@@ -1,0 +1,27 @@
+# Dedicated same-origin ingress behind Railway HTTPS termination.
+# Both upstream services are private; use fixed operator-owned host:port values.
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	bind {$MDE_INGRESS_BIND:::}
+	@profile path /mde/business/profile
+	handle @profile {
+		reverse_proxy {$MDE_PROFILE_UPSTREAM} {
+			header_up X-Forwarded-Proto https
+			header_up Host {$MDE_PUBLIC_HOST}
+			header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
+		}
+	}
+	handle /mde/business/* {
+		respond 404
+	}
+	handle {
+		reverse_proxy {$OPENBOT_UPSTREAM} {
+			header_up X-Forwarded-Proto https
+			header_up Host {$MDE_PUBLIC_HOST}
+			header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
+		}
+	}
+}

@@ -25,7 +25,19 @@ export function profileStore(sql: SQL): ProfileStore {
                  rolcreatedb, rolreplication, rolinherit,
                  current_user = session_user as original_login,
                  pg_has_role(session_user, 'mde_profile_runtime', 'MEMBER') as runtime_member,
-                 pg_has_role(session_user, 'mde_profile_writer', 'MEMBER') as writer_member
+                 pg_has_role(session_user, 'mde_profile_writer', 'MEMBER') as writer_member,
+                 exists (
+                   select 1 from pg_auth_members m
+                   where m.member = pg_roles.oid
+                     and (
+                       m.roleid <> 'mde_profile_runtime'::regrole
+                       or m.inherit_option or m.admin_option or not m.set_option
+                     )
+                 ) as unexpected_membership,
+                 exists (
+                   select 1 from pg_auth_members m
+                   where m.member = 'mde_profile_runtime'::regrole
+                 ) as runtime_has_parent
           from pg_roles where rolname = session_user
         `;
         if (
@@ -33,6 +45,8 @@ export function profileStore(sql: SQL): ProfileStore {
           !login.original_login ||
           !login.runtime_member ||
           login.writer_member ||
+          login.unexpected_membership ||
+          login.runtime_has_parent ||
           login.rolsuper ||
           login.rolbypassrls ||
           login.rolcreaterole ||

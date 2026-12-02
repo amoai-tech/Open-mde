@@ -78,7 +78,7 @@ function* sourceFiles(path: string, extensions: RegExp): Generator<string> {
 
 /** Where the server's address starts in a piece of text. */
 const ADDRESS =
-  /\/(?:api(?=\/|$|\?|["'`\s])|\.well-known\/|health(?=$|\/|\?|["'`\s])|release(?=$|\?|["'`\s]))/;
+  /\/(?:api(?=\/|$|\?|["'`\s])|\.well-known\/|health(?=$|\/|\?|["'`\s])|mde\/business(?=$|\/|\?|["'`\s])|release(?=$|\?|["'`\s]))/;
 
 /** A host before the address that is this machine, or one the code fills in. */
 const OWN_HOST =
