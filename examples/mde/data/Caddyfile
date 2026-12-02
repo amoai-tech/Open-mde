@@ -1,0 +1,47 @@
+# Dedicated same-origin ingress behind Railway HTTPS termination.
+# Both upstream services are private; use fixed operator-owned host:port values.
+{
+	admin off
+	auto_https off
+	servers {
+		# Set only to independently verified immediate edge proxy CIDRs.
+		# Image startup rejects missing, malformed and /0 ranges.
+		# No blanket private-network trust or client-supplied trust setting.
+		trusted_proxies static {$MDE_TRUSTED_EDGE_CIDRS}
+		trusted_proxies_strict
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
+}
+:{$PORT:8080} {
+	bind {$MDE_INGRESS_BIND:::}
+	@profile path /mde/business/profile
+	# Match the TCP peer, never an IP asserted in a request header.
+	@untrusted not remote_ip {$MDE_TRUSTED_EDGE_CIDRS}
+	# Route order is explicit: deny before either upstream can see the request.
+	route {
+		respond @untrusted "Forbidden" 403
+		handle @profile {
+			reverse_proxy {$MDE_PROFILE_UPSTREAM} {
+				header_up X-Forwarded-For {client_ip}
+				header_up X-Real-IP {client_ip}
+				header_up -Forwarded
+				header_up X-Forwarded-Proto https
+				header_up Host {$MDE_PUBLIC_HOST}
+				header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
+			}
+		}
+		handle /mde/business/* {
+			respond 404
+		}
+		handle {
+			reverse_proxy {$OPENBOT_UPSTREAM} {
+				header_up X-Forwarded-For {client_ip}
+				header_up X-Real-IP {client_ip}
+				header_up -Forwarded
+				header_up X-Forwarded-Proto https
+				header_up Host {$MDE_PUBLIC_HOST}
+				header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
+			}
+		}
+	}
+}
