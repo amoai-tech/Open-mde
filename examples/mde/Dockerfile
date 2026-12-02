@@ -19,6 +19,9 @@ COPY scripts/generate-app-config.ts scripts/generate-app-config.ts
 COPY examples/mde/ examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
 ENV OPENBOT_BUILD_VERSION=v1.2.7
+# Explicit opt-in only after the same-origin private ingress is ready.
+ARG VITE_MDE_PROFILE_SYNC=0
+ENV VITE_MDE_PROFILE_SYNC=$VITE_MDE_PROFILE_SYNC
 # The upstream generator expects an env file; the tenant value comes from ENV.
 RUN touch .env \
     && bun run generate:app-config \

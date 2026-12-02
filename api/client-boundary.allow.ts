@@ -24,6 +24,7 @@
  *   describes.
  * - server-routes: a path table in shared/ that the server registers today's routes from, which no
  *   client calls. It goes when those addresses are retired.
+ * - tenant-extension: the exact MDE profile route on a separately deployed private service.
  * - third-party: another service's address, not OpenBot's server.
  * - transport: the code that sends every request (the generated client's own transport, a client's
  *   one request function, the app's server forwarding `/api`), naming no address of its own.
@@ -42,6 +43,7 @@ export const RULES = [
   "installed-client",
   "hand-built-v2",
   "server-routes",
+  "tenant-extension",
   "third-party",
   "transport",
   "temporary",
@@ -67,6 +69,11 @@ export type Temporary = Allowed & {
  * is not in the API's place must start with one of these. The server keeps serving exactly these.
  */
 export const STAYS: { prefix: string; rule: Rule; why: string }[] = [
+  {
+    prefix: "/mde/business/profile",
+    rule: "tenant-extension",
+    why: "the MDE-only private ingress provisions the native session's business profile; never a native API operation",
+  },
   {
     prefix: "/api/auth",
     rule: "sign-in-protocol",
@@ -147,6 +154,18 @@ export const STAYS: { prefix: string; rule: Rule; why: string }[] = [
 
 /** What stays outside the generated client for good. */
 export const ALLOWED: Allowed[] = [
+  {
+    file: "app/src/lib/mde/profile-sync.ts",
+    what: "/mde/business/profile",
+    rule: "tenant-extension",
+    why: "exact MDE-only route on the same-origin private profile service",
+  },
+  {
+    file: "app/src/lib/mde/profile-sync.ts",
+    what: "fetch()",
+    rule: "tenant-extension",
+    why: "bounded no-store POST to that single endpoint; does not affect native API reachability or renewal",
+  },
   // The transports every request goes through.
   {
     file: "app/src/lib/client.ts",
