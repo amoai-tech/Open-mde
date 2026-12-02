@@ -294,20 +294,9 @@ const toNumber = (value: number | string | null): number | undefined => {
  * has no `location` — it still appears in the list, it just cannot be a pin. Storage paths are kept
  * as paths; turning them into URLs is a resolver's job, not this mapper's.
  */
-export function searchRentalToResult(
-  row: SearchRentalRow,
-  options: { recordVersion?: string | Date; media?: Media[] },
-): DiscoveryResult {
-  const amount = toNumber(row.price_monthly);
-  const currency = row.currency;
-  const lat = toNumber(row.latitude);
-  const lng = toNumber(row.longitude);
-  const bedrooms = toNumber(row.bedrooms);
-  const bathrooms = toNumber(row.bathrooms);
-  const size = toNumber(row.size_sqm);
-
+/** The facts a rental row contributes, each present only when the row actually has it. */
+function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   const facts: DiscoveryResult["facts"] = {};
-  let resultAmenities: string[] | undefined;
   if (
     row.neighborhood !== null &&
     !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood)
@@ -315,19 +304,34 @@ export function searchRentalToResult(
     facts.neighborhood = { value: row.neighborhood };
   }
   if (row.city !== null) facts.city = { value: row.city };
-  if (bedrooms !== undefined) facts.bedrooms = { value: bedrooms };
-  if (bathrooms !== undefined) facts.bathrooms = { value: bathrooms };
-  if (size !== undefined) facts.sizeSqm = { value: size };
+
+  const numbers: [string, number | undefined][] = [
+    ["bedrooms", toNumber(row.bedrooms)],
+    ["bathrooms", toNumber(row.bathrooms)],
+    ["sizeSqm", toNumber(row.size_sqm)],
+  ];
+  for (const [key, value] of numbers) {
+    if (value !== undefined) facts[key] = { value };
+  }
+
   if (row.furnished !== null) facts.furnished = { value: row.furnished };
   if (row.pet_friendly !== null)
     facts.petFriendly = { value: row.pet_friendly };
-  if (row.amenities !== null && row.amenities.length > 0) {
-    // Kept as a list on the result; a joined string cannot be split back reliably.
-    resultAmenities = row.amenities;
-  }
   if (row.description !== null) facts.description = { value: row.description };
-  // The source URL is a typed destination, not a fact to be re-parsed.
+  return facts;
+}
 
+/**
+ * One canonical search row to one discovery result.
+ *
+ * Unknown stays unknown: a row without a price has no `price`, and a row without both coordinates
+ * has no `location` — it still appears in the list, it just cannot be a pin. Storage paths are kept
+ * as paths; turning them into URLs is a resolver's job, not this mapper's.
+ */
+export function searchRentalToResult(
+  row: SearchRentalRow,
+  options: { recordVersion?: string | Date; media?: Media[] },
+): DiscoveryResult {
   const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
   // Only carry a version the caller actually has; never substitute a fetch time or a constant.
   if (options.recordVersion !== undefined) {
@@ -338,8 +342,7 @@ export function searchRentalToResult(
     ref,
     title: row.title,
     media: options.media ?? [],
-    // Price and currency arrive together in the data; a half-price is not representable.
-    facts,
+    facts: rentalFacts(row),
     // Advertise `source` only when there is somewhere to go.
     actions:
       row.source_url !== null
@@ -347,23 +350,28 @@ export function searchRentalToResult(
         : ["details", "compare", "save"],
   };
 
-  if (amount !== undefined && currency !== null) {
-    result.price = { value: { amount, currency, period: "month" } };
+  const amount = toNumber(row.price_monthly);
+  if (amount !== undefined && row.currency !== null) {
+    result.price = {
+      value: { amount, currency: row.currency, period: "month" },
+    };
   }
-  // The row is both-or-neither; a single coordinate is treated as absent rather than (0,0).
-  // It also carries no accuracy metadata, so the pin is `unknown`, never `exact`.
+
+  // The row is both-or-neither; a single coordinate is absent rather than (0,0). It also carries
+  // no accuracy metadata, so the pin is `unknown`, never `exact`.
+  const lat = toNumber(row.latitude);
+  const lng = toNumber(row.longitude);
   if (lat !== undefined && lng !== undefined) {
     result.location = { value: { lat, lng, precision: "unknown" } };
   }
-  if (row.image_paths.length > 0) {
-    result.imagePaths = row.image_paths;
+
+  if (row.image_paths.length > 0) result.imagePaths = row.image_paths;
+  if (row.source_url !== null) result.sourceUrl = row.source_url;
+  if (row.amenities !== null && row.amenities.length > 0) {
+    // Kept as a list; a joined string cannot be split back reliably.
+    result.amenities = row.amenities;
   }
-  if (row.source_url !== null) {
-    result.sourceUrl = row.source_url;
-  }
-  if (resultAmenities !== undefined) {
-    result.amenities = resultAmenities;
-  }
+
   // The mapper's output is validated too: a mapped result cannot violate its own contract.
   return DiscoveryResultSchema.parse(result);
 }
