@@ -2,7 +2,8 @@
 
 **Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (merged source; hosted proof pending)
 
-**Product:** Medellín AI concierge, marketplace and business operating workspace.  
+**Product:** Medellín AI concierge, marketplace and business operating workspace.
+
 **Execution:** [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) · [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls)
 
 ## 1. Product vision
