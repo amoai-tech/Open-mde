@@ -153,3 +153,28 @@ legacy and no broadened grants. Preserve committed data on rollback; if
 correction is necessary, use a reviewed forward migration. Do not re-run
 old migrations, restore over live, or activate runtime credentials as part
 of this reference-data import.
+
+### SAN-1777: central MDE development owner
+
+The project owner authorized one MDE business operator for all 45 imported
+development rentals. Preserve each original source and landlord reference in
+the restricted import manifest; do not migrate nine landlord accounts or
+legacy role grants. This is not an assertion of property title.
+
+After SAN-1760 is deployed and the real MDE Google login is verified, the
+existing profile provisioning endpoint must return the canonical profile.
+Use the independently verified native issuer and subject (not an email-only
+match) and the authorized account email. The reviewed operator-only
+`supabase/import/bootstrap_mde_owner.sql` uses the existing audited postgres
+maintenance grant path to create the landlord, agency partner, owner
+membership and owner role atomically. It refuses conflicting ownership,
+missing provisioning receipts and revoked/time-limited role grants. No
+super_admin role is granted. Replaying identical input is safe.
+
+Run only through the protected operator connection to the verified target,
+after the reviewed release and backup/restore procedure in activation.md.
+Pass `owner_issuer`, `owner_subject`, and `owner_email` as psql variables;
+never put real identity subjects or credentials in Git or logs. Do not run
+this script through a browser, agent, or profile runtime role. The local
+neighborhoods probe tests the bootstrap with synthetic identities only.
+This does not import apartments or activate the live profile service.
