@@ -21,6 +21,7 @@ jobs:
         run: |
           docker run --rm --network none --entrypoint /bin/sh mde-openbot:ci -ec '
             grep -Fq "<title>MDE AI</title>" /app/app/dist/index.html
+            test -s /app/app/dist/artifact-print.html
             grep -Fq '\''"name": "MDE AI"'\'' /app/app/dist/manifest.webmanifest
             grep -Fq '\''"short_name": "MDE AI"'\'' /app/app/dist/manifest.webmanifest
             grep -rlF "MDE AI" /app/app/dist/assets --include="*.js" >/dev/null
