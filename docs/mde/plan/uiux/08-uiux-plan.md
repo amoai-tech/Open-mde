@@ -89,6 +89,9 @@ score, not a velocity estimate, and not a launch score.
 account for 25.8 of the 36 points; the entire discovery experience accounts for 3.55. Nothing in the
 score is inflated by design documents, merged planning PRs or CI alone.
 
+**Objective companion metric.** Weighted scores invite argument; a count does not. **0 of the 14
+requirements in §5.3 pass end to end.** When the score and the count disagree, the count wins.
+
 ### 1.3 The four things that change the plan
 
 1. **`Map` is not a component you can turn on.** `OPENBOT_UI` omits it because the SDK's Map needs
@@ -386,6 +389,32 @@ average of its children.
 | SAN-1722, SAN-1790, SAN-1776 | Done | 60–65%: local/CI proof, no authenticated acceptance | Keep status; the epic already publishes the gap. Do not inflate to 100% |
 | SAN-1791 | In Progress | #43 merged; hosted proof missing | Keep In Progress; record the merge SHA as evidence |
 
+### 5.3 Acceptance matrix (single source of truth for "done")
+
+Requirement IDs are stable: never renumber, add `UI-15` upward. A requirement is `Pass` only with
+the evidence named in §17.6 — merged code at a named SHA **and** the observed result. "Named test" is
+the fixture or test file that must exist and run; *proposed* files do not exist yet.
+
+| ID | Requirement | Steps | Named test | Expected evidence | Actual |
+| --- | --- | --- | --- | --- | --- |
+| **UI-01** | One composer; six editable starters; a topic never sends by itself | 3, 6.1 | `app/tests/home-no-answer.test.tsx` | Six drafts, zero create and zero routing requests on click | Fixture pass on #43; hosted pending |
+| **UI-02** | An ordinary Discover question reaches the unique visible Ask MDE and creates one conversation | 3, 6.1 | `app/tests/mde-discovery.test.tsx` | Returned channel ID + exact first message; no generic routing request | Merged; signed-in pending |
+| **UI-03** | Three domains share one card hierarchy | 1.2, 2.1 | `discovery-card.test.tsx` (proposed) | Rental, restaurant and event fixtures; no layout branch per domain | Pending |
+| **UI-04** | No invented fact on any surface | 1.2, 2.1, 4.1 | `discovery-card.test.tsx` (proposed) | Unknown price/location/rating render as text, never `0` or a guess | Pending |
+| **UI-05** | Hard filters are exact and never silently relaxed | 4.1 | `discovery-filters.test.tsx` (proposed) | Result set matches the filter; empty state names the filter | Pending |
+| **UI-06** | Comparison uses the selected record IDs; unknown ≠ zero | 4.2 | `discovery-compare.test.tsx` (proposed) | Three selected IDs in the table; "not provided" cells | Pending |
+| **UI-07** | Card, pin and detail agree on one record; Back restores camera; no extra model call | 3.2, 5.1 | `discovery-workspace.test.tsx` (proposed) | Same `RecordRef` in all three; one model call for the turn | Pending |
+| **UI-08** | A map shows real tiles and grounded pins, or an honest list | 3.1, 3.2 | `discovery-map.test.tsx` (proposed) | Real tiles + pin count; "7 of 10 shown"; labelled fallback | Pending |
+| **UI-09** | Saved places are user-scoped, idempotent and readable back | 2.2, 4.2 | `saved-places.test.ts` (proposed) | Re-save is a no-op; second user denied; read-back after reload | Pending |
+| **UI-10** | A consequential action needs consent and yields exactly one receipt | 4.2 | `viewing-request.test.ts` (proposed) | One lead + showing; receipt shown; double-submit safe | Pending |
+| **UI-11** | Stop, Retry and refresh preserve state and never duplicate a write | 5.2 | `search-recovery.test.tsx` (proposed) | Prior results survive; uncertain write reconciled | Pending |
+| **UI-12** | 1440/768/390/320, light and dark, keyboard, no overflow | 5.1, 6.1 | browser fixtures | Screenshots + assertions at four widths | Homepage only |
+| **UI-13** | Another user and a revoked membership are denied server-side | 6.1 | `isolation.test.ts` (proposed) | Denial on the next request; no payload | Pending |
+| **UI-14** | The deployed revision passes the signed-in journey | 6.2 | manual + recorded | Exact SHA, health, signed-in screenshots, read-back | Pending |
+
+**Rules for this matrix.** UI-12 may pass earlier than UI-03…UI-11, but the epic is not at 80% until
+UI-01…UI-11 pass. UI-13 is never waived. UI-14 is the only requirement that proves the deployment.
+
 ---
 
 ## 6. Component compatibility matrix
@@ -610,6 +639,24 @@ Linear during this audit. **Suspected** means inferred and worth a test, not a c
 | **Evidence blockers** (fix to claim 80%+) | D-10, D-11, D-13; missing authenticated acceptance on 1722/1790/1791/1776 | Block percentage claims, not implementation |
 | **Public-launch certification** (separate authorization) | Commercial eligibility, ownership/agency paperwork, photo rights approval, moderation, publication/booking approvals, freshness claims, live payments | **Never** a development gate; see `AGENTS.md` |
 
+### 9.2 Risk register
+
+A risk is not a defect: it has a **trigger** you can watch for and a mitigation that is already
+planned, so nobody has to improvise under pressure.
+
+| ID | Risk | Likelihood | Impact | Trigger (what you will observe) | Mitigation already in this plan |
+| --- | --- | --- | --- | --- | --- |
+| R-01 | No Google Maps key, quota or billing for the development origin | High | Blocks UI-08 only | Map fixture has no key; tiles never load | Contract + mocked provider first; honest list until keys exist; never fake tiles |
+| R-02 | No two real QA identities with the right roles | Medium | Blocks UI-10, UI-13, UI-14 | Only one authenticated account available | Lanes 1–3 proceed on fixtures; acceptance waits; never harvest a real session |
+| R-03 | Someone trusts SAN-1771's `Done` and starts a second domain | High | Wasted work | A restaurant/event PR opened before UI-07 passes | §9 D-11; roadmap rings in §16.1 |
+| R-04 | The record contract churns after consumers start | Medium | Rework in three lanes | More than one breaking field change per week | Contract lands first (L1); additive changes only; version the shape |
+| R-05 | A CopilotKit upgrade changes `EntityCard`/`TextField`/theme props | Medium | Silent renderer breakage | Dependency-bump PR touching `@copilotkit/*` | `a2ui.test.tsx` is the guard; upgrade is its own task, never incidental |
+| R-06 | Map attribution or licensing omitted under deadline | Low | Legal/provider breach | A screenshot with no attribution | Attribution is part of the map contract and its acceptance test |
+| R-07 | Dashboards are built before the first vertical | Medium | Duplicate templates, no proof | Any 1728/1770/1773 PR before UI-07 | §16.1 rings; SAN-1723 template work is layout-only |
+| R-08 | Retrying an uncertain write duplicates a lead or booking | Medium | Data integrity | Two rows for one double-submitted request | D-15; idempotency key on every MDE write; reconcile before retry |
+| R-09 | A generated surface is the only path to an action | Low | Inaccessible + un-auditable | A button that exists only inside `render_ui` | Native first paint rule; generative surfaces may explain, not authorize |
+| R-10 | The generated-iframe theme diverges from the app theme | Medium | Visual inconsistency | Generated card ignores the app's theme override | Documented limitation in `generative-ui.ts`; keep core actions native |
+
 ---
 
 ## 10. Duplicate and obsolete register
@@ -718,6 +765,28 @@ third domain is attempted:
 
 If domain B requires a code branch in the template, the template is wrong — extend the **field
 mapping**, not the layout.
+
+### 11.5 Data-to-surface grounding matrix
+
+Every field a card, pin or detail shows has exactly one canonical owner. External providers may
+**supplement public discovery**, never assert internal availability.
+
+| Surface field | Canonical source | External supplement allowed | When absent, display | Never |
+| --- | --- | --- | --- | --- |
+| Price, currency, period | MDE rental/event/venue tables | Only with an explicit "external listing" label | "price not provided" | A range invented from similar records |
+| Location | Canonical coordinates | Google Places/geocode, marked `approximate` | Record stays in the list; "location not provided" | A neighbourhood centroid presented as an exact pin |
+| Photos | Owner upload, or imported with `provenance` | Source page image with its source labelled | Placeholder tile | A stock or generated image as the property |
+| Rating / reviews | **No canonical owner exists** | — | Omit the field entirely | A synthesized rating |
+| Availability | Canonical inventory only | **Not permitted** | "availability not confirmed" | "Available now" from a web page |
+| Opening hours | Canonical venue record | Provider hours with `asOf` | "hours not provided" | Hours inferred from a category |
+| Source / provenance | The record's own source field | — | Always shown on the card and detail | An unlabelled external link |
+| Event date and venue | Canonical event record | Provider venue details | "date to be confirmed" | A recurring guess |
+| Ticket tier and price | Canonical tier rows | — | "tickets not on sale" | A price from a marketing page |
+| Owner / broker | Canonical membership | — | Omit the contact block | A guessed agent or phone number |
+
+Two consequences worth stating plainly: **the product has no rating feature**, so no surface may show
+one; and an external listing is a *lead to a source*, not an MDE record — it cannot host a viewing
+request or a save.
 
 ---
 
@@ -1545,6 +1614,21 @@ consumes.
 SAN-1730/1729 (second and third domains — after the first vertical), SAN-1771/1772 (coordination
 only).
 
+### 16.3 Decisions the owner has to make
+
+These block a *choice*, not the work. Each lane can proceed until it needs the answer.
+
+| # | Decision | Why it matters | Default if nobody decides | Blocked work |
+| --- | --- | --- | --- | --- |
+| 1 | SAN-1771: reopen it, or convert it to an explicit container? | A `Done` epic over unbuilt children misleads every agent | Treat it as a container; do not cite it as delivery | Nothing blocks; the record stays wrong |
+| 2 | Which Google Cloud project, Map ID and restricted browser key, and what monthly cap? | Without it the map is a labelled list | Ship UI-08 as "list only", keep the adapter behind a flag | UI-08, UI-07 map half |
+| 3 | Are rentals/restaurants dedicated routes, or is discovery chat-first? | Changes routing for 1727/1778 and the sidebar | Chat-first with a `?record=` detail parameter (matches `DetailPanel`) | 1778, 1797 |
+| 4 | English-only for the MVP, with PR #40 deferred? | Sizing and copy review | English only; Spanish after the first vertical | Copy review, none technical |
+| 5 | Native artifacts on or off for MDE? | Optional feature with an unverified storage path | Off; dashboards must work without them | 1774 only |
+| 6 | Are the three `Done` issues kept at 60–65% evidence, or reopened? | Status honesty vs churn | Keep status, publish evidence (as §5.2 does) | Nothing |
+| 7 | `EntityCard` or `showRecord` as the canonical discovery card? | Two renderers produce two fact sets | `EntityCard` on agent surfaces, native `Card` on deterministic pages | 1792 |
+| 8 | Which two customer, one broker and one admin QA identities? | Every 80%+ claim needs two real users | Fixtures only; epic caps at 60% | UI-10, UI-13, UI-14 |
+
 ---
 
 ## 17. Test and deployment verification plan
@@ -1632,6 +1716,48 @@ change to the Vercel MDE site or the Fintech volumes.
 | "Deployed" | The above + the deployed revision and a healthcheck |
 | "Ready for launch" | **Explicit owner authorization** — never inferred from any of the above |
 
+### 17.7 Accessibility conformance (WCAG 2.2 AA)
+
+The four widths in §14.5 are layout checks; these are the conformance checks. Each maps to a
+specific success criterion, so a reviewer can cite it.
+
+| Criterion | What is checked | Where |
+| --- | --- | --- |
+| 1.3.1 Info and relationships | Headings, lists and table headers are real elements, not styled `div`s | Cards, compare table, dashboards |
+| 1.4.3 Contrast (minimum) | 4.5:1 body, 3:1 large text, in **both** themes | Every new surface; tokens already carry both values |
+| 1.4.10 Reflow | No horizontal page scroll at 320 CSS px | §14.5 |
+| 1.4.11 Non-text contrast | Focus ring, borders and map controls ≥ 3:1 | `ring` token, map attribution |
+| 2.1.1 Keyboard | Every control reachable and operable | Composer, cards, filters, detail, map pins |
+| 2.1.2 No keyboard trap | The generated iframe never traps focus | Generative surfaces |
+| 2.4.3 Focus order | Follows visual order; sheet focus is managed by `DetailPanel` | Workspace, mobile |
+| 2.4.7 Focus visible | Ring visible on every interactive element | All |
+| 2.2.2 Pause, stop, hide | A streaming turn can be stopped | `Stop` in the composer |
+| 2.5.8 Target size (minimum) | ≥ 24px; 44px for the mobile surface switch | Mobile switch, map controls |
+| 3.3.1 Error identification | Field errors say which field and why | Viewing/reservation wizards |
+| 3.3.3 Error suggestion | The message says how to fix it | Filters, forms |
+| 4.1.2 Name, role, value | A card action is a `button` or `link` with an accessible name | Card actions |
+| 4.1.3 Status messages | "Searching", "Saved", "Request sent" are announced politely | Live regions |
+
+**Known limitation to record, not hide.** A generative surface renders in a sandboxed iframe that
+cannot see the app's theme (documented in `generative-ui.ts`). It must never be the only route to a
+consequential action, and it is excluded from any claim of full theme parity.
+
+### 17.8 Test fixtures needed
+
+| Fixture | Exists today | Needed by |
+| --- | --- | --- |
+| Homepage, 390px, signed-out | Yes | UI-01, UI-12 |
+| Login / session recovery | Yes | UI-02 |
+| Multi-bot roster and wrong-recipient regression | Yes (`home-no-answer.fixture.tsx`) | UI-02 |
+| Composer draft and failure recovery | Yes | UI-11 |
+| Rental card set, sparse data | **No** | UI-03, UI-04 |
+| Restaurant and event card sets | **No** | UI-03 |
+| Filter matrix and empty result | **No** | UI-05 |
+| Comparison of three selected IDs | **No** | UI-06 |
+| Map with mixed grounded/unlocated records | **No** | UI-08 |
+| Two-user isolation contexts | **No** | UI-13 |
+| Viewing request receipt | **No** | UI-10 |
+
 ---
 
 ## 18. Provenance, maintenance and limits
@@ -1665,13 +1791,15 @@ diagram, re-run the same check; a parse failure is a documentation defect (D-14)
 ### 18.4 How to keep this document true
 
 1. Update §5 and §1.2 when an issue's evidence milestone changes — never bump a percentage without
-   the evidence named in §17.6.
+   the evidence named in §17.6, and never mark a §5.3 requirement `Pass` from CI alone.
 2. When an issue's status and its evidence disagree, record both (as in §5.2) instead of silently
    editing the status.
 3. When a new issue is created, add it to §5 and place it in a lane in §13; do not create a second
    tracker.
 4. When a component is added to or removed from `OPENBOT_UI`, update §6 in the same PR.
 5. Re-run §18.3 after any diagram change.
+6. When the owner answers a §16.3 decision, replace the default with the answer **and the date**;
+   the defaults exist so work continues, not so they silently become policy.
 
 ### 18.5 Final principle
 
