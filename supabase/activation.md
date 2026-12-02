@@ -42,15 +42,21 @@ order; if the second fails, stop and investigate the actual ledger/ACL state.
    guessed hostname or transaction-pooling DSN. Validate the ref in the
    direct hostname or pooler username and require TLS with verified server
    certificate. Do not reuse runtime credentials or log connection strings.
-   Keep CLI 3.2.0 and explicit target on every remote command. Obtain
+   For the verified IPv4 session-pooler path, set `PGPASSWORD` from the
+   local secret store for the duration of the release command only, and use a
+   password-free URI containing the project-specific username and verified
+   TLS options. Download the Supabase root CA from the target Database
+   Settings / SSL Configuration. Use `sslmode=verify-full` and
+   `sslrootcert` pointing to that trusted CA. Do not print the connection
+   secret or disable verification. Keep CLI 3.2.0 and explicit target on
+   every remote command. Obtain
    independent security/release review before applying.
 
 ## CLI commands (approved release operator only)
 
 Use a clean checkout of the reviewed activation PR after merge. The following
 assume the CLI has verified access to the explicit project. If direct IPv6 is
-unavailable, substitute the approved, verified target session-pooler
-connection string for the ref via the protected secret store; never paste a
+unavailable, substitute the approved, verified password-free target session-pooler URI (with TLS options) for the ref and supply the password through the protected environment; never paste a
 password into the repository or shared shell history.
 
 ```bash
