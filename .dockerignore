@@ -21,3 +21,6 @@ assets/*.svg
 **/.mde-dev-tools
 graphify-out
 **/graphify-out
+
+# Mastra CLI output is rebuilt inside the image.
+agent-mastra/.mastra

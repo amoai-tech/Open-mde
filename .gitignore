@@ -66,3 +66,6 @@ extension/**/*.pem
 # Developer-only Graphify environment and generated local graph
 .mde-dev-tools/
 graphify-out/
+
+# Local Mastra CLI build and Studio output; never commit generated bundles.
+agent-mastra/.mastra/

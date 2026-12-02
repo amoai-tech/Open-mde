@@ -1378,8 +1378,19 @@ export function aboutTheKey(detail: string): boolean {
   return RATE_LIMITED.test(detail) || UNAVAILABLE_TO_KEY.test(detail);
 }
 
+// Temporary upstream outages are not evidence of permanent incompatibility.
+// A wrapped Not Found is a real refusal, not an outage. Keep the guard
+// unchanged: a source-only failure of a previously verified model still fails it.
+const BARE_PROVIDER_FAILURE =
+  /^(?:HTTP (?:503: Service Unavailable|504: Gateway Timeout)|HTTP 500: Service Unavailable; logged: stack: "AI_APICallError: Service Unavailable\\n at )/;
+
 export function inconclusive(detail: string): boolean {
-  return INCONCLUSIVE.test(detail) || aboutTheKey(detail);
+  return (
+    !retiredByProvider(detail) &&
+    (INCONCLUSIVE.test(detail) ||
+      aboutTheKey(detail) ||
+      BARE_PROVIDER_FAILURE.test(detail))
+  );
 }
 
 function sortedRecord<T>(record: Record<string, T>): Record<string, T> {
