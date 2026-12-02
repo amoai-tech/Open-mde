@@ -24,7 +24,9 @@ owner authorization.
    connection, never the native DATABASE_URL, postgres owner URL, service-role
    key or credentials from legacy. Its `/health` is process liveness only; the private `/ready` endpoint
    checks bounded database connectivity and the same effective business ACLs
-   used by provisioning. It returns only 200/503 with a fixed message and
+   used by provisioning, including the exact UUID-returning RPC, restricted
+   non-login definer owner, owner role flags/memberships and empty search path.
+   It returns only 200/503 with a fixed message and
    never creates a profile. Do not publish or route it through public ingress.
    It does not verify issuer binding or native membership; those require the
    authorized real profile request.
@@ -45,6 +47,15 @@ owner authorization.
    the connection pool to four, and keeps the existing adapter's bounded
    reserve/statement/lock/transaction timeouts. Never print the URI or CA
    environment, pass a credential to the browser, or disable TLS checks.
+   The profile-only route limits each service process to 120 admitted requests
+   per 60-second window and eight concurrent requests before native auth;
+   each verified native subject gets six provisioning attempts per window
+   and at most one in flight. Excess requests receive HTTP 429 with
+   Retry-After. Failed attempts consume quota and release concurrency slots.
+   Quotas use monotonic time and bounded process-local state; a new process
+   resets them. Run exactly one profile-service replica until a shared
+   cross-replica limiter is implemented and verified. This is not an edge
+   DDoS defense; a saturated global budget can temporarily affect other users.
 3. Credential provisioning is a separate reviewed operator action, not a
    rewrite of applied schema migrations. Reconfirm the exact target project,
    all three migration versions, backup/recovery evidence and absent/conflict
@@ -81,7 +92,11 @@ owner authorization.
    documents X-Real-IP as the client address; Caddy trusts it only from
    configured peers and uses strict right-to-left X-Forwarded-For fallback.
    Both upstream IP headers are rewritten to the resolved address and the
-   raw Forwarded header is removed. Confirm the edge overwrites client-
+   raw Forwarded header is removed. The candidate also rejects every request
+   from a non-allowlisted immediate TCP peer before proxying, including
+   native routes and the profile path. Health probes must originate from
+   verified allowed peers; do not broadly allow private ranges to make probes
+   pass. Confirm the edge overwrites client-
    supplied X-Real-IP and appends X-Forwarded-For before using this path.
    The ingress image validates the explicit list at startup, rejects empty,
    malformed, /0 and private_ranges shortcut values, and will not bind on
@@ -120,6 +135,8 @@ owner authorization.
    SAN-1762/SAN-1779 and must not broaden this profile-only service.
    Profile identity comes solely from a freshly
    verified session on the server; logout or switch aborts the old UI request.
+   Browser cancellation does not revoke a transaction that was already
+   authenticated; test hosted logout/revocation separately.
 7. Rollback: disable the web-build opt-in, restore the previous public routing
    and image, disable the dedicated login and revoke its capability/binding
    through the authorized operator, close its sessions, remove the private
@@ -140,7 +157,11 @@ the disposable database. Native responses in that test are synthetic.
 The local runner builds the actual ingress image and exercises its startup
 guard, including missing/invalid configuration and direct column-grant drift
 for the login and runtime role. The private readiness probe is checked with
-real PostgreSQL and an unexpected ACL; it is not exposed by the ingress.
+real PostgreSQL and unexpected ACL, invoker/owner/search-path/owner-role
+drift; it is not exposed by the ingress. Direct untrusted loopback peers
+are denied even with forged forwarded headers. The HTTP limiter tests
+cover session rotation, quota reset, concurrent admission, error release
+and the real audit receipt count after rejection.
 Both private service/ingress images build; do not confuse these results
 with the missing live two-user test or hosted service deployment.
 

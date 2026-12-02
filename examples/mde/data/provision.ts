@@ -60,13 +60,19 @@ async function assertProfilePermissions(tx: SQL): Promise<void> {
         union all select 'mde_profile_runtime'::regrole::oid
       ), expected_rpc as (
         select p.oid from pg_proc p
-        join pg_namespace n on n.oid = p.pronamespace
+        join pg_namespace n on n.oid = p.pronamespace join pg_roles owner on owner.oid = p.proowner
         where n.nspname = 'mde_private' and p.proname = 'ensure_profile'
           and p.pronargs = 4 and oidvectortypes(p.proargtypes) = 'text, text, text, text'
+          and p.prokind = 'f' and p.prorettype = 'uuid'::regtype
+          and p.prosecdef and p.proconfig = array['search_path=""']::text[]
+          and owner.rolname = 'mde_profile_writer'
+          and not (owner.rolcanlogin or owner.rolinherit or owner.rolsuper
+                   or owner.rolbypassrls or owner.rolcreaterole
+                   or owner.rolcreatedb or owner.rolreplication)
+          and not exists (select 1 from pg_auth_members m where m.member = owner.oid)
       )
       select exists (
-        select 1 from checked_roles r
-        cross join pg_class c
+        select 1 from checked_roles r cross join pg_class c
         join pg_namespace n on n.oid = c.relnamespace
         where n.nspname in ('public','mde_private') and (
           (c.relkind in ('r','p','v','m','f') and (
@@ -76,14 +82,12 @@ async function assertProfilePermissions(tx: SQL): Promise<void> {
         )
       ) or exists (
         select 1 from checked_roles r cross join pg_namespace n
-        where n.nspname in ('public','mde_private')
-          and has_schema_privilege(r.id,n.oid,'CREATE')
+        where n.nspname in ('public','mde_private') and has_schema_privilege(r.id,n.oid,'CREATE')
       ) or exists (
         select 1 from checked_roles r cross join pg_proc p
         join pg_namespace n on n.oid = p.pronamespace
         where n.nspname in ('public','mde_private')
-          and p.oid not in (select oid from expected_rpc)
-          and has_function_privilege(r.id,p.oid,'EXECUTE')
+          and p.oid not in (select oid from expected_rpc) and has_function_privilege(r.id,p.oid,'EXECUTE')
       ) as excessive,
       has_schema_privilege('mde_profile_runtime','mde_private','USAGE')
         and exists (

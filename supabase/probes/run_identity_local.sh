@@ -62,6 +62,6 @@ MDE_INGRESS_QA_IMAGE="$ingress_qa" MDE_PROFILE_QA_URL="postgresql://mde_profile_
   bun test tests/mde-profile-postgres.integration.test.ts
 count="$(sql -At -c 'select count(*) from public.profiles;')"
 test "$count" = 2
-test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 26
-test "$(sql -At -c "select count(*) from mde_private.profile_provision_audit where runtime_login = 'mde_profile_qa_login';")" = 26
-echo 'Canonical identity SQL, ACL probe, and concurrent Bun adapter: PASS (exactly two profiles).'
+test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 32
+test "$(sql -At -c "select count(*) from mde_private.profile_provision_audit where runtime_login = 'mde_profile_qa_login';")" = 32
+echo 'Canonical identity SQL, ACL probe, ingress isolation and rate limits: PASS (two profiles, 32 receipts).'

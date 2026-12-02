@@ -3,6 +3,11 @@ import {
   syncMdeProfile,
   withProfileSyncTimeout,
 } from "../app/src/lib/mde/profile-sync";
+import {
+  createProfileHandler,
+  PROFILE_PATH,
+} from "../examples/mde/data/profile-http";
+import { createProfileLimits } from "../examples/mde/data/profile-limits";
 import { provisionOpenBotProfile } from "../examples/mde/data/provision";
 import { profileRuntimeConfig } from "../examples/mde/data/server";
 
@@ -186,4 +191,140 @@ test("profile sync works without AbortSignal.any or timeout", async () => {
     if (originalTimeout)
       Object.defineProperty(AbortSignal, "timeout", originalTimeout);
   }
+});
+
+function profileRequest(token = "a") {
+  return new Request(authority.origin + PROFILE_PATH, {
+    method: "POST",
+    headers: {
+      Origin: authority.origin,
+      "Sec-Fetch-Site": "same-origin",
+      "X-MDE-Profile-Request": "1",
+      Cookie: `__Secure-better-auth.session_token=${token}`,
+    },
+  });
+}
+
+test("profile requests limit the verified subject, not the session token, and recover", async () => {
+  let now = 0;
+  let writes = 0;
+  const native = (async (_url: URL, init: RequestInit) => {
+    const token = new Headers(init.headers).get("Cookie")?.split("=")[1];
+    return nativeResponse(token === "b" ? "person-b" : "person-a")(_url, init);
+  }) as unknown as typeof fetch;
+  const handler = createProfileHandler(
+    authority,
+    async () => {
+      writes++;
+      return "profile";
+    },
+    native,
+    () => {},
+    createProfileLimits(() => now),
+  );
+  for (let i = 0; i < 6; i++) {
+    expect((await handler(profileRequest(`session-${i}`))).status).toBe(200);
+  }
+  const denied = await handler(profileRequest("different-cookie"));
+  expect(denied.status).toBe(429);
+  expect(denied.headers.get("Retry-After")).toBe("60");
+  expect(denied.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await denied.json()).toEqual({ error: "rate_limited" });
+  expect(writes).toBe(6);
+  expect((await handler(profileRequest("b"))).status).toBe(200);
+  now = 60_000;
+  expect((await handler(profileRequest())).status).toBe(200);
+  expect(writes).toBe(8);
+});
+
+test("profile route limits rejected sessions before native verification", async () => {
+  let now = 0;
+  let nativeCalls = 0;
+  const handler = createProfileHandler(
+    authority,
+    async () => {
+      throw new Error("must not write");
+    },
+    (async () => {
+      nativeCalls++;
+      return new Response(null, { status: 401 });
+    }) as unknown as typeof fetch,
+    () => {},
+    createProfileLimits(() => now),
+  );
+  for (let i = 0; i < 120; i++) {
+    expect((await handler(profileRequest())).status).toBe(401);
+  }
+  const denied = await handler(profileRequest());
+  expect(denied.status).toBe(429);
+  expect(denied.headers.get("Retry-After")).toBe("60");
+  expect(nativeCalls).toBe(120);
+  now = 60_000;
+  expect((await handler(profileRequest())).status).toBe(401);
+  expect(nativeCalls).toBe(121);
+});
+
+test("bounded concurrent native requests recover after errors", async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  const handler = createProfileHandler(
+    authority,
+    async () => {
+      throw new Error("must not write");
+    },
+    (async () => {
+      calls++;
+      await held;
+      return new Response(null, { status: 401 });
+    }) as unknown as typeof fetch,
+  );
+  const requests = Array.from({ length: 8 }, () => handler(profileRequest()));
+  try {
+    const denied = await handler(profileRequest());
+    expect(denied.status).toBe(429);
+    expect(denied.headers.get("Retry-After")).toBe("1");
+    expect(calls).toBe(8);
+  } finally {
+    release();
+    await Promise.all(requests);
+  }
+  expect((await handler(profileRequest())).status).toBe(401);
+  expect(calls).toBe(9);
+});
+
+test("one actor cannot queue concurrent database requests; failed writes release admission", async () => {
+  let release!: () => void;
+  let started!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let writes = 0;
+  const handler = createProfileHandler(
+    authority,
+    async () => {
+      writes++;
+      started();
+      await held;
+      throw new Error("database failed");
+    },
+    nativeResponse("person-a"),
+    () => {},
+  );
+  const pending = handler(profileRequest());
+  await entered;
+  try {
+    expect((await handler(profileRequest("new-session"))).status).toBe(429);
+    expect(writes).toBe(1);
+  } finally {
+    release();
+    expect((await pending).status).toBe(503);
+  }
+  expect((await handler(profileRequest())).status).toBe(503);
+  expect(writes).toBe(2);
 });
