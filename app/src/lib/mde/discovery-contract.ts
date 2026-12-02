@@ -273,6 +273,8 @@ export const SearchRentalRowSchema = z.object({
   longitude: numeric.nullable(),
   source_url: httpsUrl.nullable(),
   image_paths: z.array(z.string()),
+  /** Maintained by the `apartments_updated_at` trigger, so it is a real record version. */
+  updated_at: z.string(),
 });
 export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
 
@@ -333,10 +335,11 @@ export function searchRentalToResult(
   options: { recordVersion?: string | Date; media?: Media[] },
 ): DiscoveryResult {
   const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
-  // Only carry a version the caller actually has; never substitute a fetch time or a constant.
-  if (options.recordVersion !== undefined) {
-    ref.recordVersion = normalizeRecordVersion(options.recordVersion);
-  }
+  // The row's own updated_at is the real version; a caller may override it, but nothing may
+  // substitute a fetch time or a constant.
+  ref.recordVersion = normalizeRecordVersion(
+    options.recordVersion ?? row.updated_at,
+  );
 
   const result: DiscoveryResult = {
     ref,

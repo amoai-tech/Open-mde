@@ -238,12 +238,13 @@ const row = {
   longitude: "-75.5911000",
   source_url: "https://example.com/listing/abc-123",
   image_paths: ["source-review/fincaraiz/8f1a6f3e/1-abc.webp"],
+  updated_at: "2026-12-02T17:00:00+00:00",
 };
 
 describe("search_rentals row mapping", () => {
-  test("a row mapped without a version carries none", () => {
+  test("a row mapped without an override carries its own updated_at", () => {
     const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {});
-    expect(mapped.ref.recordVersion).toBeUndefined();
+    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00.000Z");
     expect(mapped.ref.recordId).toBe(row.id);
   });
 
@@ -296,6 +297,15 @@ describe("search_rentals row mapping", () => {
     expect(mapped.imagePaths).toEqual([
       "source-review/fincaraiz/8f1a6f3e/1-abc.webp",
     ]);
+  });
+
+  test("a null neighbourhood produces no neighbourhood fact", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, neighborhood: null }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.facts.neighborhood).toBeUndefined();
+    expect(mapped.facts.city?.value).toBe("Medellín");
   });
 
   test("an unknown-neighborhood placeholder is not a neighborhood", () => {
