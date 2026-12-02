@@ -111,6 +111,8 @@ test.skipIf(!url)(
           },
         });
       }) as unknown as typeof fetch;
+      const diagnostics: string[] = [];
+      const report = (code: string) => diagnostics.push(code);
       const server = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
@@ -118,6 +120,7 @@ test.skipIf(!url)(
           { origin, issuer: "qa-openbot", organizationId: "mde" },
           stores[0]!,
           native,
+          report,
         ),
       });
       try {
@@ -178,6 +181,45 @@ test.skipIf(!url)(
             .status,
         ).toBe(400);
         expect((await call("a", {}, `?profileId=${ids[12]}`)).status).toBe(400);
+        const diagnosticRequest = () =>
+          new Request(origin + PROFILE_PATH, {
+            method: "POST",
+            headers: {
+              Origin: origin,
+              "Sec-Fetch-Site": "same-origin",
+              "X-MDE-Profile-Request": "1",
+              Cookie: "__Secure-better-auth.session_token=a",
+            },
+          });
+        // Real SQL misconfiguration and authorization failures must be distinct
+        // for operators while returning the same redacted client response.
+        for (const handler of [
+          createProfileHandler(
+            { origin, issuer: "qa-openbot", organizationId: "mde" },
+            profileStore(admin),
+            native,
+            report,
+          ),
+          createProfileHandler(
+            { origin, issuer: "wrong-issuer", organizationId: "mde" },
+            stores[0]!,
+            native,
+            report,
+          ),
+        ]) {
+          const response = await handler(diagnosticRequest());
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        }
+        // The exact log payload is allowlisted; no thrown message or SQL escapes.
+        expect(diagnostics).toEqual([
+          "native_unavailable",
+          "native_invalid_response",
+          "database_login_configuration",
+          "database_authorization_denied",
+        ]);
         const [counts] = await admin`select
           (select count(*)::int from public.profiles) as profiles,
           (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
