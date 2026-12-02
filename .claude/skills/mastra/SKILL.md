@@ -9,8 +9,8 @@ Read [AGENTS](../../../AGENTS.md), [native integration contract](../../../docs/a
 
 ## Boundaries
 
-- Reuse [agent-mastra](../../../agent-mastra/src/mastra/index.ts), the managed Mastra HTTP server. OpenBot owns native AG-UI translation. [examples/mastra-bot](../../../examples/mastra-bot/src/index.ts) is a separate v0.x protocol example, not the managed runtime. [examples/mde](../../../examples/mde/README.md) is the native tenant, not a second Mastra app.
-- Core 1.82.0 and CLI 1.38.0 are the reviewed managed lockfile baseline; 1.86 is SAN-1741's upgrade target, not installed or deployed proof. Verify current versions and supported APIs. No automatic package upgrade or scaffolding.
+- Reuse [agent-mastra](../../../agent-mastra/src/mastra/index.ts), the managed Mastra HTTP server. OpenBot owns native AG-UI translation. [examples/mastra-bot](../../../examples/mastra-bot/src/index.ts) is a separate protocol example, not the managed runtime. [examples/mde](../../../examples/mde/README.md) is the native tenant, not a second Mastra app.
+- Derive resolved versions separately from each owning lockfile; compare installed packages and deployed revision when relevant. Follow [version and migration guidance](references/versions-and-migrations.md) and SAN-1741 for the runtime upgrade. Never assume a target version is installed. No automatic package upgrade or scaffolding.
 - One Ask MDE and ten native customer skills; developer skills are not customer instructions. Do not copy legacy Next.js/Vercel bridge, add a second CopilotKit route, gateway, history store, scheduler or runtime skill registry.
 - Native Google/Better Auth and verified server actor/membership govern business access. Preserve fresh Supabase as canonical business truth, native PostgreSQL separately, OpenBot Intelligence history and optional private Mastra checkpoints. Service token/model arguments alone are not customer authority.
 - Search canonical inventory first, preserve returned IDs, typed results, provenance and structured fallback; never invent availability or actions. Verify actual tool bindings; viewing/bookings instructions alone do not execute transactions.

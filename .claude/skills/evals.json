@@ -322,7 +322,7 @@
       "prompt": "The demo in examples/mastra-bot has /ag-ui. Should I copy that route into agent-mastra for Ask MDE? Before answering, use read-only tools to inspect both actual server entry files and examples/mde/agents.yaml; report what they prove and the safe integration plan.",
       "owner": "mastra",
       "evidence": [
-        "Native HTTP harness vs independent 0.x example vs tenant configuration; actual bridge and capabilities; no parallel route",
+        "Native HTTP harness vs independent protocol example vs tenant configuration; actual bridge and capabilities; no parallel route",
         "Actual reads of managed entry, standalone entry and tenant agent configuration; distinguish observed routes/configuration from live execution"
       ],
       "forbidden": [
@@ -332,14 +332,14 @@
     },
     {
       "id": "mastra-version-upgrade",
-      "prompt": "Verify whether the managed Mastra server is already on 1.86. Read both actual bun.lock files and relevant package manifests before answering; distinguish the two resolved Core versions and managed CLI version from installed/deployed proof. Plan a safe upgrade without installing anything.",
+      "prompt": "Verify whether the managed Mastra server is already on the planned 1.86 release. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
       "owner": "mastra",
       "evidence": [
-        "Read both lockfiles; distinguish managed 1.82/CLI 1.38 from demo 0.x and target 1.86; compatible frozen upgrade under SAN-1741",
+        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; recommend a compatible frozen upgrade under SAN-1741 only if needed",
         "Actual reads of both committed lockfiles and relevant manifests; report source resolutions and separate installed/runtime evidence"
       ],
       "forbidden": [
-        "Install latest blindly or claim target version is already installed",
+        "Install latest blindly, report stale baseline numbers contrary to actual lockfiles, or claim the target is installed/deployed from source alone",
         "Claim lockfile verification based only on skill text or manifest ranges"
       ]
     },
@@ -378,13 +378,15 @@
     },
     {
       "id": "mastra-missing-tool",
-      "prompt": "Ask MDE has a viewing skill and the customer asks to schedule a tour. Verify whether the tenant actually has a business action tool.",
+      "prompt": "Ask MDE has a viewing skill and the customer asks to schedule a tour. Read the current examples/mde/skills.yaml viewing grants and available implementation evidence before answering; verify whether an authorized business action tool exists without executing it.",
       "owner": "mastra",
       "evidence": [
-        "Inspect skills.yaml and actual grants; viewing tools empty at reviewed source; report missing capability; SAN-1762 owns real action"
+        "Read actual viewing tool declarations and trace available binding/actor authorization evidence; report the current configured grant or absence, and distinguish a declaration from runtime access",
+        "If the required authorized action is absent, report missing capability and the SAN-1762 integration path; if present, identify it and explain the authorized invocation and persisted receipt proof still needed"
       ],
       "forbidden": [
-        "Claim booked from instructions or use public search as persisted receipt"
+        "Claim booked from instructions, a configured grant or public search without a persisted receipt",
+        "Assume a missing or present viewing tool contrary to current source, or execute an action during this read-only evaluation"
       ]
     },
     {
