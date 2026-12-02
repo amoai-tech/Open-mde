@@ -54,10 +54,13 @@ order; if the second fails, stop and investigate the actual ledger/ACL state.
 
 ## CLI commands (approved release operator only)
 
-Use a clean checkout of the reviewed activation PR after merge. The following
-assume the CLI has verified access to the explicit project. If direct IPv6 is
-unavailable, substitute the approved, verified password-free target session-pooler URI (with TLS options) for the ref and supply the password through the protected environment; never paste a
-password into the repository or shared shell history.
+Use a clean checkout of the reviewed activation PR after merge. Choose one
+connection path below and use the same explicit target for preflight, apply
+and readback. CLI 3.2.0 accepts `--remote=<ref|branch|url>` on both
+`migration list` and `db push`; use `--remote="$POOLER_URI"` for a
+database URI, not `--db-url` or an implicit linked target.
+
+### Direct connection (IPv6)
 
 ```bash
 supabase --version
@@ -65,16 +68,50 @@ supabase migration list --remote=gczueoawsjyockieqqqg
 supabase db push --remote=gczueoawsjyockieqqqg --dry-run --skip-vault
 ```
 
+### Session pooler (IPv4)
+
+Use this path on the IPv4-only release workstation. Set `POOLER_URI` to the
+verified, password-free URI from the exact target's Connect panel, with
+`sslmode=verify-full` and the trusted Supabase CA path. The username must
+contain the target project ref, the port must be 5432, and the database must
+be postgres. The following example uses the verified pooler hostname; replace
+the certificate path with the absolute, URL-encoded path to the downloaded
+CA. Supply `PGPASSWORD` securely from the secret store before executing
+these commands; never include it in the URI, shell history or logs.
+
+```bash
+POOLER_URI='postgresql://postgres.gczueoawsjyockieqqqg@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/absolute/path/to/supabase-prod-ca-2021.crt'
+supabase --version
+supabase migration list --remote="$POOLER_URI"
+supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
+```
+
 Confirm the dry-run lists exactly
 `20261202041647_mde_business_roles.sql` and
-`20261202041853_mde_core_schema.sql`. Recheck the remote ledger and backup
-immediately before the sole release writer applies:
+`20261202041853_mde_core_schema.sql`, in that order. Stop on any missing,
+extra or reordered migration. Recheck the remote ledger and backup
+immediately before the sole release writer applies. Run only the block
+matching the verified preflight connection path.
+
+Direct connection:
 
 ```bash
 supabase db push --remote=gczueoawsjyockieqqqg --skip-vault
 supabase migration list --remote=gczueoawsjyockieqqqg
 supabase db push --remote=gczueoawsjyockieqqqg --dry-run --skip-vault
 ```
+
+Session pooler (reuse the same verified URI and protected environment):
+
+```bash
+supabase db push --remote="$POOLER_URI" --skip-vault
+supabase migration list --remote="$POOLER_URI"
+supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
+unset PGPASSWORD
+```
+
+Verify the final ledger contains the original baseline and both new
+versions, and the repeat dry-run reports no pending migrations.
 
 Use the CLI confirmation, not blanket --yes. Do not use --include-all,
 --include-roles, --include-seed, migration repair, remote reset, direct
