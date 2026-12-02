@@ -32,6 +32,23 @@ test("only explicitly approved tracked sources can reach the evaluation snapshot
     ".claude/skills/supabase/SKILL.md",
     ".claude/skills/supabase/references/identity.md",
     "agent-mastra/package.json",
+    "agent-mastra/bun.lock",
+    "agent-mastra/Dockerfile",
+    "agent-mastra/src/mastra/gemini-signatures.ts",
+    "agent-mastra/src/mastra/tool-call-index.ts",
+    "agent-mastra/src/mastra/progress-reminder.ts",
+    "examples/mastra-bot/package.json",
+    "examples/mastra-bot/bun.lock",
+    "examples/mastra-bot/src/index.ts",
+    "examples/mde/agents.yaml",
+    "examples/mde/skills.yaml",
+    "examples/mde/model.yaml",
+    "examples/mde/data/README.md",
+    "docs/mde/mastra-plan.md",
+    "shared/model-providers.json",
+    "supabase/README.md",
+    "supabase/probes/local_rls_bootstrap.sql",
+    "supabase/probes/run_supabase_rebuild_local.sh",
   ])
     expect(isEvalContextFile(path)).toBe(true);
   for (const path of [
@@ -44,6 +61,12 @@ test("only explicitly approved tracked sources can reach the evaluation snapshot
     ".codex/config.toml",
     ".claude/skills/example/references/../../secret.md",
     "other/AGENTS.md",
+    "agent-mastra/.env",
+    "examples/mde/.env",
+    "examples/mde/data/credentials.json",
+    "supabase/.temp/project-ref",
+    "supabase/seed.sql",
+    "examples/mastra-bot/node_modules/@mastra/core/package.json",
   ])
     expect(isEvalContextFile(path)).toBe(false);
 });
@@ -97,6 +120,16 @@ test("snapshot uses only tracked regular files from the selected revision and re
     writeFileSync(target, text);
   };
   put("AGENTS.md", "committed instructions");
+  put("agent-mastra/bun.lock", "managed frozen dependency fixture");
+  put("examples/mastra-bot/bun.lock", "standalone frozen dependency fixture");
+  put("examples/mde/skills.yaml", "synthetic skill configuration");
+  put("supabase/README.md", "synthetic reset prerequisite");
+  put(
+    "supabase/probes/local_rls_bootstrap.sql",
+    "synthetic local-only bootstrap",
+  );
+  put("examples/mde/.env", "synthetic secret");
+  put("supabase/seed.sql", "synthetic excluded data");
   put(".claude/skills/example/SKILL.md", "real skill");
   put(".claude/skills/evals.json", "synthetic expected answers");
   put(".env", "synthetic secret");
@@ -117,8 +150,21 @@ test("snapshot uses only tracked regular files from the selected revision and re
   expect(
     readFileSync(join(snapshot, ".agents/skills/example/SKILL.md"), "utf8"),
   ).toBe("real skill");
+  for (const [path, value] of [
+    ["agent-mastra/bun.lock", "managed frozen dependency fixture"],
+    ["examples/mastra-bot/bun.lock", "standalone frozen dependency fixture"],
+    ["examples/mde/skills.yaml", "synthetic skill configuration"],
+    ["supabase/README.md", "synthetic reset prerequisite"],
+    [
+      "supabase/probes/local_rls_bootstrap.sql",
+      "synthetic local-only bootstrap",
+    ],
+  ] as const)
+    expect(readFileSync(join(snapshot, path), "utf8")).toBe(value);
   for (const path of [
     ".git",
+    "examples/mde/.env",
+    "supabase/seed.sql",
     ".env",
     ".claude/skills/evals.json",
     ".claude/skills/example/references",
