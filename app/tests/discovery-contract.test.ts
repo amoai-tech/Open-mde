@@ -152,7 +152,11 @@ describe("media", () => {
   test("credentials in a URL are rejected", () => {
     const broken = result({
       media: [
-        { url: "https://user:pass@example.com/a.jpg", provenance: "imported" },
+        {
+          url: "https://user:pass@example.com/a.jpg",
+          provenance: "imported",
+          provider: "exa",
+        },
       ],
     });
     expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
@@ -537,5 +541,37 @@ describe("edge cases from the final review", () => {
       .ref;
     const b = parseDiscoveryPage(page({ results: [without] })).results[0].ref;
     expect(a.recordVersion).toBe(b.recordVersion);
+  });
+});
+
+describe("fractional version normalization", () => {
+  test(".12Z and .120Z are the same version", () => {
+    const a = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.12Z" },
+    });
+    const b = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.120Z" },
+    });
+    const left = parseDiscoveryPage(page({ results: [a] })).results[0].ref
+      .recordVersion;
+    const right = parseDiscoveryPage(page({ results: [b] })).results[0].ref
+      .recordVersion;
+    expect(left).toBe(right);
+    expect(left).toBe("2026-12-02T17:00:00.12Z");
+  });
+
+  test("significant microseconds are preserved and still distinguish", () => {
+    const a = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.123456Z" },
+    });
+    const b = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.123457Z" },
+    });
+    const left = parseDiscoveryPage(page({ results: [a] })).results[0].ref
+      .recordVersion;
+    const right = parseDiscoveryPage(page({ results: [b] })).results[0].ref
+      .recordVersion;
+    expect(left).toBe("2026-12-02T17:00:00.123456Z");
+    expect(left).not.toBe(right);
   });
 });

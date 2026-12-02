@@ -55,7 +55,8 @@ const ISO_WITH_PARTS =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 /** `...T17:00:00.000Z` and `...T17:00:00Z` are the same moment and must compare equal. */
-const stripZeroFraction = (value: string) => value.replace(/\.0+Z$/, "Z");
+const stripZeroFraction = (value: string) =>
+  value.replace(/(\.\d*?)0+Z$/, "$1Z").replace(/\.Z$/, "Z");
 
 export function normalizeRecordVersion(value: string | Date): string {
   // A Date carries milliseconds only; it is the caller's own value, kept as it is.
