@@ -44,6 +44,23 @@ export function serveProfile(
   });
 }
 
+function assertDedicatedProfileDatabase(url: URL): void {
+  // This deployment is intentionally pinned to the fresh business project's
+  // verified session pooler. Never accept native or migration-owner credentials.
+  if (
+    url.protocol !== "postgresql:" ||
+    url.hostname !== "aws-2-us-east-1.pooler.supabase.com" ||
+    url.port !== "5432" ||
+    url.pathname !== "/postgres" ||
+    url.username !== "mde_profile_login.gczueoawsjyockieqqqg" ||
+    !url.password ||
+    url.hash ||
+    url.search
+  ) {
+    throw new Error("Dedicated MDE profile session pooler required");
+  }
+}
+
 export function profileRuntimeConfig(env: NodeJS.ProcessEnv) {
   const origin = new URL(env.MDE_OPENBOT_ORIGIN ?? "");
   const issuer = env.MDE_IDENTITY_ISSUER;
@@ -76,20 +93,7 @@ export function profileRuntimeConfig(env: NodeJS.ProcessEnv) {
   ) {
     throw new Error("Invalid MDE profile runtime configuration");
   }
-  // This deployment is intentionally pinned to the fresh business project's
-  // verified session pooler. Never accept native or migration-owner credentials.
-  if (
-    url.protocol !== "postgresql:" ||
-    url.hostname !== "aws-2-us-east-1.pooler.supabase.com" ||
-    url.port !== "5432" ||
-    url.pathname !== "/postgres" ||
-    url.username !== "mde_profile_login.gczueoawsjyockieqqqg" ||
-    !url.password ||
-    url.hash ||
-    url.search
-  ) {
-    throw new Error("Dedicated MDE profile session pooler required");
-  }
+  assertDedicatedProfileDatabase(url);
   return {
     authority: { origin: origin.origin, issuer, organizationId },
     url,

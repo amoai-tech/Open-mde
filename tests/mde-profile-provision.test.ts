@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import {
   syncMdeProfile,
   withProfileSyncTimeout,
@@ -105,17 +105,27 @@ test("private profile service accepts only its dedicated hosted connection", () 
 
 test("browser profile sync sends no actor data and rejects fake success", async () => {
   const signal = new AbortController().signal;
-  await syncMdeProfile(signal, async (url, init) => {
-    expect(url).toBe("/mde/business/profile");
-    expect(init.method).toBe("POST");
-    expect(init.credentials).toBe("same-origin");
-    expect(init.cache).toBe("no-store");
-    expect(init.redirect).toBe("error");
-    expect(init.body).toBeUndefined();
-    expect(init.signal).toBe(signal);
-    expect(init.headers).toEqual({ "X-MDE-Profile-Request": "1" });
-    return Response.json({ profileId: "10000000-0000-4000-8000-000000000001" });
-  });
+  const request = spyOn(globalThis, "fetch").mockImplementation(
+    async (url, init) => {
+      expect(url).toBe("/mde/business/profile");
+      expect(init?.method).toBe("POST");
+      expect(init?.credentials).toBe("same-origin");
+      expect(init?.cache).toBe("no-store");
+      expect(init?.redirect).toBe("error");
+      expect(init?.body).toBeUndefined();
+      expect(init?.signal).toBe(signal);
+      expect(init?.headers).toEqual({ "X-MDE-Profile-Request": "1" });
+      return Response.json({
+        profileId: "10000000-0000-4000-8000-000000000001",
+      });
+    },
+  );
+  try {
+    await syncMdeProfile(signal);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    request.mockRestore();
+  }
   for (const result of [
     Response.json({ error: "profile_unavailable" }, { status: 503 }),
     Response.json({ profileId: "invalid" }),

@@ -60,7 +60,7 @@ owner authorization.
    cannot SET another role, and cannot assert an unbound issuer. Do not grant
    business/rental readers, admin capability or generic SQL execution. The
    profile adapter refuses unexpected role memberships/flags, direct or PUBLIC
-   business table/column/sequence permissions, schema CREATE, extra private
+   business table/column/sequence permissions, schema CREATE, extra public or private
    function execution and direct login execution of the provision RPC. Provisioning has NOT been performed by this PR.
 4. Configure the trusted ingress to route exactly POST /mde/business/profile
    to that private service (other methods fail 405); other /mde/business/
@@ -71,7 +71,8 @@ owner authorization.
    OPENBOT_UPSTREAM to the native service's actual private host:port, PORT to
    the Railway ingress target port. Leave MDE_INGRESS_BIND at the IPv6
    wildcard default for private networking; local tests bind loopback only.
-   Caddy terminates no TLS itself; this configuration assumes Railway HTTPS
+   The ingress runs as a dedicated non-root UID/GID 10001 with writable Caddy
+   data and configuration directories. Caddy terminates no TLS itself; this configuration assumes Railway HTTPS
    termination and sets canonical forwarded host/proto. Never use it as a
    public plaintext proxy. Preserve existing public OAuth callback, host,
    native websockets, streaming, attachments, health and service volume.

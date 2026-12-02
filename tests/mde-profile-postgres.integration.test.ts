@@ -257,6 +257,20 @@ test.skipIf(!url)(
         const image = process.env.MDE_INGRESS_QA_IMAGE;
         if (!image?.startsWith("mde-ingress-qa:"))
           throw new Error("Run the existing identity QA runner");
+        const user = Bun.spawnSync([
+          "docker",
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--entrypoint",
+          "id",
+          image,
+          "-u",
+        ]);
+        expect(user.exitCode).toBe(0);
+        expect(user.stdout.toString().trim()).toBe("10001");
+
         expect((await fetch(new URL("/ready", server.url))).status).toBe(200);
         await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
         try {

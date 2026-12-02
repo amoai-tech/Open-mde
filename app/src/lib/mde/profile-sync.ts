@@ -1,7 +1,7 @@
 // Explicit tenant-extension boundary; see api/client-boundary.allow.ts.
-function defaultRequest(input: RequestInfo | URL, init?: RequestInit) {
+function defaultRequest(init: RequestInit) {
   // biome-ignore lint/style/noRestrictedGlobals: exact MDE same-origin tenant endpoint, not the native generated API
-  return fetch(input, init);
+  return fetch("/mde/business/profile", init);
 }
 
 // The browser provides no identity or role. Only the native session cookie
@@ -9,12 +9,9 @@ function defaultRequest(input: RequestInfo | URL, init?: RequestInit) {
 // token and is deliberately not stored in client state or local storage.
 export async function syncMdeProfile(
   signal: AbortSignal,
-  request: (
-    input: string,
-    init: RequestInit,
-  ) => Promise<Response> = defaultRequest,
+  request: (init: RequestInit) => Promise<Response> = defaultRequest,
 ) {
-  const response = await request("/mde/business/profile", {
+  const response = await request({
     method: "POST",
     credentials: "same-origin",
     cache: "no-store",
