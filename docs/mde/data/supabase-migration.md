@@ -381,6 +381,6 @@ All 144 public table names from the live catalog classified provisionally. Count
 - [Secure Data API](https://supabase.com/docs/guides/api/securing-your-api) and [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) — Context7 Supabase documentation, explicit grants and invoker views.
 - [HNSW indexes](https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes) — Supabase docs MCP; choose matching operator and benchmark.
 - [Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search), [Storage access](https://supabase.com/docs/guides/storage/security/access-control), [Mermaid ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html).
-- [Native architecture and database boundaries](README.md), [legacy source repository](https://github.com/amoai-tech/mdeai).
+- [Native architecture and database boundaries](database-architecture.md), [legacy source repository](https://github.com/amoai-tech/mdeai).
 
 **Remaining:** Full source/caller and function/trigger dependency closure, reviewed schema activation, live privilege testing, identity mapping validation and imported-row reconciliation. See SAN-1759 for the merged inventory and PR #17 for the pending schema and disposable tests. This audit is not implementation completion. No database writes or private record exports.

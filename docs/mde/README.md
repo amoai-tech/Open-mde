@@ -15,15 +15,15 @@ One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and
 
 ## Product and engineering companions
 
-The product guides below are included in PR #20 alongside this index. Engineering and database companions remain owned by their existing PRs; use those PR links until their files merge.
+The product guides and database documentation are organized here. Engineering companions remain owned by PR #5; use that PR link until its files merge.
 
 | Existing PR | Documents and purpose |
 | --- | --- |
 | [PR #20 — Product documentation](https://github.com/amoai-tech/Open-mde/pull/20) | [PRD](prd.md) — requirements; [User experience](user-experience.md) — journeys and wizards; [OpenBot features](openbot-features.md) — native reuse; [Implementation plan](plan.md) — engineering; [Roadmap](roadmap.md) — dependencies |
 | [PR #5 — Engineering guides](https://github.com/amoai-tech/Open-mde/pull/5) | `docs/mde/ARCHITECTURE.md`, `DEPLOYMENT.md`, `TESTING.md`, `TROUBLESHOOTING.md` — detailed engineering procedures |
-| [PR #11 — Database architecture](https://github.com/amoai-tech/Open-mde/pull/11) | PR #11 currently proposes the old paths; target `docs/mde/data/` for the canonical diagrams before merge. Integrate its index content with the [data index](data/README.md), preserving compatibility pointers if needed |
+| [Database architecture and migration](data/README.md) | [Architecture and diagrams](data/database-architecture.md), [migration audit](data/supabase-migration.md), Rentals inventory and original JSON evidence |
 
-When PR #5 and #11 merge, update this index to relative links to their accepted files. Do not recreate their unmerged content here.
+When PR #5 merges, update this index to relative links to its accepted files. Do not recreate its unmerged content here.
 
 ## Engineering quick start
 
@@ -43,4 +43,4 @@ When PR #5 and #11 merge, update this index to relative links to their accepted 
 | UI and compatibility | [App guidelines](../app-guidelines.md), [Design system](../design-system.md), [API and migrations](../api-and-migrations.md) |
 | Developer setup | [Development](../development.md), [Skills maintenance](../skills-maintenance.md) |
 
-The upstream documentation remains in [docs/](../README.md). MDE human-readable guides belong under `docs/mde/`; old moved guide paths contain compatibility links. Keep original machine-readable evidence and established upstream/tooling references in place unless their consumers are deliberately migrated.
+The upstream documentation remains in [docs/](../README.md). MDE guides and machine-readable evidence belong under `docs/mde/`. Use this canonical path for new links and test imports; historical file versions remain in Git history. Upstream documentation and tooling references stay in place.
