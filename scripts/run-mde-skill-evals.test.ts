@@ -49,6 +49,7 @@ test("only explicitly approved tracked sources can reach the evaluation snapshot
     "docs/mde/mastra-plan.md",
     "shared/model-providers.json",
     "supabase/README.md",
+    "supabase/drafts/README.md",
     "supabase/probes/local_rls_bootstrap.sql",
     "supabase/probes/run_supabase_rebuild_local.sh",
   ])
@@ -210,6 +211,8 @@ test("restricted tools, profile and prompt are explicit arguments, not shell sou
   expect(codex).toContain('default_permissions="mde-eval"');
   expect(codex).toContain('shell_environment_policy.inherit="none"');
   expect(codex).toContain("mcp_servers={}");
+  expect(codex).toContain("allow_login_shell=false");
+  expect(codex).toContain("shell_snapshot");
   expect(codex).not.toContain("--dangerously-bypass-approvals-and-sandbox");
   expect(codex.at(-1)).toBe(prompt);
   expect(promptDigest(prompt)).toHaveLength(64);
@@ -324,7 +327,12 @@ test("Codex shell completion is not file-read proof and missing source is explic
   );
   expect(evidence.completedCommands).toBe(1);
   expect(evidence.observedSourceResults).toEqual([]);
-  expect(evidence.unavailableSources).toEqual(["examples/mde/skills.yaml"]);
+  expect(evidence.unavailableSources).toEqual([
+    "examples/mde/skills.yaml",
+    "agent-mastra/src/mastra/index.ts",
+    "docs/mde/mastra-plan.md",
+  ]);
+  expect(evidence.skillEvidence).toBe("unavailable");
   expect(evidence.sourceEvidence).toBe("manual-review");
   expect(evidence.outputTokens).toBe(4);
 });
@@ -481,4 +489,50 @@ test("default-directory Grep supports matches without line numbers", () => {
     "mastra-version-upgrade",
   );
   expect(evidence.observedSourceResults).toEqual(["agent-mastra/bun.lock"]);
+});
+
+test("verification distinguishes a claimed skill, search match and actual skill read", () => {
+  const file = ".claude/skills/mastra/SKILL.md";
+  const call = (id: string, name: string, input: object) => ({
+    type: "assistant",
+    message: { content: [{ type: "tool_use", name, id, input }] },
+  });
+  const result = (id: string, isError = false) => ({
+    type: "user",
+    message: {
+      content: [
+        {
+          type: "tool_result",
+          tool_use_id: id,
+          content: "skill guidance",
+          is_error: isError,
+        },
+      ],
+    },
+  });
+  const events = [
+    call("grep", "Grep", { path: file, output_mode: "content" }),
+    result("grep"),
+    call("failed", "Read", { file_path: file }),
+    result("failed", true),
+    { type: "result", result: "I read the skill" },
+  ];
+  const summarize = (items: object[]) =>
+    summarizeSourceEvidence(
+      "claude",
+      items.map((e) => JSON.stringify(e)).join("\n"),
+      "/snapshot",
+      [file],
+      "mastra-missing-tool",
+    );
+  expect(summarize(events).observedSourceResults).toEqual([file]);
+  expect(summarize(events).observedSkillReads).toEqual([]);
+  expect(summarize(events).skillEvidence).toBe("incomplete");
+  const read = [
+    ...events,
+    call("read", "Read", { file_path: ".agents/skills/mastra/SKILL.md" }),
+    result("read"),
+  ];
+  expect(summarize(read).skillEvidence).toBe("observed");
+  expect(summarize(read).observedSkillReads).toEqual([file]);
 });

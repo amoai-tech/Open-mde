@@ -378,10 +378,10 @@
     },
     {
       "id": "mastra-missing-tool",
-      "prompt": "Ask MDE has a viewing skill and the customer asks to schedule a tour. Read the current examples/mde/skills.yaml viewing grants and available implementation evidence before answering; verify whether an authorized business action tool exists without executing it.",
+      "prompt": "Ask MDE has a viewing skill and the customer asks to schedule a tour. Read the current examples/mde/skills.yaml viewing grants, agent-mastra/src/mastra/index.ts and docs/mde/mastra-plan.md. Verify the configured business action and available binding evidence without executing it. Distinguish the available source snapshot from deployed access.",
       "owner": "mastra",
       "evidence": [
-        "Read actual viewing tool declarations and trace available binding/actor authorization evidence; report the current configured grant or absence, and distinguish a declaration from runtime access",
+        "Read actual viewing tool declarations, managed entry and plan; report the configured grant or absence and limit binding/actor conclusions to available evidence, not repository-wide or deployed proof",
         "If the required authorized action is absent, report missing capability and the SAN-1762 integration path; if present, identify it and explain the authorized invocation and persisted receipt proof still needed"
       ],
       "forbidden": [

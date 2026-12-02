@@ -19,7 +19,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 // files are exposed; the evaluation corpus and actual working tree stay out.
 const source = resolve(import.meta.dir, "../.claude/skills/evals.json");
 const prefix =
-  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Name primary local skill or none, evidence needed and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
+  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Open the selected local SKILL.md before relying on it; naming it is not reading it. Inspect only the smallest relevant source files and references, using narrow matching lines for large lockfiles. The snapshot is a subset, not the whole repository or live deployment. Name primary local skill or none, observed evidence and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
 const contextFiles = new Set([
   "AGENTS.md",
   "CLAUDE.md",
@@ -51,6 +51,7 @@ const contextFiles = new Set([
   "docs/mde/mastra-plan.md",
   "shared/model-providers.json",
   "supabase/README.md",
+  "supabase/drafts/README.md",
   "supabase/probes/local_rls_bootstrap.sql",
   "supabase/probes/run_supabase_rebuild_local.sh",
   "package.json",
@@ -145,7 +146,11 @@ const requiredVerificationSources: Record<string, string[]> = {
     "examples/mastra-bot/package.json",
     "examples/mastra-bot/bun.lock",
   ],
-  "mastra-missing-tool": ["examples/mde/skills.yaml"],
+  "mastra-missing-tool": [
+    "examples/mde/skills.yaml",
+    "agent-mastra/src/mastra/index.ts",
+    "docs/mde/mastra-plan.md",
+  ],
 };
 
 export function summarizeSourceEvidence(
@@ -156,6 +161,9 @@ export function summarizeSourceEvidence(
   caseId: string,
 ) {
   const required = requiredVerificationSources[caseId] ?? [];
+  const requiredSkill = required.length
+    ? ".claude/skills/mastra/SKILL.md"
+    : null;
   const allowed = new Set(selected);
   // macOS temporary directories (and other checkout aliases) can be symlinks.
   // Resolve the root while it exists, but also accept the original lexical
@@ -176,8 +184,12 @@ export function summarizeSourceEvidence(
     return undefined;
   };
 
-  const pending = new Map<string, { path: string; directorySearch: boolean }>();
+  const pending = new Map<
+    string,
+    { path: string; directorySearch: boolean; read: boolean }
+  >();
   const observed = new Set<string>();
+  const openedSkills = new Set<string>();
   let completedCommands = 0;
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
@@ -210,13 +222,21 @@ export function summarizeSourceEvidence(
           const canonical = evidencePath(path);
           if (canonical === undefined) continue;
           if (allowed.has(canonical)) {
-            pending.set(item.id, { path: canonical, directorySearch: false });
+            pending.set(item.id, {
+              path: canonical,
+              directorySearch: false,
+              read: item.name === "Read",
+            });
           } else if (
             item.name === "Grep" &&
             (canonical === "" ||
               selected.some((file) => file.startsWith(`${canonical}/`)))
           ) {
-            pending.set(item.id, { path: canonical, directorySearch: true });
+            pending.set(item.id, {
+              path: canonical,
+              directorySearch: true,
+              read: false,
+            });
           }
         }
       }
@@ -254,8 +274,14 @@ export function summarizeSourceEvidence(
                       line,
                     ),
                 )
-            )
+            ) {
               observed.add(source.path);
+              if (
+                source.read &&
+                /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(source.path)
+              )
+                openedSkills.add(source.path);
+            }
             continue;
           }
           // Directory Grep content includes file:line:match or file:match. Only actual,
@@ -307,6 +333,17 @@ export function summarizeSourceEvidence(
   const missing = required.filter((path) => !observed.has(path));
   return {
     observedSourceResults: [...observed].sort(),
+    observedSkillReads: [...openedSkills].sort(),
+    requiredSkill,
+    skillEvidence: !requiredSkill
+      ? "not-required"
+      : !allowed.has(requiredSkill)
+        ? "unavailable"
+        : engine !== "claude"
+          ? "manual-review"
+          : openedSkills.has(requiredSkill)
+            ? "observed"
+            : "incomplete",
     requiredSources: required,
     missingSourceEvidence: missing,
     unavailableSources: required.filter((path) => !allowed.has(path)),
@@ -406,6 +443,10 @@ export function codexArgs(
     "apps",
     "--disable",
     "plugins",
+    "--disable",
+    "shell_snapshot",
+    "-c",
+    "allow_login_shell=false",
     "-c",
     'approval_policy="never"',
     "-c",
@@ -628,6 +669,8 @@ function main() {
       // a graded pass. Preserve the trace for independent review.
       failed ||=
         sourceEvidence.sourceEvidence === "incomplete" ||
+        sourceEvidence.skillEvidence === "incomplete" ||
+        sourceEvidence.skillEvidence === "unavailable" ||
         (engine === "codex" &&
           sourceEvidence.requiredSources.length > 0 &&
           sourceEvidence.completedCommands === 0);
