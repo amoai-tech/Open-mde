@@ -608,6 +608,13 @@ describe("MDE hosted PR compatibility scope", () => {
     expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
       "needs.changes.outputs.full_webkit",
     );
+    expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
+      "github.event_name == 'workflow_dispatch' || inputs.full_ci == true",
+    );
+    const source = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    expect(source).toContain(
+      "webkit_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}",
+    );
     expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
       "needs.changes.outputs.desktop_browser",
     );

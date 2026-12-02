@@ -80,7 +80,7 @@ jobs:
       partial: ${{ steps.decide.outputs.partial }}
       tests: ${{ steps.decide.outputs.tests }}
       browser_tests: ${{ steps.decide.outputs.browser_tests }}
-      webkit_tests: ${{ steps.decide.outputs.webkit_tests }}
+      webkit_tests: ${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}
       desktop_browser_tests: ${{ steps.decide.outputs.desktop_browser_tests }}
       queue_run: ${{ steps.decide.outputs.queue_run }}
     steps:
@@ -522,7 +522,7 @@ jobs:
   app-browser-webkit:
     name: app (real browser, WebKit ${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.full_webkit == 'true'
+    if: (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && needs.changes.outputs.app_browser == 'true' && needs.changes.outputs.full_webkit == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
