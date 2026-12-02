@@ -983,6 +983,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verify disposable identity SQL and adapter
         run: bash supabase/probes/run_identity_local.sh
+      - name: Verify all 12 disposable business tables and rental search
+        run: bash supabase/probes/run_neighborhoods_local.sh
 
   # One check for branch protection to require. A new job above is covered by this without anybody
   # remembering to add it to a list, and a job that was skipped for the wrong reason is not a pass.

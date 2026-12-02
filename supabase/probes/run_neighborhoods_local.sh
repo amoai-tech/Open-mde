@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-identity="${1:-}"
+identity="${1:-supabase/drafts/20261130221355_mde_business_identity.sql}"
 if [[ -n "$identity" ]]; then
   test -f "$identity"
 fi
@@ -38,4 +38,11 @@ if [[ -n "$identity" ]]; then
   test "$(sql -At -c 'select count(*) from public.apartments;')" = 0
   test "$(sql -At -c 'select count(*) from public.profiles;')" = 0
   echo 'Combined identity, neighborhoods and rental search schema/ACL/rollback: PASS.'
+  sql -1 < supabase/drafts/20261202032750_mde_rental_business.sql
+  sql < supabase/probes/rental_business.sql
+  test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 12
+  for table in user_roles partners partner_members leads showings idempotency_keys; do
+    test "$(sql -At -c "select count(*) from public.$table;")" = 0
+  done
+  echo '12 core tables: constraints, role isolation, duplicate request protection, atomic rollback: PASS.'
 fi

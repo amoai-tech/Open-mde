@@ -27,10 +27,10 @@ create table public.apartments (
   landlord_id uuid not null references public.landlord_profiles(id) on delete restrict,
   created_by uuid references public.profiles(id) on delete set null,
   bedrooms integer check (bedrooms >= 0),
-  bathrooms numeric(4,1) check (bathrooms >= 0),
-  size_sqm numeric(10,2) check (size_sqm > 0),
+  bathrooms numeric(4,1) check (bathrooms >= 0 and bathrooms < 'Infinity'::numeric),
+  size_sqm numeric(10,2) check (size_sqm > 0 and size_sqm < 'Infinity'::numeric),
   furnished boolean,
-  price_monthly numeric(12,2) check (price_monthly >= 0),
+  price_monthly numeric(12,2) check (price_monthly >= 0 and price_monthly < 'Infinity'::numeric),
   currency text check (currency ~ '^[A-Z]{3}$'),
   check (price_monthly is null or currency is not null),
   amenities text[],
@@ -109,7 +109,16 @@ create function mde_private.search_rentals(
   price_monthly numeric, currency text, amenities text[], pet_friendly boolean,
   latitude numeric, longitude numeric, source_url text, image_paths text[]
 )
-language sql stable security invoker set search_path = '' as $$
+language plpgsql stable security invoker set search_path = '' as $$
+begin
+  if p_limit is null or p_limit not between 1 and 50
+    or p_currency is null or p_currency !~ '^[A-Z]{3}$'
+    or (p_max_monthly is not null and (p_max_monthly < 0 or p_max_monthly >= 'Infinity'::numeric))
+    or (p_min_bedrooms is not null and p_min_bedrooms < 0)
+    or (p_neighborhood_slug is not null and p_neighborhood_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$') then
+    raise exception 'Invalid rental search parameters' using errcode = '22023';
+  end if;
+  return query
   select a.id, a.title, a.description, n.name, n.city,
     a.bedrooms, a.bathrooms, a.size_sqm, a.furnished, a.price_monthly,
     a.currency, a.amenities, a.pet_friendly, a.latitude, a.longitude, a.source_url,
@@ -121,12 +130,9 @@ language sql stable security invoker set search_path = '' as $$
     and (p_max_monthly is null or (a.currency = p_currency and a.price_monthly <= p_max_monthly))
     and (p_min_bedrooms is null or a.bedrooms >= p_min_bedrooms)
     and (p_furnished is null or a.furnished = p_furnished)
-    and (p_max_monthly is null or p_max_monthly >= 0)
-    and (p_min_bedrooms is null or p_min_bedrooms >= 0)
-    and p_currency ~ '^[A-Z]{3}$'
-    and p_limit between 1 and 50
   order by (a.currency = p_currency) desc nulls last, a.currency asc nulls last, a.price_monthly asc nulls last, a.id
-  limit greatest(0, least(coalesce(p_limit, 0), 50));
+  limit p_limit;
+end;
 $$;
 revoke all on function mde_private.search_rentals(text,numeric,text,integer,boolean,integer)
   from public, anon, authenticated, service_role;

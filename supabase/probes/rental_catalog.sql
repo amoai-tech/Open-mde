@@ -67,9 +67,24 @@ begin
   if (select count(*) from mde_private.search_rentals('qa-laureles',100000,'COP',2,true,20)) <> 0 then
     raise exception 'Invented result for empty search';
   end if;
-  if (select count(*) from mde_private.search_rentals(null,null,'COP',null,null,0)) <> 0 then
-    raise exception 'Invalid limit accepted';
-  end if;
+  begin perform mde_private.search_rentals(p_limit => 0); raise exception 'Invalid limit accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_limit => 100); raise exception 'Oversized limit accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_limit => null); raise exception 'Null limit accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_currency => 'cop'); raise exception 'Lowercase currency accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_currency => null); raise exception 'Null currency accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_max_monthly => -1); raise exception 'Negative budget accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_max_monthly => 'NaN'); raise exception 'NaN budget accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_min_bedrooms => -1); raise exception 'Negative bedrooms accepted';
+  exception when invalid_parameter_value then null; end;
+  begin perform mde_private.search_rentals(p_neighborhood_slug => ' QA '); raise exception 'Malformed neighborhood accepted';
+  exception when invalid_parameter_value then null; end;
   begin perform landlord_id from public.apartments; raise exception 'Private owner leaked';
   exception when insufficient_privilege then null; end;
   begin perform mde_private.ensure_profile('qa-rentals','forged','x@example.invalid',null); raise exception 'Rental reader can provision profiles';

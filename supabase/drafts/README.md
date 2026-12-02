@@ -1,24 +1,82 @@
-# Draft business migrations
+# MDE core business database — 12 tables
 
-SAN-1761 first independent package: neighborhoods. Reuses the actual legacy table's UUID, unique slug, city/name indexes, nullable bounded scores and timestamps. No foreign keys to unfinished identity or partner tables. Public discovery gets only id, slug, name and city; scores and arbitrary metadata remain private. No customer, service-role or admin write grants until canonical server actor policies are implemented. No invented scores or real imports.
+This Rentals-first schema reuses the identity foundation merged in PR #13 and the
+actual legacy inventory in PR #16. All four SQL files remain in drafts, outside
+the active Supabase migration ledger. No historical replay, commercial approval
+gates, real imports, or separate authentication system.
 
-The SQL was generated with Supabase CLI and deliberately moved outside active migration discovery for review. After dependency review, move it to migrations in a reviewed activation change; don't copy the draft to a hosted project manually. No hosted changes in this PR.
+| Migration | Tables |
+| --- | --- |
+| 20261130221355_mde_business_identity.sql (unchanged from PR #13) | profiles |
+| 20261201215427_mde_neighborhoods.sql | neighborhoods |
+| 20261202024838_mde_rental_catalog.sql | landlord_profiles, apartments, rental_listing_images, rental_listing_sources |
+| 20261202032750_mde_rental_business.sql | user_roles, partners, partner_members, leads, showings, idempotency_keys |
 
-Source: SAN-1759 PR #16, legacy catalog and schema audit. Run `bash supabase/probes/run_neighborhoods_local.sh` against the pinned disposable PostgreSQL image. It applies the QA RLS bootstrap, active security migration, exact draft, and rollback probe. This is PostgreSQL QA with simulated API roles, not full Supabase/PostgREST or deployed admin proof.
+The two private identity support tables remain internal, not extra public business tables.
 
-Remaining: review actual legacy callers for private score/metadata needs and adapt typed projections; generate database types after final schema; full clean Supabase rebuild and advisors before activation. Shared roles/memberships, apartments/media, lead/showing RPC and vector search are later focused packages.
+## Discovery
 
-## Minimal Rentals discovery catalog
+One private security-invoker search function returns actual catalog columns and
+ordered image paths. Filters apply before ordering and limit; unknown data does
+not satisfy explicit filters, and different currencies are not compared as COP.
+Invalid arguments raise SQLSTATE 22023 instead of returning a false empty result.
+No verification, freshness, publication or commercial eligibility predicate.
+Coordinates are paired, external IDs are unique per source and owner links are
+required. Location names are readable; scores and metadata are private.
 
-The second draft adds landlord_profiles, rental_listing_sources, apartments and rental_listing_images. Together with the canonical profiles draft (PR #13) and neighborhoods, these form the first six-table discovery slice. Apartments reference the canonical neighborhood and landlord; landlords reference the canonical profile. Only selected, discovery-intended development records enter the catalog. There are no commercial eligibility flags or required external-source IDs. Missing furnishing, price, currency and coordinates stay unknown. A private NOLOGIN rental reader receives only selected discovery columns and one security-invoker structured search function, not owner IDs, credentials, private profiles, customer writes or service-role access. The actual runtime must use a dedicated restricted login; native Mastra actor transport and registration are not enabled in this draft.
+## Accounts, businesses and viewing data
 
-Run both packages with the same disposable PostgreSQL 17 runner:
+One canonical profile per native issuer and subject. The legacy role key
+`user` means customer; broker, owner and organizer are additional business roles,
+not automatic platform administrators. Roles and partner memberships are unique.
+The first rental path assigns leads directly to the listing's broker/owner.
+An optional partner must correspond to that landlord; staff delegation and
+tenant-scoped authorization are separate reviewed workflow work. A lead references
+the actor's request key, apartment and correct owner; a showing must reference the
+same apartment as its lead. One viewing request has one lead and one showing.
+Status defaults to requested, not confirmed. Request keys are unique by actor,
+operation and key; a hash supports changed-payload detection. The future workflow
+must reserve, create and finalize in one transaction and return the persisted
+receipt on retry. This schema does not yet implement that runtime RPC, concurrent
+request replay, role grant API, storage bucket or signed image URLs.
+
+All 12 tables have RLS. The six new private business tables grant no access to
+anon, authenticated, service_role, profile or catalog runtime roles. No client can
+self-elevate or write leads directly. Native actor transport and scoped policies/
+RPCs must be verified before granting runtime write capabilities. This is a
+security boundary, not a commercial gate. Never use a generic privileged proxy.
+
+## Reproducible database tests
+
+From the repo root:
 
 ```sh
 bash supabase/probes/run_neighborhoods_local.sh
-bash supabase/probes/run_neighborhoods_local.sh /path/to/the/canonical/identity/draft.sql
 ```
 
-The combined invocation requires the reviewed PR #13 identity migration, not a copied alternate identity definition. The SQL probe seeds eight labeled synthetic apartments in one transaction, exercises filters before limit (including exact COP 3M, unknown data, different currency and wrong area/bedroom exclusions), deterministic order, ordered image paths, empty result, coordinate pairing, source uniqueness and landlord FK. It tests the restricted role, anonymous/authenticated denial, no owner/profile leakage, no ability to provision profiles or write listings; all fixtures roll back. The expected result is two apartments. Do not represent synthetic rows or image paths as live listings.
+The runner uses pinned disposable PostgreSQL 17, simulated Supabase API roles,
+the QA-only auto-RLS bootstrap and the already-applied security baseline, then
+the four exact draft SQL files in dependency order. No hosted credentials. An
+optional first argument specifies the canonical identity SQL path for isolated
+testing. No synthetic records survive. The existing required MDE identity
+PostgreSQL CI job now also runs this complete schema probe.
 
-No hosted migration is installed by this draft. Once identity and activation are verified, move the reviewed drafts to the versioned migration ledger in dependency order, provision the narrowly scoped reader login, seed labeled development fixtures, and use the single structured search through the existing Mastra adapter. Roles, partners/membership, leads/showings, atomic idempotent viewing writes and embeddings belong to subsequent focused increments. No legacy import or public launch.
+Proof: exactly 12 public tables; all RLS enabled; 8 synthetic rentals give 2
+matching furnished Laureles results within COP 3M (inclusive); ordered images;
+empty/invalid search distinction; source and coordinate constraints; role
+uniqueness and denied self-elevation; cross-owner, cross-partner, cross-actor
+receipt and mismatched showing rejection; duplicate lead/showing/request
+constraints; atomic rollback on forced failure. The fixture uses the migration
+owner for writes: this is schema integrity, not proof of a deployed
+authenticated viewing workflow.
+
+## Activation and next actions
+
+The only target is the fresh MDE business Supabase project, not the native
+OpenBot DB or legacy MDE. After review, prove supported native actor integration,
+independent security review, full Supabase reset, generated database types,
+advisors, backup and restore. Move the reviewed SQL into the versioned migration
+ledger in dependency order in a reviewed activation change. Never apply the QA
+bootstrap to hosted. Connect the existing Mastra structured search and scoped
+viewing workflow under SAN-1762. Reuse the same tables; embeddings and further
+marketplace modules are separate. No public launch or real listing import.
