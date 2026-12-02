@@ -1,0 +1,2175 @@
+{
+  "revision": "74a33065a6836ed3d3d795022199aa4ea6c98f11",
+  "method": "Exact applied-version to pinned file/blob match; lexical table mentions are triage only, not proof of DDL effects or target coverage. Every migration remains pending semantic classification; no replay.",
+  "history": [
+    {
+      "version": "20260404044720",
+      "file": "20260404044720_remote_schema.sql",
+      "blob": "67299194238b0833cc37d43772e6a792e1877ee8",
+      "rental_table_mentions": [
+        "apartments",
+        "profiles",
+        "rental_listing_images",
+        "rental_listing_sources",
+        "user_roles"
+      ],
+      "candidate_packages": [2, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404044721",
+      "file": "20260404044721_restaurants_seed.sql",
+      "blob": "29f677908bb84d847f126d5498adcd04b74e221b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260404120000",
+      "file": "20260404120000_p1_neighborhoods.sql",
+      "blob": "2701a4f87b47fb7740bd094ee355294e001be115",
+      "rental_table_mentions": ["apartments", "neighborhoods"],
+      "candidate_packages": [1, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404120001",
+      "file": "20260404120001_p1_leads.sql",
+      "blob": "928b6f23d9365e8c043f5d617c5267fb27c74709",
+      "rental_table_mentions": ["leads", "neighborhoods", "profiles"],
+      "candidate_packages": [1, 2, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404120002",
+      "file": "20260404120002_p1_showings.sql",
+      "blob": "f803001824c78fbc9fee2be85af6f618f81a515e",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404120003",
+      "file": "20260404120003_p1_rental_applications.sql",
+      "blob": "5edf8049634d1846ae811b115915fc8b4a264b4f",
+      "rental_table_mentions": ["apartments", "leads", "profiles"],
+      "candidate_packages": [2, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404120004",
+      "file": "20260404120004_p1_property_verifications.sql",
+      "blob": "e1a53ad9df8af133d07dbb66cfffdbd403357e8e",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260404120005",
+      "file": "20260404120005_p1_payments.sql",
+      "blob": "817e8c7290a71fafb568399d22c63eb8c95baaaa",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260405120000",
+      "file": "20260405120000_core_phase_corrections.sql",
+      "blob": "ff6e1654f9382ff69a4ce53f133aa10a59856acb",
+      "rental_table_mentions": ["apartments", "idempotency_keys", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260406120000",
+      "file": "20260406120000_p1_crm_idempotency_atomic.sql",
+      "blob": "bc22b93678d5afbc348e6b663d0e83917c76362b",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260406120001",
+      "file": "20260406120001_p1_schedule_tour_atomic.sql",
+      "blob": "0fbc462ec26c419f28e08901c6117423eaf93068",
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260406120002",
+      "file": "20260406120002_p1_application_atomic.sql",
+      "blob": "c2668eb10b48074a27537f6a71df1f03b04876e2",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260406120003",
+      "file": "20260406120003_p1_atomic_grants.sql",
+      "blob": "8b49bef920da1a1cd29f67b28785c1c660f88736",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260407120000",
+      "file": "20260407120000_p1_schedule_tour_showing_guard.sql",
+      "blob": "3da48d15d386b97d19182c58fce43a3da295fecf",
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260408120000",
+      "file": "20260408120000_postgres_hardening_post_p1.sql",
+      "blob": "065176543a7769c2097f181050165177c5c50b1c",
+      "rental_table_mentions": ["idempotency_keys", "showings"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260408120001",
+      "file": "20260408120001_p1_schedule_tour_atomic_exact_slot_fix.sql",
+      "blob": "e7aceac29cb30353f2406b7df6e5b0ced0e39a92",
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260423120000",
+      "file": "20260423120000_durable_rate_limiter.sql",
+      "blob": "577cfba0e0ead331147708c3182ad13912eb73ac",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260423120001",
+      "file": "20260423120001_check_rate_limit_rpc.sql",
+      "blob": "32335ce2ed072a2eca784a7bfe8477a2b9ad37da",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260423120002",
+      "file": "20260423120002_check_rate_limit_grants.sql",
+      "blob": "d0ca4985d68eb4c39d32e457d223ce7857cb756c",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260423130000",
+      "file": "20260423130000_apartments_seed_enrichment.sql",
+      "blob": "b04940f5bfc3c337c8d3d14fbe617e45f4e91cd4",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260424120000",
+      "file": "20260424120000_apartment_save_counts_rpc.sql",
+      "blob": "eb63da7b5d66cd112b6bf774fd80c02465abf435",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260427210000",
+      "file": "20260427210000_outbound_clicks.sql",
+      "blob": "c40863553d10a50f2fbccdf5242d780481ab6b72",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260430000000",
+      "file": "20260430000000_landlord_v1_identity_docs_bucket.sql",
+      "blob": "4c34facf0ce71973d2c9244bdf5490e5988adc92",
+      "rental_table_mentions": ["landlord_profiles"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260430120000",
+      "file": "20260430120000_landlord_v1_listing_photos_bucket.sql",
+      "blob": "15f80d9c4f5c4a676beb89ca5a758e19bb9f8150",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260430130000",
+      "file": "20260430130000_landlord_v1_fk_indexes.sql",
+      "blob": "93286a9a48819c348a3a99e0aca6b2a08be40541",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260430140000",
+      "file": "20260430140000_landlord_v1_base_tables.sql",
+      "blob": "f63d0c6c91b745d03c119985750a9b71a0ce2221",
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260430140500",
+      "file": "20260430140500_apartments_landlord_id.sql",
+      "blob": "5bf7a60c6eae0dec2d4738acf0dc3166395b2cb6",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260501204538",
+      "file": "20260501204538_landlord_v1_response_metrics.sql",
+      "blob": "319d8a4f8ec131f7bb84e7e163f578de93c562c4",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260501204754",
+      "file": "20260501204754_landlord_v1_response_metrics_filter_orphans.sql",
+      "blob": "cd8ef3c65002cf28e113c3f99765b606d5e5b5e4",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260503011925",
+      "file": "20260503011925_event_phase1.sql",
+      "blob": "32b04d735b0267edf82d80cba48a41037df8dfe0",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260503130000",
+      "file": "20260503130000_out_of_band_orphan_tables.sql",
+      "blob": "c1526cab961f8d95e72426d77caf27f037d63df3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260504005355",
+      "file": "20260504005355_event_phase1_5_taxes_and_fees.sql",
+      "blob": "7a08d49b1c6683075549993c073432b5d33d6a5f",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260505000100",
+      "file": "20260505000100_sponsor_activate_placements_if_ready.sql",
+      "blob": "7ac7908e84350f826a2871fe667b3cafad175c8e",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260505000200",
+      "file": "20260505000200_realtime_broadcast_migration.sql",
+      "blob": "1e00120ca15650eef5e59b9da7b9ed68650c6cf8",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260508000001",
+      "file": "20260508000001_leads_chat_columns.sql",
+      "blob": "cd89f266d85d13756f8d14c25b936f4030597acb",
+      "rental_table_mentions": ["leads", "profiles"],
+      "candidate_packages": [2, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260508002300",
+      "file": "20260508002300_25u_payments_rls_fix.sql",
+      "blob": "4f18ce5ff223cd8ce44c7a0837568940e3993e27",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260509205216",
+      "file": "20260509205216_pgvector_semantic_search.sql",
+      "blob": "91cad728000ee921b129a9e891eb22ee60a1f73c",
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260509240000",
+      "file": "20260509240000_fix_embedding_rls_allow_anon_select.sql",
+      "blob": "dc2e44fca49ba33132b8fa1c1d3d4bcef9435dd3",
+      "rental_table_mentions": ["listing_embeddings"],
+      "candidate_packages": [6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260510000000",
+      "file": "20260510000000_vdb01_hybrid_fts_search.sql",
+      "blob": "27e726ad709e35758bd8a5fb90b51af74e9739ea",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260512120000",
+      "file": "20260512120000_sponsor_schema_edge_acl.sql",
+      "blob": "654d4cdfdcc83216f75704959d2442cdd1e711b5",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260512130000",
+      "file": "20260512130000_seed_events_attractions.sql",
+      "blob": "74b47c2a7a158d598ccbef29e29294fa12cff94c",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260512140000",
+      "file": "20260512140000_sponsor_schema_foundation.sql",
+      "blob": "84c72d9845568b74aa6fbd1ce5d5feb2745afdca",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260513100000",
+      "file": "20260513100000_seed_medellin_events_h2_2026.sql",
+      "blob": "2d947f747bb300b692e14c2d0c68fa129dff414a",
+      "rental_table_mentions": ["neighborhoods", "profiles"],
+      "candidate_packages": [1, 2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260513103000",
+      "file": "20260513103000_grounding_quota_log.sql",
+      "blob": "9dda2d33364302fa44d3f1c71be405223b1db8b3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260515043737",
+      "file": "20260515043737_places_cache_schema.sql",
+      "blob": "928a4301cd348e28e595a7f0cda72bb463e9e500",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260515085852",
+      "file": "20260515085852_drop_events_google_place_id_unique_constraint.sql",
+      "blob": "e53bd0a715575be008837581fd8575df0562943e",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260515090043",
+      "file": "20260515090043_remove_duplicate_seed_rows_restaurants_and_destinations.sql",
+      "blob": "e9972bc086b5619cfe8b38a778f155dd9a1959a5",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260515091042",
+      "file": "20260515091042_add_ai_summary_to_events.sql",
+      "blob": "af89ab952bff980e51d1b5eb5aa472fe7ee79911",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260517045810",
+      "file": "20260517045810_evt001_events_rls_alignment.sql",
+      "blob": "b0d27866594c88d9c0a9bdaf11729c88fc31ae90",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260517144706",
+      "file": "20260517144706_mastra_public_tables_rls_lockdown.sql",
+      "blob": "708ba5616d278fddf8f938596894a60824c769b6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260524022749",
+      "file": "20260524022749_mdeapp_canonical_schema_cleanup.sql",
+      "blob": "887f271bcca786afbffa0bfb862263b68a6f09e6",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "rental_listing_images",
+        "rental_listing_sources",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260524023432",
+      "file": "20260524023432_restore_rental_post_mvp_tables.sql",
+      "blob": "ae9da9498edf710d47680c65aa5c6089dd261f08",
+      "rental_table_mentions": [
+        "apartments",
+        "leads",
+        "profiles",
+        "rental_listing_images",
+        "rental_listing_sources",
+        "showings"
+      ],
+      "candidate_packages": [2, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260524024015",
+      "file": "20260524024015_restore_post_mvp_landlord_stack.sql",
+      "blob": "9549195f5f929ed68b1ba70e1afb5ba58b6548d9",
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260524024105",
+      "file": "20260524024105_restore_post_mvp_verification_analytics.sql",
+      "blob": "4fbe39455542266d6eba155d5716903cd32ba93d",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260524024110",
+      "file": "20260524024110_restore_post_mvp_saved_places_bookings.sql",
+      "blob": "c70981c76d6d7fa23d3a3586d88b8a1ce7892f79",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260524024118",
+      "file": "20260524024118_restore_post_mvp_sponsor_whatsapp.sql",
+      "blob": "ca81bcf071a79fd74ef0c99eaff9d6be0c9b92c4",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260524024419",
+      "file": "20260524024419_restore_post_mvp_trip_planner.sql",
+      "blob": "de97c85a2e3221a1d8b98558710c5ab8aa3915c1",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260526014446",
+      "file": "20260526014446_place_details_cache_map018e.sql",
+      "blob": "256cc50fa5e3e800ae7b31b30f225c54a6e62a64",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260526035150",
+      "file": "20260526035150_search_grounding_quota_log.sql",
+      "blob": "dec78f6d5b9bf3bb523d64b18c1a6bbe54cf734b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260529234934",
+      "file": "20260529234934_data009_venue_booking_requests.sql",
+      "blob": "134ee020d72e4da016365d294525ff2985e168ec",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260529234939",
+      "file": "20260529234939_data009_apartments_price_daily_indexes.sql",
+      "blob": "2efd4bf8a45ee4b20e3aceafddd38d50bdfdcfc0",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260529234948",
+      "file": "20260529234948_data009_venue_anchors_m2.sql",
+      "blob": "33b601c27564a7ef7abe79c266a1c65e6ad448e1",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260529235041",
+      "file": "20260529235041_data020_leads_rental_fk_columns.sql",
+      "blob": "5409bfd6272d87a425667a32a2e58cc64a368156",
+      "rental_table_mentions": ["apartments", "leads"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260529235059",
+      "file": "20260529235059_data029_commerce_trip_id_linkage.sql",
+      "blob": "941c48c53d25da44f36d0e47323684a2cfa16602",
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260529235115",
+      "file": "20260529235115_data027_trip_items_check_and_rpc.sql",
+      "blob": "1693c955647501f3be856096fc1f23ec202631af",
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260530001941",
+      "file": "20260530001941_data035_venue_anchors_cafes_seed.sql",
+      "blob": "2cd89571d52b897c7a54fe84f491a67f4952a193",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260530003708",
+      "file": "20260530003708_data005_venue_anchors_nightclubs.sql",
+      "blob": "482e2c8a3aa948f8010daeb2ddff298365b1c92f",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260530012233",
+      "file": "20260530012233_data010_search_path_hardening.sql",
+      "blob": "c2675e4700cd58d2762c1afd66dc0b117da45e7d",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260530120700",
+      "file": "20260530120700_data045_evidence_tables.sql",
+      "blob": "7ca3e987bd496cb12c23e6c9972518e935edb5c6",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260530120800",
+      "file": "20260530120800_data047_search_logs_observability.sql",
+      "blob": "3bf9acea0c11c8d27a10d0e08fcc4f0cd03313a4",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260530123440",
+      "file": "20260530123440_vec004_query_embedding_cache.sql",
+      "blob": "97baee5c479cebf11ab8b3bce53057e88a895b93",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260531215952",
+      "file": "20260531215952_data049_advisor_remediation.sql",
+      "blob": "9b7a52b304a14248b6eb74881872afeb7f30323b",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260601120000",
+      "file": "20260601120000_vec001_drop_duplicate_hnsw_indexes.sql",
+      "blob": "c98bcc6a83084a3d620b1d8193029103eea6a784",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260601120100",
+      "file": "20260601120100_data039_restaurants_schema_patch.sql",
+      "blob": "1c591ce81da578fa7e5c405e578364a14e6b02a8",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260601120200",
+      "file": "20260601120200_data040_embedding_jobs.sql",
+      "blob": "bea0534512e4e5a101c109b670f59ecdc31396d2",
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260601120300",
+      "file": "20260601120300_data041_venue_signals.sql",
+      "blob": "e30663e4659ae29776c87d81aaf5751cc487a216",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260601120400",
+      "file": "20260601120400_data042_event_signals.sql",
+      "blob": "2981f1502cd9546609cef32c1ead5ac134838161",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260601120500",
+      "file": "20260601120500_data043_rental_signals.sql",
+      "blob": "ba7718e0e30995b2d2e9537338ffa1234eb84daf",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260601120600",
+      "file": "20260601120600_data044_neighborhood_profiles.sql",
+      "blob": "ed483b0b1f1eaeda5ad59339a90357ac01f36872",
+      "rental_table_mentions": ["neighborhoods"],
+      "candidate_packages": [1],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260604054025",
+      "file": "20260604054025_fix_host_publish_events_insert.sql",
+      "blob": "ae7806edd9180553cc74aea38851a9112f3fcb31",
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606100121",
+      "file": "20260606100121_hotfix_rls_email_outbox_delivery_receipts.sql",
+      "blob": "8a0658b608170d91a9a731509d47bfc1da2a815a",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260606102713",
+      "file": "20260606102713_storage_hardening.sql",
+      "blob": "f567999a4be4fa2cf212d4ddcb6254ddd86ad5ec",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260606114106",
+      "file": "20260606114106_revoke_anon_security_definer_rpcs.sql",
+      "blob": "8ec118471529cd07b81010470c57272b4bd02caa",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260606114224",
+      "file": "20260606114224_revoke_public_security_definer_rpcs.sql",
+      "blob": "97f05fcdcad47c7697bdcc7d3b193f42375421b0",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260606130000",
+      "file": "20260606130000_ptr001_partner_enums_and_helpers.sql",
+      "blob": "b6417b8b58a748ec9112a6a24d3646c1f0a15be1",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130100",
+      "file": "20260606130100_ptr002_partner_organizations.sql",
+      "blob": "89000cb4184640ec38cf4304ea53c02c853b2e34",
+      "rental_table_mentions": ["partner_organizations", "partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130200",
+      "file": "20260606130200_ptr003_partners.sql",
+      "blob": "08f2768cf7b903a54fb47acc59c7613f60f9d99f",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "partner_organizations",
+        "partners",
+        "profiles"
+      ],
+      "candidate_packages": [2, 3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130300",
+      "file": "20260606130300_ptr004_partner_members.sql",
+      "blob": "cfe6cff9f2004d12625ae72b7df649b0bd86d57d",
+      "rental_table_mentions": ["partner_members", "partners", "profiles"],
+      "candidate_packages": [2, 3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130400",
+      "file": "20260606130400_ptr005_partner_rls_helpers_and_member_policies.sql",
+      "blob": "53b87c51d512dd53b698020fffbe1b299da43099",
+      "rental_table_mentions": [
+        "partner_members",
+        "partner_organizations",
+        "partners"
+      ],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130500",
+      "file": "20260606130500_ptr006_partner_drafts.sql",
+      "blob": "6c0a262b7f619ea3e1e3fdda8d2652bfb68f22cc",
+      "rental_table_mentions": ["partners", "profiles"],
+      "candidate_packages": [2, 3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130600",
+      "file": "20260606130600_ptr007_partner_services.sql",
+      "blob": "05057b146374939fcf026b391e73c994176e5246",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130700",
+      "file": "20260606130700_ptr008_partner_locations.sql",
+      "blob": "5dc445c5ea452e1c544f0327f492b8ecb7212cd3",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130800",
+      "file": "20260606130800_ptr009_partner_assets_and_storage.sql",
+      "blob": "3cfd464e9f72ee898db987204f0b2e1cf8b76954",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606130900",
+      "file": "20260606130900_ptr010_leads_partner_columns.sql",
+      "blob": "6cb9f5a5b6c1603dd0126132d021fc7435341ac7",
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606131000",
+      "file": "20260606131000_ptr011_bookings_partner_columns.sql",
+      "blob": "a96207b705e729c310a06fd778be6248b094c036",
+      "rental_table_mentions": ["partners", "profiles"],
+      "candidate_packages": [2, 3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606131100",
+      "file": "20260606131100_ptr012_leads_bookings_partner_rls.sql",
+      "blob": "b9edb4234bd9e3c20a5dda207cccf429bbd7bfa2",
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606131200",
+      "file": "20260606131200_ptr013_revenue_ledger.sql",
+      "blob": "8ac9fcef0fde1bf20320a21f6357bf547fc7a73e",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260606131300",
+      "file": "20260606131300_ptr014_partner_privilege_hardening.sql",
+      "blob": "946987bcae75e92ba23d87ef5a12a6f5c87fe663",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260608202427",
+      "file": "20260608202427_san135_backfill_event_host_display.sql",
+      "blob": "00ea21aab8e47cd14dd9c54d2b0fb20a2a41d8ac",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260610021146",
+      "file": "20260610021146_san492_event_venue_offerings.sql",
+      "blob": "597f221c5a05bc964920098a6742d76c4addeb41",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260610021420",
+      "file": "20260610021420_san492_revoke_trigger_fn_execute.sql",
+      "blob": "6ed4a8f2c628467679bcd731b6dd9d8aa8007a45",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260611073237",
+      "file": "20260611073237_san502_guard_booking_partner_decision.sql",
+      "blob": "3b021647e299dde0c0860873788feae60be4ce5d",
+      "rental_table_mentions": ["partner_members"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260611160000",
+      "file": "20260611160000_veb_mvp_004_bookings_idempotency.sql",
+      "blob": "a16bebb7e87d840ced18ba5e98f43c03c664bf6e",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260616084031",
+      "file": "20260616084031_obs002b_ai_runs_error_type.sql",
+      "blob": "0ab976888831f80401f88c2ff4207642c02823c0",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260617022503",
+      "file": "20260617022503_ptr_rentals_broker_rls.sql",
+      "blob": "a6b69f55f5beb60429936f6669837b0fbae82a40",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260617022518",
+      "file": "20260617022518_ptr_rentals_publish_fsm.sql",
+      "blob": "1eaa2880b5a1238d4a03d5a9cd10d517e0d866da",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260617022534",
+      "file": "20260617022534_ptr_rentals_onboarding.sql",
+      "blob": "13ea5f4015b35b705b863881ca86492be799aca0",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260617022536",
+      "file": "20260617022536_ptr_rentals_partner_leads_align.sql",
+      "blob": "36976c4bb4c256f8bfeea3697f8c741a6a8b241d",
+      "rental_table_mentions": ["apartments", "leads", "partners"],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260628050558",
+      "file": "20260628050558_fashionos_lead_finder_mvp_namespaced.sql",
+      "blob": "989a0575fe4644b7a183a01a7a29894d74d62ff6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260917220000",
+      "file": "20260917220000_sb002_recover_live_only_objects.sql",
+      "blob": "c296c5e23c2b186ae27fcebf0e8b231e14a5ec39",
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260918000849",
+      "file": "20260918000849_san1306_dead_production_dependencies.sql",
+      "blob": "28df31e9ecf74abcef0fa635ced73d3285658899",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260918050339",
+      "file": "20260918050339_san1313_install_pg_cron.sql",
+      "blob": "c428726baf1f75990f4b92559ae9c4906d3af770",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260918073010",
+      "file": "20260918073010_san1313a_drop_dead_agent_jobs_functions.sql",
+      "blob": "9bad7851d2c8adc674eecf7b2f8db54743a49217",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260918090603",
+      "file": "20260918090603_san1304a_recover_missing_column_contracts.sql",
+      "blob": "26645821b0e7cf243ea5e79e08ccb9da9bb885cb",
+      "rental_table_mentions": ["apartments", "leads", "listing_embeddings"],
+      "candidate_packages": [4, 5, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260918104434",
+      "file": "20260918104434_san1284a_function_execute_default_privileges.sql",
+      "blob": "626fc7a015377f22f29ccdec34141b70c0c032a3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260918120900",
+      "file": "20260918120900_san1284b_align_money_and_rental_rpc_acls.sql",
+      "blob": "9313f2d748e0b5fe04c9e87810a9ab7fdc738baf",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260920120000",
+      "file": "20260920120000_fashionos_rls_and_revoke.sql",
+      "blob": "e78d2f000612d7d8e13127fe636863291709acfb",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260920130000",
+      "file": "20260920130000_san1284c_trigger_internal_function_acls.sql",
+      "blob": "cc40e09cfed258790ddb6bb9a74f949b678c1bfb",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260920140000",
+      "file": "20260920140000_san1331a_trigger_set_timestamps_search_path.sql",
+      "blob": "bf11874474736a58398aa2b6ab100714d873a1fb",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260922095853",
+      "file": "20260922095853_san1286_atomic_viewing.sql",
+      "blob": "69edd3b11cd2170a7728a23510ea4f6c321b9331",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260927200924",
+      "file": "20260927200924_san1349_enforce_owner_boundary.sql",
+      "blob": "643df2e2c1bc977b854a7ec9466f0e78b31e3a8a",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260927200925",
+      "file": "20260927200925_san1349_remediate_ownerless_supply.sql",
+      "blob": "9827470bb6f4653d2a3d66e4199f58e6c3e7e0c1",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260927200926",
+      "file": "20260927200926_san1349_validate_owner_boundary.sql",
+      "blob": "7c582bc983ceee253850e72366768659f8333343",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260928120000",
+      "file": "20260928120000_san1283_drop_fashionos_tables.sql",
+      "blob": "0882bf443312d61e51e9193633306645a80d3a69",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260928130000",
+      "file": "20260928130000_san1313b_canonical_cron_schedules.sql",
+      "blob": "0d6dd55b713388d0acf06df3351a818bac04df84",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260928140000",
+      "file": "20260928140000_san1313c_wait_list_notify_repair.sql",
+      "blob": "b7c81827f8ae1cc0a51abf32a83753f15eea3568",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20260929120000",
+      "file": "20260929120000_san1106_publish_sets_moderation_approved.sql",
+      "blob": "b87f051ea2fe11af4c73bf1d1fe81dcae6851c06",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20260929174626",
+      "file": "20260929174626_san1206_broker_viewing_actions.sql",
+      "blob": "1125f2dd76ed2af5aa173af6d1a6f24d6ffef58d",
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261006120000",
+      "file": "20261006120000_san468_coordinate_integrity.sql",
+      "blob": "f4e857588fc3c09c44d590319272187a729f0985",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261006130000",
+      "file": "20261006130000_san468_apartment_public_exposure_hardening.sql",
+      "blob": "a8ee2051ea0f8e63ce183d654ead34ed5c2e4de1",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261006130854",
+      "file": "20261006130854_san1105_broker_rls_orphan_guard.sql",
+      "blob": "325e677175713960725e7a0b55d1318ebcaab22f",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261006140000",
+      "file": "20261006140000_san468_classify_synthetic_apartments.sql",
+      "blob": "9df7e1cf690157032dc961cc96d1b74f7a29ef81",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261007090000",
+      "file": "20261007090000_new_projects_enums.sql",
+      "blob": "3ea9cd6299e98586e1ce946ea2d8dc8e4942ca0b",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261007090100",
+      "file": "20261007090100_new_projects_core.sql",
+      "blob": "bc4232890b27da40ab3059e5583d2f11ba634793",
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261007090200",
+      "file": "20261007090200_new_projects_conversion.sql",
+      "blob": "60c6338833fd4ae7f4d0de60e034e95369cbc5b1",
+      "rental_table_mentions": ["leads", "partner_members", "partners"],
+      "candidate_packages": [3, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261007090300",
+      "file": "20261007090300_new_projects_listing_kind_validate.sql",
+      "blob": "a18c5f580580e0b5dd94d150dbfa76cf307cfef9",
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090000",
+      "file": "20261008090000_san1404_seed_verified_medellin_projects.sql",
+      "blob": "99aa0843c6f4114dcfe62154ac0e1856b8327be2",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090100",
+      "file": "20261008090100_san468_backfill_apartment_location.sql",
+      "blob": "65d42d5deace35a7d48375481d3062722d33a909",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090200",
+      "file": "20261008090200_san468_public_eligibility_and_photo_rights.sql",
+      "blob": "27b602a9a43069b88a162f1c9e4ea0211ec8f145",
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090300",
+      "file": "20261008090300_san1431_stage_external_candidates.sql",
+      "blob": "b6fd592e3eaef102fcfead9b9317f44fb7b47b35",
+      "rental_table_mentions": ["apartments", "leads"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090400",
+      "file": "20261008090400_san1431_publish_verified_rental.sql",
+      "blob": "71e067230ea3662e80fc143214a1b1ca33399e91",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "rental_listing_images"
+      ],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090500",
+      "file": "20261008090500_san1433_candidate_coordinates.sql",
+      "blob": "e26542e8c8bebc405e5785961011240ddccc5f64",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261008090600",
+      "file": "20261008090600_san1435_landlord_verification_privileges.sql",
+      "blob": "1d04e43f9b9e20a8a047b799ee0196ca91de0d4b",
+      "rental_table_mentions": ["landlord_profiles"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261009090000",
+      "file": "20261009090000_san1106_publish_audit_and_acl.sql",
+      "blob": "dcc2dfc47a78b8181ecb846e755b200418e0515e",
+      "rental_table_mentions": ["apartments", "partners"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261009090100",
+      "file": "20261009090100_san1349_gate_only_publish.sql",
+      "blob": "58d2cbb59372fac6c64de18fb93abac04d1409e2",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261009090200",
+      "file": "20261009090200_san1432_private_evidence_rls.sql",
+      "blob": "04aae0f56c8ecf712601147b5671d48942cbc15a",
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261009090300",
+      "file": "20261009090300_san1431_neighborhood_gate.sql",
+      "blob": "44ecd52fd68af19e5005393051c0260c59fac083",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "rental_listing_images"
+      ],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261010120000",
+      "file": "20261010120000_san1406_seed_pilot_expansion.sql",
+      "blob": "f1cfad14de179cd59a04e1cb904460361ff2e73d",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261010120100",
+      "file": "20261010120100_san1406_new_projects_integrity.sql",
+      "blob": "99556e58749b401398ffa6f8da0ca29508cade17",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261011090000",
+      "file": "20261011090000_san1431_material_edit_guard.sql",
+      "blob": "5e4bfc1dd5dad573a7e709855fb85299d2322af2",
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261012090000",
+      "file": "20261012090000_san486_future_move_in.sql",
+      "blob": "9193a89a8ca3a006e9098101c9050409aa77804a",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "rental_listing_images",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014034413",
+      "file": "20261014034413_san486_availability_range_checks.sql",
+      "blob": "dca31810991d46c6c4aa2ebe617ec484eba5d3b6",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014090000",
+      "file": "20261014090000_san1444_whatsapp_inbound_durability.sql",
+      "blob": "f87592912e9220e4cc60a3328d1eda0983a7792e",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261014092734",
+      "file": "20261014092734_san1449_self_attested_publish.sql",
+      "blob": "1737b349056d7277af7ee63e7cfb623ace6f7f02",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "rental_listing_images"
+      ],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014110000",
+      "file": "20261014110000_admin_operator_material_edit_exemption.sql",
+      "blob": "1d108f0d17268ea876b5f3c1611ed605f57336b6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261014111500",
+      "file": "20261014111500_admin_test_viewing_guard.sql",
+      "blob": "a3638be3ecd08a00e6ef524ccf1cc6e3e399549f",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014120000",
+      "file": "20261014120000_whatsapp_delivery_tracking.sql",
+      "blob": "48fe7bb280aca9d71246ec5fe9c2874426e319e2",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261014120738",
+      "file": "20261014120738_admin_rental_test_mode.sql",
+      "blob": "ce15b2b640b91900c5e123e533e4b1f614835a67",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014133000",
+      "file": "20261014133000_p1_reject_nonadmin_test_replays.sql",
+      "blob": "3da507490937bd793ff6995ce05a3e2e1628000f",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014174712",
+      "file": "20261014174712_vote_entities_projection_and_privileges.sql",
+      "blob": "27df2d135d67a64c14897c7f14eaaed8c40056bc",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261014180500",
+      "file": "20261014180500_san1432_private_verification_acl_fix.sql",
+      "blob": "ed67dc3b257aa8ccd2acc0c66d8803b5ea2595f5",
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261014194842",
+      "file": "20261014194842_recover_vote_schema.sql",
+      "blob": "06da2c3c27facf58735f476a3aa90bde16f4e7c7",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261015222928",
+      "file": "20261015222928_secure_restaurant_vote_rpc.sql",
+      "blob": "af3e858c17f4ef86de361acedaded6c293955ac1",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261015232313",
+      "file": "20261015232313_san1502_rental_test_permissions.sql",
+      "blob": "92cdc7008730a41f66439589a31cbf3e74920ce0",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "showings"
+      ],
+      "candidate_packages": [3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016014604",
+      "file": "20261016014604_san1502_authorized_test_search.sql",
+      "blob": "90710dae884ef0c4e9e1bdf7a3cbaabc34254e78",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016030905",
+      "file": "20261016030905_san1502_private_rental_enrichment.sql",
+      "blob": "5bb8d4540e7cca7d57de8f780bea1ff1ee3e1718",
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016083000",
+      "file": "20261016083000_san1502_normal_renter_viewings.sql",
+      "blob": "44645d16db3c71170074a14a7e30fad38c30c38b",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016101500",
+      "file": "20261016101500_san1502_development_rental_gates.sql",
+      "blob": "888265b8e845a100e27625d7f6089bac496cc294",
+      "rental_table_mentions": [
+        "apartments",
+        "landlord_profiles",
+        "leads",
+        "rental_listing_images",
+        "rental_runtime_settings",
+        "showings"
+      ],
+      "candidate_packages": [1, 3, 4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016101501",
+      "file": "20261016101501_san1502_nine_fincaraiz_provenance.sql",
+      "blob": "d1c7303103f7fe71a7ee946709be6a2e0007cbf8",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016110000",
+      "file": "20261016110000_restaurant_development_business_gates.sql",
+      "blob": "b52d161e058be6ef68b992f8742ad7ef4f7d39f9",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016110100",
+      "file": "20261016110100_restaurant_search_phase_visibility.sql",
+      "blob": "158e9ff8a2ae3bd291ebc0562d578fd671a62a78",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016120000",
+      "file": "20261016120000_san1416_development_unrestrict_fincaraiz.sql",
+      "blob": "daaef20f8aebbb16d16f2be04b16cd9c452c82d5",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016130000",
+      "file": "20261016130000_san1416_development_unrestrict_rentberry.sql",
+      "blob": "e972fc495abcf6bda48d0538449bcd666961fdca",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016130100",
+      "file": "20261016130100_phase_a_test_operator_display.sql",
+      "blob": "4f6e21ea3e03a6ba2642e26a26da22dce2025459",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016140000",
+      "file": "20261016140000_san1502_development_operator_verified.sql",
+      "blob": "08dd70df817dccfb254884fa477d979290b8401f",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016162000",
+      "file": "20261016162000_san1502_unify_rental_development_eligibility.sql",
+      "blob": "6a7b97d583285466b8c937243239141ac1c6e5af",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016180000",
+      "file": "20261016180000_san1502_development_activation_owner.sql",
+      "blob": "f4eb2b01f51b44cb2b8115a1717054a0a5d4f562",
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016190000",
+      "file": "20261016190000_san1502_development_activation.sql",
+      "blob": "cc4d9b157db6818b450f593cccef290f269d3ead",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016200000",
+      "file": "20261016200000_link_contest_entries_to_restaurants.sql",
+      "blob": "c45e2fa6878bf9a7c30435a1d121a8d57871af4d",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016210000",
+      "file": "20261016210000_san1502_drop_legacy_activation_wrapper.sql",
+      "blob": "42785fd37ded9111706930be9c24e79e19e64eab",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016220000",
+      "file": "20261016220000_correct_development_mapping_and_ambiguous_target.sql",
+      "blob": "1883f0195d7dbed5da5395ea798205c2a7c71b4b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016230000",
+      "file": "20261016230000_vote_my_receipt.sql",
+      "blob": "6ea97b1dee56cab85d2661e15036b7d59671a374",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261016233000",
+      "file": "20261016233000_dev_discovery_excludes_test_fixtures.sql",
+      "blob": "1d5b1329b2e48898aeafdf6bd94295dc74aed78c",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016234000",
+      "file": "20261016234000_apartment_insert_audit_identity.sql",
+      "blob": "47b4a2b45b6f25f966670246e8ef826a0aecf4d9",
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016235000",
+      "file": "20261016235000_dev_enrichment_follows_listing_visibility.sql",
+      "blob": "2dda360754d681b6eebe346317ee3a4be93d724a",
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261016235500",
+      "file": "20261016235500_embedding_tables_read_only_for_visitors.sql",
+      "blob": "74629e650f130f54efabd7241f9b0befb36bc7b2",
+      "rental_table_mentions": ["listing_embeddings"],
+      "candidate_packages": [6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261017010000",
+      "file": "20261017010000_embedding_worker_pipeline.sql",
+      "blob": "10030cc6b1a48e31b47d7254876835b4920ae5fb",
+      "rental_table_mentions": [
+        "apartments",
+        "embedding_jobs",
+        "listing_embeddings"
+      ],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261018010000",
+      "file": "20261018010000_san1526_contest_admin.sql",
+      "blob": "7553006ff97d2f96deff8c4fba71af50113f0d4b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261018020000",
+      "file": "20261018020000_san1524_contest_options.sql",
+      "blob": "3ef627f21bb8a8b8b1607a6612d7e27ea60615ec",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261018092945",
+      "file": "20261018092945_revoke_visitor_privileges_on_embedding_jobs_and_cache.sql",
+      "blob": "5031df71f06d603349aee8a50417e4b975be7e43",
+      "rental_table_mentions": ["embedding_jobs"],
+      "candidate_packages": [6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261018102300",
+      "file": "20261018102300_atomic_search_grounding_quota.sql",
+      "blob": "34eaa44bd5d0645009dd3ef73c03af3161848627",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261018130000",
+      "file": "20261018130000_embedding_jobs_scheduler.sql",
+      "blob": "953da78a8c771ce82dc263d115d4fdb81c8e6586",
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261019120000",
+      "file": "20261019120000_san1313_retire_broken_lead_reminder_cron.sql",
+      "blob": "91690da3c946b48d14174813f13563bf54933e9d",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261019190000",
+      "file": "20261019190000_san1524_contest_public_read.sql",
+      "blob": "879116538c9da21553b719301de69d2895380089",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261019200000",
+      "file": "20261019200000_san1524_contest_public_read_followup.sql",
+      "blob": "1f34b1defe5524a2f30013dd38e2c9fd3a97ef69",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261019210000",
+      "file": "20261019210000_san1524_contest_ref_precedence.sql",
+      "blob": "a744899c0b766542af2288c7a894e29ccd8bbbca",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261020030000",
+      "file": "20261020030000_san1548_approval_proposal_id.sql",
+      "blob": "29abe75ee9ee58bd7fbe3d2b8599bed0edc336b2",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261020120000",
+      "file": "20261020120000_san1497_vote_tally_excludes_development_tests.sql",
+      "blob": "c8e8f9426005662a97885d1489068cf3aeab73eb",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261020130000",
+      "file": "20261020130000_san1497_refresh_tally_on_review_and_delete.sql",
+      "blob": "e673fd755c1062eb8dcefd6db7f307534ddabaf9",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021000000",
+      "file": "20261021000000_san1497_contest_wide_recompute.sql",
+      "blob": "97dcfa031351fffc4d9a832be4db2e93f2d9720a",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021010000",
+      "file": "20261021010000_san1281_applied_migration_versions.sql",
+      "blob": "60190f5bda492bb80ca3f0509c3e0b552e2b3541",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021020000",
+      "file": "20261021020000_san1524_hide_test_fixture_contests.sql",
+      "blob": "59c8fe391e4fc8ea5139b2a8fa9d6b095f02a7dc",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021030000",
+      "file": "20261021030000_san1548_event_approval_id.sql",
+      "blob": "f717625ba360df26b4c5c400eadd8373d4f8fc2c",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021031500",
+      "file": "20261021031500_san1562_restrict_event_commerce_rpcs.sql",
+      "blob": "94bfa7252a98dcefe94500ffc1751720eec07a70",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021033000",
+      "file": "20261021033000_san1285_atomic_event_publish.sql",
+      "blob": "0dd5f84ae28ef1604573710a9c56e0eb8c928205",
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261021040000",
+      "file": "20261021040000_san1470_contest_accepted_leaderboard.sql",
+      "blob": "9632131dee5e2ea83151db1b33877a2866b6cc38",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021043000",
+      "file": "20261021043000_san1285_widen_event_order_money.sql",
+      "blob": "26cf19a745d2aeaab2bda3f51a7ce677ba4c8602",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021050000",
+      "file": "20261021050000_san1556_destination_photos.sql",
+      "blob": "01750de340251b8d77da404f47d159d0bc2172db",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261021060000",
+      "file": "20261021060000_san1305_restore_fts_hybrid_search.sql",
+      "blob": "36ac1840a3d7d8b12270abab0d6cfcaf602244e4",
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261021070000",
+      "file": "20261021070000_san1502_phase_a_pending_rental_search.sql",
+      "blob": "1655e92a32bee01f4d4e04fda062f710e68c2518",
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261021080000",
+      "file": "20261021080000_san814_partner_profile_patch.sql",
+      "blob": "713e43814ded48f9cebcc89e1d399a1a9a26b78d",
+      "rental_table_mentions": ["partner_members", "partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261022074631",
+      "file": "20261022074631_san1502_viewing_authority.sql",
+      "blob": "0da527ea18c875e0c4b04392c502fbeaec26321e",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261025192055",
+      "file": "20261025192055_san1284_waitlist_service_rpc_acl.sql",
+      "blob": "fc9d83470c661560ad73d8245744c15c528878f7",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261025232110",
+      "file": "20261025232110_san1287_revoke_destructive_table_grants.sql",
+      "blob": "272c309f371a7a5191a30076666cb39afeb7915b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261025234146",
+      "file": "20261025234146_san1284_remaining_rpc_authorization.sql",
+      "blob": "33a354b6af81d3328e43625555c4944a2db16f52",
+      "rental_table_mentions": ["user_roles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261026003000",
+      "file": "20261026003000_san1266_restrict_ticket_checkout_pending_rpc.sql",
+      "blob": "8e5202a9b4a53b3e3b11cbf825cdaf0ce0923ab3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026021125",
+      "file": "20261026021125_san1502_phase_a_unrestricted_viewings.sql",
+      "blob": "32791d31377ed68bfe350826d8aba688e8be2f4d",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261026060312",
+      "file": "20261026060312_san1597_server_priced_order_subtotal.sql",
+      "blob": "fc71ecdc012ae92918601124f355bf9a5f53a864",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026064418",
+      "file": "20261026064418_san984_atomic_ticket_scan_audit.sql",
+      "blob": "5ff1ac6a47288c6a362fec2d851f65b59120a570",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026080302",
+      "file": "20261026080302_san515_atomic_admin_event_audit.sql",
+      "blob": "85b30ccec22bcd361de6407d8731820936640b29",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026082452",
+      "file": "20261026082452_restrict_attribution_suppression_and_approval_rpc_callers.sql",
+      "blob": "51c120bda76c76fcb3dd7c4bb9016ccb725590b3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026105126",
+      "file": "20261026105126_san982_stable_attendee_pagination.sql",
+      "blob": "5fe8c5cf6638e90fb47699d2f0d48e2abfc88826",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261026105933",
+      "file": "20261026105933_san984_reject_unpaid_order_checkin.sql",
+      "blob": "72781c35ddefd650e163666eb9cfdf9010574a90",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261027224634",
+      "file": "20261027224634_san982_require_attendee_caller_identity.sql",
+      "blob": "729ab8a106c49014127e79f4d311690638232042",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261027225250",
+      "file": "20261027225250_san982_trusted_service_role_db_calls.sql",
+      "blob": "ba8823f4bdd506163987c2dd0f1f56a31e667e69",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028011706",
+      "file": "20261028011706_san1540_restaurant_partner_access.sql",
+      "blob": "49c9d3bd836235535d81985e35e06519f32c99f8",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261028011707",
+      "file": "20261028011707_san1541_restaurant_content_editor.sql",
+      "blob": "3517abd5837db9e463978f601a0448bf5a80196b",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028011709",
+      "file": "20261028011709_san1542_restaurant_request_inbox.sql",
+      "blob": "44da66f880faba7f6233a6c7c22ad90165beff6f",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028024005",
+      "file": "20261028024005_san1539_restaurant_uuid_booking_requests.sql",
+      "blob": "d10f1934e8e912fd99e1558f4f7b80d35b10c4d8",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028024055",
+      "file": "20261028024055_san1539_google_places_identity_reconciliation.sql",
+      "blob": "34f84870d1dd99d0a4c3ef5b63505ffad8475b29",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028053754",
+      "file": "20261028053754_san982_trust_database_role_not_jwt_claim.sql",
+      "blob": "ecc772e2db8c05e7b679848acceeb7d71c3cf7b6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028071104",
+      "file": "20261028071104_san982_bound_attendee_pagination_and_minimize_response.sql",
+      "blob": "1c3918538f13cd07a12fbfdb0db7e32ecaf87320",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261028085940",
+      "file": "20261028085940_san1604_restaurant_transfer_audit.sql",
+      "blob": "5de2cd08ed05cd1b566f95d2014633f19138e537",
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261030181643",
+      "file": "20261030181643_mde_cron_history_retention.sql",
+      "blob": "99857c30c9b80e25876812ae0fba40990aeecc77",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261030185539",
+      "file": "20261030185539_rental_booking_authority_and_idempotency.sql",
+      "blob": "ce7db4288e527912809159bf42599ec87c002510",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261030201942",
+      "file": "20261030201942_fix_cron_retention_review_findings.sql",
+      "blob": "febb58db19f107316f37a47813198512d3b37113",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261031041200",
+      "file": "20261031041200_san1441_partner_owner_rls_nonrecursive.sql",
+      "blob": "e0a51fbef6a0b8f00c258928f330543b4c476ebb",
+      "rental_table_mentions": ["partner_members"],
+      "candidate_packages": [3],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261102024853",
+      "file": "20261102024853_san1242_stripe_partial_refund_reconciliation.sql",
+      "blob": "8f579938f19b6cc67e6f4979fa7cb36987f2ebe6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261102034656",
+      "file": "20261102034656_san1263_link_signed_in_ticket_buyer.sql",
+      "blob": "1fc8c935124d6d06546bcd499b989260d4a39fc0",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261102090000",
+      "file": "20261102090000_san1059_viewing_error_contract.sql",
+      "blob": "33f14c89748427ff3adbd411edc6bda3dbe20b9d",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261102094000",
+      "file": "20261102094000_san351_partner_approval_guard.sql",
+      "blob": "4b021cab2c6822bc9fa4a4a96e87712ccc1d57d4",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261102120000",
+      "file": "20261102120000_san1620_event_interest_subscriptions.sql",
+      "blob": "6009e4480fbe26cea676e2b537c6d2d1d141f02f",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261103170044",
+      "file": "20261103170044_san1622_staff_link_revocation_admin.sql",
+      "blob": "655c3f42b7664e72ade80ed320c21a5ff816fa8d",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261103173131",
+      "file": "20261103173131_san1622_distinct_staff_revoked_audit.sql",
+      "blob": "395c6ffbb87b6606ec2f74f2675c550fb9d80898",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261103185142",
+      "file": "20261103185142_san1622_validate_staff_revoked_audit_check.sql",
+      "blob": "77517553b91c42aecafb43b3303cb93b06d3f123",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261104031855",
+      "file": "20261104031855_mastra_181_run_ownership.sql",
+      "blob": "37c657dea9f4b18884918d843867b3693ca55b35",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261108025310",
+      "file": "20261108025310_places_cache_policy_cleanup.sql",
+      "blob": "445559f772b7f926fb2907708a596e997d1c88d7",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261108082148",
+      "file": "20261108082148_atomic_places_grounding_quota.sql",
+      "blob": "6ae07db8809aae4e632a6b102c0e7dbe3d6fdd93",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261108110529",
+      "file": "20261108110529_san465_keep_active_daily_rate_limits.sql",
+      "blob": "92ef54a29eca20ab01b8d9d0ee9f20df4863bc4e",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110053640",
+      "file": "20261110053640_san279_trip_item_rpc_hardening.sql",
+      "blob": "b51986c5a94a0b1593608b30df28fa7fdc7feff4",
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261110124500",
+      "file": "20261110124500_san277_trip_timezone.sql",
+      "blob": "82344de5cd57ad97bb7aa2b763c22d8d9ac227d6",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110130046",
+      "file": "20261110130046_san277_validate_trip_timezone.sql",
+      "blob": "76af91e2d3f26859e50c9a0d1caa3af0fb67a7f1",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110133111",
+      "file": "20261110133111_san277_trip_timezone_acl.sql",
+      "blob": "c510858bfbbf18ad7ceded8f0f6bd3daacf8f13f",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110141905",
+      "file": "20261110141905_trips_position_model.sql",
+      "blob": "cfcbd57d021c47fd6c3c30ddded7c7ff02c5ede3",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110145448",
+      "file": "20261110145448_trip_position_sentinel.sql",
+      "blob": "ee1428ab76e6bf1caf90df21520219a17890f7b8",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110150622",
+      "file": "20261110150622_trip_position_uniqueness.sql",
+      "blob": "36aad956b60d86f49503ddfb2b85c418ef2e7aa1",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261110151302",
+      "file": "20261110151302_trip_position_deferrable_unique.sql",
+      "blob": "21d1fbaf1dde931a9e86df3ea2934be6527472ca",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261120180824",
+      "file": "20261120180824_mastra_184_workflow_journal.sql",
+      "blob": "1ef54101662d2902b6115845eb80eaec325a0531",
+      "rental_table_mentions": [],
+      "candidate_packages": [],
+      "review_state": "unclassified_for_later_review"
+    },
+    {
+      "version": "20261120191703",
+      "file": "20261120191703_secure_profile_role_authorization.sql",
+      "blob": "213b1023ac175c692e22d9a6a34a8a32e7a2c2a4",
+      "rental_table_mentions": ["profiles", "user_roles"],
+      "candidate_packages": [2],
+      "review_state": "candidate_only"
+    },
+    {
+      "version": "20261122193000",
+      "file": "20261122193000_san1059_listing_unresolvable.sql",
+      "blob": "d113803a615eb3d236afe472cc9499611feed722",
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
+      "review_state": "candidate_only"
+    }
+  ]
+}
