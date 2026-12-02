@@ -72,7 +72,7 @@ evidence and no child's scope; it re-parented three containers and two issues an
 | --- | --- | --- |
 | **SAN-1798 · Customer discovery** | Discover, Ask MDE entry, shell and navigation, five templates, cards, filters, compare, map, detail workspace, saved places, customer domains | [SAN-1771] 1743, 1725, 1727, 1729, 1730, 1731, 1732, 1739, 1744, 1745 · [SAN-1723] 1776, 1768, 1785, 1792 · [SAN-1722] 1778, 1790 · [SAN-1725] 1793, 1794 · 1795 |
 | **SAN-1801 · Business workspaces** | Broker, organizer, partner, My MDE and admin, identity, artifacts, memory and routines | [SAN-1772] 1726, 1728, 1770, 1773 · 1719, 1736, 1737, 1774 |
-| **SAN-1802 · Mobile, recovery and accessibility** | 390/320px behaviour, Stop/Retry/refresh, WCAG 2.2 AA, two-user isolation, deployed acceptance — the gate both feature epics must pass | 1796, 1797 |
+| **SAN-1802 · Mobile, recovery and accessibility** | 390/320px behaviour, Stop/Retry/refresh, WCAG 2.2 AA, two-user isolation, deployed acceptance — continuous engineering that verifies the other two rings | 1796, 1797 |
 
 SAN-1767 stays under its Mastra epic, SAN-1800. The readiness score below is **programme-level**; it
 must not be read as any one epic's score, and the three epics are not averaged together.
@@ -341,48 +341,55 @@ One row per unique issue. **Order** is execution order on the critical path, not
 implementation · `60%` implementation with focused tests · `80%` applicable CI, review and
 integration verified · `100%` exact deployed authenticated acceptance verified.
 
-**Percentages are not additive across a parent and its children.** An epic's percentage is not the
-average of its children.
+**Verification states, not estimates.** Percentages were removed on 2 December 2026 because a number
+like "60%" hides whether anything was proven. The column now says what is true:
 
-| Order | Linear task | Epic | Feature | Actual status | Verified progress | Priority | Dependencies | PR | Agent | Next action |
+`Shipped, unverified` = merged code with CI and browser fixtures, no signed-in acceptance ·
+`Partial` = some implementation, no end-to-end proof · `Design` = contract or plan only ·
+`Not started` = no task-specific evidence · `Programme 36/100` = the weighted epic score in §1.2,
+which is not a verifiable claim.
+
+States are not additive across a parent and its children.
+
+| Order | Linear task | Epic | Feature | Actual status | Verification | Priority | Dependencies | PR | Agent | Next action |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | SAN-1722 | A | Native shell, composer, responsive panels | Done | 60% | P2 | — | #42 (merged) | 1 | Add the missing signed-in two-user/business-role proof; do not flip evidence without it |
-| 2 | SAN-1790 | A | Customer navigation, role-aware menus | Done | 60% | P1 | 1722 | #41, #42 | 1 | Prove canonical customer/broker/Super Admin permissions and workspace switching live |
-| 3 | SAN-1791 | A | Discover homepage, six editable starters, Ask MDE recipient | In Progress | 75% | P1 | 1722, 1743 | **#43 (merged 18:18Z)** | 1 | Hosted signed-in acceptance: one conversation, one first message, reload, 390px |
-| 4 | SAN-1776 | A | Automatic visual replies (`render_ui` policy) | Done | 65% | P2 | 1723 | #30, #31 | 2 | Capture one live `render_ui` trace from an ordinary prompt; prove restore on reload |
-| 5 | SAN-1743 | A | Main Ask MDE chat and discovery home | Backlog ⚠ | 45% | P2 | 1791, 1719, 1720 | #32, #43 | 1 | **Reconcile status** (scope largely delivered); finish history/activity/empty states |
-| 6 | SAN-1723 | A | Five reusable templates + typed action baseline | Backlog | 25% | P2 | 1722 | — | 2 | Build Overview/Records/Management/Editor/Analytics as deterministic compositions |
-| 7 | SAN-1725 | A | Shared discovery query, stable IDs, selection contract | Backlog | 10% | P2 | 1723 | — | 2 | Publish the record/result contract before filters and compare |
-| 8 | SAN-1792 | A | Standardized discovery cards | Todo | 5% | P1 | 1723, 1725, 1768 | — | 2 | Start now with fixtures: card schema, three domain presentations, sparse data |
-| 9 | SAN-1768 | A | Trusted photos, safe links, lawful media | Backlog | 5% | P2 | 1723 | #33 (data only) | 4 | Media provenance + validated `Link`; no `LinkCard`/`Citation`/`Favicon` |
-| 10 | SAN-1793 | A | Interactive filters and sorting | Todo | 0% | P1 | 1725, 1792 | — | 2 | Apply/Reset/sort against the shared query; never silently relax a hard filter |
-| 11 | SAN-1794 | A | Compare selected records side by side | Todo | 0% | P2 | 1725, 1792 | — | 2 | `Table` keyed by selected IDs; unknown ≠ zero |
-| 12 | SAN-1795 | A | Saved places and collections | Todo | 0% | P2 | 1726, 1725 | — | 4 | User-scoped persistence + read-back + revoke proof |
-| 13 | SAN-1785 | A | One Google Maps adapter, synchronized pins | Todo | 5% | P2 | 1725, 1768, 1778 | — | 3 | Contract + fixtures first; real tiles need provider config |
-| 14 | SAN-1778 | A | Chat + map + details workspace | Todo | 5% | P2 | 1722, 1785 | — | 3 | Compose `DetailPanel`; selection in the search parameter |
-| 15 | SAN-1797 | C | Mobile map/card/detail browsing | Todo | 0% | P2 | 1778 | — | 3 | 390/320px behaviour, keyboard/Escape, restore camera on Back |
-| 16 | SAN-1796 | C | Honest progress, Stop/Retry, recovery | Todo | 25% | P2 | 1743, 1776 | — | 5 | Prove native Stop/Retry on an MDE run; keep prior safe results |
-| 17 | SAN-1726 | B | My MDE, shared authorized actions | Backlog | 5% | P2 | 1719 | — | 4 | Accounts/bookings surface over canonical receipts |
-| 18 | SAN-1727 | A | Rentals discovery and viewing system | Backlog | 0% | P2 | 1762, 1725, 1785 | — | 4 | The first end-to-end vertical; joins lanes 2/3/4 |
-| 19 | SAN-1728 | B | Rental CRM | Backlog | 0% | P2 | 1772, 1762 | — | 4 | Broker overview, leads, viewings, analytics |
-| 20 | SAN-1769 | B | Listing create/edit/photo/publish | Backlog | 0% | P2 | 1728 | — | 4 | Five-step editor reusing native upload |
-| 21 | SAN-1730 | A | Restaurants, cafés, nightlife, venues | Backlog | 0% | P2 | 1725, 1792 | — | 2 | Second domain through the same cards/filters |
-| 22 | SAN-1732 | A | Restaurant and venue requests | Backlog | 0% | P2 | 1730 | — | 4 | Persisted request + partner response |
-| 23 | SAN-1729 | A | Events discovery and organizer workspace | Backlog | 0% | P2 | 1725, 1792 | — | 2 | Third domain; dated cards |
-| 24 | SAN-1731 | A | Stripe payments and ticketing | Backlog | 0% | P2 | 1729 | — | 4 | TEST-mode only; webhook is the source of truth |
-| 25 | SAN-1744 | A | Attractions and things to do | Backlog | 0% | P2 | 1725, 1785 | — | 2 | Explore surface over grounded places |
-| 26 | SAN-1745 | A | Multi-day trips and itineraries | Backlog | 0% | P3 | 1744, 1788 | — | 2 | Editable itinerary; routes optional |
-| 27 | SAN-1770 | B | Organizer command center, ticket analytics | Backlog | 0% | P2 | 1729, 1731 | — | 5 | Deterministic metrics before AI |
-| 28 | SAN-1773 | B | Restaurant/venue partner workspace | Backlog | 0% | P2 | 1730, 1732 | — | 5 | Profile, menu, requests, analytics |
-| 29 | SAN-1774 | B | Native artifacts, reports, sharing | Backlog | 0% | P2 | 1723 (optional) | — | 5 | Must not block templates; verify v1.2.7 artifact/storage proof |
-| 30 | SAN-1737 | B | Connections and personalized memory | Backlog | 0% | P3 | 1719 | — | 4 | Native settings/memory only |
-| 31 | SAN-1736 | B | Business routines, goals, check-ins | Backlog | 0% | P3 | 1737 | — | 5 | Native scheduler; no second delivery system |
-| 32 | SAN-1739 | A | Investment and developer CRM | Backlog | 0% | P3 | 1728 | — | — | Post-MVP; do not start |
-| 33 | SAN-1767 | Mastra | AI errors, failed bookings, usage costs | Backlog | 0% | P2 | 1766 | — | 5 | Real telemetry, admin-only |
-| 34 | SAN-1771 | A | **EPIC** Discovery pages | **Done ⚠** | children 0% | P2 | — | — | — | **Status contradicts every child; owner should reopen or mark it a container** |
-| 35 | SAN-1772 | B | **EPIC** Dashboard pages | Backlog | 0% | P2 | — | — | — | Coordinates 1726/1728/1770/1773 |
-| 36 | SAN-1798 | A | **EPIC** MDE Open UI | In Progress | 36/100 | P1 | — | this document | — | Execute §16 order; keep the evidence rubric |
-| 37 | SAN-1719 | B | One MDE login for customers and businesses | In Progress | 40% | P2 | 1760 | — | 4 | Actor identity + role mapping; gates every 80–100% claim |
+| 1 | SAN-1722 | A | Native shell, composer, responsive panels | Done | Shipped, unverified | P2 | — | #42 (merged) | 1 | Add the missing signed-in two-user/business-role proof; do not flip evidence without it |
+| 2 | SAN-1790 | A | Customer navigation, role-aware menus | Done | Shipped, unverified | P1 | 1722 | #41, #42 | 1 | Prove canonical customer/broker/Super Admin permissions and workspace switching live |
+| 3 | SAN-1791 | A | Discover homepage, six editable starters, Ask MDE recipient | In Progress | Shipped, unverified | P1 | 1722, 1743 | **#43 (merged 18:18Z)** | 1 | Hosted signed-in acceptance: one conversation, one first message, reload, 390px |
+| 4 | SAN-1776 | A | Automatic visual replies (`render_ui` policy) | Done | Shipped, unverified | P2 | 1723 | #30, #31 | 2 | Capture one live `render_ui` trace from an ordinary prompt; prove restore on reload |
+| 5 | SAN-1743 | A | Main Ask MDE chat and discovery home | Backlog ⚠ | Partial | P2 | 1791, 1719, 1720 | #32, #43 | 1 | **Reconcile status** (scope largely delivered); finish history/activity/empty states |
+| 6 | SAN-1723 | A | Five reusable templates + typed action baseline | Backlog | Design | P2 | 1722 | — | 2 | Build Overview/Records/Management/Editor/Analytics as deterministic compositions |
+| 7 | SAN-1725 | A | Shared discovery query, stable IDs, selection contract | Backlog | Design | P2 | 1723 | — | 2 | Publish the record/result contract before filters and compare |
+| 8 | SAN-1792 | A | Standardized discovery cards | Todo | Not started | P1 | 1723, 1725, 1768 | — | 2 | Start now with fixtures: card schema, three domain presentations, sparse data |
+| 9 | SAN-1768 | A | Trusted photos, safe links, lawful media | Backlog | Not started | P2 | 1723 | #33 (data only) | 4 | Media provenance + validated `Link`; no `LinkCard`/`Citation`/`Favicon` |
+| 10 | SAN-1793 | A | Interactive filters and sorting | Todo | Not started | P1 | 1725, 1792 | — | 2 | Apply/Reset/sort against the shared query; never silently relax a hard filter |
+| 11 | SAN-1794 | A | Compare selected records side by side | Todo | Not started | P2 | 1725, 1792 | — | 2 | `Table` keyed by selected IDs; unknown ≠ zero |
+| 12 | SAN-1795 | A | Saved places and collections | Todo | Not started | P2 | 1726, 1725 | — | 4 | User-scoped persistence + read-back + revoke proof |
+| 13 | SAN-1785 | A | One Google Maps adapter, synchronized pins | Todo | Not started | P2 | 1725, 1768, 1778 | — | 3 | Contract + fixtures first; real tiles need provider config |
+| 14 | SAN-1778 | A | Chat + map + details workspace | Todo | Not started | P2 | 1722, 1785 | — | 3 | Compose `DetailPanel`; selection in the search parameter |
+| 15 | SAN-1797 | C | Mobile map/card/detail browsing | Todo | Not started | P2 | 1778 | — | 3 | 390/320px behaviour, keyboard/Escape, restore camera on Back |
+| 16 | SAN-1796 | C | Honest progress, Stop/Retry, recovery | Todo | Design | P2 | 1743, 1776 | — | 5 | Prove native Stop/Retry on an MDE run; keep prior safe results |
+| 17 | SAN-1726 | B | My MDE, shared authorized actions | Backlog | Not started | P2 | 1719 | — | 4 | Accounts/bookings surface over canonical receipts |
+| 18 | SAN-1727 | A | Rentals discovery and viewing system | Backlog | Not started | P2 | 1762, 1725, 1785 | — | 4 | The first end-to-end vertical; joins lanes 2/3/4 |
+| 19 | SAN-1728 | B | Rental CRM | Backlog | Not started | P2 | 1772, 1762 | — | 4 | Broker overview, leads, viewings, analytics |
+| 20 | SAN-1769 | B | Listing create/edit/photo/publish | Backlog | Not started | P2 | 1728 | — | 4 | Five-step editor reusing native upload |
+| 21 | SAN-1730 | A | Restaurants, cafés, nightlife, venues | Backlog | Not started | P2 | 1725, 1792 | — | 2 | Second domain through the same cards/filters |
+| 22 | SAN-1732 | A | Restaurant and venue requests | Backlog | Not started | P2 | 1730 | — | 4 | Persisted request + partner response |
+| 23 | SAN-1729 | A | Events discovery and organizer workspace | Backlog | Not started | P2 | 1725, 1792 | — | 2 | Third domain; dated cards |
+| 24 | SAN-1731 | A | Stripe payments and ticketing | Backlog | Not started | P2 | 1729 | — | 4 | TEST-mode only; webhook is the source of truth |
+| 25 | SAN-1744 | A | Attractions and things to do | Backlog | Not started | P2 | 1725, 1785 | — | 2 | Explore surface over grounded places |
+| 26 | SAN-1745 | A | Multi-day trips and itineraries | Backlog | Not started | P3 | 1744, 1788 | — | 2 | Editable itinerary; routes optional |
+| 27 | SAN-1770 | B | Organizer command center, ticket analytics | Backlog | Not started | P2 | 1729, 1731 | — | 5 | Deterministic metrics before AI |
+| 28 | SAN-1773 | B | Restaurant/venue partner workspace | Backlog | Not started | P2 | 1730, 1732 | — | 5 | Profile, menu, requests, analytics |
+| 29 | SAN-1774 | B | Native artifacts, reports, sharing | Backlog | Not started | P2 | 1723 (optional) | — | 5 | Must not block templates; verify v1.2.7 artifact/storage proof |
+| 30 | SAN-1737 | B | Connections and personalized memory | Backlog | Not started | P3 | 1719 | — | 4 | Native settings/memory only |
+| 31 | SAN-1736 | B | Business routines, goals, check-ins | Backlog | Not started | P3 | 1737 | — | 5 | Native scheduler; no second delivery system |
+| 32 | SAN-1739 | A | Investment and developer CRM | Backlog | Not started | P3 | 1728 | — | — | Post-MVP; do not start |
+| 33 | SAN-1767 | Mastra | AI errors, failed bookings, usage costs | Backlog | Not started | P2 | 1766 | — | 5 | Basic tracing now; dashboards later |
+| 34 | SAN-1771 | A | **EPIC** Discovery pages (container) | **Backlog** (reopened 2 Dec) | Not started | P2 | — | — | — | Status now matches its unbuilt children |
+| 35 | SAN-1772 | B | **EPIC** Dashboard pages | Backlog | Not started | P2 | — | — | — | Coordinates 1726/1728/1770/1773 |
+| 36 | SAN-1798 | A | **EPIC** MDE Open UI | In Progress | Programme 36/100 | P1 | — | this document | — | Execute §16 order; keep the evidence rubric |
+| 37 | SAN-1719 | B | One MDE login for customers and businesses | In Progress | Partial | P2 | 1760 | — | 4 | Actor identity + role mapping; gates every 80–100% claim |
 
 ### 5.1 Cross-track dependencies (not UI-OPEN)
 
@@ -401,9 +408,9 @@ average of its children.
 
 | Task | Linear says | Evidence says | Recommended handling |
 | --- | --- | --- | --- |
-| SAN-1771 | Done | All ten children Backlog and none built: 1725, 1727, 1729, 1730, 1731, 1732, 1739, 1743, 1744, 1745. Epic text is a container plan | Reopen as an umbrella or convert to a documentation container, **with owner authorization** |
-| SAN-1743 | Backlog | #32 + #43 delivered the chat entry and recipient; history/empty states remain | Move to In Progress at 45% |
-| SAN-1722, SAN-1790, SAN-1776 | Done | 60–65%: local/CI proof, no authenticated acceptance | Keep status; the epic already publishes the gap. Do not inflate to 100% |
+| SAN-1771 | **Backlog** (reopened 2 Dec 2026) | All ten children Backlog and none built: 1725, 1727, 1729, 1730, 1731, 1732, 1739, 1743, 1744, 1745. Epic text is a container plan | Reopen as an umbrella or convert to a documentation container, **with owner authorization** |
+| SAN-1743 | Backlog | #32 + #43 delivered the chat entry and recipient; history and empty states remain | Move to In Progress at 45% |
+| SAN-1722, SAN-1790, SAN-1776 | Done | Shipped and CI-proven; no authenticated acceptance | Keep status; the epic already publishes the gap. Do not inflate to 100% |
 | SAN-1791 | In Progress | #43 merged; hosted proof missing | Keep In Progress; record the merge SHA as evidence |
 
 ### 5.3 Acceptance matrix (single source of truth for "done")
@@ -838,7 +845,7 @@ Every field a card, pin or detail shows has exactly one canonical owner. Externa
 | Price, currency, period | MDE rental/event/venue tables | Only with an explicit "external listing" label | "price not provided" | A range invented from similar records |
 | Location | Canonical coordinates | Google Places/geocode, marked `approximate` | Record stays in the list; "location not provided" | A neighbourhood centroid presented as an exact pin |
 | Photos | Owner upload, or imported with `provenance` | Source page image with its source labelled | Placeholder tile | A stock or generated image as the property |
-| Rating / reviews | **No canonical owner exists** | — | Omit the field entirely | A synthesized rating |
+| Rating / reviews | **No canonical MDE rating exists** | A provider rating, shown with provider name and `asOf` | Omit the field | A synthesized, blended or rounded-up rating |
 | Availability | Canonical inventory only | **Not permitted** | "availability not confirmed" | "Available now" from a web page |
 | Opening hours | Canonical venue record | Provider hours with `asOf` | "hours not provided" | Hours inferred from a category |
 | Source / provenance | The record's own source field | — | Always shown on the card and detail | An unlabelled external link |
@@ -847,8 +854,8 @@ Every field a card, pin or detail shows has exactly one canonical owner. Externa
 | Ticket tier and price | Canonical tier rows | — | "tickets not on sale" | A price from a marketing page |
 | Owner / broker | Canonical membership | — | Omit the contact block | A guessed agent or phone number |
 
-Three consequences worth stating plainly: **the product has no rating feature**, so no surface may
-show one; an external listing is a *lead to a source* and can be **bookmarked** (user-scoped, provider
+Three consequences worth stating plainly: MDE has **no rating of its own**, so a rating may appear
+only as a provider's own figure with attribution and a date — never blended, averaged or inferred; an external listing is a *lead to a source* and can be **bookmarked** (user-scoped, provider
 labelled) but cannot host a viewing request, reservation or ticket; and a bookmark is not a claim that
 the listing is available.
 
@@ -1696,8 +1703,8 @@ flowchart TD
 "done" without it; its dashboards, cost reporting and alerting stay post-MVP.
 
 **Ring ownership:** Core and MVP are split across SAN-1798 (customer discovery) and SAN-1801
-(business workspaces); **SAN-1802 gates both** — a feature ring cannot be called done while the
-mobile/recovery/accessibility epic is open.
+(business workspaces); **SAN-1802 runs continuously in parallel** — it gates *completion claims*, never the start of
+development, and a feature ring cannot be called done while its acceptance is unproven.
 
 **Never in the critical path:** artifacts (1774), investment (1739), routines (1736),
 memory/connections (1737), advanced map (1786–1789), any public-launch certification work.
