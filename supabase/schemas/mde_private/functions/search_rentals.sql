@@ -23,7 +23,8 @@ CREATE OR REPLACE FUNCTION mde_private.search_rentals (
     latitude      numeric,
     longitude     numeric,
     source_url    text,
-    image_paths   text[]
+    image_paths   text[],
+    updated_at    timestamp with time zone
   )
   LANGUAGE plpgsql
   STABLE
@@ -38,11 +39,13 @@ begin
     raise exception 'Invalid rental search parameters' using errcode = '22023';
   end if;
   return query
-  select a.id, a.title, a.description, n.name, n.city,
+  select a.id, a.title, a.description,
+    nullif(n.name, 'Location pending verification') as neighborhood, n.city,
     a.bedrooms, a.bathrooms, a.size_sqm, a.furnished, a.price_monthly,
     a.currency, a.amenities, a.pet_friendly, a.latitude, a.longitude, a.source_url,
     coalesce((select array_agg(i.storage_path order by i.sort_order, i.id)
-      from public.rental_listing_images i where i.listing_id = a.id), array[]::text[])
+      from public.rental_listing_images i where i.listing_id = a.id), array[]::text[]),
+    a.updated_at
   from public.apartments a
   join public.neighborhoods n on n.id = a.neighborhood_id
   where (p_neighborhood_slug is null or n.slug = p_neighborhood_slug)
