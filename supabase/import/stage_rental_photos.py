@@ -77,14 +77,23 @@ def https_url(url: str) -> str:
     return url
 
 
+class RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Storage requests use privileged headers; never follow a redirect."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def request(url: str, method: str, headers: dict, body: bytes | None = None):
     req = urllib.request.Request(https_url(url), data=body, method=method, headers=headers)
     try:
-        # URL scheme is validated by https_url; Bandit cannot see that.
-        with urllib.request.urlopen(req, timeout=120) as response:  # nosec B310
+        # Use a per-request opener: no redirect may forward privileged headers.
+        opener = urllib.request.build_opener(RejectRedirects())
+        with opener.open(req, timeout=120) as response:
             return response.status, response.read()
     except urllib.error.HTTPError as error:
-        return error.code, error.read()
+        with error:
+            return error.code, error.read()
 
 
 def fetch_source(row: dict, legacy: str, key: str) -> tuple[dict, bytes]:

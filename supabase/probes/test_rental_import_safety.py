@@ -1,5 +1,8 @@
 """Public CI: synthetic data only; no private manifest, secrets or network."""
 import hashlib
+import io
+import urllib.request
+from email.message import Message
 import importlib.util
 import pathlib
 import tempfile
@@ -31,6 +34,39 @@ ROW = {
 
 
 class ImportSafety(unittest.TestCase):
+    def test_privileged_requests_never_follow_redirects(self):
+        # Exercise urllib's real redirect dispatch without real network or keys.
+        class FakeHTTPS(urllib.request.HTTPSHandler):
+            def __init__(self, code, location):
+                super().__init__()
+                self.code = code
+                self.location = location
+                self.seen = []
+
+            def https_open(self, req):
+                self.seen.append(req.full_url)
+                headers = Message()
+                headers["Location"] = self.location
+                response = urllib.response.addinfourl(
+                    io.BytesIO(b"redirect"), headers, req.full_url, self.code)
+                response.msg = "Redirect"
+                return response
+
+        build = urllib.request.build_opener
+        for code in (301, 302, 303, 307, 308):
+            for location in (stage.LEGACY + "/other",
+                             "https://other.example.invalid/object",
+                             "http://other.example.invalid/object"):
+                with self.subTest(code=code, location=location):
+                    handler = FakeHTTPS(code, location)
+                    with patch.object(stage.urllib.request, "build_opener",
+                                      side_effect=lambda *handlers: build(*handlers, handler)):
+                        result = stage.request(stage.LEGACY + "/storage/v1/object/test",
+                                               "GET", {"Authorization": "Bearer synthetic",
+                                                       "apikey": "synthetic"})
+                    self.assertEqual(result, (code, b"redirect"))
+                    self.assertEqual(handler.seen, [stage.LEGACY + "/storage/v1/object/test"])
+
     def test_existing_identical_photo_is_not_overwritten(self):
         with patch.object(stage, "request", return_value=(200, BODY)) as req:
             stage.upload(ROW, BODY, stage.TARGET, "synthetic-key")
