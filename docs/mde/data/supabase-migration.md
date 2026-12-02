@@ -1,8 +1,10 @@
 # Legacy Supabase audit and improved migration design
 
-**Read-only catalog audit: 2026-11-29.** Source: existing MDE Supabase; target: new mdeai open Supabase. Related [SAN-1759](https://linear.app/amo100/issue/SAN-1759), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1765](https://linear.app/amo100/issue/SAN-1765). This is a historical candidate migration inventory, not authorization to import records or an applied schema. For the current Rentals dependency manifest and source reconciliation, use the merged [SAN-1759 inventory](san-1759-rentals-inventory.md); this table is not a new implementation backlog.
+**Reported read-only catalog observations: 2026-11-29.** Source: existing MDE Supabase; target: new mdeai open Supabase. Related [SAN-1759](https://linear.app/amo100/issue/SAN-1759), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1765](https://linear.app/amo100/issue/SAN-1765). This is a historical candidate migration inventory, not authorization to import records or an applied schema. For the current Rentals dependency manifest and source reconciliation, use the merged [SAN-1759 inventory](san-1759-rentals-inventory.md); this table is not a new implementation backlog.
 
-## 1. Verified source and target
+## 1. Reported source and target observations
+
+These historical figures are reported observations, not independently reproducible evidence in this repository: the original full-catalog query output is not retained. The December 1 SAN-1759 snapshots cover only the Rentals slice and do not substantiate these database-wide totals. The new-project figures below describe November 29, not its current hosted state.
 
 | Metric | Legacy | New |
 | --- | ---: | ---: |
@@ -20,7 +22,7 @@
 
 Additional legacy application schemas (not included in public count): hermes 5, marketing 12, mde_maintenance 2, openclaw 4, outreach 6, paperclip 5, postiz 5, sponsor 10, vote 11. Do not clone entire schemas; audit actual callers. A verified cross-schema FK from partners to sponsor.organizations requires an explicit retain/adapt decision. Managed auth/storage schemas are separate from these counts.
 
-Exact selected row counts: apartments 45; rental_listing_images 500; leads 19; showings 8; events 51; event_orders 50; event_tickets 6; event_attendees 55; event_order_refunds 4; payments 3; restaurants 44; venue_anchors 30; venue_booking_requests 1; partners 14; partner_members 8; trips 2; trip_items 4; tourist_destinations 23; listing/event/restaurant embeddings 45/51/44. Counts do not establish data validity, production status, rights or authorization to import.
+Reported selected row counts: apartments 45; rental_listing_images 500; leads 19; showings 8; events 51; event_orders 50; event_tickets 6; event_attendees 55; event_order_refunds 4; payments 3; restaurants 44; venue_anchors 30; venue_booking_requests 1; partners 14; partner_members 8; trips 2; trip_items 4; tourist_destinations 23; listing/event/restaurant embeddings 45/51/44. Counts do not establish data validity, production status, rights or authorization to import.
 
 ## 2. Migration routing
 
@@ -102,13 +104,13 @@ flowchart LR
     event_embeddings --> events
 ```
 
-## 5. Improved target logical ERDs — proposed, not deployed
+## 5. Target logical ERDs — Rentals schema reference and other proposals
 
 Use existing names where possible to reduce adapter changes; naming and cardinalities below are design proposals. Keep Supabase business data distinct from Railway native PostgreSQL and private Mastra storage. One trusted actor identity; no cross-database FKs.
 
 ### Identity, rental CRM and partners
 
-Pending 12-table schema from [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) (declarative package reviewed at 78131de4), not deployed. This is the single Rentals diagram; SQL is authoritative. The other module diagrams below remain logical proposals.
+The 12-table design from merged [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) (declarative package reviewed at 78131de4). The reviewed migration pair is active in hosted Supabase as of December 2, 2026; see the [activation status](database-architecture.md#4-rentals-business-schema--one-reference). Hosted identity, permission and workflow proof remain separate work; the ERD does not certify the full package. This is the single Rentals diagram; SQL is authoritative. The other module diagrams below remain logical proposals.
 
 ```mermaid
 erDiagram
@@ -219,13 +221,13 @@ Storage metadata alone does not copy object bytes; reconcile object count/checks
 
 - Identity: native OpenBot Google/Better Auth is selected by merged PR #7; SAN-1760 must prove the trusted transport and server-side role/membership checks. Do not assume old JWT or native OpenBot session is a valid fresh-project Supabase JWT. No email-only mapping.
 - Data API: explicit grants and RLS on exposed tables, owner/partner predicates, USING and WITH CHECK, security-invoker views, minimal callable RPC privileges. Keep internal queues, receipts and privileged functions private where supported. New public key is not a permission grant. Secret/service-role keys bypass RLS; no direct privileged business table access or generic proxy. Use scoped roles and verified actor-bound SQL/RPCs, including internal ownership checks.
-- Migration: declarative desired state under supabase/schemas/ and pg-delta CLI-generated pending migrations (PR #17); local reset/seed, existing probes and eventual pgTAP coverage, generated types, target-ref guard, separate native and business migration ledgers. Preserve the applied security baseline and documented cluster-role/ownership exceptions. CLI v3 is local by default; inspect command help and explicitly target intended hosted project only when authorized.
+- Migration: declarative desired state under supabase/schemas/ and pg-delta CLI-generated migrations (PR #17 merged; reviewed pair activated after PR #23); local reset/seed, existing probes and eventual pgTAP coverage, generated types, target-ref guard, separate native and business migration ledgers. Preserve the applied security baseline and documented cluster-role/ownership exceptions. CLI v3 is local by default; inspect command help and explicitly target intended hosted project only when authorized.
 - Import: select authorized data with source ID mapping and dependency closure, use labeled development fixtures first; compare counts/checksums, FK integrity, retry and rollback. No writes to legacy and no public cutover without owner authorization.
 - Do not drop/replay native extensions on either business database. Keep native OpenBot and Mastra workflow storage private and independently owned.
 
 ## 9. Public table candidate inventory
 
-All 144 public table names from the live catalog classified provisionally. Counts by candidate category: P1 26; Rebuild 18; P0 24; Redesign 9; P2 29; Archive 36; Exclude 2. Priority is sequencing, not permission to copy. Review actual FK closure, columns, views, RLS, routines, grants and code callers before any migration; empty tables may still be required. No rows or secret values included.
+The 144 public table names reported from the historical catalog are classified provisionally. Counts by candidate category: P1 26; Rebuild 18; P0 24; Redesign 9; P2 29; Archive 36; Exclude 2. Priority is sequencing, not permission to copy. Review actual FK closure, columns, views, RLS, routines, grants and code callers before any migration; empty tables may still be required. No rows or secret values included.
 
 | Legacy table | Stage | Candidate decision |
 | --- | --- | --- |
@@ -383,4 +385,4 @@ All 144 public table names from the live catalog classified provisionally. Count
 - [Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search), [Storage access](https://supabase.com/docs/guides/storage/security/access-control), [Mermaid ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html).
 - [Native architecture and database boundaries](database-architecture.md), [legacy source repository](https://github.com/amoai-tech/mdeai).
 
-**Remaining:** Full source/caller and function/trigger dependency closure, reviewed schema activation, live privilege testing, identity mapping validation and imported-row reconciliation. See SAN-1759 for the merged inventory and PR #17 for the pending schema and disposable tests. This audit is not implementation completion. No database writes or private record exports.
+**Remaining:** Full source/caller and function/trigger dependency closure, remaining domain schema activation, live privilege testing, identity mapping validation and imported-row reconciliation. See SAN-1759 for the merged inventory and merged PR #17 for the schema design and disposable tests; see the architecture guide for the December 2 migration status. This audit is not implementation completion. No database writes or private record exports.

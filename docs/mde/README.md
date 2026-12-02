@@ -43,4 +43,4 @@ When PR #5 merges, update this index to relative links to its accepted files. Do
 | UI and compatibility | [App guidelines](../app-guidelines.md), [Design system](../design-system.md), [API and migrations](../api-and-migrations.md) |
 | Developer setup | [Development](../development.md), [Skills maintenance](../skills-maintenance.md) |
 
-The upstream documentation remains in [docs/](../README.md). MDE guides and machine-readable evidence belong under `docs/mde/`. Use this canonical path for new links and test imports; historical file versions remain in Git history. Upstream documentation and tooling references stay in place.
+The upstream documentation remains in [docs/](../README.md). MDE guides and machine-readable evidence belong under `docs/mde/`. Use this canonical path for new links and test imports. [Legacy documentation paths](../mde-open/README.md) retain only compatibility pointers; historical file versions remain in Git history. Upstream documentation and tooling references stay in place.

@@ -1,8 +1,8 @@
 # MDE Open — PostgreSQL and Supabase data architecture
 
-**Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-01. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
+**Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-02. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
-**Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — live catalog comparison, all 144 public table candidates, verified dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to the pending PR #17 schema. Historical observations are not current deployment claims.
+**Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — reported historical catalog observations, 144 listed public table candidates, dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to merged PR #17. Historical observations are not current deployment claims.
 
 ## 1. Native OpenBot PostgreSQL setup — historical snapshot and current pin
 
@@ -51,9 +51,9 @@ select current_setting('server_version') as version,
        (select json_agg(extname order by extname) from pg_extension) as extensions;
 ```
 
-## 3. Target architecture — approved direction, not deployed
+## 3. Target architecture — approved direction, runtime integration pending
 
-Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use restricted PostgreSQL connections and typed SQL/RPCs for business data; use Supabase SDK for supported scoped services such as Storage. Use declarative schema management and CLI-generated migrations as proposed in PR #17. One migration owner per database.
+Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use restricted PostgreSQL connections and typed SQL/RPCs for business data; use Supabase SDK for supported scoped services such as Storage. Use declarative schema management and CLI-generated migrations established by merged PR #17. One migration owner per database.
 
 The historical v1.2.2 image inspection found 184 SQL migration files and 177 tables in the final Drizzle snapshot. Migration 0000 creates vector, 0010 drops it and 0146 creates pg_trgm. Never run these migrations against either MDE business database. OpenBot's official deployment guide supports embedded or external PostgreSQL; isolated Railway PostgreSQL is the MDE-specific recommendation.
 
@@ -88,7 +88,7 @@ flowchart TD
 
 PR #7 has merged: [AGENTS.md](../../../AGENTS.md) selects native OpenBot Google/Better Auth and a verified issuer/subject mapped to one stable business profile UUID. PR #13 merged the candidate restricted profile adapter; its live entry point and two-real-user proof remain SAN-1760 work. A native session is not automatically a Supabase JWT. Never pass a model-supplied actor ID as trusted identity. Validate native identity on the server, bind actor context transaction-locally only through a restricted authorized role, and enforce ownership and membership in SQL. A shared Mastra service token authenticates the service, not the customer.
 
-Supabase secret/service-role keys bypass RLS; never use them for direct business table reads/writes or a generic privileged proxy. Any exceptional privileged operation must be a narrowly granted, reviewed RPC with server-verified actor binding and explicit ownership/membership checks, not a user-supplied identity parameter. Prefer invoker SQL and restricted roles without BYPASSRLS. The pending PR #17 roles/policies are not a deployed authorization interface. No commercial approval gates during development.
+Supabase secret/service-role keys bypass RLS; never use them for direct business table reads/writes or a generic privileged proxy. Any exceptional privileged operation must be a narrowly granted, reviewed RPC with server-verified actor binding and explicit ownership/membership checks, not a user-supplied identity parameter. Prefer invoker SQL and restricted roles without BYPASSRLS. The reviewed migration pair from merged PR #17 is active in hosted Supabase as of December 2, 2026; hosted actor binding, permission behavior and workflow proof remain separate work. Schema activation is not a proven authorization interface. No commercial approval gates during development.
 
 **Integration status:** the existing native Mastra harness and OpenBot CopilotKit/AG-UI transport are the reuse points, not a new runtime. The current tenant rentals skill exposes external research tools, while viewing has no registered tools. SAN-1762 must bind canonical structured search and a transactional viewing tool to verified actor context. SAN-1742 owns supported native result rendering (cards, maps, typed actions); render only returned listing facts and persisted receipts. External results do not establish MDE inventory or availability. Private workflow checkpoints are separate from native conversation history.
 
@@ -119,7 +119,7 @@ Official references: [OpenBot v1.2.7 deployment](https://github.com/CopilotKit/O
 
 ## 4. Rentals business schema — one reference
 
-Use the [sole Rentals ERD in the migration companion](supabase-migration.md#identity-rental-crm-and-partners). It reflects the 12-table pending PR #17 package, not a deployed database. It supersedes the older conceptual RENTAL_LISTING/ACTOR_IDENTITY model. PR #13 maps issuer and subject directly on profiles; no duplicate identity table. The SQL declarations and reviewed migrations in [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) take precedence over diagrams.
+Use the [sole Rentals ERD in the migration companion](supabase-migration.md#identity-rental-crm-and-partners). It reflects the 12-table design in merged PR #17. [PR #23](https://github.com/amoai-tech/Open-mde/pull/23) promoted the reviewed migration pair into the active ledger; read-only hosted verification on December 2, 2026 confirmed both migration receipts (20261202041647 and 20261202041853). This establishes schema activation, not end-to-end deployment or certification of the full Rentals package. Hosted identity mapping, scoped permission behavior and transactional workflow proof remain SAN-1760/SAN-1762 work. See the [activation guide](../../../supabase/activation.md). It supersedes the older conceptual RENTAL_LISTING/ACTOR_IDENTITY model. PR #13 maps issuer and subject directly on profiles; no duplicate identity table. The SQL declarations and reviewed migrations in [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) take precedence over diagrams.
 
 ## 5. Rental viewing data flow — required SAN-1762 contract, not implemented
 
@@ -187,6 +187,6 @@ Simplified dependency flow; consult actual Linear edges for UI, maps, deployment
 - [Mermaid ER syntax](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [flowchart syntax](https://mermaid.js.org/syntax/flowchart.html).
 - [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [hybrid search](https://supabase.com/docs/guides/ai/hybrid-search).
 
-**Documentation verification (2026-12-01):** All 12 Mermaid fences across these two documents rendered locally with Mermaid CLI 12.2.0 and Chrome; the legacy inventory contains exactly 144 distinct candidates with matching category totals. Source and read-only Supabase catalog inspected. Native physical schema, hosted Railway runtime and actual identity/agent integration were not tested by this documentation change. No migrations, credentials or deployment settings changed.
+**Documentation verification (2026-12-01):** All 12 Mermaid fences across these two documents rendered locally with Mermaid CLI 12.2.0 and Chrome; the legacy inventory contains exactly 144 distinct candidates with matching category totals. Historical catalog observations are reported in the companion; the original full catalog query output is not retained here. Native physical schema, hosted Railway runtime and actual identity/agent integration were not tested by this documentation change. No migrations, credentials or deployment settings changed.
 
 - [Supabase declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas), [Postgres roles](https://supabase.com/docs/guides/database/postgres/roles), [Mastra tools](https://mastra.ai/docs/agents/tools), [CopilotKit AG-UI](https://docs.copilotkit.ai/mastra/ag-ui).
