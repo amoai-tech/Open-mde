@@ -9,6 +9,10 @@ name: Propose upstream upgrade
 # so anything the first job did to its own runner (PATH or environment files, git hooks, a forged
 # report) cannot reach the token or change what is pushed.
 on:
+  # Register this inherited workflow on main without starting an upgrade.
+  push:
+    branches: [main]
+    paths: [.github/workflows/upstream-upgrade.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -24,13 +28,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: openbot-upstream-upgrade
+  group: ${{ github.event_name == 'push' && 'openbot-upstream-registration' || 'openbot-upstream-upgrade' }}
   cancel-in-progress: false
 
 jobs:
+  register:
+    name: register upgrade workflow
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "Upgrade workflow registered. Use Run workflow to propose an upgrade."
+
   integrate:
     name: integrate and test
-    if: vars.OPENBOT_UPSTREAM_UPGRADES == 'true' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && vars.OPENBOT_UPSTREAM_UPGRADES == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -147,7 +160,7 @@ jobs:
   publish:
     name: push and propose
     needs: integrate
-    if: needs.integrate.outputs.status == 'ready'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.integrate.outputs.status == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
