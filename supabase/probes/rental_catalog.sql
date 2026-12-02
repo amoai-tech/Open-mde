@@ -59,7 +59,7 @@ declare ids uuid[]; paths text[]; pin numeric;
 begin
   select array_agg(s.id), (array_agg(s.latitude))[1] into ids,pin
     from mde_private.search_rentals('qa-laureles',3000000,'COP',2,true,20) s;
-  if ids is distinct from array['40000000-0000-0000-0000-000000000001'::uuid,'40000000-0000-0000-0000-000000000002'::uuid] or pin <> 6.24 then
+  if ids is distinct from array['40000000-0000-0000-0000-000000000001'::uuid,'40000000-0000-0000-0000-000000000002'::uuid] or pin is distinct from 6.24 then
     raise exception 'Structured filters or deterministic order incorrect';
   end if;
   select image_paths into paths from mde_private.search_rentals('qa-laureles',3000000,'COP',2,true,1);
@@ -110,7 +110,18 @@ do $$ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-do $$ begin
+do $$
+declare r text;
+declare signature text := 'mde_private.search_rentals(text,numeric,text,integer,boolean,integer)';
+begin
+  if not has_function_privilege('mde_rental_reader',signature,'EXECUTE') then
+    raise exception 'Catalog reader lacks search execute privilege';
+  end if;
+  foreach r in array array['anon','authenticated','service_role','mde_profile_runtime','mde_profile_writer'] loop
+    if has_function_privilege(r,signature,'EXECUTE') then
+      raise exception 'Unexpected search execute privilege: %',r;
+    end if;
+  end loop;
   if (select count(*) from public.apartments) <> 8 then raise exception 'Fixture count changed'; end if;
   if exists(select 1 from pg_class where oid in ('public.apartments'::regclass,'public.landlord_profiles'::regclass,'public.rental_listing_images'::regclass,'public.rental_listing_sources'::regclass) and not relrowsecurity) then raise exception 'RLS missing'; end if;
 end $$;

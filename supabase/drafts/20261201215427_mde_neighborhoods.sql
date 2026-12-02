@@ -12,7 +12,7 @@ create table public.neighborhoods (
   nomad_score numeric(4,1),
   metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   constraint neighborhoods_scores_range check (
     (safety_score is null or safety_score between 0 and 10)
     and (walkability_score is null or walkability_score between 0 and 10)
@@ -32,7 +32,10 @@ create policy neighborhoods_discovery on public.neighborhoods
 create function public.mde_neighborhood_updated_at()
 returns trigger language plpgsql security invoker set search_path = '' as $$
 begin
-  new.updated_at := greatest(old.updated_at, pg_catalog.clock_timestamp());
+  if not isfinite(old.updated_at) then
+    raise exception 'Invalid previous update timestamp' using errcode = '22023';
+  end if;
+  new.updated_at := greatest(old.updated_at + interval '1 microsecond', pg_catalog.clock_timestamp());
   return new;
 end;
 $$;

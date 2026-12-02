@@ -29,9 +29,26 @@ begin
   exception when check_violation then null;
   end;
 end $$;
-select pg_sleep(0.01);
-update public.neighborhoods set name='QA Laureles updated' where slug='qa-laureles';
-do $$ begin
+do $$
+declare previous_at timestamptz;
+declare first_at timestamptz;
+declare second_at timestamptz;
+begin
+  insert into public.neighborhoods(slug,name,updated_at)
+    values ('qa-clock-ahead','QA Clock Ahead',clock_timestamp()+interval '1 day')
+    returning updated_at into previous_at;
+  update public.neighborhoods set name='QA First Update' where slug='qa-clock-ahead'
+    returning updated_at into first_at;
+  update public.neighborhoods set name='QA Second Update' where slug='qa-clock-ahead'
+    returning updated_at into second_at;
+  if first_at <= previous_at or second_at <= first_at then
+    raise exception 'Timestamp did not advance under clock skew';
+  end if;
+  begin
+    insert into public.neighborhoods(slug,name,updated_at) values ('qa-infinity','QA Infinity','infinity');
+    raise exception 'Non-finite timestamp accepted';
+  exception when check_violation then null; end;
+  update public.neighborhoods set name='QA Laureles updated' where slug='qa-laureles';
   if not (select updated_at > created_at from public.neighborhoods where slug='qa-laureles') then
     raise exception 'Timestamp did not advance';
   end if;

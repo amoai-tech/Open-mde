@@ -35,7 +35,13 @@ begin
     raise exception 'Unknown role accepted';
   exception when check_violation then null; end;
   update public.user_roles set revoked_at=clock_timestamp() where user_id=broker_a and role='broker';
+  if not exists(select 1 from public.user_roles where user_id=broker_a and role='broker' and revoked_at is not null) then
+    raise exception 'Revoked role not persisted';
+  end if;
   update public.user_roles set revoked_at=null where user_id=broker_a and role='broker';
+  if not exists(select 1 from public.user_roles where user_id=broker_a and role='broker' and revoked_at is null) then
+    raise exception 'Restored role not persisted';
+  end if;
 
   if (select array_agg(e.action order by e.id) from mde_private.user_role_events e
       join public.user_roles r on r.id=e.user_role_id where r.user_id=broker_a)
@@ -175,7 +181,7 @@ begin
   foreach t in array array['user_roles','partners','partner_members','leads','showings','idempotency_keys'] loop
     relation := to_regclass('public.' || t);
     foreach r in array array['anon','authenticated','service_role','mde_profile_runtime','mde_profile_writer','mde_rental_reader'] loop
-      if has_table_privilege(r,relation,'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
+      if has_table_privilege(r,relation,'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
         or has_any_column_privilege(r,relation,'SELECT, INSERT, UPDATE, REFERENCES') then
         raise exception 'Unexpected access to % for %',t,r;
       end if;
