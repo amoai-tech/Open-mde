@@ -1,0 +1,201 @@
+{
+  "task": "SAN-1777",
+  "captured_on": "2026-12-02",
+  "source_project": "zkwcbyxiwklihegjhuql",
+  "source_mode": "read-only",
+  "target_project": "gczueoawsjyockieqqqg",
+  "counts": {
+    "apartments": 45,
+    "neighborhoods_canonical": 13,
+    "neighborhoods_pending_location": 1,
+    "listing_sources": 7,
+    "photo_references": 500,
+    "apartments_with_photos": 24,
+    "apartments_without_photos": 21,
+    "apartments_without_coordinates": 14
+  },
+  "sha256": {
+    "source_apartments": "c4e5d67a43a466b9f9003d1f4ba09e5b938bc22a49a5ee1df22dff387a669e7d",
+    "source_images": "96d085e3631d265d471d228bb31f1832649d3c6f4cc6a99c99e788138c3bb5bb",
+    "source_neighborhoods": "599e9a0a101c774a6d7ef6202a4af77060d9cdc6d79678665d1a926829bc239b",
+    "target_apartment_payload": "8f557ea4807791c7b8bd7b2d5948b82c2eeff2915aacec74cba94584d9b757b5",
+    "target_image_payload": "2f38edcd5aa4ebe298fad48a01e4c14c550283dc415f476def467f9f7d3c01b7"
+  },
+  "ownership": {
+    "canonical_landlord_display_name": "MDE AI",
+    "landlord_kind": "agency",
+    "legacy_landlord_profiles_not_imported": 9,
+    "rule": "all 45 selected apartments map to the single MDE AI agency landlord created by bootstrap_mde_owner.sql; original landlord references stay in restricted source evidence"
+  },
+  "neighborhoods": {
+    "exact_matches": 17,
+    "explicit_alias_matches": 8,
+    "pending_location": 20,
+    "alias_map": {
+      "Castropol": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Ciudad del Río": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Conquistadores": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "El Poblado": {
+        "target": "el-poblado",
+        "rule": "exact",
+        "apartments": 6
+      },
+      "El Poblado / El Tesoro": {
+        "target": "el-poblado",
+        "rule": "explicit-alias",
+        "apartments": 2
+      },
+      "El Poblado / Golden Mile": {
+        "target": "el-poblado",
+        "rule": "explicit-alias",
+        "apartments": 3
+      },
+      "La Visitación": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Lalinde": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Las Acacias": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Las Palmas / El Poblado": {
+        "target": "el-poblado",
+        "rule": "explicit-alias",
+        "apartments": 2
+      },
+      "Las Palmas / San Diego": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Laureles": {
+        "target": "laureles",
+        "rule": "exact",
+        "apartments": 11
+      },
+      "Loma del Indio": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "Los Parra / El Poblado": {
+        "target": "el-poblado",
+        "rule": "explicit-alias",
+        "apartments": 1
+      },
+      "Pending verification": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 10
+      },
+      "Santa María de los Ángeles": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      },
+      "TEST ONLY — NO REAL LOCATION": {
+        "target": "location-pending-verification",
+        "rule": "pending-location",
+        "apartments": 1
+      }
+    },
+    "pending_row": {
+      "id": "20000000-0000-4000-8000-0000000000ff",
+      "slug": "location-pending-verification",
+      "name": "Location pending verification",
+      "city": "Medellín",
+      "metadata": {
+        "unmapped": true,
+        "city_verified": false
+      }
+    }
+  },
+  "sources": {
+    "registry": {
+      "fincaraiz": "https://www.fincaraiz.com.co",
+      "rentberry": "https://rentberry.com",
+      "zitios": "https://zitios.com.co",
+      "mercadolibre": "https://apartamento.mercadolibre.com.co",
+      "ciencuadras": "https://www.ciencuadras.com",
+      "mde-development-seed": null,
+      "mde-development-manual": null
+    },
+    "apartments_by_source": {
+      "mde-development-seed": 17,
+      "rentberry": 10,
+      "fincaraiz": 9,
+      "mde-development-manual": 4,
+      "zitios": 2,
+      "mercadolibre": 2,
+      "ciencuadras": 1
+    },
+    "rule": "provider key comes from the evidenced source id prefix, else the source URL domain; legacy san1503 ids are MDE development seeds"
+  },
+  "duplicate_url": {
+    "legacy_group_size": 2,
+    "legacy_url": "https://rentberry.com/co/apartments/s/antioquia-colombia/3-bed?page=8",
+    "resolution": "provider search page is not a listing URL; both apartments kept as distinct rows with source_key rentberry and source_url null; original page retained in legacy source evidence"
+  },
+  "duplicate_source_key_groups": 0,
+  "photos": {
+    "references": 500,
+    "listing_photos_bucket_objects": 464,
+    "partner_assets_bucket_objects": 36,
+    "resolved_objects": 500,
+    "missing_objects": 0,
+    "total_bytes": 52914396,
+    "path_rule": "36 legacy rows prefixed partner-assets/ are staged into listing-photos at the path after that prefix; all others are already listing-photos keys",
+    "apartments_with_photos": 24,
+    "apartments_without_photos": 21,
+    "verified_objects": 500,
+    "verified_bytes": 50489719,
+    "sha256_verified_objects": 500,
+    "byte_manifest": "supabase/import/rental_photos.csv",
+    "staging": "supabase/import/stage_rental_photos.py downloads, hashes and uploads each object; image references abort when any object is missing"
+  },
+  "excluded": [
+    "profiles (1,411)",
+    "landlord_profiles (9)",
+    "partners (14)",
+    "partner_members (8)",
+    "user_roles (4)",
+    "leads (19)",
+    "showings (8)",
+    "idempotency_keys (121)",
+    "legacy Auth users and credentials",
+    "legacy Storage metadata rows"
+  ],
+  "replay": "transaction + table locks; insert on conflict do nothing; exact row comparison aborts on any changed or conflicting record",
+  "release_gate": "requires the reviewed owner bootstrap after verified native MDE login; photos require bytes staged in listing-photos before the image reference import",
+  "data_quality": {
+    "suspected_duplicate_manual_group": {
+      "ids": [
+        "5247d1e6-407f-4822-969f-4f7799ef7124",
+        "d9e96fb4-2adf-4bb3-99d6-70c0692b6bb8"
+      ],
+      "evidence": "identical title, address, bedrooms, bathrooms, price, currency, furnishing, amenities and no photos; created 2026-06-17 and 2026-09-29",
+      "treatment": "both preserved as separate source records; no silent merge; owner decision required before de-duplication"
+    },
+    "half_coordinate_pairs": 0,
+    "duplicate_source_url_groups": 0
+  }
+}
