@@ -44,9 +44,6 @@ const httpsUrl = z.string().refine((value) => {
   }
 }, "must be an https URL with no embedded credentials");
 
-/** A full timestamp, as opposed to an opaque token such as an ETag. */
-const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
-
 /**
  * One canonical form for a version, whichever access path produced it.
  *
