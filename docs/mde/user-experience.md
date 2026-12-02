@@ -163,7 +163,7 @@ Example conversation (copy proposal):
 
 **Ask MDE:** Here is the comparison. Choose a preferred date and time for the selected apartment.
 
-The user reviews and submits the request. Only after the canonical transaction succeeds: “Viewing requested. You can track the response in My Bookings.” Display the actual receipt reference, listing and requested time. If no authorized internal listing exists, show an external source link rather than manufacture a viewing.
+The user reviews and submits the request. Only after the canonical transaction succeeds: “Viewing requested. You can track the response in My Bookings.” Display the actual receipt reference, listing and requested time. For an external-only listing, show the original source link; an internal viewing requires a real canonical MDE listing and actual authorized broker assignment. An imported candidate with these facts may use the development workflow without commercial gates.
 
 ### Rental detail and comparison
 
@@ -173,7 +173,7 @@ Detail: source and photos, rent with period, neighborhood, bedroom/bath count, s
 
 | Step | Input / control | Validation |
 | --- | --- | --- |
-| 1. Selected property | Read-only summary, change selection | Actual canonical record and permitted workflow |
+| 1. Selected property | Read-only summary, change selection | Actual canonical record, authorized broker assignment and permitted workflow |
 | 2. Preferred visit | Date, time, timezone, optional note | Valid requested time; no fake slot availability |
 | 3. Contact | Necessary contact details; reuse verified profile where supported | Validate required fields, keep private |
 | 4. Review | Property, time, contact, action consent; Back / Submit | Re-resolve target and current actor |
@@ -426,7 +426,7 @@ These are scenario-level tests expanding the PRD, not new Linear issues or a cla
 | Advanced routine | One opt-in authorized delivery, pause/delete | Revoked membership, retries, no duplicate report/send |
 | Responsive UI | 1440/768/390px, both themes, keyboard, back/selection and composer | No overflow, stale actionable state, misleading success |
 
-Start with the Rentals journey end to end; develop other independent slices in parallel where supported. Preserve legacy MDE and Fintech volumes. The unresolved identity/business database direction from [prd.md](prd.md#2-current-baseline-and-decisions-requiring-reconciliation) remains explicit: this UX document does not override AGENTS.md, change identity authority, activate private data or authorize public launch.
+Start with the Rentals journey end to end; develop other independent slices in parallel where supported. Preserve legacy MDE and Fintech volumes. The target identity/business database direction in [prd.md](prd.md#2-current-baseline-and-decisions-requiring-reconciliation) is now aligned with merged PR #7 and current main AGENTS.md; the actual integration, provisioning and two-user proof remain pending. Sync main before integration. This UX document does not change identity authority, activate private data or authorize public launch.
 
 ## 14. Sources and ownership
 
