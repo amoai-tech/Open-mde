@@ -720,6 +720,7 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
     "agent-langgraph-agui",
     "agent-langgraph-ts",
     "agent-adk",
+    "agent-claude-sdk",
     "agent-openai-agents",
     "agent-mastra",
   ]);
@@ -728,8 +729,8 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
   const deferred = JSON.parse(
     readFileSync(join(ROOT, ".github/deferred-agent-images.json"), "utf8"),
   );
-  expect(deferred).toHaveLength(10);
-  expect(new Set(deferred).size).toBe(10);
+  expect(deferred).toHaveLength(9);
+  expect(new Set(deferred).size).toBe(9);
   expect(
     manifest.filter((name: string) => deferred.includes(name)).sort(),
   ).toEqual([...deferred].sort());
@@ -740,7 +741,7 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
   expect(release).toContain('OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"');
 });
 
-test("Model Lock keeps ADK and MDE engines, deferring only the ten unused frameworks", () => {
+test("Model Lock retains plan dependencies and validates changed deferred lock records", () => {
   const workflow = Bun.YAML.parse(
     readFileSync(join(ROOT, ".github/workflows/model-lock.yml"), "utf8"),
   ) as {
@@ -760,7 +761,14 @@ test("Model Lock keeps ADK and MDE engines, deferring only the ten unused framew
     "github.ref == 'refs/heads/main'",
   );
   expect(step?.env?.FULL_CERTIFICATION).toContain("'full-ci'");
-  const run = (certification: boolean, changed: string[]) => {
+  const lock = JSON.parse(
+    readFileSync(join(ROOT, "shared/model-lock.json"), "utf8"),
+  );
+  const run = (
+    certification: boolean,
+    changed: string[],
+    changedEngine?: string,
+  ) => {
     const dir = mkdtempSync(join(tmpdir(), "mde-model-lock-"));
     const output = join(dir, "output");
     try {
@@ -770,7 +778,14 @@ test("Model Lock keeps ADK and MDE engines, deferring only the ten unused framew
         [
           "bash",
           "-c",
-          `git() { printf '%s\\n' "$TEST_CHANGED"; }\n${step?.run ?? "exit 1"}`,
+          `git() {
+            case "$1" in
+              diff) printf '%s\\n' "$TEST_CHANGED" ;;
+              merge-base) printf '%s\\n' base ;;
+              show) if [ "$2" = base:shared/model-lock.json ]; then printf '%s' "$TEST_BEFORE"; else printf '%s' "$TEST_AFTER"; fi ;;
+              *) return 1 ;;
+            esac
+          }\n${step?.run ?? "exit 1"}`,
         ],
         {
           cwd: ROOT,
@@ -780,6 +795,21 @@ test("Model Lock keeps ADK and MDE engines, deferring only the ten unused framew
             BASE_SHA: "base",
             HEAD_SHA: "head",
             TEST_CHANGED: changed.join("\n"),
+            TEST_AFTER: JSON.stringify(lock),
+            TEST_BEFORE: JSON.stringify(
+              changedEngine
+                ? {
+                    ...lock,
+                    engines: {
+                      ...lock.engines,
+                      [changedEngine]: {
+                        ...lock.engines[changedEngine],
+                        clients: {},
+                      },
+                    },
+                  }
+                : lock,
+            ),
             GITHUB_OUTPUT: output,
           },
         },
@@ -799,9 +829,21 @@ test("Model Lock keeps ADK and MDE engines, deferring only the ten unused framew
   };
   expect(run(false, ["shared/model-lock.json"])).toEqual([
     "agent-adk",
+    "agent-claude-sdk",
     "agent-langgraph-agui",
     "agent-langgraph-ts",
     "agent-mastra",
+  ]);
+  expect(run(false, ["shared/model-lock.json"], "agent-ag2")).toEqual([
+    "agent-adk",
+    "agent-ag2",
+    "agent-claude-sdk",
+    "agent-langgraph-agui",
+    "agent-langgraph-ts",
+    "agent-mastra",
+  ]);
+  expect(run(false, ["agent-claude-sdk/Dockerfile"])).toEqual([
+    "agent-claude-sdk",
   ]);
   expect(run(false, ["agent-adk/Dockerfile", "agent-ag2/Dockerfile"])).toEqual([
     "agent-adk",

@@ -47,7 +47,8 @@ or CI configuration changes in the same pull request.
 Native Rust changes retain the separate Desktop core workflow.
 
 Automatic component Docker checks retain Mastra, LangGraph TypeScript,
-LangGraph AG-UI, Google ADK and OpenAI Agents. The other 10 published agent images are
+LangGraph AG-UI, Google ADK, Claude SDK (native Claude-plan dependency)
+and OpenAI Agents. The other 9 published agent images are
 checked on explicitly labelled `full-ci` PRs, manual CI and actual releases,
 not routine main pushes or merge groups. Their caches may expire between
 certifications and breakage can first surface there. The deferred list is
@@ -55,6 +56,7 @@ validated against the full published-image manifest; publishing is unchanged.
 Actual releases run full CI rather than reusing reduced main CI.
 Model Lock uses the same deferred list for ordinary PRs; a full-ci PR or
 manual Model Lock dispatch on main checks all supported locked engines.
+A changed deferred engine lock record also selects that engine automatically.
 
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label

@@ -77,6 +77,17 @@ jobs:
           fi
           if [ "$FULL_CERTIFICATION" != true ]; then
             harnesses=$(jq -ce --slurpfile deferred .github/deferred-agent-images.json '. - $deferred[0]' <<<"$harnesses")
+            # A deferred engine's changed lock record must still be validated.
+            # Compare the PR's actual merge base and head, not the synthetic checkout.
+            if grep -qx 'shared/model-lock.json' <<<"$changed"; then
+              merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+              before=$(git show "$merge_base:shared/model-lock.json")
+              after=$(git show "$HEAD_SHA:shared/model-lock.json")
+              changed_engines=$(jq -cn --argjson before "$before" --argjson after "$after" --argjson checked "$checked" '
+                [($after.engines | keys[]) as $h | select($checked | index($h)) |
+                 select($before.engines[$h] != $after.engines[$h]) | $h]')
+              harnesses=$(jq -ce --argjson changed "$changed_engines" '. + $changed | unique' <<<"$harnesses")
+            fi
           fi
           echo "harnesses=$harnesses" >> "$GITHUB_OUTPUT"
           echo "Harnesses to check: $harnesses"
