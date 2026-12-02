@@ -89,7 +89,7 @@ async function withProfileConnection<T>(
           ) or exists (
             select 1 from checked_roles r cross join pg_proc p
             join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'mde_private'
+            where n.nspname in ('public','mde_private')
               and p.oid not in (select oid from expected_rpc)
               and has_function_privilege(r.id,p.oid,'EXECUTE')
           ) as excessive,

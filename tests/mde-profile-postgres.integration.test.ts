@@ -106,6 +106,56 @@ test.skipIf(!url)(
       } finally {
         await admin`revoke select (id) on public.profiles from mde_profile_runtime`;
       }
+      // A public RPC can expose business data even without a table grant.
+      // Use the same name/signature as the private allowlisted RPC to prove
+      // that the exception is tied to its schema and OID, not its name.
+      await admin`create function public.ensure_profile(text, text, text, text)
+        returns integer language sql security definer set search_path = ''
+        as 'select 1'`;
+      try {
+        await admin`revoke all on function public.ensure_profile(text, text, text, text) from public`;
+        await checkProfileReadiness(first);
+        const grants = [
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to mde_profile_qa_login`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from mde_profile_qa_login`,
+          },
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to mde_profile_runtime`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from mde_profile_runtime`,
+          },
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to public`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from public`,
+          },
+        ];
+        for (const { grant, revoke } of grants) {
+          await grant();
+          try {
+            await expect(checkProfileReadiness(first)).rejects.toThrow(
+              "Dedicated identity database login required",
+            );
+            await expect(profileStore(first)(person)).rejects.toThrow(
+              "Dedicated identity database login required",
+            );
+          } finally {
+            await revoke();
+          }
+          await checkProfileReadiness(first);
+        }
+        const [counts] = await admin`select
+          (select count(*)::int from public.profiles) as profiles,
+          (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+        expect(counts).toEqual({ profiles: 0, receipts: 0 });
+      } finally {
+        await admin`drop function public.ensure_profile(text, text, text, text)`;
+      }
       const stores = [profileStore(first), profileStore(second)];
       const ids = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
