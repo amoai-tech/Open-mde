@@ -543,6 +543,28 @@ describe("MDE hosted PR compatibility scope", () => {
     expect(decision.webkitTests).toEqual([file]);
   });
 
+  test("changed mixed-shard browser tests remain selected alongside app, token or CI changes", () => {
+    const file = "app/tests/sign-in-returns-there.test.tsx";
+    const files = { [file]: readFileSync(join(ROOT, file), "utf8") };
+    for (const path of [
+      "app/src/main.tsx",
+      "tokens/theme.css",
+      ".github/workflows/ci.yml",
+    ]) {
+      const decision = scope([path, file], files);
+      expect(decision.run.app_browser).toBe(true);
+      expect(decision.run.partial).toBe(true);
+      expect(decision.browserTests).toEqual([file]);
+    }
+    const full = decide(
+      "ci",
+      { ...PR, labels: ["full-ci"] },
+      deps({ passed: {}, changes: {}, prChanges: [file], files }),
+    );
+    expect(full.browserTests).toEqual([file]);
+    expect(full.run.partial).toBe(true);
+  });
+
   test("relevant production browser, mobile, startup and engine changes retain their checks", () => {
     expect(scope(["app/src/main.tsx"]).compatibility?.webkit).toBe(true);
     expect(scope(["desktop/src/App.tsx"]).compatibility?.desktopBrowser).toBe(
@@ -608,8 +630,27 @@ describe("MDE hosted PR compatibility scope", () => {
     expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
       "needs.changes.outputs.full_webkit",
     );
+    expect(workflow.jobs["app-browser-webkit"]?.if).toContain(
+      "github.event_name == 'workflow_dispatch' || inputs.full_ci == true",
+    );
+    const source = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+    expect(source).toContain(
+      `webkit_tests: \${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.webkit_tests || '[]' }}`,
+    );
     expect(workflow.jobs["app-browser-desktop"]?.if).toContain(
       "needs.changes.outputs.desktop_browser",
+    );
+    for (const job of ["app-browser-desktop", "startup", "python-harness"]) {
+      expect(workflow.jobs[job]?.if).toContain(
+        "github.event_name == 'workflow_dispatch' || inputs.full_ci == true",
+      );
+      expect(workflow.jobs.verify?.needs).toContain(job);
+    }
+    expect(source).toContain(
+      `desktop_browser_tests: \${{ (github.event_name == 'workflow_dispatch' || inputs.full_ci == true) && steps.decide.outputs.desktop_browser_tests || '[]' }}`,
+    );
+    expect(workflow.jobs["python-harness-compose"]?.if).toBe(
+      "needs.changes.outputs.python_harness == 'true'",
     );
     for (const job of [
       "changes",
