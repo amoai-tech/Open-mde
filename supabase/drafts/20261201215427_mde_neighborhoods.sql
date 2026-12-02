@@ -4,7 +4,7 @@ set local statement_timeout = '30s';
 
 create table public.neighborhoods (
   id uuid primary key default gen_random_uuid(),
-  slug text not null unique check (btrim(slug) <> ''),
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   name text not null check (btrim(name) <> ''),
   city text not null default 'Medellín' check (btrim(city) <> ''),
   safety_score numeric(4,1),

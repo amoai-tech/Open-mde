@@ -3,6 +3,7 @@ begin;
 insert into public.neighborhoods (slug,name,metadata)
 values ('qa-laureles','QA Laureles','{"internal":"synthetic"}');
 do $$
+declare invalid_slug text;
 begin
   if (select city from public.neighborhoods where slug='qa-laureles') <> 'Medellín' then
     raise exception 'Unexpected default city';
@@ -15,16 +16,24 @@ begin
     raise exception 'Duplicate slug accepted';
   exception when unique_violation then null;
   end;
+  foreach invalid_slug in array array['QA-Laureles',' qa-laureles','qa--laureles','qa-laureles '] loop
+    begin
+      insert into public.neighborhoods (slug,name) values (invalid_slug,'Invalid');
+      raise exception 'Invalid slug accepted';
+    exception when check_violation then null;
+    end;
+  end loop;
   begin
     insert into public.neighborhoods (slug,name,safety_score) values ('qa-invalid','Invalid',11);
     raise exception 'Invalid score accepted';
   exception when check_violation then null;
   end;
 end $$;
+select pg_sleep(0.01);
 update public.neighborhoods set name='QA Laureles updated' where slug='qa-laureles';
 do $$ begin
-  if not (select updated_at >= created_at from public.neighborhoods where slug='qa-laureles') then
-    raise exception 'Timestamp moved backwards';
+  if not (select updated_at > created_at from public.neighborhoods where slug='qa-laureles') then
+    raise exception 'Timestamp did not advance';
   end if;
 end $$;
 set local role anon;
