@@ -34,17 +34,23 @@ run the linters, and `bun run typecheck` checks the types.
 
 Routine MDE pull requests retain the core Bun suite, API compatibility, Chromium,
 format/lint/type checks, the branded MDE image, and workflow security checks.
-The complete PR diff determines whether native mobile, Windows/macOS startup,
-desktop setup browser, full WebKit and alternate engine jobs are relevant.
-Explicitly changed browser tests still run on their requested engines.
+The complete PR diff determines whether native mobile and other automatic jobs
+are relevant. Windows/macOS startup, desktop setup browser (including targeted
+tests), and all 13 Python agent harness jobs are certification-only, like WebKit.
+The shared Compose configuration check and Mastra coverage remain automatic.
+WebKit execution (including targeted WebKit tests) is disabled on automatic PR,
+merge-group and main-push runs. Manually dispatch CI or use the full release
+workflow to run the existing Chromium/WebKit shards. Routine CI retains the
+standalone Chromium job; the mixed-engine shards are deferred to certification.
+Changed app browser test files still run in Chromium, even when app code
+or CI configuration changes in the same pull request.
 Native Rust changes retain the separate Desktop core workflow.
 
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label
 changes alone do not restart required CI. Changes to CI inputs always require
-full compatibility validation before merge; shared browser helper changes retain
-full coverage of their browser suites. Main pushes and release calls continue to run full CI
-to preserve the upstream release proof. No test files are deleted.
+full validation of automatic checks before merge. These compatibility checks remain opt-in via
+manual CI or full release calls, even on a `full-ci` PR. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests
 are opt-in on PRs: apply `desktop-certification` or `full-ci` before the next

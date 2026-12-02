@@ -390,6 +390,40 @@ export function decide(
   pr: PullRequest | undefined,
   deps: Deps,
 ): Decision {
+  const decision = decideScoped(workflow, pr, deps);
+  // Automatic CI defers the mixed-engine shards to certification. Even if
+  // app_browser or full-ci is selected, changed app browser files need Chromium.
+  if (workflow === "ci" && pr) {
+    const changes = deps.prDiff(pr.base, pr.head) ?? [];
+    const added = new Set(decision.browserTests);
+    for (const { path, deleted } of changes) {
+      if (
+        !deleted &&
+        !unusualPath(path) &&
+        path.startsWith("app/tests/") &&
+        isBunTest(path) &&
+        deps.read(path) &&
+        isBrowserTest(path, deps)
+      ) {
+        added.add(path);
+      }
+    }
+    if (added.size > decision.browserTests.length) {
+      decision.browserTests = [...added].sort();
+      decision.run.partial = true;
+      decision.reasons.push(
+        "Changed app browser tests retain Chromium coverage.",
+      );
+    }
+  }
+  return decision;
+}
+
+function decideScoped(
+  workflow: Workflow,
+  pr: PullRequest | undefined,
+  deps: Deps,
+): Decision {
   const rules = rulesOf(workflow);
   if (!pr) return everything(rules, "Not a pull request: everything runs.");
   if (pr.labels.includes("full-ci")) {
