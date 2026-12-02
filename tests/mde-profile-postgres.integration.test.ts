@@ -16,7 +16,8 @@ test.skipIf(!url)(
     ) {
       throw new Error("Only the disposable profile QA database is allowed");
     }
-    const first = new SQL({ url: url!, max: 1, connectionTimeout: 5 });
+    // Keep connection establishment timeout distinct from the 5s reservation deadline.
+    const first = new SQL({ url: url!, max: 1, connectionTimeout: 30 });
     const second = new SQL({ url: url!, max: 1, connectionTimeout: 5 });
     const adminTarget = new URL(target);
     adminTarget.username = "postgres";
@@ -75,8 +76,12 @@ test.skipIf(!url)(
       const held = await first.reserve();
       try {
         const start = performance.now();
-        await expect(stores[0]!(person)).rejects.toThrow();
-        expect(performance.now() - start).toBeLessThan(7000);
+        await expect(stores[0]!(person)).rejects.toMatchObject({
+          name: "TimeoutError",
+        });
+        const elapsed = performance.now() - start;
+        expect(elapsed).toBeGreaterThanOrEqual(4500);
+        expect(elapsed).toBeLessThan(9000);
       } finally {
         await held.release();
       }
