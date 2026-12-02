@@ -199,7 +199,7 @@ export function summarizeSourceEvidence(
             item.name === "Read"
               ? item.input?.file_path
               : item.name === "Grep" && item.input?.output_mode === "content"
-                ? item.input?.path
+                ? (item.input?.path ?? snapshot)
                 : undefined;
           if (
             item.type !== "tool_use" ||
@@ -244,15 +244,25 @@ export function summarizeSourceEvidence(
           )
             continue;
           if (!source.directorySearch) {
-            if (!/^\s*\[Omitted long matching line\]\s*$/i.test(content))
+            if (
+              content
+                .split("\n")
+                .some(
+                  (line) =>
+                    line.trim() &&
+                    !/^\s*(?:\d+:)?\[Omitted long matching line\]\s*$/i.test(
+                      line,
+                    ),
+                )
+            )
               observed.add(source.path);
             continue;
           }
-          // Directory Grep content includes file:line:match. Only actual,
+          // Directory Grep content includes file:line:match or file:match. Only actual,
           // non-omitted matching content for a selected file within the
           // searched directory counts; names-only listings and prose do not.
           for (const match of content.split("\n")) {
-            const line = /^(.+?):\d+:(.+)$/.exec(match);
+            const line = /^((?:[A-Za-z]:)?[^:]+):(?:\d+:)?(.+)$/.exec(match);
             if (
               !line?.[2]?.trim() ||
               line[2].trim() === "[Omitted long matching line]"

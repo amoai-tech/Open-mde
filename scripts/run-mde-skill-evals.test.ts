@@ -438,3 +438,47 @@ test("source evidence accepts canonical paths under a symlinked snapshot root", 
     ).observedSourceResults,
   ).toEqual([]);
 });
+
+test("default-directory Grep supports matches without line numbers", () => {
+  const paths = ["agent-mastra/bun.lock", "examples/mastra-bot/bun.lock"];
+  const events = [
+    {
+      type: "assistant",
+      message: {
+        content: [
+          {
+            type: "tool_use",
+            name: "Grep",
+            id: "search",
+            input: { output_mode: "content", glob: "**/bun.lock" },
+          },
+        ],
+      },
+    },
+    {
+      type: "user",
+      message: {
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "search",
+            content: [
+              "agent-mastra/bun.lock:managed version",
+              "examples/mastra-bot/bun.lock:[Omitted long matching line]",
+              "outside/bun.lock:unapproved",
+              "examples/mastra-bot/bun.lock",
+            ].join("\n"),
+          },
+        ],
+      },
+    },
+  ];
+  const evidence = summarizeSourceEvidence(
+    "claude",
+    events.map((e) => JSON.stringify(e)).join("\n"),
+    "/snapshot",
+    paths,
+    "mastra-version-upgrade",
+  );
+  expect(evidence.observedSourceResults).toEqual(["agent-mastra/bun.lock"]);
+});
