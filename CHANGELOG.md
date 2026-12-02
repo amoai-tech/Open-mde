@@ -8,7 +8,7 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
-- **MDE Discover recipient.** Questions sent from the MDE home default to the authorized Ask MDE package bot instead of generic bot routing; explicit recipient choices and skill routing stay native.
+- **MDE Discover recipient.** Questions sent from the MDE home default to the authorized Ask MDE package bot instead of generic bot routing; explicit recipient choices and skill routing stay native. Uncertain MDE home creates reuse the caller-scoped original key within the native replay window; incidental social handles and file paths do not trigger generic routing.
 
 - **Keyboard navigation.** Closed desktop detail panels no longer receive keyboard focus or appear to assistive technology while their closing animation plays.
 

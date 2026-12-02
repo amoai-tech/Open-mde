@@ -15,9 +15,10 @@ import {
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
+import { authKeys } from "@/lib/auth/queries";
 import { takeFailedStart } from "@/lib/channels/pending-start";
-import { appConfig } from "@/lib/generated/application-config";
 import { deploymentKeys } from "@/lib/deployment/queries";
+import { appConfig } from "@/lib/generated/application-config";
 import { pluginKeys } from "@/lib/plugins/queries";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
 
@@ -74,6 +75,12 @@ function queryClientWithAgents(agents: AgentProfile[]) {
         staleTime: Number.POSITIVE_INFINITY,
       },
     },
+  });
+  queryClient.setQueryData(authKeys.currentUser(), {
+    id: "fixture-person",
+    email: "fixture@example.invalid",
+    role: "member",
+    onboarding: null,
   });
   queryClient.setQueryData(agentKeys.list(false), agents);
   return queryClient;

@@ -65,25 +65,33 @@ export function mdeDiscoveryPrompts(
     : undefined;
 }
 
-/** Restored or pasted plain-text Bot addresses retain native routing. Social handles do not. */
+/** A leading, complete visible Bot name is an explicit textual address. Handles in ordinary questions are not. */
 function namesBot(
   text: string,
-  agents: readonly { name: string }[] | undefined,
+  agents: readonly (PackageBot & { name: string })[] | undefined,
 ): boolean {
-  const addresses = text
-    .toLowerCase()
-    .split(/(?:^|\s)@/)
-    .slice(1);
-  return addresses.some((address) =>
+  const address = text.trimStart().toLowerCase();
+  if (!address.startsWith("@")) return false;
+  return (
     agents?.some((agent) => {
-      const name = agent.name.toLowerCase();
+      if (agent.hidden || agent.withheld) return false;
+      const name = `@${agent.name.toLowerCase()}`;
       return (
-        name.length > 0 &&
+        agent.name.length > 0 &&
         address.startsWith(name) &&
-        /^(?:$|\s|[,!?;:.](?:\s|$))/.test(address.slice(name.length))
+        /^(?:$|\s|:|[,!?;.](?:\s|$))/.test(address.slice(name.length))
       );
-    }),
+    }) ?? false
   );
+}
+
+/** Only a granted leading skill slug is a textual skill; file paths and ordinary slash text are not. */
+export function mdeTextSkill(
+  text: string,
+  skills: readonly string[],
+): string | undefined {
+  const match = /^\s*\/([^\s]+)(?:\s|$)/.exec(text);
+  return match?.[1] && skills.includes(match[1]) ? match[1] : undefined;
 }
 
 export function usesMdeHomeDefault(
@@ -92,12 +100,13 @@ export function usesMdeHomeDefault(
     commandIds: readonly string[];
     text: string;
   },
-  agents: readonly { name: string }[] | undefined,
+  agents: readonly (PackageBot & { name: string })[] | undefined,
+  skills: readonly string[] = [],
 ) {
   return (
     !draft.agentId &&
     draft.commandIds.length === 0 &&
-    !/(?:^|\n)\s*\/\S/.test(draft.text) &&
+    !mdeTextSkill(draft.text, skills) &&
     !namesBot(draft.text, agents)
   );
 }

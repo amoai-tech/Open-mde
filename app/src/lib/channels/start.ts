@@ -19,6 +19,13 @@ import { saveConversationModel } from "@/lib/models/mutations";
 import type { ConversationModelInput } from "@/lib/models/queries";
 import { newId } from "@/lib/new-id";
 import {
+  assertRecoveryIdle,
+  createRecoveryScope,
+  finishCreateRecovery,
+  resolveCreateRecovery,
+  runRecoverableStart,
+} from "./create-recovery";
+import {
   createChannelMutationOptions,
   deleteChannelMutationOptions,
 } from "./mutations";
@@ -176,11 +183,27 @@ export function useStartChannel(
    * the message while the conversation is being made, and lets it go once the conversation has it.
    */
   sentFrom?: string,
+  recoverCreate = false,
 ) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
-  const createChannel = useMutation(createChannelMutationOptions(queryClient));
+  const recoveryDraft = recoverCreate ? sentFrom : undefined;
+  const scope = recoveryDraft
+    ? createRecoveryScope(queryClient, recoveryDraft)
+    : undefined;
+  const isCurrent = () =>
+    !recoveryDraft ||
+    (!!scope && scope === createRecoveryScope(queryClient, recoveryDraft));
+  const assertCurrent = () => {
+    if (!isCurrent())
+      throw new Error(
+        "Your workspace changed. Return to the original workspace to recover the conversation.",
+      );
+  };
+  const createChannel = useMutation(
+    createChannelMutationOptions(queryClient, recoveryDraft),
+  );
   const createGroup = useMutation(createGroupMutationOptions(queryClient));
   const deleteChannel = useMutation(deleteChannelMutationOptions(queryClient));
   const discardFailedStart = useMutation(
@@ -198,42 +221,55 @@ export function useStartChannel(
     files: readonly Attachment[] = [],
   ) => {
     let attachments: readonly Attachment[] = [];
-    return startWithModel({
-      pick: pick ?? null,
-      create: async () => {
-        const channel = await createChannel.mutateAsync([agentId]);
-        queryClient.setQueryData(channelKeys.detail(channel.id), channel);
-        return channel;
-      },
-      save: saveConversationModel,
-      ...(files.length > 0
-        ? {
-            upload: async (channelId: string) => {
-              attachments = await uploadHeldFiles(channelId, files);
-            },
+    assertCurrent();
+    const work = () =>
+      startWithModel({
+        pick: pick ?? null,
+        create: async () => {
+          assertCurrent();
+          const channel = await createChannel.mutateAsync([agentId]);
+          assertCurrent();
+          queryClient.setQueryData(channelKeys.detail(channel.id), channel);
+          return channel;
+        },
+        save: (channelId, model) => {
+          assertCurrent();
+          return saveConversationModel(channelId, model);
+        },
+        ...(files.length > 0
+          ? {
+              upload: async (channelId: string) => {
+                assertCurrent();
+                attachments = await uploadHeldFiles(channelId, files);
+              },
+            }
+          : {}),
+        discard: async (channelId) => {
+          assertCurrent();
+          await discardFailedStart.mutateAsync(channelId);
+          if (scope) finishCreateRecovery(scope);
+        },
+        open: async (channelId) => {
+          // Kept with its conversation from here until the server has it (`kept-first-message.ts`),
+          // so the box it was typed in lets it go.
+          assertCurrent();
+          stashFirstMessage(channelId, text, attachments);
+          if (sentFrom) forgetSavedDraft(sentFrom);
+          if (scope) finishCreateRecovery(scope);
+          if (pendingId !== undefined) {
+            // Remembered whether or not they are looking, so coming back to the placeholder opens it.
+            settlePendingStart(pendingId, channelId);
+            if (router.state.location.pathname !== pendingStartPath(pendingId))
+              return;
           }
-        : {}),
-      discard: async (channelId) => {
-        await discardFailedStart.mutateAsync(channelId);
-      },
-      open: async (channelId) => {
-        // Kept with its conversation from here until the server has it (`kept-first-message.ts`),
-        // so the box it was typed in lets it go.
-        stashFirstMessage(channelId, text, attachments);
-        if (sentFrom) forgetSavedDraft(sentFrom);
-        if (pendingId !== undefined) {
-          // Remembered whether or not they are looking, so coming back to the placeholder opens it.
-          settlePendingStart(pendingId, channelId);
-          if (router.state.location.pathname !== pendingStartPath(pendingId))
-            return;
-        }
-        await navigate({
-          params: { channelId },
-          replace: true,
-          to: "/channel/$channelId",
-        });
-      },
-    });
+          await navigate({
+            params: { channelId },
+            replace: true,
+            to: "/channel/$channelId",
+          });
+        },
+      });
+    return scope ? runRecoverableStart(scope, work) : work();
   };
 
   const startGroup = (
@@ -278,6 +314,12 @@ export function useStartChannel(
     });
 
   return {
+    isCurrent,
+    assertReady: () => {
+      assertCurrent();
+      if (scope) assertRecoveryIdle(scope);
+    },
+    resolveRecovery: () => resolveCreateRecovery(scope, isCurrent),
     pending: createChannel.isPending || createGroup.isPending,
     /** Two or more Bots: a group, answering in the order given. */
     startGroup,
@@ -289,13 +331,15 @@ export function useStartChannel(
       pick?: ConversationModelInput | null,
       pendingId?: string,
       files?: readonly Attachment[],
-    ) =>
-      startWithChosen({
+    ) => {
+      assertCurrent();
+      return startWithChosen({
         agentId,
         text,
         record: routeMessage,
         start: (id, message) => start(id, message, pick, pendingId, files),
-      }),
+      });
+    },
     /**
      * `start`, for a message nobody was named for: OpenBot picks the Bot (`pickBotFor`), then the
      * model pick for that Bot is settled (`pickFor`, when the composer offered one), then it starts.
@@ -313,12 +357,14 @@ export function useStartChannel(
         notUsed?: () => void;
       }>;
     }) => {
+      assertCurrent();
       const agentId = await pickBotFor({
         text: input.text,
         skills: input.skills,
         roster: input.roster,
         route: (text, skills) => routeMessage(text, undefined, skills),
       });
+      assertCurrent();
       const { pick, notUsed } = input.pickFor
         ? await input.pickFor(agentId)
         : { pick: null, notUsed: undefined };

@@ -207,7 +207,12 @@ test("Ask MDE is selected by unique caller-visible package identity, not name or
 
 test("ordinary discovery defaults to Ask MDE without swallowing explicit native addresses", () => {
   const draft = { agentId: null, commandIds: [], text: "Find apartments" };
-  const agents = [{ name: "Other Bot" }, { name: "Jazz" }];
+  const agents = [
+    { name: "Other Bot" },
+    { name: "Jazz" },
+    { name: "Private Bot", hidden: true },
+    { name: "Withheld Bot", withheld: true },
+  ];
   for (const text of [
     "Find apartments",
     "Email hello@example.com",
@@ -215,8 +220,17 @@ test("ordinary discovery defaults to Ask MDE without swallowing explicit native 
     "Events by @medellinjazz",
     "@Other Botany restaurant hours?",
     "@Jazz.club tonight?",
+    "Is @jazz open late?",
+    "Tell me about @Private Bot",
+    "@Private Bot hello",
+    "@Withheld Bot hello",
+    "hello @other bot",
+    "/home/sk apartments",
+    "Rentals / month",
   ]) {
-    expect(usesMdeHomeDefault({ ...draft, text }, agents)).toBe(true);
+    expect(usesMdeHomeDefault({ ...draft, text }, agents, ["search"])).toBe(
+      true,
+    );
   }
   expect(usesMdeHomeDefault({ ...draft, agentId: "other" }, agents)).toBe(
     false,
@@ -226,10 +240,14 @@ test("ordinary discovery defaults to Ask MDE without swallowing explicit native 
   );
   for (const text of [
     "@Other Bot hello",
-    "hello @other bot",
     "@Other Bot, hello",
+    "@Other Bot:hello",
+    "@Other Bot. Find rentals",
+    "@Other Bot.",
     "/search apartments",
   ]) {
-    expect(usesMdeHomeDefault({ ...draft, text }, agents)).toBe(false);
+    expect(usesMdeHomeDefault({ ...draft, text }, agents, ["search"])).toBe(
+      false,
+    );
   }
 });

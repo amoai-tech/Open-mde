@@ -15,6 +15,7 @@ import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
+import { authKeys } from "@/lib/auth/queries";
 import { appConfig } from "@/lib/generated/application-config";
 import { setCurrentOrganization } from "@/lib/organizations/current";
 import { queryClient } from "@/query-client";
@@ -29,9 +30,23 @@ import { Route as HomeRoute } from "@/routes/_authed/_app/index";
  * Started in `default`, the organization those routes answer for, as every test does.
  */
 setCurrentOrganization("default");
+queryClient.setQueryData(authKeys.currentUser(), {
+  id: "fixture-person",
+  email: "fixture@example.invalid",
+  role: "member",
+  onboarding: null,
+});
 // Exercise the branded home with the same native route and mocked server.
-const mde = new URLSearchParams(window.location.search).has("mde");
-if (mde) appConfig.brand.tenantId = "mde";
+// Real MDE branding is built into the app; keep the fixture's chosen tenant across a reload
+// after the native start route removes the original query string.
+const fixtureTenant = "home-fixture:mde";
+const mde =
+  new URLSearchParams(window.location.search).has("mde") ||
+  sessionStorage.getItem(fixtureTenant) === "yes";
+if (mde) {
+  sessionStorage.setItem(fixtureTenant, "yes");
+  appConfig.brand.tenantId = "mde";
+}
 
 const bot: AgentProfile = {
   assignedToMe: false,
@@ -74,6 +89,7 @@ queryClient.setQueryData(
       ? [other]
       : [
           other,
+          { ...other, id: "jazz-bot", name: "Jazz" },
           { ...bot, id: "org-ask-mde" },
           ...(duplicate ? [{ ...bot, id: "second-ask-mde" }] : []),
         ]

@@ -23,11 +23,21 @@ import { BusinessLink } from "@/components/edition/business-link";
 import { HomeField, useHomeIntro } from "@/components/home/home-field";
 import { SidebarToggleBar } from "@/components/layout/sidebar-toggle";
 import { StarterSuggestions } from "@/components/starter-tour/starter-suggestions";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentListQueryOptions, isSharedWithYou } from "@/lib/agents/queries";
 import { firstConversationGreeting } from "@/lib/auth/greeting";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
+import { CreateRecoveryError } from "@/lib/channels/create-recovery";
 import {
   beginPendingStart,
   endPendingStart,
@@ -56,6 +66,7 @@ import {
 import {
   mdeAskBot,
   mdeDiscoveryPrompts,
+  mdeTextSkill,
   usesMdeHomeDefault,
 } from "@/lib/mde-discovery";
 import { modelCatalogueQueryOptions } from "@/lib/models/queries";
@@ -191,7 +202,7 @@ function RouteComponent() {
    */
   const personal = capabilities.data?.edition === "personal";
   // The box's message is kept in its draft until its conversation has it; a suggestion has no draft.
-  const typedStart = useStartChannel("home");
+  const typedStart = useStartChannel("home", mdeHome);
   const { pending } = typedStart;
   const suggested = useStartChannel();
   const router = useRouter();
@@ -205,6 +216,7 @@ function RouteComponent() {
   const [asked] = useState(ask);
   const [restores, setRestores] = useState(0);
   const [error, setError] = useState<Failure | null>(restored?.error ?? null);
+  const [resolveOpen, setResolveOpen] = useState(false);
   // A hold is about now: said until the organization answers again, then gone (lib/held-ends.ts).
   // The words stay in the box to send again.
   useClearWhenHoldEnds(error, () =>
@@ -250,6 +262,7 @@ function RouteComponent() {
   const { commands: skillCommands } = useAnyBotSkillCommands(
     agents?.map((agent) => agent.id) ?? [],
   );
+  const skillSlugs = skillCommands.map((command) => command.id);
   /** Default recipient when the composer draft has no mention. */
   const fallback = fallbackBot(agents);
   /*
@@ -287,6 +300,7 @@ function RouteComponent() {
     // A `/` skill stays at the start of the words, where the server finds it and gives the Bot its
     // instructions, only if the Bot holds it (server/src/plugins/picked-skill.ts).
     try {
+      if (!starter && !typedStart.isCurrent()) return;
       if (draft.agentId) {
         // Recorded and started as one sequence, shared with `/channel/new`: the person already
         // decided, and the trail has to say so wherever they decided it.
@@ -303,7 +317,7 @@ function RouteComponent() {
       }
       // Discover has a known default assistant. Preserve explicit choices above and native
       // skill routing below. Do not record the default as a user-selected @ mention.
-      if (mdeHome && usesMdeHomeDefault(draft, agents)) {
+      if (mdeHome && usesMdeHomeDefault(draft, agents, skillSlugs)) {
         if (!askMde)
           throw new Error(
             ambiguousAskMde
@@ -316,15 +330,22 @@ function RouteComponent() {
         return;
       }
       // OpenBot picks, as it does for a new conversation started with nobody in To:.
+      const textualSkill = mdeHome
+        ? mdeTextSkill(draft.text, skillSlugs)
+        : undefined;
       await startPicked({
         text: draft.text,
-        skills: draft.commandIds,
+        skills:
+          textualSkill && !draft.commandIds.length
+            ? [textualSkill]
+            : draft.commandIds,
         roster: agents,
         files: draft.attachments,
         pendingId,
         pickFor,
       });
     } catch (caught) {
+      if (!starter && !typedStart.isCurrent()) return;
       stashFailedStart(
         starter
           ? {
@@ -360,13 +381,23 @@ function RouteComponent() {
     starter = false,
     segments?: readonly Segment[],
   ) => {
+    if (!starter) {
+      try {
+        typedStart.assertReady();
+      } catch (caught) {
+        setError(failureOf(caught, "Couldn't start the conversation."));
+        throw caught;
+      }
+    }
     setError(null);
     const pendingId = newId();
     beginPendingStart(pendingId, {
       text: draft.text,
       agentId:
         draft.agentId ??
-        (usesMdeHomeDefault(draft, agents) ? (askMde?.id ?? null) : null),
+        (usesMdeHomeDefault(draft, agents, skillSlugs)
+          ? (askMde?.id ?? null)
+          : null),
     });
     await navigate({
       params: { startId: pendingId },
@@ -504,6 +535,57 @@ function RouteComponent() {
               className="flex w-full flex-col items-center"
               data-intro="hint"
             >
+              {mdeHome && error instanceof CreateRecoveryError && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setResolveOpen(true)}
+                  >
+                    Resolve previous start
+                  </Button>
+                  <Dialog open={resolveOpen} onOpenChange={setResolveOpen}>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>
+                          Clear recovery after checking history?
+                        </DialogTitle>
+                        <DialogDescription>
+                          Check your conversations first. If the previous
+                          conversation exists, open it instead. Clearing
+                          recovery only forgets the pending create key on this
+                          tab. It does not delete a conversation or send a
+                          message. A later Send can start a separate
+                          conversation.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button
+                          variant="ghost"
+                          onClick={() => setResolveOpen(false)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            try {
+                              typedStart.resolveRecovery();
+                              setError(null);
+                            } catch (caught) {
+                              setError(
+                                failureOf(caught, "Couldn't clear recovery."),
+                              );
+                            }
+                            setResolveOpen(false);
+                          }}
+                        >
+                          I checked history — clear recovery
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </>
+              )}
               {error ? (
                 <p
                   className="mt-2 w-full max-w-2xl text-sm text-destructive"
