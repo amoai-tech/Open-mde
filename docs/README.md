@@ -38,4 +38,8 @@ Start with [How OpenBot works](how-openbot-works.md): what a Bot has, and where 
 - [Product telemetry](TELEMETRY.md): the server's usage events, what they carry, and how to turn them off, with example PostHog queries in [telemetry-queries.sql](telemetry-queries.sql). It also notes the management connection a Kubernetes team install makes by default.
 - [First-use starter tasks](testing/first-use-tour.md): the starter tour offered before a first conversation, and how it was tested.
 
+## MDE tenant
+
+- [MDE documentation index](mde/README.md): product and engineering guides, native Mastra plan, data inventory and development workflow.
+
 Do not include credential values, customer data, transcripts, or local-only notes in public docs.
