@@ -72,7 +72,7 @@ describe("identity", () => {
     });
     const a = parseDiscoveryPage(page({ results: [asDate] })).results[0].ref;
     const b = parseDiscoveryPage(page({ results: [asOffset] })).results[0].ref;
-    expect(a.recordVersion).toBe("2026-12-02T17:00:00.000Z");
+    expect(a.recordVersion).toBe("2026-12-02T17:00:00Z");
     expect(a.recordVersion).toBe(b.recordVersion);
   });
 
@@ -244,7 +244,7 @@ const row = {
 describe("search_rentals row mapping", () => {
   test("a row mapped without an override carries its own updated_at", () => {
     const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {});
-    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00.000Z");
+    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
     expect(mapped.ref.recordId).toBe(row.id);
   });
 
@@ -266,7 +266,7 @@ describe("search_rentals row mapping", () => {
       precision: "unknown",
     });
     expect(mapped.ref.provider).toBe("mde");
-    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00.000Z");
+    expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
   });
 
   test("a row without a price has no price", () => {
@@ -376,13 +376,13 @@ describe("review corrections", () => {
     expect(withoutUrl.actions).not.toContain("source");
   });
 
-  test("a non-https source URL is rejected", () => {
+  test("a non-https source URL is accepted as data and dropped as a link", () => {
     expect(() =>
       SearchRentalRowSchema.parse({
         ...row,
         source_url: "http://example.com/x",
       }),
-    ).toThrow();
+    ).not.toThrow();
   });
 
   test("amenities stay a list", () => {
@@ -437,5 +437,58 @@ describe("review corrections", () => {
       appliedFilters: { blob: "x".repeat(1_100_000) },
     });
     expect(() => parseDiscoveryPage(huge)).toThrow(/too large/);
+  });
+});
+
+describe("deployment and data tolerance", () => {
+  test("a row from the previous function, without updated_at, still maps", () => {
+    const legacy = { ...row };
+    delete (legacy as Record<string, unknown>).updated_at;
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse(legacy),
+      {},
+    );
+    expect(mapped.ref.recordVersion).toBeUndefined();
+    expect(mapped.ref.recordId).toBe(row.id);
+  });
+
+  test("microseconds survive version normalization", () => {
+    const micro = result({
+      ref: {
+        ...result().ref,
+        recordVersion: "2026-12-02T17:00:00.123456+00:00",
+      },
+    });
+    expect(
+      parseDiscoveryPage(page({ results: [micro] })).results[0].ref
+        .recordVersion,
+    ).toBe("2026-12-02T17:00:00.123456Z");
+  });
+
+  test("a long description is truncated, not fatal", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, description: "x".repeat(900) }),
+      { recordVersion: "v1" },
+    );
+    expect(String(mapped.facts.description?.value)).toHaveLength(500);
+  });
+
+  test("an unsafe source URL drops the link but keeps the listing", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        source_url: "http://example.com/x",
+      }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.sourceUrl).toBeUndefined();
+    expect(mapped.actions).not.toContain("source");
+    expect(mapped.ref.recordId).toBe(row.id);
+  });
+
+  test("the page cap counts UTF-8 bytes, not characters", () => {
+    // 600k characters of a two-byte character is ~1.2 MB, over the 1 MB cap.
+    const heavy = page({ appliedFilters: { blob: "é".repeat(600_000) } });
+    expect(() => parseDiscoveryPage(heavy)).toThrow(/too large/);
   });
 });

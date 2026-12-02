@@ -54,17 +54,30 @@ const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
  * moment can arrive with either offset. All three become the same UTC ISO string, so two versions
  * can be compared. A value that is not a timestamp (an ETag, `v1`) is kept verbatim.
  */
+const ISO_WITH_PARTS =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
 export function normalizeRecordVersion(value: string | Date): string {
-  if (value instanceof Date) return value.toISOString();
-  if (!ISO_TIMESTAMP.test(value)) return value;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+  // A Date carries milliseconds only; it is the caller's own value, kept as it is.
+  if (value instanceof Date) return value.toISOString().replace(/\.000Z$/, "Z");
+  const parts = ISO_WITH_PARTS.exec(value);
+  if (parts === null) return value;
+  const [, base, fraction = "", offset] = parts;
+  if (offset === "Z") return value;
+  // Convert the offset to UTC, then re-attach the original fractional seconds so a microsecond
+  // timestamp is not silently truncated to milliseconds.
+  const utc = new Date(`${base}${fraction}${offset}`);
+  if (Number.isNaN(utc.getTime())) return value;
+  const iso = utc.toISOString();
+  return `${iso.slice(0, 19)}${fraction}Z`;
 }
 
 const recordVersion = z
   .union([z.string(), z.date()])
   .transform(normalizeRecordVersion)
   .refine((value) => value.trim().length > 0, "must not be empty");
+
+const HTTPS_ONLY = httpsUrl;
 
 export const RecordRefSchema = z
   .object({
@@ -217,7 +230,8 @@ export const MAX_PAGE_BYTES = 1_000_000;
 export function parseDiscoveryPage(input: unknown): DiscoveryPage {
   let size = 0;
   try {
-    size = JSON.stringify(input)?.length ?? 0;
+    // Bytes, not characters: one emoji is four UTF-8 bytes and one JS code unit pair.
+    size = new TextEncoder().encode(JSON.stringify(input) ?? "").length;
   } catch {
     throw new Error("discovery page is not serialisable");
   }
@@ -271,10 +285,13 @@ export const SearchRentalRowSchema = z.object({
   pet_friendly: z.boolean().nullable(),
   latitude: numeric.nullable(),
   longitude: numeric.nullable(),
-  source_url: httpsUrl.nullable(),
+  source_url: z.string().nullable(),
   image_paths: z.array(z.string()),
-  /** Maintained by the `apartments_updated_at` trigger, so it is a real record version. */
-  updated_at: z.string(),
+  /**
+   * Maintained by the `apartments_updated_at` trigger. Optional so a row from the previous
+   * function (which did not return it) still maps while the migration rolls out.
+   */
+  updated_at: z.string().optional(),
 });
 export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
 
@@ -289,13 +306,6 @@ const toNumber = (value: number | string | null): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-/**
- * One canonical search row to one discovery result.
- *
- * Unknown stays unknown: a row without a price has no `price`, and a row without both coordinates
- * has no `location` — it still appears in the list, it just cannot be a pin. Storage paths are kept
- * as paths; turning them into URLs is a resolver's job, not this mapper's.
- */
 /** The facts a rental row contributes, each present only when the row actually has it. */
 function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   const facts: DiscoveryResult["facts"] = {};
@@ -319,8 +329,34 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   if (row.furnished !== null) facts.furnished = { value: row.furnished };
   if (row.pet_friendly !== null)
     facts.petFriendly = { value: row.pet_friendly };
-  if (row.description !== null) facts.description = { value: row.description };
+  if (row.description !== null) {
+    // A long description must not reject the listing; keep a summary.
+    facts.description = { value: row.description.slice(0, 500) };
+  }
   return facts;
+}
+
+/** The row's link, only when it is an https destination worth opening. */
+function rentalSourceUrl(row: SearchRentalRow): string | undefined {
+  if (row.source_url === null) return undefined;
+  return HTTPS_ONLY.safeParse(row.source_url).success
+    ? row.source_url
+    : undefined;
+}
+
+/** Price and currency arrive together; a half price is not representable. */
+function rentalPrice(row: SearchRentalRow): Price | undefined {
+  const amount = toNumber(row.price_monthly);
+  if (amount === undefined || row.currency === null) return undefined;
+  return { amount, currency: row.currency, period: "month" };
+}
+
+/** Both coordinates or neither; the row carries no accuracy, so the pin is never `exact`. */
+function rentalLocation(row: SearchRentalRow): GeoPoint | undefined {
+  const lat = toNumber(row.latitude);
+  const lng = toNumber(row.longitude);
+  if (lat === undefined || lng === undefined) return undefined;
+  return { lat, lng, precision: "unknown" };
 }
 
 /**
@@ -335,46 +371,31 @@ export function searchRentalToResult(
   options: { recordVersion?: string | Date; media?: Media[] },
 ): DiscoveryResult {
   const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
-  // The row's own updated_at is the real version; a caller may override it, but nothing may
-  // substitute a fetch time or a constant.
-  ref.recordVersion = normalizeRecordVersion(
-    options.recordVersion ?? row.updated_at,
-  );
+  // Only a version the caller or the row actually has; never a fetch time or a constant.
+  const version = options.recordVersion ?? row.updated_at;
+  if (version !== undefined)
+    ref.recordVersion = normalizeRecordVersion(version);
 
+  const sourceUrl = rentalSourceUrl(row);
+  const price = rentalPrice(row);
+  const location = rentalLocation(row);
   const result: DiscoveryResult = {
     ref,
     title: row.title,
     media: options.media ?? [],
     facts: rentalFacts(row),
-    // Advertise `source` only when there is somewhere to go.
     actions:
-      row.source_url !== null
+      sourceUrl !== undefined
         ? ["details", "compare", "save", "source"]
         : ["details", "compare", "save"],
   };
 
-  const amount = toNumber(row.price_monthly);
-  if (amount !== undefined && row.currency !== null) {
-    result.price = {
-      value: { amount, currency: row.currency, period: "month" },
-    };
-  }
-
-  // The row is both-or-neither; a single coordinate is absent rather than (0,0). It also carries
-  // no accuracy metadata, so the pin is `unknown`, never `exact`.
-  const lat = toNumber(row.latitude);
-  const lng = toNumber(row.longitude);
-  if (lat !== undefined && lng !== undefined) {
-    result.location = { value: { lat, lng, precision: "unknown" } };
-  }
-
+  if (price !== undefined) result.price = { value: price };
+  if (location !== undefined) result.location = { value: location };
   if (row.image_paths.length > 0) result.imagePaths = row.image_paths;
-  if (row.source_url !== null) result.sourceUrl = row.source_url;
+  if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
   if (row.amenities !== null && row.amenities.length > 0) {
-    // Kept as a list; a joined string cannot be split back reliably.
     result.amenities = row.amenities;
   }
-
-  // The mapper's output is validated too: a mapped result cannot violate its own contract.
   return DiscoveryResultSchema.parse(result);
 }
