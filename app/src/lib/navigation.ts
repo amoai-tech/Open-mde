@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
+import { appConfig } from "@/lib/generated/application-config";
 import {
   deploymentCapabilitiesQueryOptions,
   offersMemory,
@@ -174,8 +175,9 @@ export function navigationFor(
   role: string | undefined,
   edition: "team" | "personal" = "team",
   cloud = false,
+  tenantId = appConfig.brand.tenantId,
 ): readonly NavigationItem[] {
-  const offered = NAVIGATION.filter(
+  const allowed = NAVIGATION.filter(
     (item) =>
       item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
   )
@@ -186,6 +188,22 @@ export function navigationFor(
     .filter(
       (item) => item.kind === "dialog" || !item.teamOnly || edition === "team",
     );
+  // This is presentation only: native route and server authorization are unchanged.
+  // Keep the assistant panel, chat and memory accessible; place advanced setup
+  // alongside the account for MDE team members, not for organization admins.
+  const offered =
+    tenantId === "mde" &&
+    edition === "team" &&
+    role !== undefined &&
+    !isOrganizationAdmin(role)
+      ? allowed.map(
+          (item): NavigationItem =>
+            item.kind !== "dialog" &&
+            ["routines", "skills", "connections"].includes(item.id)
+              ? { ...item, section: "account" }
+              : item,
+        )
+      : allowed;
   if (edition !== "personal" && !cloud) return offered;
   const settings = offered.findIndex((item) => item.id === "settings");
   return [

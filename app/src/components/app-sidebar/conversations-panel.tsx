@@ -1,4 +1,5 @@
 import {
+  IconCompass,
   IconLayoutCollage,
   IconMessagePlus,
   IconSearch,
@@ -28,6 +29,7 @@ import {
   isChannelSearchable,
   normalizeChannelSearch,
 } from "@/lib/channels/queries";
+import { appConfig } from "@/lib/generated/application-config";
 import { loadFailure } from "@/lib/load-failure";
 import { EASE_OUT, ENTRANCE_SECONDS } from "@/lib/motion";
 import { relativeTimeShort } from "@/lib/relative-time";
@@ -403,6 +405,23 @@ export function ConversationsPanel({ hidden = false }: { hidden?: boolean }) {
       <SidebarContent ref={scrollRoot} className="scroll-fade-b">
         <SidebarMenu>
           <SidebarGroup className="gap-px pt-0">
+            {appConfig.brand.tenantId === "mde" ? (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  render={(props) => (
+                    <Link
+                      {...props}
+                      to="/"
+                      activeOptions={{ exact: true }}
+                      activeProps={{ className: "bg-foreground/5" }}
+                    >
+                      <IconCompass className="size-4 text-muted-foreground" />
+                      <span className="min-w-0 truncate">Discover</span>
+                    </Link>
+                  )}
+                />
+              </SidebarMenuItem>
+            ) : null}
             {/*
              * What Bots made in these conversations, kept as things of their own: the Artifacts
              * page, the one destination in this panel that is not a conversation.

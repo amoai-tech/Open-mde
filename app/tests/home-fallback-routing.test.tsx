@@ -12,10 +12,12 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
 import { takeFailedStart } from "@/lib/channels/pending-start";
+import { appConfig } from "@/lib/generated/application-config";
+import { deploymentKeys } from "@/lib/deployment/queries";
 import { pluginKeys } from "@/lib/plugins/queries";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
 
@@ -406,3 +408,171 @@ for (const status of [409, 500]) {
     ).toContain("/first");
   });
 }
+
+test("MDE discovery home adds an editable question and starts one native channel only on Send", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  try {
+    const starts: string[][] = [];
+    installHomeRoutingFetch({
+      routeResponse: problem(503, "router down"),
+      starts,
+    });
+    const view = renderHome(
+      queryClientWithAgents([
+        agent({
+          id: "mde-actual",
+          packageBotId: "ask-mde",
+          name: "Ask MDE",
+          visibility: "public",
+        }),
+      ]),
+    );
+    expect(
+      await view.findByRole("heading", { name: "Discover Medellín" }),
+    ).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Explore Bots" })).toBeNull();
+    const user = userEvent.setup({ document: view.container.ownerDocument });
+    await user.click(
+      await view.findByRole("button", { name: "Add Rentals prompt" }),
+    );
+    await waitFor(() =>
+      expect(view.getByRole("textbox", { name: "Message" }).textContent).toBe(
+        "Find furnished apartments in Laureles.",
+      ),
+    );
+    expect(starts).toEqual([]);
+    expect(view.router.state.location.pathname).toBe("/");
+    await user.click(view.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(starts).toEqual([["mde-actual"]]));
+  } finally {
+    cleanup();
+    appConfig.brand.tenantId = originalTenant;
+  }
+});
+
+test("MDE without Ask MDE retains the native Explore Bots and composer", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  try {
+    const client = queryClientWithAgents([
+      agent({
+        id: "other",
+        name: "Shared local assistant",
+        mine: false,
+        visibility: "public",
+      }),
+    ]);
+    client.setQueryData(deploymentKeys.capabilities(), { edition: "team" });
+    const view = renderHome(client);
+    expect(
+      await view.findByRole("heading", { name: "Explore Bots" }),
+    ).toBeTruthy();
+    expect(await view.findByText("Shared local assistant")).toBeTruthy();
+    expect(
+      view.queryByRole("heading", { name: "Discover Medellín" }),
+    ).toBeNull();
+    expect(view.queryByRole("region", { name: "Discovery topics" })).toBeNull();
+    expect(view.getAllByRole("textbox", { name: "Message" })).toHaveLength(1);
+  } finally {
+    cleanup();
+    appConfig.brand.tenantId = originalTenant;
+  }
+});
+
+test("MDE loading and failed bot roster retains the native loading and error states", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  const client = queryClientWithAgents([]);
+  client.removeQueries({ queryKey: agentKeys.list(false) });
+  client.setQueryData(deploymentKeys.capabilities(), { edition: "team" });
+  let rejectRoster!: (reason: Error) => void;
+  const pendingRoster = new Promise<AgentProfile[]>((_resolve, reject) => {
+    rejectRoster = reject;
+  });
+  const result = client
+    .fetchQuery({
+      queryKey: agentKeys.list(false),
+      queryFn: () => pendingRoster,
+    })
+    .catch(() => undefined);
+  try {
+    const view = renderHome(client);
+    expect(
+      await view.findByRole("heading", { name: "Explore Bots" }),
+    ).toBeTruthy();
+    expect(
+      view.queryByRole("heading", { name: "Discover Medellín" }),
+    ).toBeNull();
+    expect(view.queryByRole("region", { name: "Discovery topics" })).toBeNull();
+    await act(async () => {
+      rejectRoster(new Error("Roster unavailable"));
+      await result;
+    });
+    await waitFor(() =>
+      expect(view.getByRole("alert").textContent).toContain(
+        "Couldn't load your Bots",
+      ),
+    );
+    expect(view.getByRole("heading", { name: "Explore Bots" })).toBeTruthy();
+    expect(
+      view.queryByRole("heading", { name: "Discover Medellín" }),
+    ).toBeNull();
+    expect(view.queryByRole("region", { name: "Discovery topics" })).toBeNull();
+  } finally {
+    rejectRoster(new Error("Test finished"));
+    await result;
+    cleanup();
+    client.clear();
+    appConfig.brand.tenantId = originalTenant;
+  }
+});
+
+test("MDE discovery activates together when a slow roster returns Ask MDE", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  const client = queryClientWithAgents([]);
+  client.removeQueries({ queryKey: agentKeys.list(false) });
+  client.setQueryData(deploymentKeys.capabilities(), { edition: "team" });
+  let resolveRoster!: (agents: AgentProfile[]) => void;
+  const pendingRoster = new Promise<AgentProfile[]>((resolve) => {
+    resolveRoster = resolve;
+  });
+  const result = client.fetchQuery({
+    queryKey: agentKeys.list(false),
+    queryFn: () => pendingRoster,
+  });
+  try {
+    const view = renderHome(client, "/?ask=My%20draft");
+    expect(
+      await view.findByRole("heading", { name: "Explore Bots" }),
+    ).toBeTruthy();
+    const composer = view.getByRole("textbox", { name: "Message" });
+    expect(composer.textContent).toBe("My draft");
+    expect(view.queryByRole("region", { name: "Discovery topics" })).toBeNull();
+    await act(async () => {
+      resolveRoster([
+        agent({
+          id: "mde-actual",
+          name: "Ask MDE",
+          packageBotId: "ask-mde",
+          visibility: "public",
+        }),
+      ]);
+      await result;
+    });
+    expect(
+      await view.findByRole("heading", { name: "Discover Medellín" }),
+    ).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Explore Bots" })).toBeNull();
+    expect(view.getByRole("region", { name: "Discovery topics" })).toBeTruthy();
+    expect(view.getByRole("textbox", { name: "Message" })).toBe(composer);
+    expect(composer.textContent).toBe("My draft");
+  } finally {
+    resolveRoster([]);
+    await result;
+    cleanup();
+    client.clear();
+    appConfig.brand.tenantId = originalTenant;
+  }
+});
