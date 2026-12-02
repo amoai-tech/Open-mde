@@ -15,13 +15,13 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Customer experience | One stable Ask MDE and ten native customer skills; native OpenBot UI and CopilotKit/AG-UI |
 | AI execution | One private maintained Mastra server; one initial concierge agent; domain tools and deterministic workflows |
 | Model routing | OpenBot model gateway and documented per-run routing; choose supported model/provider; no competing gateway |
-| Authentication | Native Google/Better Auth, trusted server session, immutable issuer + subject mapped to new business profile (SAN-1760); no second customer login |
-| Business data | Fresh MDE Supabase, SQL/RPC/RLS, pgvector where appropriate; one canonical query and transaction owner |
+| Authentication | Agreed target per merged PR #7 and current main AGENTS.md; SAN-1760/1719 runtime proof pending: native Google/Better Auth, trusted server session, verified issuer + subject mapped to one stable business profile UUID; no second customer login |
+| Business data | Agreed target per merged PR #7 / SAN-1757; SAN-1760/1761 integration pending: fresh MDE business Supabase, SQL/RPC/RLS, pgvector where appropriate; one canonical query and transaction owner |
 | Operations | Separate native OpenBot PostgreSQL; Intelligence owns threads/memory; only required private Mastra checkpoints |
 | Reports | Native OpenBot Artifacts, not a custom document/dashboard/editor engine |
 | Deployment | Railway isolated services, private networking, pinned builds, backups and verified recovery |
 
-The current AGENTS.md and Mastra skill still contain older identity/version wording. Reconcile the fresh-database/native identity decision in PR #7 and version decision in SAN-1741 before implementation; this document does not silently override repository security requirements. Do not merge the superseded combined-database PR #3 architecture.
+[PR #7](https://github.com/amoai-tech/Open-mde/pull/7) is merged. [Current main AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) now establishes the target native Google/Better Auth and fresh business Supabase architecture; the older PR branch still carries the previous policy. Synchronize with main before integration and follow the existing Mastra skill's verified-actor requirement. The table and diagrams describe the agreed target, not a second active identity authority or proven deployment. SAN-1760/1719 must prove trusted identity mapping, membership and two-user isolation before private business data is activated; SAN-1761 owns the business schema. Preserve legacy MDE independently until authorized cutover, reconcile existing profile IDs and memberships through authorized selective import, and never link by email alone. SAN-1741 still owns the version experiment. Do not merge the superseded combined-database PR #3 architecture.
 
 **Development rule:** no commercial eligibility, ownership-paperwork, moderation, freshness, approval, publication or booking gates during development. Retain lawful media, truthful provenance, authenticated actor/record ownership, membership, RLS, explicit consent for consequential actions, audit, constraints and idempotent atomic transactions. Public-launch certification is separate and requires explicit owner authorization.
 
@@ -219,7 +219,7 @@ The owning implementation issue must choose exact file locations and keep one se
 | --- | --- |
 | Sessions, users, native config and artifact metadata | OpenBot operational PostgreSQL |
 | Conversation threads and supported memory | CopilotKit Intelligence |
-| Business profiles, inventory, leads, tickets, trips and metrics | New MDE Supabase |
+| Business profiles, inventory, leads, tickets, trips and metrics | Fresh MDE business Supabase (agreed target; SAN-1757/1760/1761 integration proof pending) |
 | Durable Mastra workflow/experiment state when necessary | Restricted private operational schema/database, independently versioned |
 | Artifact content and versions | Dedicated versioned store, separate origin/TLS (SAN-1774) |
 | Legacy records | Existing mdeai, unchanged until authorized migration |
