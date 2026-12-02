@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# The exact pending CLI-generated package, not the archived hand-written drafts.
-roles=supabase/drafts/generated/20261202041647_mde_business_roles.sql
+# The exact active CLI-generated package, not the archived hand-written drafts.
+roles=supabase/migrations/20261202041647_mde_business_roles.sql
 test -f "$roles"
 name="mde-neighborhoods-qa-$(id -u)-$$"
 qa_password="$(openssl rand -hex 24)"
@@ -24,7 +24,8 @@ create role service_role bypassrls;
 SQL
 sql -1 < supabase/probes/local_rls_bootstrap.sql
 sql -1 < supabase/migrations/20261130205557_harden_data_api_default_permissions.sql
-for migration in supabase/drafts/generated/*.sql; do
+for migration in supabase/migrations/*.sql; do
+  [[ "$(basename "$migration")" == 20261130205557_harden_data_api_default_permissions.sql ]] && continue
   sql -1 < "$migration"
 done
 sql < supabase/probes/neighborhoods.sql
