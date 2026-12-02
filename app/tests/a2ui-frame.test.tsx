@@ -128,9 +128,10 @@ afterAll(async () => {
 async function open(
   query = "",
   theme: "light" | "dark" = "light",
+  width = 680,
 ): Promise<Page> {
   const page = await browser.newPage({
-    viewport: { width: 680, height: 900 },
+    viewport: { width, height: 900 },
     deviceScaleFactor: 2,
   });
   page.on("pageerror", (error) => console.error(error));
@@ -240,6 +241,52 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       await page.getByText("Total $430").waitFor({ timeout: 4000 });
     } finally {
       await page.close();
+    }
+  }, 60_000);
+
+  test("MDE native discovery and day tabs work in desktop and mobile transcripts", async () => {
+    for (const [width, theme] of [
+      [680, "light"],
+      [390, "dark"],
+    ] as const) {
+      const page = await open("?only=mde-discovery", theme, width);
+      try {
+        const surface = page.locator(
+          '[data-generative-ui-chat-surface="mde-discovery"]',
+        );
+        const comparison = surface.getByRole("table", {
+          name: "QA rental comparison",
+        });
+        await comparison.getByText("Unknown", { exact: true }).waitFor();
+        await surface
+          .getByText("COP 3,200,000/month", { exact: true })
+          .waitFor();
+        await surface.getByText("Plaza Botero", { exact: true }).waitFor();
+        await surface.getByRole("tab", { name: "Day 2" }).click();
+        await surface.getByText("Guatapé", { exact: true }).waitFor();
+        expect(
+          await surface
+            .getByRole("tab", { name: "Day 2" })
+            .getAttribute("aria-selected"),
+        ).toBe("true");
+        await comparison.getByText("COP 3,200,000", { exact: true }).waitFor();
+        expect(await surface.locator("img").count()).toBe(0);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        if (shots) {
+          mkdirSync(shots, { recursive: true });
+          await page.screenshot({
+            path: join(shots, `mde-discovery-${width}-${theme}.png`),
+          });
+        }
+        await surface.getByRole("tab", { name: "Day 1" }).click();
+        await surface.getByText("Plaza Botero", { exact: true }).waitFor();
+      } finally {
+        await page.close();
+      }
     }
   }, 60_000);
 
