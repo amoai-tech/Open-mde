@@ -24,6 +24,9 @@ declare
   ]'::jsonb;
   matched integer;
 begin
+  -- Bound the reference-table lock so a concurrent writer cannot stall the release.
+  perform set_config('lock_timeout', '10s', true);
+  perform set_config('statement_timeout', '120s', true);
   lock table public.neighborhoods in share row exclusive mode;
 
   if exists (
