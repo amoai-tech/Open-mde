@@ -91,7 +91,7 @@ test "$(sql -At -c "select string_agg(version, ',' order by version) from supaba
 sql < supabase/probes/business_identity.sql >/dev/null
 sql < supabase/probes/rental_business.sql >/dev/null
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-repeat.log" 2>&1
-if grep -Eq '[0-9]{14}_[a-z_]+\.sql' "$qa/upgrade-repeat.log"; then
+if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-repeat.log"; then
   echo 'Unexpected pending migration after incremental upgrade' >&2
   exit 1
 fi
@@ -107,7 +107,7 @@ supabase --workdir "$qa" migration up --agent no >"$qa/prior-upgrade.log" 2>&1 |
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 13
 test "$(sql -At -c "set timezone='UTC'; select md5(jsonb_agg(to_jsonb(n) order by slug)::text) from public.neighborhoods n;" | tail -1)" = f9126b05b352a4594c8a2d20c075aec7
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/prior-repeat.log" 2>&1 || { echo 'Prior repeat dry-run failed' >&2; tail -12 "$qa/prior-repeat.log" >&2; exit 1; }
-if grep -Eq '[0-9]{14}_[a-z_]+\.sql' "$qa/prior-repeat.log"; then
+if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/prior-repeat.log"; then
   echo 'Unexpected pending migration after predecessor upgrade' >&2
   exit 1
 fi
