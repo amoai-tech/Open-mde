@@ -129,6 +129,12 @@ preserves an unrelated fixture and tests both ID and slug conflict rollback.
 The Supabase rebuild runner additionally tests the upgrade from the deployed
 core version, clean reset, no schema drift and unchanged generated types.
 
+The table lock is `SHARE ROW EXCLUSIVE` and covers only the 13-row insert.
+Before releasing, confirm no writer holds `public.neighborhoods` and give the
+release session a bounded `lock_timeout`; never wait indefinitely behind an
+unrelated writer. This applies to a fresh environment; the development target
+already has the migration, so its SQL is not rewritten.
+
 For controlled development release, follow [activation.md](activation.md)
 for verified TLS/target, actual current backup and separate restore, review
 and one protected writer. **The old activation pair is already installed**;
