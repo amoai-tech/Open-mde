@@ -543,6 +543,28 @@ describe("MDE hosted PR compatibility scope", () => {
     expect(decision.webkitTests).toEqual([file]);
   });
 
+  test("changed mixed-shard browser tests remain selected alongside app, token or CI changes", () => {
+    const file = "app/tests/sign-in-returns-there.test.tsx";
+    const files = { [file]: readFileSync(join(ROOT, file), "utf8") };
+    for (const path of [
+      "app/src/main.tsx",
+      "tokens/theme.css",
+      ".github/workflows/ci.yml",
+    ]) {
+      const decision = scope([path, file], files);
+      expect(decision.run.app_browser).toBe(true);
+      expect(decision.run.partial).toBe(true);
+      expect(decision.browserTests).toEqual([file]);
+    }
+    const full = decide(
+      "ci",
+      { ...PR, labels: ["full-ci"] },
+      deps({ passed: {}, changes: {}, prChanges: [file], files }),
+    );
+    expect(full.browserTests).toEqual([file]);
+    expect(full.run.partial).toBe(true);
+  });
+
   test("relevant production browser, mobile, startup and engine changes retain their checks", () => {
     expect(scope(["app/src/main.tsx"]).compatibility?.webkit).toBe(true);
     expect(scope(["desktop/src/App.tsx"]).compatibility?.desktopBrowser).toBe(

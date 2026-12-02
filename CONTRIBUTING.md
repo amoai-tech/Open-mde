@@ -42,6 +42,8 @@ WebKit execution (including targeted WebKit tests) is disabled on automatic PR,
 merge-group and main-push runs. Manually dispatch CI or use the full release
 workflow to run the existing Chromium/WebKit shards. Routine CI retains the
 standalone Chromium job; the mixed-engine shards are deferred to certification.
+Changed app browser test files still run in Chromium, even when app code
+or CI configuration changes in the same pull request.
 Native Rust changes retain the separate Desktop core workflow.
 
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
