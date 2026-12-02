@@ -62,7 +62,12 @@ test("Ask MDE prefers native visual replies with a text fallback and all ten ski
   const { agents } = parse(read("agents.yaml"));
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
-  expect(prompt).toContain("render_ui");
+  expect(prompt).toContain("Use native render_ui by default");
+  expect(prompt).toContain(
+    "Do not wait for the customer to ask for components",
+  );
+  expect(prompt).toContain("even for a single recommendation");
+  expect(prompt).toContain("Respect an explicit request for text only");
   expect(prompt).toContain("Prefer concise text for simple questions");
   expect(prompt).toMatch(/render_ui is unavailable or rejected/i);
   expect(prompt).toMatch(/source-backed text/i);
