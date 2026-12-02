@@ -566,3 +566,214 @@ describe.skipIf(!asked)("an unsent reply stays with its conversation", () => {
       }
     }, 120_000);
 });
+
+/** Style the actual native panel before measuring its layout or hit targets. */
+async function stylePanel(page: Page) {
+  const classes = await page.evaluate(() =>
+    [...document.querySelectorAll("[class]")].flatMap((node) => [
+      ...node.classList,
+    ]),
+  );
+  await page.addStyleTag({ content: await stylesheet([...new Set(classes)]) });
+  await still(page);
+}
+
+const detailClose = (page: Page) =>
+  page.locator('[data-slot="detail-pane"] button[aria-label="Close details"]');
+const panelTrigger = (page: Page) =>
+  page.getByRole("button", { name: "Open test details" });
+
+async function assertClosedFocus(page: Page) {
+  const close = detailClose(page);
+  await close.waitFor({ state: "attached" });
+  expect(
+    await close.evaluate((node) => {
+      (node as HTMLElement).focus();
+      return document.activeElement === node;
+    }),
+  ).toBe(false);
+}
+
+async function assertClosedTraversal(page: Page) {
+  await assertClosedFocus(page);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await panelTrigger(page).focus();
+    for (let step = 0; step < 12; step++) {
+      await page.keyboard.press(key);
+      expect(
+        await detailClose(page).evaluate((node) =>
+          node.contains(document.activeElement),
+        ),
+      ).toBe(false);
+    }
+  }
+}
+
+async function observeClosing(page: Page) {
+  // Register the observer before the keyboard event to avoid a race with React's update.
+  await detailClose(page).evaluate((node) => {
+    const pane = node.closest('[data-slot="detail-pane"]')!;
+    const animated = pane.parentElement!;
+    const before = animated.getBoundingClientRect();
+    // Sample inside the visible right edge of the wrapper, not the clipped close button.
+    const x = Math.min(before.right, innerWidth) - 4;
+    const y = Math.max(before.top, 0) + 24;
+    const beforeHit = pane.contains(document.elementFromPoint(x, y));
+    const observer = new MutationObserver(() => {
+      if (!animated.hasAttribute("inert")) return;
+      const box = animated.getBoundingClientRect();
+      const visible =
+        x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+      animated.setAttribute(
+        "data-test-transition",
+        JSON.stringify({
+          width: box.width,
+          beforeHit,
+          visible,
+          focusInside: pane.contains(document.activeElement),
+          hitInside: pane.contains(document.elementFromPoint(x, y)),
+        }),
+      );
+      observer.disconnect();
+    });
+    observer.observe(animated, {
+      attributes: true,
+      attributeFilter: ["inert"],
+    });
+  });
+}
+
+async function closeDesktopDetails(page: Page, motion: string) {
+  const close = page.getByRole("button", { name: "Close details" });
+  expect(await close.isVisible()).toBe(true);
+  await close.focus();
+  expect(await close.evaluate((node) => document.activeElement === node)).toBe(
+    true,
+  );
+  await observeClosing(page);
+  await page.keyboard.press("Enter");
+  const transitionNode = page.locator("[data-test-transition]");
+  await transitionNode.waitFor({ state: "attached" });
+  const transition = JSON.parse(
+    (await transitionNode.getAttribute("data-test-transition"))!,
+  );
+  expect(transition.focusInside).toBe(false);
+  expect(transition.hitInside).toBe(false);
+  expect(transition.beforeHit).toBe(true);
+  if (motion === "no-preference") {
+    expect(transition.width).toBeGreaterThan(0);
+    expect(transition.visible).toBe(true);
+  }
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) => document.activeElement === node.parentElement,
+    ),
+  ).toBe(true);
+  expect(await message(page).innerText()).toBe(REPLY);
+}
+
+async function closeViaOwner(page: Page) {
+  await panelTrigger(page).click();
+  await page.getByRole("button", { name: "Record action" }).focus();
+  expect(
+    await page
+      .getByRole("button", { name: "Record action" })
+      .evaluate((node) => document.activeElement === node),
+  ).toBe(true);
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) => document.activeElement === node.parentElement,
+    ),
+  ).toBe(true);
+  await panelTrigger(page).click();
+  await page.getByText("Selected record").waitFor();
+  await message(page).focus();
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await message(page).evaluate((node) => document.activeElement === node),
+  ).toBe(true);
+  expect(await message(page).innerText()).toBe(REPLY);
+}
+
+async function assertPanelDraft(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect(await message(page).innerText()).toBe(REPLY);
+  expect(await message(page).count()).toBe(1);
+}
+
+async function resizeAndCloseDetails(page: Page, name: string) {
+  await panelTrigger(page).focus();
+  await panelTrigger(page).click();
+  await page.getByText("Selected record").waitFor();
+  await stylePanel(page);
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole("dialog", { name: "Test details" }).waitFor();
+    await stylePanel(page);
+    expect(
+      await page
+        .getByRole("dialog", { name: "Test details" })
+        .evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(true);
+    await assertPanelDraft(page);
+    await shoot(page, `panel-${width}`, name);
+  }
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Test details" })
+    .waitFor({ state: "hidden" });
+  expect(await message(page).innerText()).toBe(REPLY);
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) => node === document.activeElement,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await assertClosedFocus(page);
+  await assertPanelDraft(page);
+  await shoot(page, "panel-1440", name);
+}
+
+describe.skipIf(!asked)("shared native details preserve the composer", () => {
+  for (const engine of engines)
+    for (const theme of ["light", "dark"] as const)
+      for (const motion of ["reduce", "no-preference"] as const)
+        test(`closed details cannot receive focus and resize preserves the draft, ${engine}, ${theme}, ${motion}`, async () => {
+          const browser = browsers.get(engine);
+          if (!browser) throw new Error(`no ${engine}`);
+          const context = await browser.newContext({
+            viewport: { width: 1440, height: 800 },
+            colorScheme: theme,
+            reducedMotion: motion,
+          });
+          const page = await context.newPage();
+          try {
+            await page.goto(`${origin()}/panel-test?theme=${theme}`);
+            await panelTrigger(page).waitFor();
+            await stylePanel(page);
+            await panelTrigger(page).focus();
+            await assertClosedTraversal(page);
+            await message(page).fill(REPLY);
+            await panelTrigger(page).click();
+            await page.getByText("Selected record").waitFor();
+            await stylePanel(page);
+            await closeDesktopDetails(page, motion);
+            await closeViaOwner(page);
+            await resizeAndCloseDetails(page, `${engine}-${theme}-${motion}`);
+          } finally {
+            await context.close();
+          }
+        }, 120_000);
+});
