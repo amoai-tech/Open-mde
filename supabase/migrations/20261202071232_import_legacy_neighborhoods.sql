@@ -1,7 +1,7 @@
 -- SAN-1777: selected legacy reference-data snapshot, 2026-12-02.
 -- Source: zkwcbyxiwklihegjhuql/public.neighborhoods (read only).
 -- All 13 source UUIDs, slugs, timestamps, scores and metadata are preserved.
--- Scores and seeded descriptions are historical, not independently verified facts.
+-- Scores and metadata are historical, not independently verified facts.
 -- No schema changes, runtime grants, auth records or commercial gates.
 -- Source digest (PostgreSQL JSONB, slug order, UTC): f9126b05b352a4594c8a2d20c075aec7.
 -- A conflicting existing ID/slug must stop the whole import, never overwrite it.
