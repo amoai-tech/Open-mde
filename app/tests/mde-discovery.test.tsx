@@ -151,3 +151,14 @@ test("disabled or pending composers do not accept discovery prompts", () => {
     ).disabled,
   ).toBe(true);
 });
+
+test("unknown MDE role keeps native navigation until the server answers", () => {
+  expect(navigationFor(undefined, "team", false, "mde")).toEqual(
+    navigationFor(undefined, "team", false, "openbot"),
+  );
+  expect(
+    navigationFor(undefined, "team", false, "mde").some(
+      (item) => item.id === "admin",
+    ),
+  ).toBe(false);
+});

@@ -192,7 +192,10 @@ export function navigationFor(
   // Keep the assistant panel, chat and memory accessible; place advanced setup
   // alongside the account for MDE team members, not for organization admins.
   const offered =
-    tenantId === "mde" && edition === "team" && !isOrganizationAdmin(role)
+    tenantId === "mde" &&
+    edition === "team" &&
+    role !== undefined &&
+    !isOrganizationAdmin(role)
       ? allowed.map(
           (item): NavigationItem =>
             item.kind !== "dialog" &&

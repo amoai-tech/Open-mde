@@ -169,7 +169,6 @@ function RouteComponent() {
     isError: failed,
     error: agentsError,
   } = useQuery(agentListQueryOptions());
-  const mde = appConfig.brand.tenantId === "mde";
   const discoveryPrompts = mdeDiscoveryPrompts(
     appConfig.brand.tenantId,
     agents,
@@ -382,7 +381,7 @@ function RouteComponent() {
             margins collapse to nothing and the heading stays reachable. */}
         <div className="relative my-auto flex w-full flex-col items-center">
           <div className="flex flex-col items-center" data-intro="heading">
-            {mde ? (
+            {discoveryPrompts ? (
               <>
                 <h1 className="text-2xl font-semibold tracking-tight text-center">
                   Discover Medellín
@@ -433,7 +432,11 @@ function RouteComponent() {
               onStarterPrompt={() => {
                 typed.current = true;
               }}
-              placeholder={mde ? "What would you like to discover?" : undefined}
+              placeholder={
+                discoveryPrompts
+                  ? "What would you like to discover?"
+                  : undefined
+              }
               // The box reads its words once, when it mounts; a start that fails while this page is
               // open is a new box with them in it.
               key={restores}
@@ -501,7 +504,7 @@ function RouteComponent() {
                     !fallback && "invisible",
                   )}
                 >
-                  {mde && discoveryPrompts ? (
+                  {discoveryPrompts ? (
                     <>
                       Ask MDE about Medellín. Review your question before
                       sending.
@@ -522,7 +525,8 @@ function RouteComponent() {
              * h-36, the room two rows of cards need, so a skeleton gives way to a list no shorter than it.
              */}
             <div className="mt-10 w-full max-w-2xl" data-intro="explore">
-              {mde ? null : !personal && (loading || capabilities.isPending) ? (
+              {discoveryPrompts ? null : !personal &&
+                (loading || capabilities.isPending) ? (
                 <>
                   <h2 className="font-semibold text-base">Explore Bots</h2>
                   <Skeleton className="mt-4 h-36" />
