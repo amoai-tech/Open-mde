@@ -178,3 +178,64 @@ never put real identity subjects or credentials in Git or logs. Do not run
 this script through a browser, agent, or profile runtime role. The local
 neighborhoods probe tests the bootstrap with synthetic identities only.
 This does not import apartments or activate the live profile service.
+
+### SAN-1777: import the 45 rentals and their photos
+
+The selected inventory is imported by reviewed, repeatable operator DML
+scripts rather than schema migrations. Both depend on state that a clean
+schema rebuild must not invent: the one verified MDE owner profile and real
+photo bytes in Storage.
+
+| File | Purpose |
+| --- | --- |
+| `import/import_legacy_rentals.sql` | 7 listing sources, one explicit `location-pending-verification` row, and the 45 apartments mapped to the one MDE AI agency landlord |
+| `import/rental_photos.csv` | byte manifest: source bucket/key, target path, size and SHA-256 for all 500 photo references |
+| `import/stage_rental_photos.py` | verifies each source hash, then uploads to the private `listing-photos` bucket and reads each object back |
+| `import/import_legacy_rental_images.sql` | 500 ordered photo references; aborts before writing when any referenced object is missing |
+| `import/rentals_manifest.json` | sanitized counts, digests, alias/source rules and reconciliation decisions |
+
+Run order on the verified target, after the reviewed release and
+backup/restore steps in [activation.md](activation.md):
+
+```bash
+# 1. One verified native MDE login, then the reviewed owner bootstrap.
+psql "$TARGET_DATABASE_URL" -v owner_issuer=... -v owner_subject=... \
+  -v owner_email=... -f supabase/import/bootstrap_mde_owner.sql
+
+# 2. Stage the 500 photo objects (idempotent; creates the private bucket).
+LEGACY_SUPABASE_URL=... LEGACY_SERVICE_ROLE_KEY=... \
+TARGET_SUPABASE_URL=... TARGET_SERVICE_ROLE_KEY=... \
+  python3 supabase/import/stage_rental_photos.py --apply --create-bucket
+
+# 3. Import apartments, then photo references.
+psql "$TARGET_DATABASE_URL" -f supabase/import/import_legacy_rentals.sql
+psql "$TARGET_DATABASE_URL" -f supabase/import/import_legacy_rental_images.sql
+```
+
+Both SQL files lock their tables, insert only reviewed IDs, compare every
+existing row with the snapshot, and abort the whole transaction on any
+conflict. Identical replays change nothing. The photo script and the image
+import form two steps on purpose: Storage and SQL are not one transaction, so
+bytes are staged first and references are committed only after the guard
+finds every object.
+
+Expected readback: 45 apartments (25 in canonical neighborhoods, 20 in the
+explicit pending-location row), 7 source rows, 500 ordered photo references
+across 24 apartments, 14 apartments with no coordinates, zero duplicate
+listing URLs. Fourteen apartments have no coordinates and 21 have no photos;
+both remain searchable and are reported rather than guessed.
+
+The private `listing-photos` bucket is created for staging only. Application
+read policies and signed-URL behaviour belong to the photo publishing task
+(SAN-1769); this import does not grant public or browser access.
+
+Rehearse on disposable PostgreSQL with a synthetic native owner:
+
+```bash
+bash supabase/probes/run_rentals_local.sh
+```
+
+It proves the owner guard, 45/500 counts, the one owner for all 45, the
+pending-location row, duplicate-URL retention, replay without duplicates,
+changed-row rollback, refusal to commit photo references without bytes, and
+canonical `mde_private.search_rentals` results.
