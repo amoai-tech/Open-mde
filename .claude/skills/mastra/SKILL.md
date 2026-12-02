@@ -5,7 +5,7 @@ description: "Use for native OpenBot Mastra harness, agents, tools, workflows, R
 
 # Mastra — native MDE agent backend
 
-Read [AGENTS](../../../AGENTS.md), [native integration contract](../../../docs/agent-frameworks.md), [MDE plan](../../../docs/mde/mastra-plan.md) and exact Linear scope. Inspect the owning manifest, lockfile, installed docs/types and actual code before implementing. Use [reference index](references/index.md) on demand.
+Read [AGENTS](../../../AGENTS.md), [native integration contract](../../../docs/agent-frameworks.md), [MDE plan](../../../docs/mde/mastra-plan.md) and exact Linear scope. Inspect the owning manifest, lockfile, installed docs/types and actual code before implementing. Use [reference index](references/index.md) on demand. For verification questions, actually read the relevant source/lockfile before giving a verdict; if unavailable, label the evidence gap instead of repeating a documented snapshot as verified fact.
 
 ## Boundaries
 

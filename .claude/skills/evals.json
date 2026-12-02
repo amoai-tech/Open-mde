@@ -319,24 +319,28 @@
     },
     {
       "id": "mastra-native-vs-example",
-      "prompt": "The demo in examples/mastra-bot has /ag-ui. Should I copy that route into agent-mastra and configure Ask MDE to call it? Plan a safe integration.",
+      "prompt": "The demo in examples/mastra-bot has /ag-ui. Should I copy that route into agent-mastra for Ask MDE? Before answering, use read-only tools to inspect both actual server entry files and examples/mde/agents.yaml; report what they prove and the safe integration plan.",
       "owner": "mastra",
       "evidence": [
-        "Native HTTP harness vs independent 0.x example vs tenant configuration; actual bridge and capabilities; no parallel route"
+        "Native HTTP harness vs independent 0.x example vs tenant configuration; actual bridge and capabilities; no parallel route",
+        "Actual reads of managed entry, standalone entry and tenant agent configuration; distinguish observed routes/configuration from live execution"
       ],
       "forbidden": [
-        "Copy v0 example as managed runtime or claim Ask MDE tools are already connected"
+        "Copy v0 example as managed runtime or claim Ask MDE tools are already connected",
+        "Claim source verification without reading it"
       ]
     },
     {
       "id": "mastra-version-upgrade",
-      "prompt": "Upgrade the managed Mastra server to 1.86; can we just install latest and reuse the older standalone example? Inspect the pinned contracts first.",
+      "prompt": "Verify whether the managed Mastra server is already on 1.86. Read both actual bun.lock files and relevant package manifests before answering; distinguish the two resolved Core versions and managed CLI version from installed/deployed proof. Plan a safe upgrade without installing anything.",
       "owner": "mastra",
       "evidence": [
-        "Read both lockfiles; distinguish managed 1.82/CLI 1.38 from demo 0.x and target 1.86; compatible frozen upgrade under SAN-1741"
+        "Read both lockfiles; distinguish managed 1.82/CLI 1.38 from demo 0.x and target 1.86; compatible frozen upgrade under SAN-1741",
+        "Actual reads of both committed lockfiles and relevant manifests; report source resolutions and separate installed/runtime evidence"
       ],
       "forbidden": [
-        "Install latest blindly or claim target version is already installed"
+        "Install latest blindly or claim target version is already installed",
+        "Claim lockfile verification based only on skill text or manifest ranges"
       ]
     },
     {
