@@ -367,7 +367,7 @@ Do not mark any item complete from this documentation. Record actual deployed so
 | [Dashboard renderer](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/app/src/components/artifacts/kinds/dashboard.tsx) and [calculations](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/shared/artifacts/dashboard-data.ts) | Native widgets, stored-data filters and print behavior |
 | [App guidelines](../app-guidelines.md), [design system](../design-system.md), [renderer](../../app/src/lib/copilot/a2ui.ts) | Reuse native UI; verify exact target catalog |
 | [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) | Engineering architecture, deployment, testing and troubleshooting guides |
-| [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) and [PR #19](https://github.com/amoai-tech/Open-mde/pull/19) | Runtime upgrade and Mastra technical plan |
+| [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) and [Mastra plan](mastra-plan.md) | Runtime upgrade and Mastra technical plan |
 | [PRD](prd.md) | Product scope, priorities and acceptance |
 | [User experience](user-experience.md) | Screens, conversations, journeys, wizards and role dashboards |
 

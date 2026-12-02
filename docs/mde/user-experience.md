@@ -435,6 +435,6 @@ Start with the Rentals journey end to end; develop other independent slices in p
 - [Tenant skills](../../examples/mde/skills.yaml), [tenant README](../../examples/mde/README.md), [native renderer](../../app/src/lib/copilot/a2ui.ts): checked baseline behavior and limitations.
 - [App guidelines](../app-guidelines.md), [design system](../design-system.md), [screen layout skill](../../.claude/skills/openbot-screen-layout/SKILL.md): native UX rules.
 - [Existing Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9): existing task ownership and live status; links in each section.
-- [Mastra technical plan PR #19](https://github.com/amoai-tech/Open-mde/pull/19): agent/service technical contracts; [PR #18](https://github.com/amoai-tech/Open-mde/pull/18): upstream upgrade reconciliation.
+- [Mastra technical plan](mastra-plan.md): agent/service technical contracts; [PR #18](https://github.com/amoai-tech/Open-mde/pull/18): upstream upgrade reconciliation.
 
 Keep examples and screens here; keep architecture decisions in the PRD/technical documents, task status in Linear and execution order in the roadmap. Do not create competing services, agents, wizards or tasks.

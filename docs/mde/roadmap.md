@@ -1,6 +1,6 @@
 # MDE AI — Dependency-Ordered Development Roadmap
 
-> Dependency graph: December 1, 2026, Medellín time (original 93-edge audit). Status and PR queue refreshed later the same evening; recheck live relations before execution. Source: [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9), direct issue relations and [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls).
+> Dependency graph: December 1, 2026, Medellín time (original 93-edge audit). Status table retains its December 1 refresh; PR queue and selected blockers refreshed December 2, 2026 (Medellín time). Recheck live relations before execution. Source: [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9), direct issue relations and [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls).
 > Companion to [PRD](prd.md), [User Experience](user-experience.md), [OpenBot Features](openbot-features.md) and [Implementation Plan](plan.md). This is a dated execution guide, not a second backlog or a live dashboard. Refresh status and relations before assigning a task.
 
 ## 1. Executive decision
@@ -22,22 +22,22 @@ Build a real Rentals walking skeleton first, then reuse the native platform and 
 | Todo | 4 |
 | Total | 50 |
 
-Status counts are tracker bookkeeping, not a readiness percentage. SAN-1717 and SAN-1721 are recorded Done but have unfinished newer prerequisites; preserve their historical evidence and repeat relevant proof on the accepted architecture. Three coordination epics (SAN-1757/1771/1772) do not block all children or have independent implementation writers.
+The 50-row graph and counts above are the dated snapshot, not today's backlog. The December 2 view contains 52 issues (30 Backlog, 2 Canceled, 5 Done, 9 In Progress, 6 Todo). SAN-1720 is now marked Done; actual managed-agent and authorized business journeys still require proof. SAN-1763 is In Progress. Two new Todo issues, [SAN-1775](https://linear.app/amo100/issue/SAN-1775) (external rental websites) and [SAN-1776](https://linear.app/amo100/issue/SAN-1776) (interactive CopilotKit results), are outside the original 93-edge graph; verify their live dependencies before scheduling. Status counts are tracker bookkeeping, not a readiness percentage. SAN-1717 and SAN-1721 are recorded Done but have unfinished newer prerequisites; preserve their historical evidence and repeat relevant proof on the accepted architecture. Three coordination epics (SAN-1757/1771/1772) do not block all children or have independent implementation writers.
 
 ## 2. Current blockers and highest-value actions
 
 | Priority | Evidence / blocker | Owner and smallest action |
 | --- | --- | --- |
-| 1 | PR #18 merged; main Dockerfile verified v1.2.7. Prior isolated upgrade/restore reported; hosted authenticated target and deployment revision not independently established | SAN-1716: reuse merged upgrade, finish remaining fresh boot/reseed, actual isolation and runtime proof; do not repeat raw upstream reconciliation |
+| 1 | PR #18 merged; main Dockerfile verified v1.2.7. Prior isolated upgrade/restore reported; Railway development service now reports the exact merged #24 revision and /health returns status ok; hosted authenticated journeys remain unproven | SAN-1716: reuse merged upgrade, finish remaining fresh boot/reseed, actual isolation and runtime proof; do not repeat raw upstream reconciliation |
 | 2 | SAN-1758 marked Done; native operational DB is a prerequisite for identity | Reuse recorded proof; verify persistence/recovery on accepted v1.2.7 target where required. Never use Fintech or business DB for native migrations |
 | 3 | PR #16 merged; SAN-1759 Done. Historical PR body records remaining dependency-closure/caller/ACL/import work | Reuse inventory; reconcile outstanding evidence under owning migration packages SAN-1761/1763, account for all 260 historical versions incrementally; no duplicate inventory task |
 | 4 | PR #13 merged, SAN-1760 In Progress. Native session API/disposable DB proof reported; same-origin trusted integration and second genuine QA account unproven. Fresh business database read-only query confirms zero public tables | SAN-1760: establish supported authenticated actor binding and two real sessions; verify current role, stable UUID, repeat and denial. No generic privileged proxy or public draft provisioning |
-| 5 | PR #17 now proposes 12 essential Rentals tables in four draft migrations; disposable and rollback-only hosted tests reported, zero persistent public tables independently verified | SAN-1761: review exact-head schema and trusted actor/grants, reconcile ledger, activate only authorized development package; no permanent hosted mutation from draft |
-| 6 | SAN-1741/1740/1742 Todo; SAN-1720 In Progress but PR #19 is technical design only | Test native frozen harness (reported Core 1.82) and isolated compatible 1.86 candidate; actual trusted per-run actor/bridge and private storage decision |
+| 5 | PR #17 merged: declarative 12-table Rentals foundation; four historical hand-written drafts frozen, two pending generated migrations supersede them. Read-only hosted check confirms zero public tables | SAN-1761/1763: reuse [declarations](../../supabase/schemas/) and [documented workflow](../../supabase/README.md); PR #23 owns reviewed activation, verified backup/restore, target ledger and actor proof. No direct hosted DDL or historical draft activation |
+| 6 | SAN-1741/1740/1742 Todo; SAN-1720 marked Done, merged [Mastra plan](mastra-plan.md) is technical design only | Test native frozen harness (reported Core 1.82) and isolated compatible 1.86 candidate; actual trusted per-run actor/bridge and private storage decision |
 | 7 | SAN-1762 In Progress; prior Rentals Done does not prove real target workflow | Start contract/fixture work now; connect real structured reads and one atomic lead/showing after schema/identity/runtime join; repeat SAN-1721 proof |
 | 8 | SAN-1766 QA is Backlog with no hard prerequisite, SAN-1722 shell has historically Done tenant dependency | Prepare existing Bun/Playwright fixtures, shared shell and responsive UI now; use real actors for final proof, no mocked success claims |
 
-Runtime observations are attributed to the corresponding PR descriptions unless stated otherwise. Read-only SQL on the fresh MDE business project independently confirmed PostgreSQL 17.12, zero public tables, and no profiles/apartments/leads/showings. No live Railway or authenticated journey test was executed in this documentation refresh. Source pin, PR state and selected Linear dependencies were directly queried. [Official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permits v1.2.2 direct upgrade with 13 intervening native migrations and backup-restore recovery; rollbackCompatible=false. Do not downgrade a migrated DB.
+Runtime observations are attributed to the corresponding PR descriptions unless stated otherwise. Read-only SQL on the fresh MDE business project independently confirmed PostgreSQL 17.12, zero public tables, and no profiles/apartments/leads/showings. December 2 read-only recheck confirms zero public tables; Railway development exact #24 merge revision reports SUCCESS and /health returns status ok. Production Railway project is empty. No authenticated business journey was executed. Source pin, PR state and selected Linear dependencies were directly queried. [Official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permits v1.2.2 direct upgrade with 13 intervening native migrations and backup-restore recovery; rollbackCompatible=false. Do not downgrade a migrated DB.
 
 ## 3. Parallel workstreams and technical join points
 
@@ -259,16 +259,14 @@ Using refreshed statuses and the original dependency snapshot, these 9 unfinishe
 
 ## 7. GitHub PR execution queue
 
-All 22 PRs accounted for in the refreshed repository list. Status is a dated observation, not approval; recheck current head, review threads, rules and CI before merging. Do not rely on earlier-head workflow results.
+All 24 PRs accounted for in the December 2 repository list. Status is a dated observation, not approval; recheck current head, review threads, rules and CI before merging. Do not rely on earlier-head workflow results.
 
 | PR | Actual state | Recommended action and dependency |
 | --- | --- | --- |
-| [#17](https://github.com/amoai-tech/Open-mde/pull/17) | Open, 12-table Rentals schema proposal | Verify latest conflicts/checks, four draft migrations and actual actor/grant tests; no permanent hosted activation. |
-| [#22](https://github.com/amoai-tech/Open-mde/pull/22) | Open, Supabase developer skill correction | Reuse existing SAN-1746 skill update for current identity, incremental migrations and tests; no duplicate skill or runtime. |
+| [#23](https://github.com/amoai-tech/Open-mde/pull/23) | Open, development schema activation | Reuse the two generated migrations; hosted backup/restore and verified CLI connection/dry-run remain blocked per PR evidence. No hosted write or runtime grant until authorized release and trusted actor proof. |
 | [#15](https://github.com/amoai-tech/Open-mde/pull/15) | Open; recheck current head | Reconcile latest main; verify download-resilience change still necessary. Fix only valid CI issues; no removal of required coverage. |
 | [#5](https://github.com/amoai-tech/Open-mde/pull/5) | Open; recheck current head | Review four engineering guides and links. Can merge as docs without claiming upgrade. |
-| [#11](https://github.com/amoai-tech/Open-mde/pull/11) | Open; recheck current head | Reconcile architecture diagrams with merged #7 and #5. Avoid conflicting database directions; docs only. |
-| [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Open; recheck current head | Review native Mastra technical plan, current actor/version contract and stale wording. Does not complete SAN-1720. |
+| [#11](https://github.com/amoai-tech/Open-mde/pull/11) | Open; recheck current head | Reconcile with merged #7/#17/#24 and target canonical docs/mde/data/ before merge; integrate data index without overwriting existing entries. |
 | [#20](https://github.com/amoai-tech/Open-mde/pull/20) | Open; recheck current head | Product docs and roadmap; verify new head separately. No runtime deploy solely for docs. |
 | [#8](https://github.com/amoai-tech/Open-mde/pull/8) | Open; recheck current head | Reconcile with merged developer skills and existing docs; keep unique useful guidance, not competing execution plans. |
 | [#3](https://github.com/amoai-tech/Open-mde/pull/3) | Open historical legacy-target PR | Do not merge as current architecture. Preserve useful reference/contracts and recommend closing as superseded after owner review; no closure performed. |
@@ -290,6 +288,10 @@ All 22 PRs accounted for in the refreshed repository list. Status is a dated obs
 | [#16](https://github.com/amoai-tech/Open-mde/pull/16) | Rentals inventory and dependency snapshots; SAN-1759 Done | Reconcile remaining package-specific dependencies, import and schema under existing migration owners |
 | [#18](https://github.com/amoai-tech/Open-mde/pull/18) | Integrated native v1.2.7 upgrade, verified main pin | Exact hosted revision, fresh boot/reseed, two-user authentication and live journey; SAN-1716 remains In Progress |
 | [#21](https://github.com/amoai-tech/Open-mde/pull/21) | Manual upstream-upgrade workflow registration; no automatic upgrade | Verify registration/dispatch behavior; reuse existing workflow, no duplicate upgrade PR |
+| [#17](https://github.com/amoai-tech/Open-mde/pull/17) | Declarative 12-table Rentals schema and pending generated package | Reuse desired state; #23 owns activation, not the frozen four drafts |
+| [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Native [Mastra plan](mastra-plan.md) | SAN-1720/1742 reuse contract; actual agent wiring and authorized journey proof separate |
+| [#22](https://github.com/amoai-tech/Open-mde/pull/22) | Updated [Supabase skill](../../.claude/skills/supabase/SKILL.md) | SAN-1746 reuse declarative migration, RLS and testing guidance |
+| [#24](https://github.com/amoai-tech/Open-mde/pull/24) | [Central documentation index](README.md), relocated guides and safe generator | Merged links and inventory checks passed; reuse the canonical paths |
 
 Do not require documentation PRs to merge before independent implementation can begin. Coordinate shared changes to native code, generated contracts and database packages, verify each PR's scope and review status. PR mergeable=true only indicates no reported merge conflict, not approved or safe to merge.
 
@@ -318,8 +320,8 @@ For each implementation task record:
 | [User experience](user-experience.md) | Actual journeys and wizard/dashboard behavior |
 | [OpenBot features](openbot-features.md) | Supported capability and release requirements |
 | [Engineering plan](plan.md) | How to implement, source paths and tests |
-| [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) and [PR #19](https://github.com/amoai-tech/Open-mde/pull/19) | Engineering procedures and native Mastra contract |
+| [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) and [Mastra plan](mastra-plan.md) | Engineering procedures and native Mastra contract |
 | [Main AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md), [task skill](../../.claude/skills/tasks/SKILL.md), [Linear skill](../../.claude/skills/linear-task/SKILL.md) | Native-first development, worktrees and evidence |
 | [OpenBot v1.2.7 release](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7), [release policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) | Pinned upgrade and recovery |
 
-This snapshot deliberately makes no estimated delivery dates or numerical readiness claims. The original dependency snapshot was checked via Linear issue relations; statuses, selected critical-path edges, PR states and native main source pin were refreshed. Fresh business DB was checked read-only; no hosted runtime or application tests were run by this roadmap refresh. No issues, relations, PR merges, database settings or deployments were changed. Keep the roadmap concise and update the existing execution owners when evidence changes; use Linear for live status rather than manually maintaining another backlog.
+This snapshot deliberately makes no estimated delivery dates or numerical readiness claims. The original dependency snapshot was checked via Linear issue relations; statuses, selected critical-path edges, PR states and native main source pin were refreshed. December 2 recheck: fresh business DB read-only catalog and development HTTP health verified; no authenticated application journey tested. No issues, relations, PR merges, database settings or deployments were changed. Keep the roadmap concise and update the existing execution owners when evidence changes; use Linear for live status rather than manually maintaining another backlog.
