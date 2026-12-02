@@ -9,6 +9,7 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
+import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 import {
   generativeUiProviderOptions,
   OMITTED_STANDARD_COMPONENTS,
@@ -253,4 +254,64 @@ test("a number field writes a number, so a total the Bot computes adds instead o
   // Other fields still write text.
   await user.type(view.getByLabelText("Note"), "5");
   expect(await view.findByText("Note 51")).toBeTruthy();
+});
+
+/** Source-shaped synthetic results, not live inventory or model output. */
+function MdeDiscovery() {
+  const runtime = useGenerativeUIRuntime();
+  useEffect(() => {
+    if (!runtime) return;
+    runtime.manager.setActiveThread(THREAD);
+    runtime.manager.ingest(THREAD, undefined, {
+      surfaceId: "mde-discovery",
+      target: "mde-discovery",
+      catalogId: OPENBOT_UI.id,
+      status: "ready",
+      rejected: [],
+      operations: [
+        {
+          version: "1.0",
+          createSurface: {
+            surfaceId: "mde-discovery",
+            catalogId: OPENBOT_UI.id,
+            dataModel: { day: 0 },
+          },
+        },
+        {
+          version: "1.0",
+          updateComponents: {
+            surfaceId: "mde-discovery",
+            components: MDE_DISCOVERY_COMPONENTS,
+          },
+        },
+      ],
+    });
+  }, [runtime]);
+  return null;
+}
+
+test("MDE discovery renders native listing, comparison and interactive itinerary without invented media", async () => {
+  const view = render(
+    <CopilotKitProvider {...generativeUiProviderOptions(true)}>
+      <MdeDiscovery />
+      <GenerativeUISurface id="mde-discovery" />
+    </CopilotKitProvider>,
+  );
+  expect(await view.findByText("COP 3,200,000/month")).toBeTruthy();
+  const table = view.getByRole("table", { name: "QA rental comparison" });
+  expect(table.textContent).toContain("QA apartment A");
+  expect(table.textContent).toContain("COP 3,200,000");
+  expect(table.textContent).toContain("Unknown");
+  expect(table.textContent).toContain("QA apartment B");
+  expect(view.container.querySelector("img")).toBeNull();
+  expect(await view.findByText("Plaza Botero")).toBeTruthy();
+  const user = userEvent.setup({ document });
+  await user.click(view.getByRole("tab", { name: "Day 2" }));
+  expect(await view.findByText("Guatapé")).toBeTruthy();
+  expect(
+    view.getByRole("tab", { name: "Day 2" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(table.textContent).toContain("COP 3,200,000");
+  await user.click(view.getByRole("tab", { name: "Day 1" }));
+  expect(await view.findByText("Plaza Botero")).toBeTruthy();
 });

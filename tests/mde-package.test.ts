@@ -58,6 +58,35 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
   });
 });
 
+test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
+  const { agents } = parse(read("agents.yaml"));
+  const { skills } = parse(read("skills.yaml"));
+  const prompt: string = agents[0].system_prompt;
+  expect(prompt).toContain("render_ui");
+  expect(prompt).toMatch(/simple questions.*text/i);
+  expect(prompt).toMatch(/render_ui is unavailable or rejected/i);
+  expect(prompt).toMatch(/source-backed text/i);
+  const expected = {
+    rentals: ["EntityCard", "Carousel"],
+    compare: ["Table"],
+    viewing: ["Form", "DateTimeInput"],
+    events: ["EntityCard"],
+    restaurants: ["EntityCard"],
+    explore: ["EntityCard"],
+    trip: ["Tabs", "List", "Breakdown"],
+    investment: ["Table", "Chart"],
+    venues: ["EntityCard", "Table"],
+    bookings: ["Table", "Badge"],
+  };
+  for (const [slug, components] of Object.entries(expected)) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill).toBeDefined();
+    for (const name of components) {
+      expect(skill.instructions).toContain(name);
+    }
+  }
+});
+
 test("MDE image pins upstream and explicitly selects its own tenant", () => {
   const dockerfile = read("Dockerfile");
   expect(dockerfile).toMatch(
