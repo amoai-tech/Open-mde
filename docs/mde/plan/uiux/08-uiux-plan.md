@@ -96,8 +96,9 @@ score is inflated by design documents, merged planning PRs or CI alone.
    flag is wrong; the map is a native Google Maps adapter owned by SAN-1785, exactly as that issue
    already says.
 2. **"Done" in Linear does not mean delivered.** Three issues are Done at 60–65% evidence, and
-   **SAN-1771 (the discovery epic) is Done while all seven of its discovery children are Backlog at
-   0%**. That single inconsistency will mislead any agent that trusts the epic's status.
+   **SAN-1771 (the discovery epic) is Done while all ten of its children are Backlog and none is
+   built** (the furthest two are SAN-1743 at 45% and SAN-1725 at 10% evidence; the rest are at 0–5%).
+   That single inconsistency will mislead any agent that trusts the epic's status.
 3. **Detail is a panel, not a dialog.** The repository's own layout rule is *screens, not dialogs*,
    and `DetailPanel` already implements "beside the main pane, or a sheet on narrow windows", with
    the open state owned by a search parameter. Three UI tasks propose hand-rolled sheets/modals; they
@@ -380,7 +381,7 @@ average of its children.
 
 | Task | Linear says | Evidence says | Recommended handling |
 | --- | --- | --- | --- |
-| SAN-1771 | Done | All seven discovery children Backlog at 0%; epic text is a container plan | Reopen as an umbrella or convert to a documentation container, **with owner authorization** |
+| SAN-1771 | Done | All ten children Backlog and none built: 1725, 1727, 1729, 1730, 1731, 1732, 1739, 1743, 1744, 1745. Epic text is a container plan | Reopen as an umbrella or convert to a documentation container, **with owner authorization** |
 | SAN-1743 | Backlog | #32 + #43 delivered the chat entry and recipient; history/empty states remain | Move to In Progress at 45% |
 | SAN-1722, SAN-1790, SAN-1776 | Done | 60–65%: local/CI proof, no authenticated acceptance | Keep status; the epic already publishes the gap. Do not inflate to 100% |
 | SAN-1791 | In Progress | #43 merged; hosted proof missing | Keep In Progress; record the merge SHA as evidence |
@@ -556,7 +557,7 @@ obsolete · **B** Technically blocked · **✓** Verified complete.
 | SAN-1736 | **C** | Depends on 1737; no second scheduler |
 | SAN-1739 | **C** | Post-MVP; do not start |
 | SAN-1767 | **C** | Real telemetry, admin-only |
-| SAN-1771 | **D/M** | Epic marked Done while all children are Backlog at 0% — the single most misleading status in the set |
+| SAN-1771 | **D/M** | Epic marked Done while all ten children are Backlog and none is built — the single most misleading status in the set |
 | SAN-1772 | **C** | Container epic; Backlog is correct |
 | SAN-1798 | **m** | Strong epic. Corrections: the readiness table must show arithmetic (§1.2), and the component register must say `DetailPanel` where it says Sheet/Modal |
 | SAN-1719 | **C** | Identity owner; blocks every 80%+ claim |
@@ -1068,9 +1069,10 @@ working; disabling artifacts leaves every dashboard functional.
 readiness arithmetic (§1.2), and replace Sheet/Modal with `DetailPanel` in the 55-screen register.
 Do not duplicate the per-task plans.
 
-**SAN-1771 (discovery epic).** Its `Done` status contradicts seven Backlog children. Recommend the
-owner either reopens it or converts it to an explicit container/documentation issue. **This audit
-does not change it**; it records the contradiction so no agent treats `Done` as delivery.
+**SAN-1771 (discovery epic).** Its `Done` status contradicts ten Backlog children, none of which is
+built. Recommend the owner either reopens it or converts it to an explicit container/documentation
+issue. **This audit does not change it**; it records the contradiction so no agent treats `Done` as
+delivery.
 
 ---
 
