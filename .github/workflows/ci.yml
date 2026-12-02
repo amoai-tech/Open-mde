@@ -56,6 +56,7 @@ jobs:
       # To read which jobs passed on the commits this one sits on.
       actions: read
     outputs:
+      mde_identity_postgres: ${{ steps.decide.outputs.mde_identity_postgres }}
       static: ${{ steps.decide.outputs.static }}
       api: ${{ steps.decide.outputs.api }}
       mobile: ${{ steps.decide.outputs.mobile }}
@@ -964,14 +965,12 @@ jobs:
           cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,ignore-error=true,scope={0}-amd64', matrix.image) || '' }}
           provenance: false
 
-  # One check for branch protection to require. A new job above is covered by this without anybody
-  # remembering to add it to a list, and a job that was skipped for the wrong reason is not a pass.
-  # A job `changes` found nothing to do for is skipped and passes; `changes` itself must succeed, so
-  # a decision that failed skips nothing.
   # MDE identity foundation: run the real SQL probe explicitly, not the
   # optional integration test in the generic Bun suite (which can skip).
   mde-identity-postgres:
     name: MDE identity PostgreSQL
+    needs: changes
+    if: ${{ needs.changes.outputs.mde_identity_postgres == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -985,6 +984,10 @@ jobs:
       - name: Verify disposable identity SQL and adapter
         run: bash supabase/probes/run_identity_local.sh
 
+  # One check for branch protection to require. A new job above is covered by this without anybody
+  # remembering to add it to a list, and a job that was skipped for the wrong reason is not a pass.
+  # A job `changes` found nothing to do for is skipped and passes; `changes` itself must succeed, so
+  # a decision that failed skips nothing.
   verify:
     name: verify
     runs-on: ubuntu-latest
