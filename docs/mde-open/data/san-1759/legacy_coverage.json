@@ -13,10 +13,7 @@
         "rental_listing_sources",
         "user_roles"
       ],
-      "candidate_packages": [
-        2,
-        4
-      ],
+      "candidate_packages": [2, 4],
       "review_state": "candidate_only"
     },
     {
@@ -31,137 +28,80 @@
       "version": "20260404120000",
       "file": "20260404120000_p1_neighborhoods.sql",
       "blob": "2701a4f87b47fb7740bd094ee355294e001be115",
-      "rental_table_mentions": [
-        "apartments",
-        "neighborhoods"
-      ],
-      "candidate_packages": [
-        1,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "neighborhoods"],
+      "candidate_packages": [1, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260404120001",
       "file": "20260404120001_p1_leads.sql",
       "blob": "928b6f23d9365e8c043f5d617c5267fb27c74709",
-      "rental_table_mentions": [
-        "leads",
-        "neighborhoods",
-        "profiles"
-      ],
-      "candidate_packages": [
-        1,
-        2,
-        5
-      ],
+      "rental_table_mentions": ["leads", "neighborhoods", "profiles"],
+      "candidate_packages": [1, 2, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260404120002",
       "file": "20260404120002_p1_showings.sql",
       "blob": "f803001824c78fbc9fee2be85af6f618f81a515e",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260404120003",
       "file": "20260404120003_p1_rental_applications.sql",
       "blob": "5edf8049634d1846ae811b115915fc8b4a264b4f",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "profiles"],
+      "candidate_packages": [2, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260404120004",
       "file": "20260404120004_p1_property_verifications.sql",
       "blob": "e1a53ad9df8af133d07dbb66cfffdbd403357e8e",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260404120005",
       "file": "20260404120005_p1_payments.sql",
       "blob": "817e8c7290a71fafb568399d22c63eb8c95baaaa",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260405120000",
       "file": "20260405120000_core_phase_corrections.sql",
       "blob": "ff6e1654f9382ff69a4ce53f133aa10a59856acb",
-      "rental_table_mentions": [
-        "apartments",
-        "idempotency_keys",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "idempotency_keys", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260406120000",
       "file": "20260406120000_p1_crm_idempotency_atomic.sql",
       "blob": "bc22b93678d5afbc348e6b663d0e83917c76362b",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260406120001",
       "file": "20260406120001_p1_schedule_tour_atomic.sql",
       "blob": "0fbc462ec26c419f28e08901c6117423eaf93068",
-      "rental_table_mentions": [
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260406120002",
       "file": "20260406120002_p1_application_atomic.sql",
       "blob": "c2668eb10b48074a27537f6a71df1f03b04876e2",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
@@ -176,39 +116,24 @@
       "version": "20260407120000",
       "file": "20260407120000_p1_schedule_tour_showing_guard.sql",
       "blob": "3da48d15d386b97d19182c58fce43a3da295fecf",
-      "rental_table_mentions": [
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260408120000",
       "file": "20260408120000_postgres_hardening_post_p1.sql",
       "blob": "065176543a7769c2097f181050165177c5c50b1c",
-      "rental_table_mentions": [
-        "idempotency_keys",
-        "showings"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["idempotency_keys", "showings"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260408120001",
       "file": "20260408120001_p1_schedule_tour_atomic_exact_slot_fix.sql",
       "blob": "e7aceac29cb30353f2406b7df6e5b0ced0e39a92",
-      "rental_table_mentions": [
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
@@ -239,12 +164,8 @@
       "version": "20260423130000",
       "file": "20260423130000_apartments_seed_enrichment.sql",
       "blob": "b04940f5bfc3c337c8d3d14fbe617e45f4e91cd4",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -259,36 +180,24 @@
       "version": "20260427210000",
       "file": "20260427210000_outbound_clicks.sql",
       "blob": "c40863553d10a50f2fbccdf5242d780481ab6b72",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260430000000",
       "file": "20260430000000_landlord_v1_identity_docs_bucket.sql",
       "blob": "4c34facf0ce71973d2c9244bdf5490e5988adc92",
-      "rental_table_mentions": [
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["landlord_profiles"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260430120000",
       "file": "20260430120000_landlord_v1_listing_photos_bucket.sql",
       "blob": "15f80d9c4f5c4a676beb89ca5a758e19bb9f8150",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -303,44 +212,24 @@
       "version": "20260430140000",
       "file": "20260430140000_landlord_v1_base_tables.sql",
       "blob": "f63d0c6c91b745d03c119985750a9b71a0ce2221",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260430140500",
       "file": "20260430140500_apartments_landlord_id.sql",
       "blob": "5bf7a60c6eae0dec2d4738acf0dc3166395b2cb6",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260501204538",
       "file": "20260501204538_landlord_v1_response_metrics.sql",
       "blob": "319d8a4f8ec131f7bb84e7e163f578de93c562c4",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
@@ -355,12 +244,8 @@
       "version": "20260503011925",
       "file": "20260503011925_event_phase1.sql",
       "blob": "32b04d735b0267edf82d80cba48a41037df8dfe0",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -375,12 +260,8 @@
       "version": "20260504005355",
       "file": "20260504005355_event_phase1_5_taxes_and_fees.sql",
       "blob": "7a08d49b1c6683075549993c073432b5d33d6a5f",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -403,14 +284,8 @@
       "version": "20260508000001",
       "file": "20260508000001_leads_chat_columns.sql",
       "blob": "cd89f266d85d13756f8d14c25b936f4030597acb",
-      "rental_table_mentions": [
-        "leads",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        5
-      ],
+      "rental_table_mentions": ["leads", "profiles"],
+      "candidate_packages": [2, 5],
       "review_state": "candidate_only"
     },
     {
@@ -425,26 +300,16 @@
       "version": "20260509205216",
       "file": "20260509205216_pgvector_semantic_search.sql",
       "blob": "91cad728000ee921b129a9e891eb22ee60a1f73c",
-      "rental_table_mentions": [
-        "apartments",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
       "version": "20260509240000",
       "file": "20260509240000_fix_embedding_rls_allow_anon_select.sql",
       "blob": "dc2e44fca49ba33132b8fa1c1d3d4bcef9435dd3",
-      "rental_table_mentions": [
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        6
-      ],
+      "rental_table_mentions": ["listing_embeddings"],
+      "candidate_packages": [6],
       "review_state": "candidate_only"
     },
     {
@@ -483,14 +348,8 @@
       "version": "20260513100000",
       "file": "20260513100000_seed_medellin_events_h2_2026.sql",
       "blob": "2d947f747bb300b692e14c2d0c68fa129dff414a",
-      "rental_table_mentions": [
-        "neighborhoods",
-        "profiles"
-      ],
-      "candidate_packages": [
-        1,
-        2
-      ],
+      "rental_table_mentions": ["neighborhoods", "profiles"],
+      "candidate_packages": [1, 2],
       "review_state": "candidate_only"
     },
     {
@@ -561,11 +420,7 @@
         "rental_listing_sources",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -580,53 +435,31 @@
         "rental_listing_sources",
         "showings"
       ],
-      "candidate_packages": [
-        2,
-        4,
-        5
-      ],
+      "candidate_packages": [2, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260524024015",
       "file": "20260524024015_restore_post_mvp_landlord_stack.sql",
       "blob": "9549195f5f929ed68b1ba70e1afb5ba58b6548d9",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260524024105",
       "file": "20260524024105_restore_post_mvp_verification_analytics.sql",
       "blob": "4fbe39455542266d6eba155d5716903cd32ba93d",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260524024110",
       "file": "20260524024110_restore_post_mvp_saved_places_bookings.sql",
       "blob": "c70981c76d6d7fa23d3a3586d88b8a1ce7892f79",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -641,12 +474,8 @@
       "version": "20260524024419",
       "file": "20260524024419_restore_post_mvp_trip_planner.sql",
       "blob": "de97c85a2e3221a1d8b98558710c5ab8aa3915c1",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -677,12 +506,8 @@
       "version": "20260529234939",
       "file": "20260529234939_data009_apartments_price_daily_indexes.sql",
       "blob": "2efd4bf8a45ee4b20e3aceafddd38d50bdfdcfc0",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -697,41 +522,24 @@
       "version": "20260529235041",
       "file": "20260529235041_data020_leads_rental_fk_columns.sql",
       "blob": "5409bfd6272d87a425667a32a2e58cc64a368156",
-      "rental_table_mentions": [
-        "apartments",
-        "leads"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260529235059",
       "file": "20260529235059_data029_commerce_trip_id_linkage.sql",
       "blob": "941c48c53d25da44f36d0e47323684a2cfa16602",
-      "rental_table_mentions": [
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads", "showings"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260529235115",
       "file": "20260529235115_data027_trip_items_check_and_rpc.sql",
       "blob": "1693c955647501f3be856096fc1f23ec202631af",
-      "rental_table_mentions": [
-        "apartments",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -762,12 +570,8 @@
       "version": "20260530120700",
       "file": "20260530120700_data045_evidence_tables.sql",
       "blob": "7ca3e987bd496cb12c23e6c9972518e935edb5c6",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -790,12 +594,8 @@
       "version": "20260531215952",
       "file": "20260531215952_data049_advisor_remediation.sql",
       "blob": "9b7a52b304a14248b6eb74881872afeb7f30323b",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -818,14 +618,8 @@
       "version": "20260601120200",
       "file": "20260601120200_data040_embedding_jobs.sql",
       "blob": "bea0534512e4e5a101c109b670f59ecdc31396d2",
-      "rental_table_mentions": [
-        "apartments",
-        "embedding_jobs"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
@@ -848,38 +642,24 @@
       "version": "20260601120500",
       "file": "20260601120500_data043_rental_signals.sql",
       "blob": "ba7718e0e30995b2d2e9537338ffa1234eb84daf",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260601120600",
       "file": "20260601120600_data044_neighborhood_profiles.sql",
       "blob": "ed483b0b1f1eaeda5ad59339a90357ac01f36872",
-      "rental_table_mentions": [
-        "neighborhoods"
-      ],
-      "candidate_packages": [
-        1
-      ],
+      "rental_table_mentions": ["neighborhoods"],
+      "candidate_packages": [1],
       "review_state": "candidate_only"
     },
     {
       "version": "20260604054025",
       "file": "20260604054025_fix_host_publish_events_insert.sql",
       "blob": "ae7806edd9180553cc74aea38851a9112f3fcb31",
-      "rental_table_mentions": [
-        "apartments",
-        "embedding_jobs"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
@@ -918,25 +698,16 @@
       "version": "20260606130000",
       "file": "20260606130000_ptr001_partner_enums_and_helpers.sql",
       "blob": "b6417b8b58a748ec9112a6a24d3646c1f0a15be1",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130100",
       "file": "20260606130100_ptr002_partner_organizations.sql",
       "blob": "89000cb4184640ec38cf4304ea53c02c853b2e34",
-      "rental_table_mentions": [
-        "partner_organizations",
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partner_organizations", "partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -950,26 +721,15 @@
         "partners",
         "profiles"
       ],
-      "candidate_packages": [
-        2,
-        3,
-        4
-      ],
+      "candidate_packages": [2, 3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130300",
       "file": "20260606130300_ptr004_partner_members.sql",
       "blob": "cfe6cff9f2004d12625ae72b7df649b0bd86d57d",
-      "rental_table_mentions": [
-        "partner_members",
-        "partners",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3
-      ],
+      "rental_table_mentions": ["partner_members", "partners", "profiles"],
+      "candidate_packages": [2, 3],
       "review_state": "candidate_only"
     },
     {
@@ -981,149 +741,95 @@
         "partner_organizations",
         "partners"
       ],
-      "candidate_packages": [
-        3
-      ],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130500",
       "file": "20260606130500_ptr006_partner_drafts.sql",
       "blob": "6c0a262b7f619ea3e1e3fdda8d2652bfb68f22cc",
-      "rental_table_mentions": [
-        "partners",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3
-      ],
+      "rental_table_mentions": ["partners", "profiles"],
+      "candidate_packages": [2, 3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130600",
       "file": "20260606130600_ptr007_partner_services.sql",
       "blob": "05057b146374939fcf026b391e73c994176e5246",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130700",
       "file": "20260606130700_ptr008_partner_locations.sql",
       "blob": "5dc445c5ea452e1c544f0327f492b8ecb7212cd3",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130800",
       "file": "20260606130800_ptr009_partner_assets_and_storage.sql",
       "blob": "3cfd464e9f72ee898db987204f0b2e1cf8b76954",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606130900",
       "file": "20260606130900_ptr010_leads_partner_columns.sql",
       "blob": "6cb9f5a5b6c1603dd0126132d021fc7435341ac7",
-      "rental_table_mentions": [
-        "leads",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        5
-      ],
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606131000",
       "file": "20260606131000_ptr011_bookings_partner_columns.sql",
       "blob": "a96207b705e729c310a06fd778be6248b094c036",
-      "rental_table_mentions": [
-        "partners",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3
-      ],
+      "rental_table_mentions": ["partners", "profiles"],
+      "candidate_packages": [2, 3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606131100",
       "file": "20260606131100_ptr012_leads_bookings_partner_rls.sql",
       "blob": "b9edb4234bd9e3c20a5dda207cccf429bbd7bfa2",
-      "rental_table_mentions": [
-        "leads",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        5
-      ],
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606131200",
       "file": "20260606131200_ptr013_revenue_ledger.sql",
       "blob": "8ac9fcef0fde1bf20320a21f6357bf547fc7a73e",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260606131300",
       "file": "20260606131300_ptr014_partner_privilege_hardening.sql",
       "blob": "946987bcae75e92ba23d87ef5a12a6f5c87fe663",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20260608202427",
       "file": "20260608202427_san135_backfill_event_host_display.sql",
       "blob": "00ea21aab8e47cd14dd9c54d2b0fb20a2a41d8ac",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
       "version": "20260610021146",
       "file": "20260610021146_san492_event_venue_offerings.sql",
       "blob": "597f221c5a05bc964920098a6742d76c4addeb41",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -1138,12 +844,8 @@
       "version": "20260611073237",
       "file": "20260611073237_san502_guard_booking_partner_decision.sql",
       "blob": "3b021647e299dde0c0860873788feae60be4ce5d",
-      "rental_table_mentions": [
-        "partner_members"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partner_members"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -1172,53 +874,31 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260617022518",
       "file": "20260617022518_ptr_rentals_publish_fsm.sql",
       "blob": "1eaa2880b5a1238d4a03d5a9cd10d517e0d866da",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260617022534",
       "file": "20260617022534_ptr_rentals_onboarding.sql",
       "blob": "13ea5f4015b35b705b863881ca86492be799aca0",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260617022536",
       "file": "20260617022536_ptr_rentals_partner_leads_align.sql",
       "blob": "36976c4bb4c256f8bfeea3697f8c741a6a8b241d",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "partners"],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1233,16 +913,8 @@
       "version": "20260917220000",
       "file": "20260917220000_sb002_recover_live_only_objects.sql",
       "blob": "c296c5e23c2b186ae27fcebf0e8b231e14a5ec39",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles",
-        "profiles"
-      ],
-      "candidate_packages": [
-        2,
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles", "profiles"],
+      "candidate_packages": [2, 3, 4],
       "review_state": "candidate_only"
     },
     {
@@ -1273,16 +945,8 @@
       "version": "20260918090603",
       "file": "20260918090603_san1304a_recover_missing_column_contracts.sql",
       "blob": "26645821b0e7cf243ea5e79e08ccb9da9bb885cb",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        5,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "leads", "listing_embeddings"],
+      "candidate_packages": [4, 5, 6],
       "review_state": "candidate_only"
     },
     {
@@ -1329,15 +993,8 @@
       "version": "20260922095853",
       "file": "20260922095853_san1286_atomic_viewing.sql",
       "blob": "69edd3b11cd2170a7728a23510ea4f6c321b9331",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1350,11 +1007,7 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1367,47 +1020,31 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260927200926",
       "file": "20260927200926_san1349_validate_owner_boundary.sql",
       "blob": "7c582bc983ceee253850e72366768659f8333343",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260928120000",
       "file": "20260928120000_san1283_drop_fashionos_tables.sql",
       "blob": "0882bf443312d61e51e9193633306645a80d3a69",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20260928130000",
       "file": "20260928130000_san1313b_canonical_cron_schedules.sql",
       "blob": "0d6dd55b713388d0acf06df3351a818bac04df84",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
@@ -1422,50 +1059,32 @@
       "version": "20260929120000",
       "file": "20260929120000_san1106_publish_sets_moderation_approved.sql",
       "blob": "b87f051ea2fe11af4c73bf1d1fe81dcae6851c06",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20260929174626",
       "file": "20260929174626_san1206_broker_viewing_actions.sql",
       "blob": "1125f2dd76ed2af5aa173af6d1a6f24d6ffef58d",
-      "rental_table_mentions": [
-        "apartments",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261006120000",
       "file": "20261006120000_san468_coordinate_integrity.sql",
       "blob": "f4e857588fc3c09c44d590319272187a729f0985",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261006130000",
       "file": "20261006130000_san468_apartment_public_exposure_hardening.sql",
       "blob": "a8ee2051ea0f8e63ce183d654ead34ed5c2e4de1",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -1478,127 +1097,79 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261006140000",
       "file": "20261006140000_san468_classify_synthetic_apartments.sql",
       "blob": "9df7e1cf690157032dc961cc96d1b74f7a29ef81",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261007090000",
       "file": "20261007090000_new_projects_enums.sql",
       "blob": "3ea9cd6299e98586e1ce946ea2d8dc8e4942ca0b",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261007090100",
       "file": "20261007090100_new_projects_core.sql",
       "blob": "bc4232890b27da40ab3059e5583d2f11ba634793",
-      "rental_table_mentions": [
-        "leads",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        5
-      ],
+      "rental_table_mentions": ["leads", "partners"],
+      "candidate_packages": [3, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261007090200",
       "file": "20261007090200_new_projects_conversion.sql",
       "blob": "60c6338833fd4ae7f4d0de60e034e95369cbc5b1",
-      "rental_table_mentions": [
-        "leads",
-        "partner_members",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        5
-      ],
+      "rental_table_mentions": ["leads", "partner_members", "partners"],
+      "candidate_packages": [3, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261007090300",
       "file": "20261007090300_new_projects_listing_kind_validate.sql",
       "blob": "a18c5f580580e0b5dd94d150dbfa76cf307cfef9",
-      "rental_table_mentions": [
-        "leads"
-      ],
-      "candidate_packages": [
-        5
-      ],
+      "rental_table_mentions": ["leads"],
+      "candidate_packages": [5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090000",
       "file": "20261008090000_san1404_seed_verified_medellin_projects.sql",
       "blob": "99aa0843c6f4114dcfe62154ac0e1856b8327be2",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090100",
       "file": "20261008090100_san468_backfill_apartment_location.sql",
       "blob": "65d42d5deace35a7d48375481d3062722d33a909",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090200",
       "file": "20261008090200_san468_public_eligibility_and_photo_rights.sql",
       "blob": "27b602a9a43069b88a162f1c9e4ea0211ec8f145",
-      "rental_table_mentions": [
-        "apartments",
-        "rental_listing_images"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090300",
       "file": "20261008090300_san1431_stage_external_candidates.sql",
       "blob": "b6fd592e3eaef102fcfead9b9317f44fb7b47b35",
-      "rental_table_mentions": [
-        "apartments",
-        "leads"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1610,73 +1181,47 @@
         "landlord_profiles",
         "rental_listing_images"
       ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090500",
       "file": "20261008090500_san1433_candidate_coordinates.sql",
       "blob": "e26542e8c8bebc405e5785961011240ddccc5f64",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261008090600",
       "file": "20261008090600_san1435_landlord_verification_privileges.sql",
       "blob": "1d04e43f9b9e20a8a047b799ee0196ca91de0d4b",
-      "rental_table_mentions": [
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["landlord_profiles"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20261009090000",
       "file": "20261009090000_san1106_publish_audit_and_acl.sql",
       "blob": "dcc2dfc47a78b8181ecb846e755b200418e0515e",
-      "rental_table_mentions": [
-        "apartments",
-        "partners"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "partners"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261009090100",
       "file": "20261009090100_san1349_gate_only_publish.sql",
       "blob": "58d2cbb59372fac6c64de18fb93abac04d1409e2",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261009090200",
       "file": "20261009090200_san1432_private_evidence_rls.sql",
       "blob": "04aae0f56c8ecf712601147b5671d48942cbc15a",
-      "rental_table_mentions": [
-        "apartments",
-        "rental_listing_images"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -1688,10 +1233,7 @@
         "landlord_profiles",
         "rental_listing_images"
       ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
@@ -1714,13 +1256,8 @@
       "version": "20261011090000",
       "file": "20261011090000_san1431_material_edit_guard.sql",
       "blob": "5e4bfc1dd5dad573a7e709855fb85299d2322af2",
-      "rental_table_mentions": [
-        "apartments",
-        "rental_listing_images"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -1734,23 +1271,15 @@
         "rental_listing_images",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261014034413",
       "file": "20261014034413_san486_availability_range_checks.sql",
       "blob": "dca31810991d46c6c4aa2ebe617ec484eba5d3b6",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -1770,10 +1299,7 @@
         "landlord_profiles",
         "rental_listing_images"
       ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
@@ -1788,15 +1314,8 @@
       "version": "20261014111500",
       "file": "20261014111500_admin_test_viewing_guard.sql",
       "blob": "a3638be3ecd08a00e6ef524ccf1cc6e3e399549f",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1817,26 +1336,15 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261014133000",
       "file": "20261014133000_p1_reject_nonadmin_test_replays.sql",
       "blob": "3da507490937bd793ff6995ce05a3e2e1628000f",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1851,25 +1359,16 @@
       "version": "20261014180500",
       "file": "20261014180500_san1432_private_verification_acl_fix.sql",
       "blob": "ed67dc3b257aa8ccd2acc0c66d8803b5ea2595f5",
-      "rental_table_mentions": [
-        "apartments",
-        "rental_listing_images"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments", "rental_listing_images"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261014194842",
       "file": "20261014194842_recover_vote_schema.sql",
       "blob": "06da2c3c27facf58735f476a3aa90bde16f4e7c7",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -1890,52 +1389,31 @@
         "leads",
         "showings"
       ],
-      "candidate_packages": [
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016014604",
       "file": "20261016014604_san1502_authorized_test_search.sql",
       "blob": "90710dae884ef0c4e9e1bdf7a3cbaabc34254e78",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016030905",
       "file": "20261016030905_san1502_private_rental_enrichment.sql",
       "blob": "5bb8d4540e7cca7d57de8f780bea1ff1ee3e1718",
-      "rental_table_mentions": [
-        "apartments",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016083000",
       "file": "20261016083000_san1502_normal_renter_viewings.sql",
       "blob": "44645d16db3c71170074a14a7e30fad38c30c38b",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -1950,24 +1428,15 @@
         "rental_runtime_settings",
         "showings"
       ],
-      "candidate_packages": [
-        1,
-        3,
-        4,
-        5
-      ],
+      "candidate_packages": [1, 3, 4, 5],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016101501",
       "file": "20261016101501_san1502_nine_fincaraiz_provenance.sql",
       "blob": "d1c7303103f7fe71a7ee946709be6a2e0007cbf8",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
@@ -1990,78 +1459,48 @@
       "version": "20261016120000",
       "file": "20261016120000_san1416_development_unrestrict_fincaraiz.sql",
       "blob": "daaef20f8aebbb16d16f2be04b16cd9c452c82d5",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016130000",
       "file": "20261016130000_san1416_development_unrestrict_rentberry.sql",
       "blob": "e972fc495abcf6bda48d0538449bcd666961fdca",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016130100",
       "file": "20261016130100_phase_a_test_operator_display.sql",
       "blob": "4f6e21ea3e03a6ba2642e26a26da22dce2025459",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016140000",
       "file": "20261016140000_san1502_development_operator_verified.sql",
       "blob": "08dd70df817dccfb254884fa477d979290b8401f",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016162000",
       "file": "20261016162000_san1502_unify_rental_development_eligibility.sql",
       "blob": "6a7b97d583285466b8c937243239141ac1c6e5af",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016180000",
       "file": "20261016180000_san1502_development_activation_owner.sql",
       "blob": "f4eb2b01f51b44cb2b8115a1717054a0a5d4f562",
-      "rental_table_mentions": [
-        "apartments",
-        "landlord_profiles"
-      ],
-      "candidate_packages": [
-        3,
-        4
-      ],
+      "rental_table_mentions": ["apartments", "landlord_profiles"],
+      "candidate_packages": [3, 4],
       "review_state": "candidate_only"
     },
     {
@@ -2108,50 +1547,32 @@
       "version": "20261016233000",
       "file": "20261016233000_dev_discovery_excludes_test_fixtures.sql",
       "blob": "1d5b1329b2e48898aeafdf6bd94295dc74aed78c",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016234000",
       "file": "20261016234000_apartment_insert_audit_identity.sql",
       "blob": "47b4a2b45b6f25f966670246e8ef826a0aecf4d9",
-      "rental_table_mentions": [
-        "apartments"
-      ],
-      "candidate_packages": [
-        4
-      ],
+      "rental_table_mentions": ["apartments"],
+      "candidate_packages": [4],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016235000",
       "file": "20261016235000_dev_enrichment_follows_listing_visibility.sql",
       "blob": "2dda360754d681b6eebe346317ee3a4be93d724a",
-      "rental_table_mentions": [
-        "apartments",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
       "version": "20261016235500",
       "file": "20261016235500_embedding_tables_read_only_for_visitors.sql",
       "blob": "74629e650f130f54efabd7241f9b0befb36bc7b2",
-      "rental_table_mentions": [
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        6
-      ],
+      "rental_table_mentions": ["listing_embeddings"],
+      "candidate_packages": [6],
       "review_state": "candidate_only"
     },
     {
@@ -2163,10 +1584,7 @@
         "embedding_jobs",
         "listing_embeddings"
       ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
@@ -2189,12 +1607,8 @@
       "version": "20261018092945",
       "file": "20261018092945_revoke_visitor_privileges_on_embedding_jobs_and_cache.sql",
       "blob": "5031df71f06d603349aee8a50417e4b975be7e43",
-      "rental_table_mentions": [
-        "embedding_jobs"
-      ],
-      "candidate_packages": [
-        6
-      ],
+      "rental_table_mentions": ["embedding_jobs"],
+      "candidate_packages": [6],
       "review_state": "candidate_only"
     },
     {
@@ -2209,14 +1623,8 @@
       "version": "20261018130000",
       "file": "20261018130000_embedding_jobs_scheduler.sql",
       "blob": "953da78a8c771ce82dc263d115d4fdb81c8e6586",
-      "rental_table_mentions": [
-        "apartments",
-        "embedding_jobs"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "embedding_jobs"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
@@ -2319,12 +1727,8 @@
       "version": "20261021033000",
       "file": "20261021033000_san1285_atomic_event_publish.sql",
       "blob": "0dd5f84ae28ef1604573710a9c56e0eb8c928205",
-      "rental_table_mentions": [
-        "profiles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -2355,56 +1759,32 @@
       "version": "20261021060000",
       "file": "20261021060000_san1305_restore_fts_hybrid_search.sql",
       "blob": "36ac1840a3d7d8b12270abab0d6cfcaf602244e4",
-      "rental_table_mentions": [
-        "apartments",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
       "version": "20261021070000",
       "file": "20261021070000_san1502_phase_a_pending_rental_search.sql",
       "blob": "1655e92a32bee01f4d4e04fda062f710e68c2518",
-      "rental_table_mentions": [
-        "apartments",
-        "listing_embeddings"
-      ],
-      "candidate_packages": [
-        4,
-        6
-      ],
+      "rental_table_mentions": ["apartments", "listing_embeddings"],
+      "candidate_packages": [4, 6],
       "review_state": "candidate_only"
     },
     {
       "version": "20261021080000",
       "file": "20261021080000_san814_partner_profile_patch.sql",
       "blob": "713e43814ded48f9cebcc89e1d399a1a9a26b78d",
-      "rental_table_mentions": [
-        "partner_members",
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partner_members", "partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
       "version": "20261022074631",
       "file": "20261022074631_san1502_viewing_authority.sql",
       "blob": "0da527ea18c875e0c4b04392c502fbeaec26321e",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -2427,12 +1807,8 @@
       "version": "20261025234146",
       "file": "20261025234146_san1284_remaining_rpc_authorization.sql",
       "blob": "33a354b6af81d3328e43625555c4944a2db16f52",
-      "rental_table_mentions": [
-        "user_roles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["user_roles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
@@ -2447,15 +1823,8 @@
       "version": "20261026021125",
       "file": "20261026021125_san1502_phase_a_unrestricted_viewings.sql",
       "blob": "32791d31377ed68bfe350826d8aba688e8be2f4d",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -2526,12 +1895,8 @@
       "version": "20261028011706",
       "file": "20261028011706_san1540_restaurant_partner_access.sql",
       "blob": "49c9d3bd836235535d81985e35e06519f32c99f8",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -2586,12 +1951,8 @@
       "version": "20261028085940",
       "file": "20261028085940_san1604_restaurant_transfer_audit.sql",
       "blob": "5de2cd08ed05cd1b566f95d2014633f19138e537",
-      "rental_table_mentions": [
-        "partners"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partners"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -2622,12 +1983,8 @@
       "version": "20261031041200",
       "file": "20261031041200_san1441_partner_owner_rls_nonrecursive.sql",
       "blob": "e0a51fbef6a0b8f00c258928f330543b4c476ebb",
-      "rental_table_mentions": [
-        "partner_members"
-      ],
-      "candidate_packages": [
-        3
-      ],
+      "rental_table_mentions": ["partner_members"],
+      "candidate_packages": [3],
       "review_state": "candidate_only"
     },
     {
@@ -2650,15 +2007,8 @@
       "version": "20261102090000",
       "file": "20261102090000_san1059_viewing_error_contract.sql",
       "blob": "33f14c89748427ff3adbd411edc6bda3dbe20b9d",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -2737,14 +2087,8 @@
       "version": "20261110053640",
       "file": "20261110053640_san279_trip_item_rpc_hardening.sql",
       "blob": "b51986c5a94a0b1593608b30df28fa7fdc7feff4",
-      "rental_table_mentions": [
-        "apartments",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     },
     {
@@ -2815,28 +2159,16 @@
       "version": "20261120191703",
       "file": "20261120191703_secure_profile_role_authorization.sql",
       "blob": "213b1023ac175c692e22d9a6a34a8a32e7a2c2a4",
-      "rental_table_mentions": [
-        "profiles",
-        "user_roles"
-      ],
-      "candidate_packages": [
-        2
-      ],
+      "rental_table_mentions": ["profiles", "user_roles"],
+      "candidate_packages": [2],
       "review_state": "candidate_only"
     },
     {
       "version": "20261122193000",
       "file": "20261122193000_san1059_listing_unresolvable.sql",
       "blob": "d113803a615eb3d236afe472cc9499611feed722",
-      "rental_table_mentions": [
-        "apartments",
-        "leads",
-        "showings"
-      ],
-      "candidate_packages": [
-        4,
-        5
-      ],
+      "rental_table_mentions": ["apartments", "leads", "showings"],
+      "candidate_packages": [4, 5],
       "review_state": "candidate_only"
     }
   ]
