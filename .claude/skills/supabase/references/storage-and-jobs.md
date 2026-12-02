@@ -1,0 +1,10 @@
+# Storage, queues, scheduled jobs and integrations
+
+- Verify actual bucket/object policies, metadata and byte availability, source provenance, authorized upload/read/remove and private signed URL expiry. Storage upsert requires intended INSERT/SELECT/UPDATE access; test actual scoped role, bucket/path and collision. Public listing photos may be discoverable only as intended, private contracts/identity files never implicitly imported. Do not grant blanket access or invent media. Reconcile object bytes/checksums separately from DB backups.
+- Existing source/target inventory determines Edge Functions, Cron and queue dependencies. Inspect actual handler auth, secrets by name, schedule, timezone, retry, external calls, source/target owner and logs. Do not duplicate native routines or create parallel schedulers. Never enable duplicate legacy/new writers. Reauthorize actor on scheduled sensitive actions; service credentials identify workers, not users.
+- Reuse existing queue when sufficient; atomic claim and short locks, lease ownership, bounded retries, stale lease recovery, dedupe and failure visibility. SKIP LOCKED may omit locked rows and is for work claiming, not user search. Do not hold transactions open across provider calls. Test crash after claim, timeout after commit and duplicate delivery.
+- Stripe TEST webhooks use signature verification and canonical transaction/receipt; actual capacity/stock checks remain integrity requirements. Never issue live charge or ticket from a model response. Reconcile event id, order/quantity, refund where supported.
+
+Proof: real authorized upload/read/deny with synthetic files, retry no orphan/duplicate, actual queue processing and recovery, one schedule owner, explicit source/target reconciliation. Do not export sensitive records or print tokens.
+
+References: [Storage access control](https://supabase.com/docs/guides/storage/security/access-control), [Cron](https://supabase.com/docs/guides/cron), [Queues](https://supabase.com/docs/guides/queues), [Edge Functions](https://supabase.com/docs/guides/functions), [Stripe webhooks](https://docs.stripe.com/webhooks).
