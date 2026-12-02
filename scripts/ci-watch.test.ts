@@ -10,6 +10,7 @@ import {
   type Job,
   overBudget,
   quiet,
+  reportFinding,
 } from "./ci-watch";
 
 /**
@@ -114,4 +115,36 @@ describe("budgets", () => {
 
 test("text from a log pings nobody and closes no code span", () => {
   expect(quiet("@octocat said `hi`")).toBe("@​octocat said 'hi'");
+});
+
+test("Issues-disabled reporting keeps the budget and run link without attempting issue APIs", () => {
+  const detail =
+    "15.3 minutes against a budget of 7: [run](https://github.com/example/repo/actions/runs/123)";
+  const output = reportFinding(
+    false,
+    "CI over budget: CI / tests",
+    detail,
+    () => {
+      throw new Error("issue API must not be called");
+    },
+  );
+  expect(output).toContain("GitHub Issues disabled; summary only");
+  expect(output).toContain("CI over budget: CI / tests");
+  expect(output).toContain(detail);
+});
+
+test("Issues-enabled reporting preserves existing publish behavior and does not hide API failures", () => {
+  let calls = 0;
+  expect(
+    reportFinding(true, "finding", "details", () => {
+      calls++;
+      return "opened #1";
+    }),
+  ).toBe("opened #1");
+  expect(calls).toBe(1);
+  expect(() =>
+    reportFinding(true, "finding", "details", () => {
+      throw new Error("permission denied");
+    }),
+  ).toThrow("permission denied");
 });
