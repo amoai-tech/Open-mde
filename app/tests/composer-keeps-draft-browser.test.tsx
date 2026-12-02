@@ -614,20 +614,24 @@ async function observeClosing(page: Page) {
   await detailClose(page).evaluate((node) => {
     const pane = node.closest('[data-slot="detail-pane"]')!;
     const animated = pane.parentElement!;
+    const before = animated.getBoundingClientRect();
+    // Sample inside the visible right edge of the wrapper, not the clipped close button.
+    const x = Math.min(before.right, innerWidth) - 4;
+    const y = Math.max(before.top, 0) + 24;
+    const beforeHit = pane.contains(document.elementFromPoint(x, y));
     const observer = new MutationObserver(() => {
       if (!animated.hasAttribute("inert")) return;
       const box = animated.getBoundingClientRect();
-      const button = node.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        button.x + button.width / 2,
-        button.y + button.height / 2,
-      );
+      const visible =
+        x >= box.left && x < box.right && y >= box.top && y < box.bottom;
       animated.setAttribute(
         "data-test-transition",
         JSON.stringify({
           width: box.width,
+          beforeHit,
+          visible,
           focusInside: pane.contains(document.activeElement),
-          hitInside: pane.contains(hit),
+          hitInside: pane.contains(document.elementFromPoint(x, y)),
         }),
       );
       observer.disconnect();
@@ -655,13 +659,45 @@ async function closeDesktopDetails(page: Page, motion: string) {
   );
   expect(transition.focusInside).toBe(false);
   expect(transition.hitInside).toBe(false);
-  if (motion === "no-preference") expect(transition.width).toBeGreaterThan(0);
+  expect(transition.beforeHit).toBe(true);
+  if (motion === "no-preference") {
+    expect(transition.width).toBeGreaterThan(0);
+    expect(transition.visible).toBe(true);
+  }
   await page.getByText("Selected record").waitFor({ state: "hidden" });
   await still(page);
   expect(
     await panelTrigger(page).evaluate(
       (node) => document.activeElement === node.parentElement,
     ),
+  ).toBe(true);
+  expect(await message(page).innerText()).toBe(REPLY);
+}
+
+async function closeViaOwner(page: Page) {
+  await panelTrigger(page).click();
+  await page.getByRole("button", { name: "Record action" }).focus();
+  expect(
+    await page
+      .getByRole("button", { name: "Record action" })
+      .evaluate((node) => document.activeElement === node),
+  ).toBe(true);
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) => document.activeElement === node.parentElement,
+    ),
+  ).toBe(true);
+  await panelTrigger(page).click();
+  await page.getByText("Selected record").waitFor();
+  await message(page).focus();
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await message(page).evaluate((node) => document.activeElement === node),
   ).toBe(true);
   expect(await message(page).innerText()).toBe(REPLY);
 }
@@ -677,6 +713,7 @@ async function assertPanelDraft(page: Page) {
 }
 
 async function resizeAndCloseDetails(page: Page, name: string) {
+  await panelTrigger(page).focus();
   await panelTrigger(page).click();
   await page.getByText("Selected record").waitFor();
   await stylePanel(page);
@@ -684,6 +721,11 @@ async function resizeAndCloseDetails(page: Page, name: string) {
     await page.setViewportSize({ width, height: 800 });
     await page.getByRole("dialog", { name: "Test details" }).waitFor();
     await stylePanel(page);
+    expect(
+      await page
+        .getByRole("dialog", { name: "Test details" })
+        .evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(true);
     await assertPanelDraft(page);
     await shoot(page, `panel-${width}`, name);
   }
@@ -694,8 +736,8 @@ async function resizeAndCloseDetails(page: Page, name: string) {
   expect(await message(page).innerText()).toBe(REPLY);
   await still(page);
   expect(
-    await panelTrigger(page).evaluate((node) =>
-      node.parentElement?.contains(document.activeElement),
+    await panelTrigger(page).evaluate(
+      (node) => node === document.activeElement,
     ),
   ).toBe(true);
   await page.setViewportSize({ width: 1440, height: 800 });
@@ -728,6 +770,7 @@ describe.skipIf(!asked)("shared native details preserve the composer", () => {
             await page.getByText("Selected record").waitFor();
             await stylePanel(page);
             await closeDesktopDetails(page, motion);
+            await closeViaOwner(page);
             await resizeAndCloseDetails(page, `${engine}-${theme}-${motion}`);
           } finally {
             await context.close();

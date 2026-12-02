@@ -8,7 +8,6 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AppSidebar } from "@/components/app-sidebar/app-sidebar";
 import { ChannelChat } from "@/components/channels/channel-chat";
@@ -144,13 +143,23 @@ const homeRoute = createRoute({
 
 /** A shared native panel and composer in the same real sidebar frame. */
 function PanelFixture() {
-  const [open, setOpen] = useState(false);
+  const { details: open, theme } = panelRoute.useSearch();
+  const setOpen = (details: boolean): void => {
+    router.history.push(
+      `/panel-test?${new URLSearchParams({ details: String(details), theme })}`,
+    );
+  };
   return (
     <DetailPanel
       title="Test details"
       open={open}
       onClose={() => setOpen(false)}
-      detail={<p>Selected record</p>}
+      detail={
+        <>
+          <p>Selected record</p>
+          <Button>Record action</Button>
+        </>
+      }
     >
       <Button onClick={() => setOpen(true)}>Open test details</Button>
       <Composer
@@ -165,6 +174,10 @@ function PanelFixture() {
 const panelRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "panel-test",
+  validateSearch: (search: Record<string, unknown>) => ({
+    details: search.details === true,
+    theme: search.theme === "dark" ? "dark" : "light",
+  }),
   component: PanelFixture,
 });
 

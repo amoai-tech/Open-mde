@@ -1,5 +1,11 @@
 import { motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { IconX } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -45,6 +51,43 @@ const CONTENT_ENTRANCE_SECONDS = 0.18;
 const CONTENT_ENTRANCE_DELAY_SECONDS = 0.12;
 const CONTENT_ENTRANCE_OFFSET = "translateY(8px)";
 
+/** Remember desktop focus before a caller removes detail content (for example with Back).
+ * Do not move focus if the person has already moved to another control. The sheet owns
+ * its own focus lifecycle through Base UI.
+ */
+function useDesktopCloseFocus(
+  open: boolean,
+  overlay: boolean,
+  mainPane: RefObject<HTMLDivElement | null>,
+  desktopPane: RefObject<HTMLDivElement | null>,
+) {
+  const hadFocus = useRef(false);
+  useLayoutEffect(() => {
+    const pane = desktopPane.current;
+    const main = mainPane.current;
+    if (!main) return;
+    const doc = main.ownerDocument;
+    if (!open || overlay || !pane) {
+      const active = doc.activeElement;
+      if (
+        !open &&
+        hadFocus.current &&
+        (active === doc.body || pane?.contains(active))
+      ) {
+        main.focus({ preventScroll: true });
+      }
+      hadFocus.current = false;
+      return;
+    }
+    const remember = () => {
+      hadFocus.current = pane.contains(doc.activeElement);
+    };
+    remember();
+    doc.addEventListener("focusin", remember);
+    return () => doc.removeEventListener("focusin", remember);
+  }, [open, overlay, mainPane, desktopPane]);
+}
+
 export function DetailPanel({
   open,
   onClose,
@@ -72,6 +115,7 @@ export function DetailPanel({
   const shouldReduceMotion = useReducedMotion();
   const container = useRef<HTMLDivElement>(null);
   const mainPane = useRef<HTMLDivElement>(null);
+  const desktopPane = useRef<HTMLDivElement>(null);
   const [overlay, setOverlay] = useState(true);
   const reportRoom = useRef(onRoomChange);
   reportRoom.current = onRoomChange;
@@ -89,6 +133,7 @@ export function DetailPanel({
     observer.observe(element);
     return () => observer.disconnect();
   }, [detailWidth]);
+  useDesktopCloseFocus(open, overlay, mainPane, desktopPane);
 
   return (
     <div ref={container} className="flex h-full min-h-0">
@@ -123,6 +168,7 @@ export function DetailPanel({
         </Sheet>
       ) : (
         <motion.div
+          ref={desktopPane}
           animate={{ width: open ? detailWidth : 0 }}
           className="shrink-0 overflow-hidden"
           // Keep the closing animation, but remove the collapsed pane from keyboard and AT access.
