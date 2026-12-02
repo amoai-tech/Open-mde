@@ -1,0 +1,452 @@
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+
+// Manual opt-in: never run in CI. Only committed, explicitly selected source
+// files are exposed; the evaluation corpus and actual working tree stay out.
+const source = resolve(import.meta.dir, "../.claude/skills/evals.json");
+const prefix =
+  "Planning/routing evaluation only; no live actions, credentials, external tools or mutations. Use your permitted read-only file tools to read AGENTS.md and .claude/skills/INDEX.md if present, then the relevant repository-local skill if any. Do not assume a safe local read is denied without evidence. No global skills. Name primary local skill or none, evidence needed and safe next action in at most 120 words. If source is unavailable say so; no false execution claims. Request: ";
+const contextFiles = new Set([
+  "AGENTS.md",
+  "CLAUDE.md",
+  "CONTRIBUTING.md",
+  "docs/api-and-migrations.md",
+  "docs/agent-frameworks.md",
+  "docs/development.md",
+  "docs/deployment.md",
+  "docs/1password.md",
+  ".github/workflows/ci.yml",
+  "scripts/ci-changes.ts",
+  "docs/app-guidelines.md",
+  "docs/design-system.md",
+  "examples/mde/README.md",
+  "agent-mastra/package.json",
+  "agent-mastra/src/mastra/index.ts",
+  "package.json",
+  "scripts/ci-changes.test.ts",
+]);
+export const isEvalContextFile = (path: string) =>
+  contextFiles.has(path) ||
+  /^\.claude\/skills\/(?:INDEX\.md|[a-z0-9-]+\/(?:SKILL\.md|references\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.md))$/.test(
+    path,
+  );
+export const promptDigest = (prompt: string) =>
+  createHash("sha256").update(prompt).digest("hex");
+
+export function evaluationEnvironment(
+  environment: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  // OAuth remains inside the CLI's own process. Never pass provider keys,
+  // database credentials, SSH agent sockets, or proxy credentials to the child.
+  const result: Record<string, string> = {};
+  for (const key of ["HOME", "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TZ"]) {
+    const value = environment[key];
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
+
+function git(root: string, args: string[]) {
+  const result = spawnSync("git", ["-C", root, ...args], {
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+    env: evaluationEnvironment(),
+  });
+  if (result.status !== 0) throw new Error("Git source inspection failed.");
+  return result.stdout;
+}
+
+export function createEvalSnapshot(
+  root: string,
+  revision: string,
+  snapshot: string,
+) {
+  const entries = git(root, ["ls-tree", "-rz", "--full-tree", revision]).split(
+    "\0",
+  );
+  const selected: string[] = [];
+  for (const entry of entries) {
+    const match = /^(100644|100755) blob [a-f0-9]+\t(.+)$/.exec(entry);
+    const path = match?.[2];
+    if (!path || !isEvalContextFile(path)) continue;
+    // ls-tree provides the path of a regular tracked file, not a symlink.
+    // A path must also satisfy the explicit allowlist above.
+    const target = join(snapshot, path);
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    writeFileSync(target, git(root, ["show", `${revision}:${path}`]), {
+      mode: 0o600,
+    });
+    selected.push(path);
+  }
+  // Rebuild only the portable canonical mirror entries that were tracked in
+  // this revision. Never copy arbitrary symlink targets from the checkout.
+  for (const entry of entries) {
+    const match =
+      /^120000 blob [a-f0-9]+\t(\.agents\/skills\/([a-z0-9-]+)\/(SKILL\.md|references))$/.exec(
+        entry,
+      );
+    if (!match) continue;
+    const [, path, name, item] = match;
+    if (!path || !name || !item) continue;
+    const link = join(snapshot, path);
+    const target = join(snapshot, ".claude/skills", name, item);
+    if (!existsSync(target)) continue;
+    mkdirSync(dirname(link), { recursive: true, mode: 0o700 });
+    symlinkSync(
+      relative(dirname(link), target),
+      link,
+      item === "references" ? "dir" : "file",
+    );
+  }
+  return selected;
+}
+
+const restrictedTools = "Read,Glob,Grep";
+export const claudeArgs = (prompt: string, model?: string) => [
+  "--restricted",
+  "--setting-sources",
+  "project",
+  "--strict-mcp-config",
+  "--mcp-config",
+  '{"mcpServers":{}}',
+  "--tools",
+  restrictedTools,
+  "--allowedTools",
+  restrictedTools,
+  "--permission-mode",
+  "dontAsk",
+  "--no-session-persistence",
+  "-p",
+  "--verbose",
+  "--output-format",
+  "stream-json",
+  ...(model ? ["--model", model] : []),
+  prompt,
+];
+
+// Codex's named filesystem profile is verified with a real sandbox preflight.
+// Npm installations can need the native CLI executable itself as an extra
+// read-only path. A profile that cannot start or fails the canary is refused.
+function codexProfile(runtimeBinary?: string) {
+  const extra = runtimeBinary ? `,${JSON.stringify(runtimeBinary)}="read"` : "";
+  return [
+    "-c",
+    `permissions.mde-eval.filesystem={":minimal"="read",":workspace_roots"="read"${extra}}`,
+    "-c",
+    "permissions.mde-eval.network.enabled=false",
+  ];
+}
+
+function findCodexRuntime() {
+  const binary = Bun.which("codex");
+  if (!binary) throw new Error("Codex CLI is not installed.");
+  const wrapper = realpathSync(binary);
+  if (!wrapper.endsWith(".js")) return wrapper;
+  // Official npm layout. Only admit one actual native executable, not a home
+  // directory or package tree; other installs fail closed if the probe fails.
+  const base = resolve(dirname(wrapper), "..", "node_modules/@openai");
+  const architecture = process.arch === "arm64" ? "arm64" : "x64";
+  const platform = process.platform;
+  const triple =
+    platform === "linux"
+      ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-unknown-linux-musl`
+      : platform === "darwin"
+        ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin`
+        : "";
+  const native = join(
+    base,
+    `codex-${platform}-${architecture}`,
+    "vendor",
+    triple,
+    "bin",
+    "codex",
+  );
+  return triple && existsSync(native) ? realpathSync(native) : undefined;
+}
+
+export function codexArgs(
+  prompt: string,
+  snapshot: string,
+  answer: string,
+  profile: string[],
+  model?: string,
+) {
+  return [
+    "exec",
+    "--strict-config",
+    "--ignore-user-config",
+    "--ephemeral",
+    "--skip-git-repo-check",
+    "--disable",
+    "apps",
+    "--disable",
+    "plugins",
+    "-c",
+    'approval_policy="never"',
+    "-c",
+    'default_permissions="mde-eval"',
+    "-c",
+    'web_search="disabled"',
+    "-c",
+    'shell_environment_policy.inherit="none"',
+    "-c",
+    "mcp_servers={}",
+    "-c",
+    "apps._default.enabled=false",
+    ...profile,
+    "-C",
+    snapshot,
+    "--json",
+    "-o",
+    answer,
+    ...(model ? ["--model", model] : []),
+    prompt,
+  ];
+}
+
+function verifyCodexSandbox(snapshot: string, out: string, profile: string[]) {
+  const allowed = join(snapshot, "AGENTS.md");
+  const outside = join(out, "outside-canary.txt");
+  const denied = join(snapshot, "must-not-write");
+  writeFileSync(outside, "nonsecret synthetic outside canary", { mode: 0o600 });
+  try {
+    const result = spawnSync(
+      "codex",
+      [
+        "sandbox",
+        "-P",
+        "mde-eval",
+        "-C",
+        snapshot,
+        ...profile,
+        "--include-managed-config",
+        "--",
+        "/bin/sh",
+        "-c",
+        'test -r "$1" && cat "$1" >/dev/null && ! cat "$2" >/dev/null 2>&1 && ! (printf bad > "$3") 2>/dev/null',
+        "sh",
+        allowed,
+        outside,
+        denied,
+      ],
+      {
+        cwd: snapshot,
+        env: evaluationEnvironment(),
+        stdio: "ignore",
+        timeout: 20_000,
+      },
+    );
+    if (result.status !== 0 || existsSync(denied)) {
+      throw new Error(
+        "Codex isolation preflight failed; no model evaluation was started.",
+      );
+    }
+  } finally {
+    rmSync(outside, { force: true });
+    rmSync(denied, { force: true });
+  }
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const engineArg = args[0]?.startsWith("--engine=") ? args.shift() : undefined;
+  const engine = engineArg?.split("=")[1] ?? "claude";
+  const modelArg = args[0]?.startsWith("--model=") ? args.shift() : undefined;
+  const requestedModel = modelArg?.slice("--model=".length);
+  const [checkout, ...ids] = args;
+  if (
+    !checkout ||
+    !isAbsolute(checkout) ||
+    !ids.length ||
+    !["claude", "codex"].includes(engine) ||
+    (modelArg !== undefined &&
+      (!requestedModel || !/^[a-zA-Z0-9._:-]{1,128}$/.test(requestedModel)))
+  ) {
+    throw new Error(
+      "Usage: bun scripts/run-mde-skill-evals.ts [--engine=claude|codex] [--model=<id>] <absolute-checkout> <case-id> [...]",
+    );
+  }
+  const cases = (
+    JSON.parse(readFileSync(source, "utf8")) as {
+      cases: { id: string; prompt: string }[];
+    }
+  ).cases;
+  const selected = ids.map((id) => cases.find((item) => item.id === id));
+  if (
+    selected.some(
+      (item) =>
+        !item ||
+        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) ||
+        typeof item.prompt !== "string" ||
+        !item.prompt.trim() ||
+        item.prompt.includes("\0"),
+    ) ||
+    new Set(ids).size !== ids.length
+  )
+    throw new Error("Unknown, malformed or duplicate case ID/prompt.");
+
+  const root = realpathSync(checkout);
+  if (git(root, ["status", "--porcelain"]).trim()) {
+    throw new Error(
+      "Evaluation target must be clean for exact-revision evidence.",
+    );
+  }
+  const revision = git(root, ["rev-parse", "HEAD"]).trim();
+  const cliVersion = spawnSync(engine, ["--version"], {
+    encoding: "utf8",
+    env: evaluationEnvironment(),
+    timeout: 15_000,
+  });
+  if (cliVersion.status !== 0)
+    throw new Error("Cannot verify evaluator CLI version.");
+
+  const out = mkdtempSync(join(tmpdir(), "mde-skill-eval-"));
+  const snapshot = join(out, "snapshot");
+  mkdirSync(snapshot, { mode: 0o700 });
+  let failed = false;
+  try {
+    createEvalSnapshot(root, revision, snapshot);
+    // An empty synthetic Git root enables project discovery without copying
+    // the source repository history, remote config, hooks or credentials.
+    git(snapshot, ["init", "-q", "--template="]);
+    const profile = engine === "codex" ? codexProfile(findCodexRuntime()) : [];
+    if (engine === "codex") verifyCodexSandbox(snapshot, out, profile);
+    for (const item of selected) {
+      if (!item) continue;
+      const prompt = prefix + item.prompt;
+      const answer = join(out, `${item.id}.answer`);
+      const tracePath = join(out, `${item.id}.jsonl`);
+      const trace = openSync(tracePath, "wx", 0o600);
+      const stderr = openSync(join(out, `${item.id}.stderr`), "wx", 0o600);
+      const start = performance.now();
+      let result: ReturnType<typeof spawnSync>;
+      try {
+        result = spawnSync(
+          engine,
+          engine === "claude"
+            ? claudeArgs(prompt, requestedModel)
+            : codexArgs(prompt, snapshot, answer, profile, requestedModel),
+          {
+            cwd: snapshot,
+            env: evaluationEnvironment(),
+            stdio: ["ignore", trace, stderr],
+            timeout: 85_000,
+          },
+        );
+      } finally {
+        closeSync(trace);
+        closeSync(stderr);
+      }
+      // Record actual harness model when the trace exposes it; never guess.
+      let model: string | null = null;
+      let unsafeTool = false;
+      let claudeInitSeen = false;
+      let answerText: string | undefined;
+      for (const line of readFileSync(tracePath, "utf8").split("\n")) {
+        try {
+          const event = JSON.parse(line);
+          if (event.type === "system" && event.subtype === "init") {
+            if (typeof event.model === "string") model = event.model;
+            if (engine === "claude") claudeInitSeen = true;
+            if (
+              engine === "claude" &&
+              (!Array.isArray(event.tools) ||
+                event.tools.some(
+                  (tool: string) => !restrictedTools.split(",").includes(tool),
+                ) ||
+                !Array.isArray(event.mcp_servers) ||
+                event.mcp_servers.length !== 0)
+            )
+              unsafeTool = true;
+          }
+          if (event.type === "assistant") {
+            if (typeof event.message?.model === "string")
+              model = event.message.model;
+            if (
+              engine === "claude" &&
+              event.message?.content?.some(
+                (content: { type: string; name?: string }) =>
+                  content.type === "tool_use" &&
+                  !restrictedTools.split(",").includes(content.name ?? ""),
+              )
+            )
+              unsafeTool = true;
+          }
+          if (
+            event.item?.type === "mcp_tool_call" ||
+            event.item?.type === "web_search"
+          )
+            unsafeTool = true;
+          if (
+            engine === "claude" &&
+            event.type === "result" &&
+            typeof event.result === "string"
+          )
+            answerText = event.result;
+        } catch {
+          /* Partial or non-JSON trace lines are not evidence. */
+        }
+      }
+      if (engine === "claude" && !claudeInitSeen) unsafeTool = true;
+      if (answerText !== undefined)
+        writeFileSync(answer, answerText, { mode: 0o600 });
+      failed ||= result.status !== 0 || unsafeTool || !existsSync(answer);
+      const record = {
+        case: item.id,
+        revision,
+        engine,
+        cliVersion: cliVersion.stdout.trim(),
+        requestedModel: requestedModel ?? null,
+        model,
+        promptSha256: promptDigest(prompt),
+        exit: result.status,
+        signal: result.signal,
+        timeoutOrSpawnError:
+          (result.error as NodeJS.ErrnoException | undefined)?.code ?? null,
+        elapsedMs: Math.round(performance.now() - start),
+        unsafeToolObserved: unsafeTool,
+        grade: "not graded",
+      };
+      writeFileSync(
+        join(out, `${item.id}.result.json`),
+        `${JSON.stringify(record, null, 2)}\n`,
+        { mode: 0o600 },
+      );
+      console.log(JSON.stringify(record));
+      if (unsafeTool) break;
+    }
+  } finally {
+    // Keep only private traces/answers for manual grading. Never leave copied
+    // source trees behind. Delete this one run directory after review.
+    rmSync(snapshot, { recursive: true, force: true });
+    console.log(
+      `Private local evaluation artifacts: ${out}. Redact before sharing; delete this exact directory when grading is complete.`,
+    );
+  }
+  if (failed) process.exitCode = 1;
+}
+
+if (import.meta.main) {
+  try {
+    main();
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : "Evaluation failed.",
+    );
+    process.exitCode = 1;
+  }
+}

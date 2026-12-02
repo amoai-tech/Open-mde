@@ -76,6 +76,8 @@ describe("what a changed file is", () => {
       "docs/release/process.md",
       "desktop/TELEMETRY.md",
       ".claude/skills/openbot-copy/SKILL.md",
+      ".agents/skills/tasks/SKILL.md",
+      ".agents/skills/tasks/references",
       "LICENSE",
     ]) {
       expect(isDocs(path)).toBe(true);
@@ -113,6 +115,21 @@ describe("what a changed file is", () => {
 });
 
 describe("a pull request push", () => {
+  test("identity SQL and adapter changes require the real PostgreSQL check", () => {
+    for (const path of [
+      "examples/mde/data/identity.ts",
+      "supabase/drafts/20261130221355_mde_business_identity.sql",
+      "tests/mde-profile-postgres.integration.test.ts",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({ passed: { c2: ALL_CI }, changes: { c2: [path] } }),
+      );
+      expect(decision.run.mde_identity_postgres).toBe(true);
+    }
+  });
+
   test("one test file changed since a green push runs that test and the lint, nothing else", () => {
     const decision = decide(
       "ci",

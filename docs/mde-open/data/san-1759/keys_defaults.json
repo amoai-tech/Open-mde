@@ -1,0 +1,1695 @@
+[
+  {
+    "table_name": "apartments",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "title",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "description",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "slug",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "neighborhood",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "address",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "city",
+        "default": "'Medellín'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "latitude",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "longitude",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "location",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "bedrooms",
+        "default": "1",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "bathrooms",
+        "default": "1",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "size_sqm",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "furnished",
+        "default": "true",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "floor_number",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "total_floors",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "wifi_speed",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "amenities",
+        "default": "'{}'::text[]",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "building_amenities",
+        "default": "'{}'::text[]",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "price_monthly",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "price_weekly",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "price_daily",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "currency",
+        "default": "'USD'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "deposit_amount",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "utilities_included",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "available_from",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "available_to",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "minimum_stay_days",
+        "default": "30",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "maximum_stay_days",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "pet_friendly",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "smoking_allowed",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "parking_included",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "images",
+        "default": "'{}'::text[]",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "video_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "virtual_tour_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "rating",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "review_count",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "host_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "host_name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "host_response_time",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "status",
+        "default": "'inactive'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "featured",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "verified",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "metadata",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_by",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source_listing_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "freshness_status",
+        "default": "'unconfirmed'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "last_checked_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "raw_amenities",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "landlord_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "moderation_status",
+        "default": "'pending'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "rejection_reason",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source",
+        "default": "'manual'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "fts_content",
+        "default": "fts_spanish(((((((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text)) || ' '::text) || COALESCE(neighborhood, ''::text)) || ' '::text) || COALESCE(city, ''::text)))",
+        "identity": "",
+        "generated": "s"
+      },
+      {
+        "name": "listing_workflow_status",
+        "default": "'draft'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "published_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "published_by",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "paused_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "ready_for_review_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "workflow_changed_by",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "workflow_changed_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "apartments_availability_window_check",
+        "type": "c",
+        "definition": "CHECK (((available_from IS NULL) OR (available_to IS NULL) OR (available_from <= available_to)))"
+      },
+      {
+        "name": "apartments_coordinate_pair_check",
+        "type": "c",
+        "definition": "CHECK ((((latitude IS NULL) AND (longitude IS NULL)) OR ((latitude IS NOT NULL) AND (longitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::numeric) AND (latitude <= (90)::numeric)) AND ((longitude >= ('-180'::integer)::numeric) AND (longitude <= (180)::numeric)))))"
+      },
+      {
+        "name": "apartments_freshness_status_check",
+        "type": "c",
+        "definition": "CHECK ((freshness_status = ANY (ARRAY['active'::text, 'unconfirmed'::text, 'stale'::text])))"
+      },
+      {
+        "name": "apartments_listing_workflow_status_check",
+        "type": "c",
+        "definition": "CHECK ((listing_workflow_status = ANY (ARRAY['draft'::text, 'ready_for_review'::text, 'published'::text, 'paused'::text, 'rejected'::text])))"
+      },
+      {
+        "name": "apartments_maximum_stay_positive_check",
+        "type": "c",
+        "definition": "CHECK (((maximum_stay_days IS NULL) OR (maximum_stay_days > 0)))"
+      },
+      {
+        "name": "apartments_minimum_stay_positive_check",
+        "type": "c",
+        "definition": "CHECK (((minimum_stay_days IS NULL) OR (minimum_stay_days > 0)))"
+      },
+      {
+        "name": "apartments_moderation_status_check",
+        "type": "c",
+        "definition": "CHECK ((moderation_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'archived'::text])))"
+      },
+      {
+        "name": "apartments_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "apartments_slug_key",
+        "type": "u",
+        "definition": "UNIQUE (slug)"
+      },
+      {
+        "name": "apartments_source_check",
+        "type": "c",
+        "definition": "CHECK ((source = ANY (ARRAY['manual'::text, 'seed'::text, 'firecrawl'::text, 'api'::text])))"
+      },
+      {
+        "name": "apartments_status_check",
+        "type": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text, 'booked'::text, 'pending'::text])))"
+      },
+      {
+        "name": "apartments_stay_limits_ordered_check",
+        "type": "c",
+        "definition": "CHECK (((minimum_stay_days IS NULL) OR (maximum_stay_days IS NULL) OR (minimum_stay_days <= maximum_stay_days)))"
+      }
+    ]
+  },
+  {
+    "table_name": "embedding_jobs",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "entity_type",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "entity_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "content_hash",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "status",
+        "default": "'pending'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "model",
+        "default": "'gemini-embedding-001'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "dimensions",
+        "default": "768",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "attempts",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "last_error",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "processed_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "lease_token",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "lease_expires_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "next_attempt_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "embedding_jobs_entity_type_check",
+        "type": "c",
+        "definition": "CHECK ((entity_type = ANY (ARRAY['apartment'::text, 'event'::text, 'restaurant'::text, 'venue_anchor'::text])))"
+      },
+      {
+        "name": "embedding_jobs_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "embedding_jobs_status_check",
+        "type": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'done'::text, 'failed'::text, 'skipped'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "idempotency_keys",
+    "defaults": [
+      {
+        "name": "key",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "endpoint",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "user_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "response",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "idempotency_keys_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (key)"
+      }
+    ]
+  },
+  {
+    "table_name": "landlord_profiles",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "user_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "kind",
+        "default": "'individual'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "display_name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "whatsapp_e164",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "phone_e164",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "bio",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "avatar_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "primary_neighborhood",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "languages",
+        "default": "ARRAY['es'::text]",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "verification_status",
+        "default": "'pending'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "verified_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "total_listings",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "active_listings",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "total_leads_received",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "total_replies_sent",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "median_response_time_minutes",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "notes",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "landlord_profiles_kind_check",
+        "type": "c",
+        "definition": "CHECK ((kind = ANY (ARRAY['individual'::text, 'agent'::text, 'property_manager'::text])))"
+      },
+      {
+        "name": "landlord_profiles_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "landlord_profiles_user_id_key",
+        "type": "u",
+        "definition": "UNIQUE (user_id)"
+      },
+      {
+        "name": "landlord_profiles_verification_status_check",
+        "type": "c",
+        "definition": "CHECK ((verification_status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "leads",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "user_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "neighborhood_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source",
+        "default": "'web'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "score",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "status",
+        "default": "'new'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "assigned_agent_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "email",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "phone",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "notes",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "metadata",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "idempotency_key",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "intent",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "budget_min",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "budget_max",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "pipeline_stage",
+        "default": "'new'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "score_breakdown",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "last_contacted_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "next_followup_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "conversion_probability",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "hot_lead_alerted",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "apartment_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "preferred_showing_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "trip_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "partner_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "listing_kind",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "listing_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "leads_listing_kind_check",
+        "type": "c",
+        "definition": "CHECK (((listing_kind IS NULL) OR (listing_kind = ANY (ARRAY['apartment'::text, 'development_project'::text]))))"
+      },
+      {
+        "name": "leads_pipeline_stage_check",
+        "type": "c",
+        "definition": "CHECK ((pipeline_stage = ANY (ARRAY['new'::text, 'contacted'::text, 'showing_scheduled'::text, 'applied'::text, 'closed_won'::text, 'closed_lost'::text])))"
+      },
+      {
+        "name": "leads_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "leads_source_check",
+        "type": "c",
+        "definition": "CHECK ((char_length(source) > 0))"
+      },
+      {
+        "name": "leads_status_check",
+        "type": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['new'::text, 'contacted'::text, 'qualified'::text, 'lost'::text, 'converted'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "listing_embeddings",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "listing_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "embedding",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "model",
+        "default": "'embedding-004'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "content_hash",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "listing_embeddings_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ]
+  },
+  {
+    "table_name": "neighborhoods",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "slug",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "city",
+        "default": "'Medellín'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "safety_score",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "walkability_score",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "nomad_score",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "metadata",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "neighborhoods_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "neighborhoods_scores_range",
+        "type": "c",
+        "definition": "CHECK ((((safety_score IS NULL) OR ((safety_score >= (0)::numeric) AND (safety_score <= (10)::numeric))) AND ((walkability_score IS NULL) OR ((walkability_score >= (0)::numeric) AND (walkability_score <= (10)::numeric))) AND ((nomad_score IS NULL) OR ((nomad_score >= (0)::numeric) AND (nomad_score <= (10)::numeric)))))"
+      },
+      {
+        "name": "neighborhoods_slug_key",
+        "type": "u",
+        "definition": "UNIQUE (slug)"
+      }
+    ]
+  },
+  {
+    "table_name": "partner_members",
+    "defaults": [
+      {
+        "name": "partner_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "profile_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "role",
+        "default": "'owner'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "partner_members_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (partner_id, profile_id)"
+      },
+      {
+        "name": "partner_members_role_check",
+        "type": "c",
+        "definition": "CHECK ((role = ANY (ARRAY['owner'::text, 'staff'::text, 'billing'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "partner_organizations",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "legal_name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "display_name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "tax_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "metadata",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "partner_organizations_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ]
+  },
+  {
+    "table_name": "partners",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "organization_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "profile_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "type",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "status",
+        "default": "'draft'::partner_status",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "completion_score",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "sponsor_organization_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "landlord_profile_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "settings",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "activated_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "partners_completion_score_check",
+        "type": "c",
+        "definition": "CHECK (((completion_score >= 0) AND (completion_score <= 100)))"
+      },
+      {
+        "name": "partners_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ]
+  },
+  {
+    "table_name": "profiles",
+    "defaults": [
+      {
+        "name": "id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "email",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "full_name",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "avatar_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "timezone",
+        "default": "'UTC'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "currency",
+        "default": "'USD'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "language",
+        "default": "'en'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "ai_enabled",
+        "default": "true",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "proactive_suggestions_enabled",
+        "default": "true",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "notification_preferences",
+        "default": "'{\"sms\": false, \"push\": true, \"email\": true, \"trip_updates\": true, \"ai_suggestions\": true}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "onboarding_completed",
+        "default": "false",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "last_active_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "deleted_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "role",
+        "default": "'user'::user_role",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "profiles_email_key",
+        "type": "u",
+        "definition": "UNIQUE (email)"
+      },
+      {
+        "name": "profiles_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      }
+    ]
+  },
+  {
+    "table_name": "rental_listing_images",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "listing_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "storage_path",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "mime_type",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "width",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "height",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "sort_order",
+        "default": "0",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "rights_status",
+        "default": "'unverified'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "rights_evidence",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "rental_listing_images_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "rental_listing_images_rights_status_check",
+        "type": "c",
+        "definition": "CHECK ((rights_status = ANY (ARRAY['unverified'::text, 'authorized'::text, 'revoked'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "rental_listing_sources",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "source_key",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "base_url",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "is_enabled",
+        "default": "true",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "rate_limit_config",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "last_crawl_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "rental_listing_sources_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "rental_listing_sources_source_key_key",
+        "type": "u",
+        "definition": "UNIQUE (source_key)"
+      }
+    ]
+  },
+  {
+    "table_name": "showings",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "lead_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "apartment_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "scheduled_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "status",
+        "default": "'scheduled'::text",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "host_notes",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "renter_notes",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "metadata",
+        "default": "'{}'::jsonb",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "trip_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "showings_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "showings_status_check",
+        "type": "c",
+        "definition": "CHECK ((status = ANY (ARRAY['scheduled'::text, 'confirmed'::text, 'completed'::text, 'cancelled'::text, 'no_show'::text])))"
+      }
+    ]
+  },
+  {
+    "table_name": "user_roles",
+    "defaults": [
+      {
+        "name": "id",
+        "default": "gen_random_uuid()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "user_id",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "role",
+        "default": "'user'::user_role",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "granted_by",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "granted_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "expires_at",
+        "default": null,
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "created_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      },
+      {
+        "name": "updated_at",
+        "default": "now()",
+        "identity": "",
+        "generated": ""
+      }
+    ],
+    "constraints": [
+      {
+        "name": "user_roles_pkey",
+        "type": "p",
+        "definition": "PRIMARY KEY (id)"
+      },
+      {
+        "name": "user_roles_user_id_role_key",
+        "type": "u",
+        "definition": "UNIQUE (user_id, role)"
+      }
+    ]
+  }
+]

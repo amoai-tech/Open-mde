@@ -55,6 +55,8 @@ export const isDocs = matcher(
   "**/*.md",
   "docs/**",
   ".claude/**",
+  // Mirror-only changes are docs; the changes job validates every link before classification.
+  ".agents/skills/**",
   "LICENSE",
   "LICENSE.*",
 );
@@ -165,6 +167,20 @@ export const PYTHON_HARNESSES = [
 ];
 
 export const CI_RULES: Rule[] = [
+  {
+    output: "mde_identity_postgres",
+    checks: ["MDE identity PostgreSQL"],
+    reads: (path) =>
+      matcher(
+        "examples/mde/data/**",
+        "supabase/**",
+        "tests/mde-identity.test.ts",
+        "tests/mde-profile-*.test.ts",
+        "package.json",
+        "bun.lock",
+        "bunfig.toml",
+      )(path) || ciInputs(path),
+  },
   {
     output: "static",
     checks: ["format, lint, types"],

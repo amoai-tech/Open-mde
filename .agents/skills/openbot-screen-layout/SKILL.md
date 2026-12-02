@@ -1,0 +1,1 @@
+../../../.claude/skills/openbot-screen-layout/SKILL.md

@@ -35,6 +35,7 @@
       "build": 3,
       "component list": 1,
       "component dockerfile (*)": 10,
+      "MDE identity PostgreSQL": 5,
       "verify": 1
     }
   },

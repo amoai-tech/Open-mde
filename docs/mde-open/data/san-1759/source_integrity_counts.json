@@ -1,0 +1,45 @@
+{
+  "scope": "Read-only source reconciliation indicators; whole source, not approved import scope; no personal records. 2026-12-01. Non-null or missing attributes are review signals, not commercial approval gates.",
+  "checks": [
+    {
+      "check_name": "apartments_missing_coordinates",
+      "affected": 14
+    },
+    {
+      "check_name": "apartments_missing_landlord",
+      "affected": 0
+    },
+    {
+      "check_name": "apartments_missing_source_identity",
+      "affected": 6
+    },
+    {
+      "check_name": "leads_missing_apartment",
+      "affected": 10
+    },
+    {
+      "check_name": "leads_non_apartment_kind",
+      "affected": 0
+    },
+    {
+      "check_name": "leads_nonnull_trip",
+      "affected": 1
+    },
+    {
+      "check_name": "partners_nonnull_sponsor",
+      "affected": 0
+    },
+    {
+      "check_name": "profiles_missing_auth_user",
+      "affected": 1385
+    },
+    {
+      "check_name": "showings_missing_lead",
+      "affected": 0
+    },
+    {
+      "check_name": "showings_nonnull_trip",
+      "affected": 1
+    }
+  ]
+}

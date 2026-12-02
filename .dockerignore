@@ -15,3 +15,9 @@ app/dist
 *.log
 .DS_Store
 assets/*.svg
+
+# Never include developer knowledge graphs or tool environments in runtime images
+.mde-dev-tools
+**/.mde-dev-tools
+graphify-out
+**/graphify-out
