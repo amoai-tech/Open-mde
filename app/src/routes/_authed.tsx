@@ -7,6 +7,7 @@ import { WebPushKeeper } from "../components/delivery/web-push-keeper";
 import { OpenFromApp } from "../components/desktop/open-from-app";
 import { TeamFeaturesDialog } from "../components/edition/team-features-dialog";
 import { AppFrameSkeleton } from "../components/layout/app-frame-skeleton";
+import { MdeProfileSync } from "../components/mde/profile-sync";
 import { CommandMenu } from "../components/navigation/command-menu";
 import { NewOrganizationDialog } from "../components/organizations/new-organization-dialog";
 import { OrganizationBoundary } from "../components/organizations/organization-boundary";
@@ -29,6 +30,7 @@ import { signInReturnPath } from "../lib/auth/resume";
 import { forgetSignedIn, rememberSignedIn } from "../lib/auth/was-signed-in";
 import { CopilotProvider } from "../lib/copilot/provider";
 import { ReportedErrorComponent } from "../lib/error-reporting";
+import { appConfig } from "../lib/generated/application-config";
 import { AppHotkeys } from "../lib/hotkeys/app-hotkeys";
 import { standingInWhileLoadingAgain } from "../lib/load-again";
 import { onboardingDestination } from "../lib/onboarding/destination";
@@ -207,6 +209,8 @@ function AuthedApp() {
          */}
         <SkinBotLook>
           <AppHotkeys />
+          {appConfig.brand.tenantId === "mde" &&
+            import.meta.env.VITE_MDE_PROFILE_SYNC === "1" && <MdeProfileSync />}
           {/* This browser's push subscription, saved again in each organization OpenBot starts in. */}
           <WebPushKeeper />
           {/* For an admin: requests for apps kept counted, and a notice for a new one while OpenBot is out of sight. */}

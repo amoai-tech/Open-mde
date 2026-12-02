@@ -8,7 +8,8 @@ image='postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce8
 docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
   -e POSTGRES_PASSWORD="$qa_password" -e POSTGRES_DB=mde_profile_qa \
   "$image" >/dev/null
-trap 'docker stop "$name" >/dev/null 2>&1 || true' EXIT
+ingress_qa="mde-ingress-qa:$(id -u)-$$"
+trap 'docker image rm "$ingress_qa" >/dev/null 2>&1 || true; docker stop "$name" >/dev/null 2>&1 || true' EXIT
 ready=false
 for _ in $(seq 1 30); do
   # TCP excludes the image's temporary Unix-socket init server.
@@ -53,10 +54,14 @@ sql < supabase/probes/business_identity.sql
 printf "create role mde_profile_qa_login login noinherit password '%s'; grant mde_profile_runtime to mde_profile_qa_login with inherit false, set true; insert into mde_private.profile_issuers values ('mde_profile_qa_login','qa-openbot');\n" "$qa_password" | sql
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 test -n "$port"
-MDE_PROFILE_QA_URL="postgresql://mde_profile_qa_login:${qa_password}@127.0.0.1:${port}/mde_profile_qa" \
+# The existing identity integration test now exercises the pinned same-origin ingress.
+ingress_image='caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d'
+docker image inspect "$ingress_image" >/dev/null 2>&1 || docker pull "$ingress_image" >/dev/null
+docker build -q -f examples/mde/data/Ingress.Dockerfile -t "$ingress_qa" . >/dev/null
+MDE_INGRESS_QA_IMAGE="$ingress_qa" MDE_PROFILE_QA_URL="postgresql://mde_profile_qa_login:${qa_password}@127.0.0.1:${port}/mde_profile_qa" \
   bun test tests/mde-profile-postgres.integration.test.ts
 count="$(sql -At -c 'select count(*) from public.profiles;')"
 test "$count" = 2
-test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 26
-test "$(sql -At -c "select count(*) from mde_private.profile_provision_audit where runtime_login = 'mde_profile_qa_login';")" = 26
-echo 'Canonical identity SQL, ACL probe, and concurrent Bun adapter: PASS (exactly two profiles).'
+test "$(sql -At -c 'select count(*) from mde_private.profile_provision_audit;')" = 32
+test "$(sql -At -c "select count(*) from mde_private.profile_provision_audit where runtime_login = 'mde_profile_qa_login';")" = 32
+echo 'Canonical identity SQL, ACL probe, ingress isolation and rate limits: PASS (two profiles, 32 receipts).'
