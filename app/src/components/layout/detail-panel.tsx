@@ -71,6 +71,7 @@ export function DetailPanel({
   // Reduced motion keeps the fade, which explains the change, and drops the movement.
   const shouldReduceMotion = useReducedMotion();
   const container = useRef<HTMLDivElement>(null);
+  const mainPane = useRef<HTMLDivElement>(null);
   const [overlay, setOverlay] = useState(true);
   const reportRoom = useRef(onRoomChange);
   reportRoom.current = onRoomChange;
@@ -91,7 +92,13 @@ export function DetailPanel({
 
   return (
     <div ref={container} className="flex h-full min-h-0">
-      <div className="flex flex-1 min-w-0 flex-col">{children}</div>
+      <div
+        ref={mainPane}
+        tabIndex={-1}
+        className="flex flex-1 min-w-0 flex-col"
+      >
+        {children}
+      </div>
       {overlay ? (
         <Sheet
           open={open}
@@ -146,7 +153,12 @@ export function DetailPanel({
               <div className="flex flex-row gap-1.5">
                 <Button
                   aria-label="Close details"
-                  onClick={onClose}
+                  onClick={() => {
+                    // Move focus before the desktop pane becomes inert. The main pane
+                    // remains mounted, including when details were opened by a URL.
+                    mainPane.current?.focus({ preventScroll: true });
+                    onClose();
+                  }}
                   variant="ghost"
                   size="icon"
                 >

@@ -617,6 +617,21 @@ describe.skipIf(!asked)("shared native details preserve the composer", () => {
               .getByRole("button", { name: "Close details" })
               .isVisible(),
           ).toBe(true);
+          // Closing from the keyboard must leave focus in the main pane, not on body.
+          const close = page.getByRole("button", { name: "Close details" });
+          await close.focus();
+          await page.keyboard.press("Enter");
+          await page.getByText("Selected record").waitFor({ state: "hidden" });
+          await still(page);
+          expect(
+            await trigger.evaluate(
+              (node) => document.activeElement === node.parentElement,
+            ),
+          ).toBe(true);
+          expect(await message(page).innerText()).toContain(REPLY);
+          await trigger.click();
+          await page.getByText("Selected record").waitFor();
+          await applyStyles();
           for (const width of [768, 390, 320]) {
             await page.setViewportSize({ width, height: 800 });
             await page.getByRole("dialog", { name: "Test details" }).waitFor();
