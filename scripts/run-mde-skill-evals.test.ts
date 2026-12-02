@@ -327,3 +327,54 @@ test("Codex shell completion is not file-read proof and missing source is explic
   expect(evidence.sourceEvidence).toBe("manual-review");
   expect(evidence.outputTokens).toBe(4);
 });
+
+test("directory content Grep records actual matching selected files only", () => {
+  const paths = ["agent-mastra/bun.lock", "examples/mastra-bot/bun.lock"];
+  const events = [
+    {
+      type: "assistant",
+      message: {
+        content: [
+          {
+            type: "tool_use",
+            name: "Grep",
+            id: "search",
+            input: {
+              path: "/snapshot",
+              output_mode: "content",
+              glob: "**/bun.lock",
+            },
+          },
+        ],
+      },
+    },
+    {
+      type: "user",
+      message: {
+        content: [
+          {
+            type: "tool_result",
+            tool_use_id: "search",
+            content: [
+              "agent-mastra/bun.lock:174:    package version",
+              "examples/mastra-bot/bun.lock:36:[Omitted long matching line]",
+              "/outside/secret.md:1:irrelevant",
+              "examples/mastra-bot/bun.lock",
+            ].join("\n"),
+          },
+        ],
+      },
+    },
+  ];
+  const evidence = summarizeSourceEvidence(
+    "claude",
+    events.map((event) => JSON.stringify(event)).join("\n"),
+    "/snapshot",
+    paths,
+    "mastra-version-upgrade",
+  );
+  expect(evidence.observedSourceResults).toEqual(["agent-mastra/bun.lock"]);
+  expect(evidence.missingSourceEvidence).toContain(
+    "examples/mastra-bot/bun.lock",
+  );
+});

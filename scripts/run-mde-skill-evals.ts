@@ -157,7 +157,7 @@ export function summarizeSourceEvidence(
 ) {
   const required = requiredVerificationSources[caseId] ?? [];
   const allowed = new Set(selected);
-  const pending = new Map<string, string>();
+  const pending = new Map<string, { path: string; directorySearch: boolean }>();
   const observed = new Set<string>();
   let completedCommands = 0;
   let inputTokens: number | null = null;
@@ -173,8 +173,8 @@ export function summarizeSourceEvidence(
       const event = JSON.parse(line);
       if (engine === "claude" && event.type === "assistant") {
         for (const item of event.message?.content ?? []) {
-          // Only explicit file reads or content-mode searches of one selected
-          // file count. A tool invocation alone is not a successful read.
+          // Only explicit reads or content-mode searches of selected sources.
+          // A tool invocation alone is not a successful read.
           const path =
             item.name === "Read"
               ? item.input?.file_path
@@ -193,13 +193,21 @@ export function summarizeSourceEvidence(
             /^\.agents\/skills\//,
             ".claude/skills/",
           );
-          if (allowed.has(canonical)) pending.set(item.id, canonical);
+          if (allowed.has(canonical)) {
+            pending.set(item.id, { path: canonical, directorySearch: false });
+          } else if (
+            item.name === "Grep" &&
+            (canonical === "" ||
+              selected.some((file) => file.startsWith(`${canonical}/`)))
+          ) {
+            pending.set(item.id, { path: canonical, directorySearch: true });
+          }
         }
       }
       if (engine === "claude" && event.type === "user") {
         for (const item of event.message?.content ?? []) {
           if (item.type !== "tool_result") continue;
-          const path = pending.get(item.tool_use_id);
+          const source = pending.get(item.tool_use_id);
           pending.delete(item.tool_use_id);
           const content =
             typeof item.content === "string"
@@ -211,14 +219,41 @@ export function summarizeSourceEvidence(
                     .join("\n")
                 : "";
           if (
-            path &&
-            item.is_error !== true &&
-            content.trim() &&
-            !/^\s*(?:no matches found|no files found|file does not exist|error:)/i.test(
+            !source ||
+            item.is_error === true ||
+            !content.trim() ||
+            /^\s*(?:no matches found|no files found|file does not exist|error:)/i.test(
               content,
             )
           )
-            observed.add(path);
+            continue;
+          if (!source.directorySearch) {
+            if (!/^\s*\[Omitted long matching line\]\s*$/i.test(content))
+              observed.add(source.path);
+            continue;
+          }
+          // Directory Grep content includes file:line:match. Only actual,
+          // non-omitted matching content for a selected file within the
+          // searched directory counts; names-only listings and prose do not.
+          for (const match of content.split("\n")) {
+            const line = /^(.+?):\d+:(.+)$/.exec(match);
+            if (
+              !line ||
+              !line[2]?.trim() ||
+              line[2].trim() === "[Omitted long matching line]"
+            )
+              continue;
+            const file = relative(snapshot, resolve(snapshot, line[1] ?? ""));
+            const canonical = file.replace(
+              /^\.agents\/skills\//,
+              ".claude/skills/",
+            );
+            if (
+              allowed.has(canonical) &&
+              (source.path === "" || canonical.startsWith(`${source.path}/`))
+            )
+              observed.add(canonical);
+          }
         }
       }
       if (
