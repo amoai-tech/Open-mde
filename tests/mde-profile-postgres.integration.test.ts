@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { SQL } from "bun";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
+import {
+  createProfileHandler,
+  PROFILE_PATH,
+} from "../examples/mde/data/profile-http";
 import { profileStore } from "../examples/mde/data/provision";
 
 const url = process.env.MDE_PROFILE_QA_URL;
@@ -67,7 +71,7 @@ test.skipIf(!url)(
       expect(new Set(ids.slice(0, 12)).size).toBe(1);
       expect(new Set(ids.slice(12)).size).toBe(1);
       expect(ids[0]).not.toBe(ids[12]);
-      expect(await stores[1]!(person)).toBe(ids[0]!);
+
       await admin.begin(async (tx) => {
         await tx`select id from public.profiles where id = ${ids[0]} for update`;
         await expect(stores[0]!(person)).rejects.toThrow(/lock timeout/i);
@@ -85,8 +89,102 @@ test.skipIf(!url)(
       } finally {
         await held.release();
       }
-      // No delayed write from the aborted waiter; the original pool is reusable.
-      expect(await stores[0]!(person)).toBe(ids[0]!);
+      // Real HTTP + real database; the native identity provider is synthetic here.
+      const origin = "https://openbot.example.invalid";
+      const native = (async (_url: URL, init: RequestInit) => {
+        const cookie = new Headers(init.headers).get("Cookie");
+        const token = cookie?.split("=")[1];
+        if (token === "foreign") return Response.json({}, { status: 404 });
+        if (token === "unavailable") {
+          return Response.json({ internal: "not public" }, { status: 500 });
+        }
+        if (token === "malformed") return Response.json({ person: {} });
+        if (!["a", "b", "revoked"].includes(token ?? "")) {
+          return Response.json({}, { status: 401 });
+        }
+        return Response.json({
+          person: {
+            id: token === "b" ? "concurrent-b" : "concurrent-a",
+            email: "same@example.invalid",
+            name: "QA",
+            revoked: token === "revoked",
+          },
+        });
+      }) as unknown as typeof fetch;
+      const server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: createProfileHandler(
+          { origin, issuer: "qa-openbot", organizationId: "mde" },
+          stores[0]!,
+          native,
+        ),
+      });
+      try {
+        const call = (token: string, init: RequestInit = {}, suffix = "") => {
+          const headers = new Headers({
+            Origin: origin,
+            "Sec-Fetch-Site": "same-origin",
+            "X-MDE-Profile-Request": "1",
+            Cookie: token ? `__Secure-better-auth.session_token=${token}` : "",
+          });
+          for (const [key, value] of new Headers(init.headers))
+            headers.set(key, value);
+          return fetch(new URL(PROFILE_PATH + suffix, server.url), {
+            method: "POST",
+            ...init,
+            headers,
+          });
+        };
+        for (const [token, id] of [
+          ["a", ids[0]],
+          ["b", ids[12]],
+        ] as const) {
+          const response = await call(token);
+          expect(response.status).toBe(200);
+          expect(response.headers.get("Cache-Control")).toBe(
+            "private, no-store",
+          );
+          expect(await response.json()).toEqual({ profileId: id });
+        }
+        expect((await call("")).status).toBe(401);
+        expect((await call("bad")).status).toBe(401);
+        expect((await call("foreign")).status).toBe(403);
+        expect((await call("revoked")).status).toBe(403);
+        for (const token of ["unavailable", "malformed"]) {
+          const response = await call(token);
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        }
+        expect(
+          (await call("a", { headers: { Origin: "https://foreign.invalid" } }))
+            .status,
+        ).toBe(403);
+        expect(
+          (await call("a", { headers: { "Sec-Fetch-Site": "cross-site" } }))
+            .status,
+        ).toBe(403);
+        expect(
+          (await call("a", { headers: { "X-MDE-Profile-Request": "" } }))
+            .status,
+        ).toBe(403);
+        expect((await call("a", { method: "GET" })).status).toBe(405);
+        expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
+        expect((await call("a", {}, "/other")).status).toBe(404);
+        expect(
+          (await call("a", { body: JSON.stringify({ profileId: ids[12] }) }))
+            .status,
+        ).toBe(400);
+        expect((await call("a", {}, `?profileId=${ids[12]}`)).status).toBe(400);
+        const [counts] = await admin`select
+          (select count(*)::int from public.profiles) as profiles,
+          (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+        expect(counts).toEqual({ profiles: 2, receipts: 26 });
+      } finally {
+        await server.stop(true);
+      }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
     }

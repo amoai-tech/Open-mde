@@ -1,8 +1,18 @@
-/** Server-side candidate only. Do not import into the browser or expose as an endpoint.
+/** Server-side candidate only. Do not import into the browser or expose the raw verifier as an endpoint.
  * The caller must be a trusted same-origin integration, not an agent/tool argument.
  */
 // The scope is deployment-owned native authorization, not business eligibility.
 type Authority = { origin: string; issuer: string; organizationId: string };
+
+export class NativeIdentityError extends Error {
+  constructor(
+    public readonly status: 401 | 403 | 503,
+    message: string,
+  ) {
+    super(message);
+    this.name = "NativeIdentityError";
+  }
+}
 declare const verified: unique symbol;
 type VerifiedPerson = Readonly<{
   [verified]: true;
@@ -55,7 +65,7 @@ export async function verifyOpenBotPerson(
     cookies.length !== 1 ||
     !/^__Secure-better-auth\.session_token=[^;\s,]+$/.test(cookies[0])
   ) {
-    throw new Error("OpenBot session required");
+    throw new NativeIdentityError(401, "OpenBot session required");
   }
   // Never select the active personal organization or trust a client-selected scope.
   // The native endpoint must validate the session and membership of this configured scope.
@@ -71,12 +81,28 @@ export async function verifyOpenBotPerson(
       signal: AbortSignal.timeout(5000),
     },
   );
-  if (!response.ok) throw new Error("OpenBot identity not verified");
+  if (!response.ok) {
+    const status =
+      response.status === 401
+        ? 401
+        : response.status === 403 || response.status === 404
+          ? 403
+          : 503;
+    throw new NativeIdentityError(status, "OpenBot identity not verified");
+  }
   const data: unknown = await response.json();
   if (!data || typeof data !== "object" || !("person" in data)) {
-    throw new Error("Invalid OpenBot identity response");
+    throw new NativeIdentityError(503, "Invalid OpenBot identity response");
   }
   const person = data.person;
+  if (
+    person &&
+    typeof person === "object" &&
+    "revoked" in person &&
+    person.revoked === true
+  ) {
+    throw new NativeIdentityError(403, "Invalid or revoked OpenBot identity");
+  }
   if (
     !person ||
     typeof person !== "object" ||
@@ -93,7 +119,7 @@ export async function verifyOpenBotPerson(
     !("name" in person) ||
     (person.name !== null && typeof person.name !== "string")
   ) {
-    throw new Error("Invalid or revoked OpenBot identity");
+    throw new NativeIdentityError(503, "Invalid or revoked OpenBot identity");
   }
   // A provider display name may exceed the local editable-name constraint.
   // Do not block identity creation or silently truncate a person's name.
