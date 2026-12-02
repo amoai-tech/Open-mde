@@ -92,6 +92,9 @@ jobs:
       - if: inputs.native_certification != true
         run: cargo test --locked --test recorder_host
         working-directory: desktop/src-tauri
+      # On a failure, stops the run's other jobs at once (.github/workflows/ci-stop.yml).
+      - if: failure()
+        uses: $/.github/actions/stop-on-failure
 
   # The Rust regression tests that need a real container engine, on the Linux runner's Docker (the
   # others have none). They run beside the app builds rather than after the Linux one, where they
@@ -171,6 +174,9 @@ jobs:
         if: matrix.suite == 'engines'
         run: cargo test --locked --lib host_access::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
+      # On a failure, stops the run's other jobs at once (.github/workflows/ci-stop.yml).
+      - if: failure()
+        uses: $/.github/actions/stop-on-failure
 
   # The three internal artifacts, built only when native testing is requested.
   app:
