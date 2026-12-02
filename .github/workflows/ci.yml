@@ -56,6 +56,7 @@ jobs:
       # To read which jobs passed on the commits this one sits on.
       actions: read
     outputs:
+      mde_identity_postgres: ${{ steps.decide.outputs.mde_identity_postgres }}
       static: ${{ steps.decide.outputs.static }}
       api: ${{ steps.decide.outputs.api }}
       mobile: ${{ steps.decide.outputs.mobile }}
@@ -964,6 +965,25 @@ jobs:
           cache-to: ${{ github.event_name != 'pull_request' && format('type=gha,mode=max,ignore-error=true,scope={0}-amd64', matrix.image) || '' }}
           provenance: false
 
+  # MDE identity foundation: run the real SQL probe explicitly, not the
+  # optional integration test in the generic Bun suite (which can skip).
+  mde-identity-postgres:
+    name: MDE identity PostgreSQL
+    needs: changes
+    if: ${{ needs.changes.outputs.mde_identity_postgres == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - name: Verify disposable identity SQL and adapter
+        run: bash supabase/probes/run_identity_local.sh
+
   # One check for branch protection to require. A new job above is covered by this without anybody
   # remembering to add it to a list, and a job that was skipped for the wrong reason is not a pass.
   # A job `changes` found nothing to do for is skipped and passes; `changes` itself must succeed, so
@@ -973,7 +993,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5 # usually seconds
     if: always()
-    needs: [changes, static, api, mobile, app-browser, app-browser-webkit, app-browser-desktop, test, test-total, changed-tests, startup, langgraph-ts, python-harness, python-harness-compose, build, component-list, component-dockerfiles]
+    needs: [changes, static, api, mobile, app-browser, app-browser-webkit, app-browser-desktop, test, test-total, changed-tests, startup, langgraph-ts, python-harness, python-harness-compose, build, component-list, component-dockerfiles, mde-identity-postgres]
     steps:
       - name: Require every check
         env:
