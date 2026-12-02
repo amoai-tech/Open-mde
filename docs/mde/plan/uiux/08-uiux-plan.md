@@ -191,6 +191,50 @@ labelled *unverified*.
   a re-run.
 - `docs/mde/user-experience.md` was read from `origin/main`; the local checkout does not contain it.
 - No Linear status, label, description, dependency or assignment was modified.
+- *(Amended 2 December 2026.)* The database **was** subsequently read through the MDE connector;
+  see §2.5. The earlier statement stands for the audit window it describes.
+
+### 2.5 Live database verification (2 December 2026)
+
+Read-only, through `mcp__supabase_mde_open__*` against project `gczueoawsjyockieqqqg`. No row was
+written.
+
+| Check | Actual |
+| --- | --- |
+| Public tables | 12, every one with RLS enabled |
+| Inventory | 45 apartments · 14 neighborhoods · 500 listing images · 2 profiles · 10 partners · 10 partner members · 8 user roles |
+| Transactions | 0 leads · 0 showings · 0 idempotency keys |
+| Policies | 10 of 12 tables have at least one policy |
+| Tables with **no** policy | `landlord_profiles`, `rental_listing_sources` |
+| Table grants | Those two, and `apartments`, are granted to **`postgres` only** — no `anon` or `authenticated` grant appears in `role_table_grants` |
+| Storage | One bucket, `listing-photos`, **private** |
+| Functions in `public` | `mde_neighborhood_updated_at`, `rls_auto_enable` only |
+| Functions in `mde_private` | `search_rentals`, `ensure_profile`, `business_actor_id`, `audit_user_role`, `prevent_role_history_removal` |
+
+**What this corrects in the outside review.** Its counts (45/14/500/12/0/0) and "no viewing RPC" were
+right. Its "private rental search function exists" was right too — but the function is
+`mde_private.search_rentals`, not a `public` one; `public` has no search function at all. The two
+policy-less tables are consistent with server-only access, as the review suspected: they are granted
+to `postgres` alone, so adding broad policies would be the defect, not the fix.
+
+**The customer search contract, read from the live function.** `mde_private.search_rentals(
+p_neighborhood_slug, p_max_monthly, p_currency default 'COP', p_min_bedrooms, p_furnished,
+p_limit default 20)` is `SECURITY INVOKER`, `STABLE`, with `search_path = ''`. It validates its own
+arguments (limit 1–50, ISO-4217 currency, slug shape, non-negative amount) and raises `22023` rather
+than returning a wrong answer. It returns:
+
+`id, title, description, neighborhood, city, bedrooms, bathrooms, size_sqm, furnished,
+price_monthly, currency, amenities, pet_friendly, latitude, longitude, source_url, image_paths`
+
+Three differences from `public.apartments` matter for the UI contract, and none were in the earlier
+plan: the function returns `neighborhood`/`city` as **text** (not a neighborhood id), `image_paths`
+as **storage paths into a private bucket** (not URLs), and **no `updated_at`** — so a record version
+cannot be derived from it today.
+
+**Data quality observed in three rows.** A placeholder neighbourhood ("Location pending
+verification") is stored as if it were a name; two distinct listings can share an identical title; and
+null price, size and coordinates are common. Each of these is why the contract treats unknown as
+unknown and identity as the record id, never the title or the position.
 
 ---
 
