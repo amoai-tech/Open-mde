@@ -16,6 +16,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
 import { takeFailedStart } from "@/lib/channels/pending-start";
+import { appConfig } from "@/lib/generated/application-config";
 import { pluginKeys } from "@/lib/plugins/queries";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
 
@@ -406,3 +407,45 @@ for (const status of [409, 500]) {
     ).toContain("/first");
   });
 }
+
+test("MDE discovery home adds an editable question and starts one native channel only on Send", async () => {
+  const originalTenant = appConfig.brand.tenantId;
+  appConfig.brand.tenantId = "mde";
+  try {
+    const starts: string[][] = [];
+    installHomeRoutingFetch({
+      routeResponse: problem(503, "router down"),
+      starts,
+    });
+    const view = renderHome(
+      queryClientWithAgents([
+        agent({
+          id: "mde-actual",
+          packageBotId: "ask-mde",
+          name: "Ask MDE",
+          visibility: "public",
+        }),
+      ]),
+    );
+    expect(
+      await view.findByRole("heading", { name: "Discover Medellín" }),
+    ).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Explore Bots" })).toBeNull();
+    const user = userEvent.setup({ document: view.container.ownerDocument });
+    await user.click(
+      await view.findByRole("button", { name: "Add Rentals prompt" }),
+    );
+    await waitFor(() =>
+      expect(view.getByRole("textbox", { name: "Message" }).textContent).toBe(
+        "Find furnished apartments in Laureles.",
+      ),
+    );
+    expect(starts).toEqual([]);
+    expect(view.router.state.location.pathname).toBe("/");
+    await user.click(view.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(starts).toEqual([["mde-actual"]]));
+  } finally {
+    cleanup();
+    appConfig.brand.tenantId = originalTenant;
+  }
+});
