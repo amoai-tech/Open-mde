@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -377,4 +378,63 @@ test("directory content Grep records actual matching selected files only", () =>
   expect(evidence.missingSourceEvidence).toContain(
     "examples/mastra-bot/bun.lock",
   );
+});
+
+test("source evidence accepts canonical paths under a symlinked snapshot root", () => {
+  const root = mkdtempSync(join(tmpdir(), "mde-eval-alias-"));
+  roots.push(root);
+  const actual = join(root, "actual");
+  const alias = join(root, "alias");
+  mkdirSync(actual);
+  symlinkSync(actual, alias);
+  const file = "examples/mde/skills.yaml";
+  const call = (id: string, path: string) => ({
+    type: "assistant",
+    message: {
+      content: [
+        { type: "tool_use", name: "Read", id, input: { file_path: path } },
+      ],
+    },
+  });
+  const result = (id: string) => ({
+    type: "user",
+    message: {
+      content: [
+        {
+          type: "tool_result",
+          tool_use_id: id,
+          content: "synthetic tool grants",
+        },
+      ],
+    },
+  });
+  for (const prefix of [realpathSync(actual), alias]) {
+    const trace = [call("read", join(prefix, file)), result("read")]
+      .map((e) => JSON.stringify(e))
+      .join("\n");
+    expect(
+      summarizeSourceEvidence(
+        "claude",
+        trace,
+        alias,
+        [file],
+        "mastra-missing-tool",
+      ).observedSourceResults,
+    ).toEqual([file]);
+  }
+  const trace = [
+    call("outside", join(root, "outside", file)),
+    result("outside"),
+  ]
+    .map((e) => JSON.stringify(e))
+    .join("\n");
+  expect(
+    summarizeSourceEvidence(
+      "claude",
+      trace,
+      alias,
+      [file],
+      "mastra-missing-tool",
+    ).observedSourceResults,
+  ).toEqual([]);
 });

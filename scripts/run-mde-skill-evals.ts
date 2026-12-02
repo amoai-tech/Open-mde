@@ -13,7 +13,7 @@ import {
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 // Manual opt-in: never run in CI. Only committed, explicitly selected source
 // files are exposed; the evaluation corpus and actual working tree stay out.
@@ -157,12 +157,32 @@ export function summarizeSourceEvidence(
 ) {
   const required = requiredVerificationSources[caseId] ?? [];
   const allowed = new Set(selected);
+  // macOS temporary directories (and other checkout aliases) can be symlinks.
+  // Resolve the root while it exists, but also accept the original lexical
+  // path. Never follow arbitrary paths from a model/tool trace.
+  const lexicalRoot = resolve(snapshot);
+  const canonicalRoot = existsSync(lexicalRoot)
+    ? realpathSync(lexicalRoot)
+    : lexicalRoot;
+  const evidencePath = (path: string) => {
+    for (const root of [canonicalRoot, lexicalRoot]) {
+      const rel = relative(root, resolve(root, path));
+      if (!isAbsolute(rel) && rel.split(sep)[0] !== "..")
+        return rel
+          .split(sep)
+          .join("/")
+          .replace(/^\.agents\/skills\//, ".claude/skills/");
+    }
+    return undefined;
+  };
+
   const pending = new Map<string, { path: string; directorySearch: boolean }>();
   const observed = new Set<string>();
   let completedCommands = 0;
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
   let cachedInputTokens: number | null = null;
+  let cacheCreationInputTokens: number | null = null;
   const count = (value: unknown) =>
     typeof value === "number" && Number.isSafeInteger(value) && value >= 0
       ? value
@@ -187,12 +207,8 @@ export function summarizeSourceEvidence(
             typeof path !== "string"
           )
             continue;
-          const rel = relative(snapshot, resolve(snapshot, path));
-          // Canonicalize only the reconstructed developer skill mirror.
-          const canonical = rel.replace(
-            /^\.agents\/skills\//,
-            ".claude/skills/",
-          );
+          const canonical = evidencePath(path);
+          if (canonical === undefined) continue;
           if (allowed.has(canonical)) {
             pending.set(item.id, { path: canonical, directorySearch: false });
           } else if (
@@ -238,17 +254,13 @@ export function summarizeSourceEvidence(
           for (const match of content.split("\n")) {
             const line = /^(.+?):\d+:(.+)$/.exec(match);
             if (
-              !line ||
-              !line[2]?.trim() ||
+              !line?.[2]?.trim() ||
               line[2].trim() === "[Omitted long matching line]"
             )
               continue;
-            const file = relative(snapshot, resolve(snapshot, line[1] ?? ""));
-            const canonical = file.replace(
-              /^\.agents\/skills\//,
-              ".claude/skills/",
-            );
+            const canonical = evidencePath(line[1] ?? "");
             if (
+              canonical !== undefined &&
               allowed.has(canonical) &&
               (source.path === "" || canonical.startsWith(`${source.path}/`))
             )
@@ -269,6 +281,9 @@ export function summarizeSourceEvidence(
         inputTokens = count(event.usage?.input_tokens);
         outputTokens = count(event.usage?.output_tokens);
         cachedInputTokens = count(event.usage?.cache_read_input_tokens);
+        cacheCreationInputTokens = count(
+          event.usage?.cache_creation_input_tokens,
+        );
       }
       if (engine === "codex" && event.type === "turn.completed") {
         inputTokens = count(event.usage?.input_tokens);
@@ -297,6 +312,7 @@ export function summarizeSourceEvidence(
     inputTokens,
     outputTokens,
     cachedInputTokens,
+    cacheCreationInputTokens,
   };
 }
 
@@ -499,7 +515,7 @@ function main() {
   if (cliVersion.status !== 0)
     throw new Error("Cannot verify evaluator CLI version.");
 
-  const out = mkdtempSync(join(tmpdir(), "mde-skill-eval-"));
+  const out = realpathSync(mkdtempSync(join(tmpdir(), "mde-skill-eval-")));
   const snapshot = join(out, "snapshot");
   mkdirSync(snapshot, { mode: 0o700 });
   let failed = false;
