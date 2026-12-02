@@ -103,7 +103,7 @@ score, not a velocity estimate, and not a launch score.
 account for 25.8 of the 36 points; the entire discovery experience accounts for 3.55. Nothing in the
 score is inflated by design documents, merged planning PRs or CI alone.
 
-**Objective companion metric.** Weighted scores invite argument; a count does not. **0 of the 14
+**Objective companion metric.** Weighted scores invite argument; a count does not. **0 of the 15
 requirements in §5.3 pass end to end.** When the score and the count disagree, the count wins.
 
 ### 1.3 The four things that change the plan
@@ -421,7 +421,8 @@ the fixture or test file that must exist and run; *proposed* files do not exist 
 | **UI-05** | Hard filters are exact and never silently relaxed | 4.1 | `discovery-filters.test.tsx` (proposed) | Result set matches the filter; empty state names the filter | Pending |
 | **UI-06** | Comparison uses the selected record IDs; unknown ≠ zero | 4.2 | `discovery-compare.test.tsx` (proposed) | Three selected IDs in the table; "not provided" cells | Pending |
 | **UI-07** | Card, pin and detail agree on one record; Back restores camera; no extra model call | 3.2, 5.1 | `discovery-workspace.test.tsx` (proposed) | Same `RecordRef` in all three; one model call for the turn | Pending |
-| **UI-08** | A map shows real tiles and grounded pins, or an honest list | 3.1, 3.2 | `discovery-map.test.tsx` (proposed) | Real tiles + pin count; "7 of 10 shown"; labelled fallback | Pending |
+| **UI-08** | A map shows real tiles and grounded pins | 3.1, 3.2 | `discovery-map.test.tsx` (proposed) | Real tiles, pin count, "7 of 10 shown" | Pending |
+| **UI-08b** | When the provider is unavailable, the list degrades honestly | 3.1, 3.2 | `discovery-map.test.tsx` (proposed) | Labelled list, no fake tiles, chat usable — **degraded mode, never counted as map acceptance** | Pending |
 | **UI-09** | Saved places are user-scoped, idempotent and readable back | 2.2, 4.2 | `saved-places.test.ts` (proposed) | Re-save is a no-op; second user denied; read-back after reload | Pending |
 | **UI-10** | A consequential action needs consent and yields exactly one receipt | 4.2 | `viewing-request.test.ts` (proposed) | One lead + showing; receipt shown; double-submit safe | Pending |
 | **UI-11** | Stop, Retry and refresh preserve state and never duplicate a write | 5.2 | `search-recovery.test.tsx` (proposed) | Prior results survive; uncertain write reconciled | Pending |
@@ -430,7 +431,7 @@ the fixture or test file that must exist and run; *proposed* files do not exist 
 | **UI-14** | The deployed revision passes the signed-in journey | 6.2 | manual + recorded | Exact SHA, health, signed-in screenshots, read-back | Pending |
 
 **Rules for this matrix.** UI-12 may pass earlier than UI-03…UI-11, but the epic is not at 80% until
-UI-01…UI-11 pass. UI-13 is never waived. UI-14 is the only requirement that proves the deployment.
+UI-01…UI-11 and UI-08b pass. UI-13 is never waived. UI-14 is the only requirement that proves the deployment.
 
 ---
 
@@ -650,7 +651,7 @@ Linear during this audit. **Suspected** means inferred and worth a test, not a c
 | D-12 | 1723, 1774 | **Medium** | Suspected | Optional artifact/report scope in SAN-1723 can stall the template baseline on SAN-1774's v1.2.7 storage/ACL proof. | Issue text says "artifacts optional until 1774 proven", but the step order still references them | Scope coupling inside one issue | Decouple: templates ship with zero artifact dependency; reports are a later addition | — | Template tests run with artifacts disabled |
 | D-13 | 1743 | **Medium** | Verified | Backlog status contradicts delivered scope (#32, #43). | PR bodies reference the same entry point | Status not updated after merge | Move to In Progress at 45% with the merge SHA | — | Linear shows the SHA |
 | D-14 | all | **Low** | Suspected | Mermaid diagrams in issues claim "11.17.1 parse passed" without a tracked validator, so a later edit can silently break them. | No parser script in `scripts/`; `mermaid@11.17.1` present in `node_modules/.bun` | Validation done ad hoc | Add a tiny parse check to the docs workflow, or record "inspection only" | proposed `scripts/check-mermaid.ts` | CI parses every fenced `mermaid` block |
-| D-15 | 1796 | **Low** | Suspected | A stopped run may already have committed a write; "Retry" could duplicate a lead. Native code guards the *create* path (same-key replay) but not MDE business writes. | PR #43's own limitation notes | Business writes lack a shared idempotency contract | Every MDE write takes an idempotency key; retry reconciles before writing | domain service + tool | Double-submit and timeout produce one receipt |
+| D-15 | 1762, 1796 | **High** | Suspected | A stopped or retried run can duplicate a lead or showing. The *create* path guards itself with same-key replay; MDE business writes have no shared contract. The schema already has `idempotency_keys` keyed by `(actor_id, operation, key)`, so the primitive exists and is unused by these writes. | `supabase/migrations/20261202041853_mde_core_schema.sql`: `leads`, `showings`, `idempotency_keys`; PR #43 limitation notes | No shared write contract between the tool and the database | Every MDE write takes an idempotency key and commits lead + showing atomically; retry reconciles before writing | domain RPC + tool | Double-submit, timeout and Stop-then-Retry each produce exactly one lead and one showing |
 
 ### 9.1 Development blockers vs launch certification
 
@@ -677,6 +678,39 @@ planned, so nobody has to improvise under pressure.
 | R-08 | Retrying an uncertain write duplicates a lead or booking | Medium | Data integrity | Two rows for one double-submitted request | D-15; idempotency key on every MDE write; reconcile before retry |
 | R-09 | A generated surface is the only path to an action | Low | Inaccessible + un-auditable | A button that exists only inside `render_ui` | Native first paint rule; generative surfaces may explain, not authorize |
 | R-10 | The generated-iframe theme diverges from the app theme | Medium | Visual inconsistency | Generated card ignores the app's theme override | Documented limitation in `generative-ui.ts`; keep core actions native |
+
+### 9.3 Review reconciliation — external audit of 2 December 2026
+
+An independent review of this document raised fourteen points. Each is recorded here with what was
+done about it, so the next reader does not have to re-litigate them.
+
+| # | Review finding | Verdict | Where it changed |
+| --- | --- | --- | --- |
+| 1 | The shared contract is TypeScript-only; add runtime validation | **Accepted** | §11.3 — zod at every boundary; the parsed value is what reaches a card |
+| 2 | External record IDs can collide between providers | **Accepted** | §11.3 — `provider` is part of `RecordRef` |
+| 3 | One "revision" cannot prevent out-of-order results | **Accepted** | §11.3 — `requestSeq`, `resultRevision`, `recordVersion` are separate |
+| 4 | Business transaction retry risk is under-rated | **Accepted** | D-15 raised to High; cites `idempotency_keys` and the atomic lead/showing |
+| 5 | Identity propagation is underspecified | **Accepted** | New §11.6 — hop-by-hop contract and five checkable rules |
+| 6 | No verified viewing transaction in the new database | **Accepted, already scoped** | SAN-1762 owns it at 0%; `leads`/`showings` tables exist and are empty |
+| 7 | Component availability is confused with grounding | **Already covered** | §11.3 and §12.2 bind cards to validated results; strengthened by runtime validation |
+| 8 | Media validation is URL-format only | **Accepted** | §12.3 — server-side fetch rules, redirect resolution, SSRF |
+| 9 | A list fallback could be counted as map acceptance | **Accepted** | §5.3 — UI-08 requires tiles; UI-08b is the degraded state, never map acceptance |
+| 10 | Editable `Breakdown` proposed for checkout totals | **Accepted — real defect in this plan** | §12.6 — totals are server-calculated; `Breakdown` is `writable: ["items"]` and cannot be a payment input |
+| 11 | All five templates create early scope | **Already covered** | §12.1 builds Records first; the review agrees with the existing order |
+| 12 | Monitoring is post-MVP | **Accepted** | §16.1 — basic tracing promoted into Core; dashboards stay post-MVP |
+| 13 | External places cannot be saved | **Accepted** | §11.5 — a bookmark is allowed with provider labelling; booking is not |
+| 14 | Completed Linear tasks lack authenticated acceptance | **Already covered** | §5.2 separates implementation status from verification status; this review adds no new evidence |
+
+**Unverified claims in the review.** The database figures (45 apartments, 14 neighborhoods, 500 image
+records, 12 RLS tables, 0 leads, 0 showings), the security-advisor warning, the two policy-less tables
+and the existence of the search/provisioning functions in the **live** project were not independently
+checked here: the Supabase MCP connection returned "you do not have permission to perform this
+action". They are recorded as reviewer-reported. The repository does confirm `leads`, `showings` and
+`idempotency_keys` exist in `20261202041853_mde_core_schema.sql`.
+
+**What the review could not and did not establish.** No authenticated browser journey, no Mastra tool
+execution, no viewing transaction and no retry test. Its "0 of 14" matched this document's count at review time (the plan now has 15, with
+UI-08b split out), and its 36/100 matches §1.2; neither is new evidence.
 
 ---
 
@@ -736,10 +770,11 @@ Proposed new file: `app/src/lib/mde/discovery-contract.ts` (name illustrative; S
 
 ```ts
 export type RecordRef = {
-  source: "mde" | "external";
+  // The provider is part of the identity: two external providers can both call a record "123".
+  provider: "mde" | "exa" | "firecrawl" | "google_places" | "manual";
   kind: "rental" | "restaurant" | "event" | "attraction" | "venue" | "trip";
-  recordId: string;      // stable, canonical; never an array index
-  revision: string;      // result revision that produced this row
+  recordId: string;      // stable within provider + kind; never an array index
+  recordVersion: string; // the record's own version, not the result set's
 };
 
 export type Fact<T> = { value: T | null; asOf?: string; source?: string };
@@ -756,11 +791,13 @@ export type DiscoveryResult<T> = {
 };
 
 export type DiscoveryPage = {
+  // Out-of-order safety needs three separate things, not one "revision":
+  requestSeq: number;      // order of requests; a reply older than the accepted one is dropped
+  resultRevision: string;  // identifies the accepted result set (bumped on acceptance)
   results: DiscoveryResult<unknown>[];
   total: number;
   appliedFilters: Record<string, unknown>;
-  revision: string;      // monotonically bumped on accepted new results
-  stale: boolean;        // a newer request is in flight; prior results stay visible
+  stale: boolean;          // a newer request is in flight; prior results stay visible
 };
 ```
 
@@ -769,7 +806,11 @@ Rules that the contract enforces, and that the tests must check:
 - Unknown price → `price.value === null`; the card says "price not provided".
 - Coordinates outside range, `NaN`, infinite → treated as **absent**, not as `(0,0)`.
 - A record without coordinates **stays in the list** and is counted out of the map ("7 of 10 shown").
-- A late response for an older `revision` is discarded, never merged.
+- A reply whose `requestSeq` is older than the accepted one is discarded, never merged; a visible
+  record's `recordVersion` changes only when the canonical record changed, not when a search ran.
+- Every contract object is validated at runtime (zod is already a dependency) where it crosses the
+  API or tool boundary. TypeScript types erase at runtime, so a tool result is untrusted until
+  parsed; the parsed value, not the raw payload, is what reaches a card.
 - Selection is by `RecordRef`, so a filter change cannot silently re-point "the second one".
 
 ### 11.4 Reuse across domains — the proof that matters
@@ -801,13 +842,38 @@ Every field a card, pin or detail shows has exactly one canonical owner. Externa
 | Availability | Canonical inventory only | **Not permitted** | "availability not confirmed" | "Available now" from a web page |
 | Opening hours | Canonical venue record | Provider hours with `asOf` | "hours not provided" | Hours inferred from a category |
 | Source / provenance | The record's own source field | — | Always shown on the card and detail | An unlabelled external link |
+| Save (bookmark) | The viewer's own account | — | "Saved link" with its provider shown | A saved external link presented as an MDE record |
 | Event date and venue | Canonical event record | Provider venue details | "date to be confirmed" | A recurring guess |
 | Ticket tier and price | Canonical tier rows | — | "tickets not on sale" | A price from a marketing page |
 | Owner / broker | Canonical membership | — | Omit the contact block | A guessed agent or phone number |
 
-Two consequences worth stating plainly: **the product has no rating feature**, so no surface may show
-one; and an external listing is a *lead to a source*, not an MDE record — it cannot host a viewing
-request or a save.
+Three consequences worth stating plainly: **the product has no rating feature**, so no surface may
+show one; an external listing is a *lead to a source* and can be **bookmarked** (user-scoped, provider
+labelled) but cannot host a viewing request, reservation or ticket; and a bookmark is not a claim that
+the listing is available.
+
+### 11.6 Identity propagation — the contract every tool depends on
+
+The model must never be able to say who it is. Identity travels on the request, not in the arguments.
+
+| Hop | What carries identity | What must be true | Evidence today |
+| --- | --- | --- | --- |
+| Browser → OpenBot server | Session cookie, resolved server-side | The actor is the session's actor; a header or body field is ignored | Native session works; two-user proof pending (SAN-1719) |
+| OpenBot → Mastra | Request context: actor id, organization/business id, roles | Populated by the server from the session, not by the model or a tool argument | **Unverified** — the exact installed Mastra request-context API and the adapter's forwarding must be checked (SAN-1720) |
+| Mastra → database | Database role plus actor claims; RLS enforces | Every scoped read/write is authorized by the database, not by the tool | `idempotency_keys(actor_id, …)` and RLS-covered tables exist; restricted-role proof pending (SAN-1760) |
+
+Rules that follow, and that a review should check:
+
+1. **No tool argument is an identity.** A payload containing `actor_id`, `user_id` or `business_id` is
+   a defect, not a parameter.
+2. **The service role is never a customer path.** It may exist for a server-owned operation with an
+   explicit, narrow scope; it may not be the fallback when a scoped read fails.
+3. **Every write records its actor**, and takes an idempotency key scoped to
+   `(actor, operation, key)` — the shape the schema already defines.
+4. **A tool result is untrusted input.** Validate it at runtime (§11.3) before it reaches a card, a
+   map pin or a rendered total.
+5. **The identity proof is a named test, not a sentence.** SAN-1780 owns "Ask MDE knows which customer
+   is signed in"; a tool that runs without it is unproven even if the UI looks correct.
 
 ---
 
@@ -978,6 +1044,9 @@ allowlist/URL-shape validator; record `provenance` on every media item.
 **1.1** Define provenance states (`owner`, `imported`, `none`) and the display rule for each.
 **1.2** Define the URL validator: https only, no `javascript:`, no credentials in URL, host allowlist
 for trusted sources, external link labelled.
+**1.3** Define the **server-side** fetch rules for imported media, because format validation is not
+fetch safety: resolve redirects *before* the allowlist check, block private and link-local addresses
+(SSRF), cap size and content type, and store the final host and redirect chain with the provenance.
 **2.1** Implement and unit-test both modules.
 **2.2** Wire the card and detail to them; never render an unvalidated URL.
 **3.1** Tests: `javascript:` URL, data URL, mixed content, credentials in URL, redirect chain.
@@ -1109,7 +1178,9 @@ redirect, establishes the paid result.*
 prelaunch rules.
 
 **Corrections.**
-1. The order total uses native **`Breakdown`**, not a generated `Chart`, so the amounts visibly add up.
+1. **Totals are server-calculated.** `Breakdown` is `writable: ["items"]` by design, so it must never
+   be the input to a payment. Show server-computed line items read-only and use `Breakdown` only to
+   display them; an edited total in a generative surface is a client-side wish, not a price.
 2. The success screen must render **pending** until the signed webhook confirms; a redirect is not
    proof.
 3. No card details ever enter chat or a generative surface; checkout is a native provider flow.
@@ -1620,6 +1691,9 @@ flowchart TD
 | **MVP** | 1743, 1791 (acceptance), 1796, 1726, 1795, 1768, 1730, 1732, 1729, 1731, 1744, 1770, 1773 | Second and third domains through the same templates; payments in TEST mode |
 | **Post-MVP** | 1745, 1737, 1736, 1739, 1774, 1767 | Trips, memory/routines, reports, monitoring |
 | **Advanced** | 1786, 1787, 1788, 1789 | Map-aware search, nearby, routes, Places details |
+
+**Promoted into Core:** basic error, latency and tool tracing (SAN-1767). The first vertical is not
+"done" without it; its dashboards, cost reporting and alerting stay post-MVP.
 
 **Ring ownership:** Core and MVP are split across SAN-1798 (customer discovery) and SAN-1801
 (business workspaces); **SAN-1802 gates both** — a feature ring cannot be called done while the
