@@ -492,3 +492,50 @@ describe("deployment and data tolerance", () => {
     expect(() => parseDiscoveryPage(heavy)).toThrow(/too large/);
   });
 });
+
+describe("edge cases from the final review", () => {
+  test("a long title is truncated, not fatal", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, title: "T".repeat(400) }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.title).toHaveLength(300);
+  });
+
+  test("more than 50 photos are bounded", () => {
+    const paths = Array.from({ length: 80 }, (_, i) => `a/${i}.webp`);
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, image_paths: paths }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.imagePaths).toHaveLength(50);
+  });
+
+  test("amenities are bounded and blanks removed", () => {
+    const amenities = ["  ", ...Array.from({ length: 80 }, (_, i) => `a${i}`)];
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, amenities }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.amenities).toHaveLength(50);
+    expect(mapped.amenities).not.toContain("");
+  });
+
+  test("a source action without a destination is invalid", () => {
+    const broken = result({ actions: ["details", "source"] });
+    expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+  });
+
+  test("a zero fraction does not create a second version", () => {
+    const withFraction = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.000Z" },
+    });
+    const without = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00Z" },
+    });
+    const a = parseDiscoveryPage(page({ results: [withFraction] })).results[0]
+      .ref;
+    const b = parseDiscoveryPage(page({ results: [without] })).results[0].ref;
+    expect(a.recordVersion).toBe(b.recordVersion);
+  });
+});

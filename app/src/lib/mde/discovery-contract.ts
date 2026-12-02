@@ -54,19 +54,22 @@ const httpsUrl = z.string().refine((value) => {
 const ISO_WITH_PARTS =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
+/** `...T17:00:00.000Z` and `...T17:00:00Z` are the same moment and must compare equal. */
+const stripZeroFraction = (value: string) => value.replace(/\.0+Z$/, "Z");
+
 export function normalizeRecordVersion(value: string | Date): string {
   // A Date carries milliseconds only; it is the caller's own value, kept as it is.
-  if (value instanceof Date) return value.toISOString().replace(/\.000Z$/, "Z");
+  if (value instanceof Date) return stripZeroFraction(value.toISOString());
   const parts = ISO_WITH_PARTS.exec(value);
   if (parts === null) return value;
   const [, base, fraction = "", offset] = parts;
-  if (offset === "Z") return value;
+  if (offset === "Z") return stripZeroFraction(value);
   // Convert the offset to UTC, then re-attach the original fractional seconds so a microsecond
   // timestamp is not silently truncated to milliseconds.
   const utc = new Date(`${base}${fraction}${offset}`);
   if (Number.isNaN(utc.getTime())) return value;
   const iso = utc.toISOString();
-  return `${iso.slice(0, 19)}${fraction}Z`;
+  return stripZeroFraction(`${iso.slice(0, 19)}${fraction}Z`);
 }
 
 const recordVersion = z
@@ -187,7 +190,17 @@ export const DiscoveryResultSchema = z
     ),
     actions: z.array(z.enum(RESULT_ACTIONS)),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    // A `source` button with nowhere to go is a dead control.
+    if (value.actions.includes("source") && value.sourceUrl === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "the source action requires sourceUrl",
+        path: ["actions"],
+      });
+    }
+  });
 export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
 
 export const DiscoveryPageSchema = z
@@ -378,7 +391,7 @@ export function searchRentalToResult(
   const location = rentalLocation(row);
   const result: DiscoveryResult = {
     ref,
-    title: row.title,
+    title: row.title.slice(0, 300),
     media: options.media ?? [],
     facts: rentalFacts(row),
     actions:
@@ -389,10 +402,17 @@ export function searchRentalToResult(
 
   if (price !== undefined) result.price = { value: price };
   if (location !== undefined) result.location = { value: location };
-  if (row.image_paths.length > 0) result.imagePaths = row.image_paths;
+  const imagePaths = row.image_paths
+    .filter((path) => path.trim() !== "")
+    .slice(0, 50);
+  if (imagePaths.length > 0) result.imagePaths = imagePaths;
   if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
-  if (row.amenities !== null && row.amenities.length > 0) {
-    result.amenities = row.amenities;
+  if (row.amenities !== null) {
+    const amenities = row.amenities
+      .map((item) => item.trim())
+      .filter((item) => item !== "")
+      .slice(0, 50);
+    if (amenities.length > 0) result.amenities = amenities;
   }
   return DiscoveryResultSchema.parse(result);
 }
