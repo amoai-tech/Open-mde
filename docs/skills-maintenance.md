@@ -23,6 +23,10 @@ The external collections are MIT licensed. This library uses project-specific pa
 
 Official portable format: [Agent Skills](https://agentskills.io/specification), [Claude Code skills](https://code.claude.com/docs/en/skills), [Codex skills](https://developers.openai.com/codex/skills).
 
+## Supabase source and maintenance
+
+Adapt selected rules from [official Supabase Agent Skills at reviewed revision](https://github.com/supabase/agent-skills/tree/c9be0e931b7930f7d02126d04774d904c381e7d7) (general skill 0.1.2, PostgreSQL best practices 1.1.1, [MIT license](https://github.com/supabase/agent-skills/blob/c9be0e931b7930f7d02126d04774d904c381e7d7/LICENSE)). Use project-specific paraphrases and pinned links, not an overlapping installation. Main MDE architecture and actual trusted actor/target override generic Supabase Auth examples. Update references after verifying upstream changes; do not blindly apply performance estimates or migrate live data from a skill. Reuse existing deterministic checks and routing cases; actual behavior and database proof remain separate.
+
 ## Claude Code and skill-creator guidance
 
 Reviewed [Claude skills best practices](https://github.com/shanraisshan/claude-code-best-practice/blob/8baffc51d0f1d4721f81a8016e7bff68ea4661b5/best-practice/claude-skills.md) (community guide for Claude Code 2.1.332) and [Anthropic's skill-creator](https://github.com/anthropics/claude-plugins-official/blob/0fbfda5a91f4adc311daca25acc99132f40f0b6e/plugins/skill-creator/skills/skill-creator/SKILL.md). Use the portable name/description format and demand-driven references; do not copy Claude-only hooks, permission grants, model overrides or fork/background behavior into the cross-agent library. The installed harness may differ from the community guide; check actual supported fields. All current skill bodies are below the skill-creator's suggested 500-line ceiling.
