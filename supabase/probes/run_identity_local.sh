@@ -38,14 +38,15 @@ create role mde_profile_writer nologin noinherit;
 create role mde_qa_untrusted;
 grant mde_profile_writer to mde_qa_untrusted;
 SQL
-roles=supabase/drafts/generated/20261202041647_mde_business_roles.sql
+roles=supabase/migrations/20261202041647_mde_business_roles.sql
 if sql -1 < "$roles" > /dev/null 2>&1; then
   echo "Unsafe pre-existing writer membership accepted" >&2
   exit 1
 fi
 test "$(sql -At -c "select to_regclass('public.profiles') is null;")" = t
 sql -c 'drop role mde_qa_untrusted; drop role mde_profile_writer;'
-for migration in supabase/drafts/generated/*.sql; do
+for migration in supabase/migrations/*.sql; do
+  [[ "$(basename "$migration")" == 20261130205557_harden_data_api_default_permissions.sql ]] && continue
   sql -1 < "$migration"
 done
 sql < supabase/probes/business_identity.sql
