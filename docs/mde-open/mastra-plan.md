@@ -34,12 +34,12 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Harness | Upstream agent-mastra is native Mastra HTTP; default port 4213, health and capability discovery; no AG-UI route | Reuse maintained harness |
 | Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Frozen upstream baseline first |
 | Run guidance | Framework guide describes @ag-ui/mastra 2.1.0+ receiver support; actual bridge version/runtime must be verified | Use native managed bridge, not second runtime |
-| Candidate | Core 1.86.0 release family has recovery, cancellation, eval and storage corrections | Isolated compatibility experiment, adopt only with evidence |
+| Target candidate | Core 1.86.0 release family has recovery, cancellation, eval and storage corrections | SAN-1741 isolated evaluation; adopt only with evidence |
 | Legacy main | mdeai package declares Core 1.84.0, CLI 1.40.0, @ag-ui/mastra 2.0.2 | Reference only, no in-place upgrade |
 
 Upstream v1.2.3–1.2.7 adds progress reminders after five silent tool steps, compatible streamed tool-call index repair, Gemini thought-signature handling on supported compatible routes, native Artifacts and platform recovery fixes. Reuse those exact implementations and regression tests. The harness loads OpenAI and Anthropic SDKs, not a native Gemini SDK. Test Gemini only when configured through a supported compatible route; retain embeddings as an independent choice. A ChatGPT-connected account is not a public commercial API entitlement; validate supported per-person connection, provider policy and isolation before offering it.
 
-**Version test:** build v1.2.7 with its own frozen lockfile; record actual package and bridge versions. Run same fixture and real authorized journeys against an isolated 1.86 candidate. Resolve compatible companion package versions individually (server, pg, memory, evals, observability, client, MCP); never force all packages to 1.86. Adopt only if no compatibility/security regressions and measurable recovery/capability benefit. Keep a known-good baseline and reversible storage changes. No candidate deployment without proof.
+**Version test:** Mastra Core 1.82.0 is the frozen upstream baseline for OpenBot v1.2.7; 1.86 is the target, subject to [SAN-1741](https://linear.app/amo100/issue/SAN-1741)'s separate evaluation. Build v1.2.7 with its own frozen lockfile; record actual package and bridge versions. Run the same fixture and real authorized journeys against an isolated 1.86 candidate. Resolve compatible companion package versions individually (server, pg, memory, evals, observability, client, MCP); never force all packages to 1.86. Adopt only if no compatibility/security regressions and measurable recovery/capability benefit. Keep a known-good baseline and reversible storage changes. No candidate deployment without proof.
 
 References: [upstream harness](https://github.com/CopilotKit/OpenBot/tree/v1.2.7/agent-mastra), [lockfile](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/agent-mastra/bun.lock), [release comparison](https://github.com/CopilotKit/OpenBot/compare/v1.2.2...v1.2.7), [framework integration](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/agent-frameworks.md#mastra), [Mastra 1.86 release](https://github.com/mastra-ai/mastra/releases/tag/%40mastra/core%401.86.0).
 
@@ -287,10 +287,11 @@ All criteria are expected outcomes, **pending implementation proof**. Test exact
 Use existing [testing skill](../../.claude/skills/testing/SKILL.md), [task-verifier skill](../../.claude/skills/task-verifier/SKILL.md), [1Password skill](../../.claude/skills/1password/SKILL.md) and actual normal QA login; never expose secrets or bypass sign-in. Run upstream focused regression tests, frozen install, lint/types, Docker build and authenticated smoke. Example commands from reconciled repository root (not executed by writing this plan):
 
 ```sh
-docker build -f agent-mastra/Dockerfile -t mde-mastra:v1.2.7 .
-cd agent-mastra
-bun install --frozen-lockfile
-bun test src/mastra/index.test.ts
+(
+  cd agent-mastra &&
+  bun install --frozen-lockfile &&
+  bun test src/mastra/index.test.ts
+) && docker build -f agent-mastra/Dockerfile -t mde-mastra:v1.2.7 .
 ```
 
 Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
