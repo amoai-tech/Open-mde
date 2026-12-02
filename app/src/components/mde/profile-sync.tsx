@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "@/components/ui/toast";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
-import { syncMdeProfile } from "@/lib/mde/profile-sync";
+import { withProfileSyncTimeout } from "@/lib/mde/profile-sync";
 
 const failureToast = "mde-profile-sync";
 
@@ -16,11 +16,8 @@ export function MdeProfileSync() {
       if (running || controller.signal.aborted) return;
       running = true;
       toast.close(failureToast);
-      const signal = AbortSignal.any([
-        controller.signal,
-        AbortSignal.timeout(30000),
-      ]);
-      void syncMdeProfile(signal).then(
+      // The async wrapper also turns synchronous setup failures into a rejection.
+      void withProfileSyncTimeout(controller.signal).then(
         () => {
           running = false;
           if (!controller.signal.aborted) toast.close(failureToast);

@@ -149,6 +149,9 @@ test.skipIf(!url)(
             path: new URL(request.url).pathname,
             host: request.headers.get("host"),
             proto: request.headers.get("x-forwarded-proto"),
+            ip: request.headers.get("x-forwarded-for"),
+            realIp: request.headers.get("x-real-ip"),
+            forwarded: request.headers.get("forwarded"),
           });
         },
       });
@@ -185,6 +188,8 @@ test.skipIf(!url)(
           "-e",
           "MDE_INGRESS_BIND=127.0.0.1",
           "-e",
+          "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
+          "-e",
           "MDE_PUBLIC_HOST=openbot.example.invalid",
           "-e",
           `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
@@ -207,6 +212,9 @@ test.skipIf(!url)(
                 path: "/health",
                 host: "openbot.example.invalid",
                 proto: "https",
+                ip: "127.0.0.1",
+                realIp: "127.0.0.1",
+                forwarded: null,
               });
               ready = true;
               break;
@@ -222,6 +230,70 @@ test.skipIf(!url)(
           path: nativePath,
           host: "openbot.example.invalid",
           proto: "https",
+          ip: "127.0.0.1",
+          realIp: "127.0.0.1",
+          forwarded: null,
+        });
+        // Trusted edge supplies the client IP. Forged chain entries must not
+        // reach native auth; an untrusted peer cannot set either IP header.
+        for (const ip of ["203.0.113.10", "203.0.113.11"]) {
+          const response = await fetch(new URL(nativePath, proxy), {
+            headers: {
+              "X-Real-IP": ip,
+              "X-Forwarded-For": `198.51.100.99, ${ip}`,
+              Forwarded: "for=198.51.100.99",
+            },
+          });
+          expect(await response.json()).toEqual({
+            path: nativePath,
+            host: "openbot.example.invalid",
+            proto: "https",
+            ip,
+            realIp: ip,
+            forwarded: null,
+          });
+        }
+        const fallback = await fetch(new URL(nativePath, proxy), {
+          headers: { "X-Forwarded-For": "198.51.100.99, 203.0.113.12" },
+        });
+        expect(await fallback.json()).toEqual({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+          ip: "203.0.113.12",
+          realIp: "203.0.113.12",
+          forwarded: null,
+        });
+        const untrusted = Bun.spawn(
+          [
+            "curl",
+            "-fsS",
+            "--max-time",
+            "5",
+            "--interface",
+            "127.0.0.2",
+            "-H",
+            "X-Real-IP: 203.0.113.10",
+            "-H",
+            "X-Forwarded-For: 203.0.113.10",
+            "-H",
+            "Forwarded: for=203.0.113.10",
+            new URL(nativePath, proxy).href,
+          ],
+          { stdout: "pipe", stderr: "pipe" },
+        );
+        const [body, exit] = await Promise.all([
+          new Response(untrusted.stdout).text(),
+          untrusted.exited,
+        ]);
+        expect(exit).toBe(0);
+        expect(JSON.parse(body)).toEqual({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+          ip: "127.0.0.2",
+          realIp: "127.0.0.2",
+          forwarded: null,
         });
         const call = (token: string, init: RequestInit = {}, suffix = "") => {
           const headers = new Headers({

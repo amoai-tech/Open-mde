@@ -3,12 +3,22 @@
 {
 	admin off
 	auto_https off
+	servers {
+		# Set only to independently verified immediate edge proxy CIDRs.
+		# No blanket private-network trust or client-supplied trust setting.
+		trusted_proxies static {$MDE_TRUSTED_EDGE_CIDRS}
+		trusted_proxies_strict
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
 }
 :{$PORT:8080} {
 	bind {$MDE_INGRESS_BIND:::}
 	@profile path /mde/business/profile
 	handle @profile {
 		reverse_proxy {$MDE_PROFILE_UPSTREAM} {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+			header_up -Forwarded
 			header_up X-Forwarded-Proto https
 			header_up Host {$MDE_PUBLIC_HOST}
 			header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
@@ -19,6 +29,9 @@
 	}
 	handle {
 		reverse_proxy {$OPENBOT_UPSTREAM} {
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+			header_up -Forwarded
 			header_up X-Forwarded-Proto https
 			header_up Host {$MDE_PUBLIC_HOST}
 			header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}

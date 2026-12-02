@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { syncMdeProfile } from "../app/src/lib/mde/profile-sync";
+import {
+  syncMdeProfile,
+  withProfileSyncTimeout,
+} from "../app/src/lib/mde/profile-sync";
 import { provisionOpenBotProfile } from "../examples/mde/data/provision";
 import { profileRuntimeConfig } from "../examples/mde/data/server";
 
@@ -118,6 +121,59 @@ test("browser profile sync sends no actor data and rejects fake success", async 
     Response.json({ profileId: "invalid" }),
     new Response("<html>native fallback</html>"),
   ]) {
-    await expect(syncMdeProfile(signal, async () => result)).rejects.toThrow();
+    await expect(syncMdeProfile(signal, async () => result)).rejects.toThrow(
+      "Business profile unavailable",
+    );
+  }
+});
+
+test("profile sync works without AbortSignal.any or timeout", async () => {
+  const originalAny = Object.getOwnPropertyDescriptor(AbortSignal, "any");
+  const originalTimeout = Object.getOwnPropertyDescriptor(
+    AbortSignal,
+    "timeout",
+  );
+  try {
+    Object.defineProperty(AbortSignal, "any", {
+      configurable: true,
+      value: undefined,
+    });
+    Object.defineProperty(AbortSignal, "timeout", {
+      configurable: true,
+      value: undefined,
+    });
+    const lifetime = new AbortController();
+    let calls = 0;
+    await withProfileSyncTimeout(lifetime.signal, async (signal) => {
+      expect(signal.aborted).toBe(false);
+      calls++;
+    });
+    await expect(
+      withProfileSyncTimeout(lifetime.signal, () => {
+        throw new Error("synchronous failure");
+      }),
+    ).rejects.toThrow("synchronous failure");
+    await withProfileSyncTimeout(
+      lifetime.signal,
+      async (signal) => {
+        await new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve(), { once: true }),
+        );
+        expect(signal.aborted).toBe(true);
+      },
+      5,
+    );
+    await withProfileSyncTimeout(lifetime.signal, async (signal) => {
+      lifetime.abort();
+      expect(signal.aborted).toBe(true);
+    });
+    await withProfileSyncTimeout(lifetime.signal, async () => {
+      calls++;
+    });
+    expect(calls).toBe(1);
+  } finally {
+    if (originalAny) Object.defineProperty(AbortSignal, "any", originalAny);
+    if (originalTimeout)
+      Object.defineProperty(AbortSignal, "timeout", originalTimeout);
   }
 });

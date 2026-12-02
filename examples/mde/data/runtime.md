@@ -69,6 +69,19 @@ owner authorization.
    termination and sets canonical forwarded host/proto. Never use it as a
    public plaintext proxy. Preserve existing public OAuth callback, host,
    native websockets, streaming, attachments, health and service volume.
+   Set MDE_TRUSTED_EDGE_CIDRS to the verified immediate Railway edge peer
+   CIDRs (space-separated), not all private ranges or 0.0.0.0/0. Railway
+   documents X-Real-IP as the client address; Caddy trusts it only from
+   configured peers and uses strict right-to-left X-Forwarded-For fallback.
+   Both upstream IP headers are rewritten to the resolved address and the
+   raw Forwarded header is removed. Confirm the edge overwrites client-
+   supplied X-Real-IP and appends X-Forwarded-For before using this path.
+   No production CIDR is assumed in source. If the edge peer ranges or
+   header behavior cannot be independently established, retain the original
+   native route. Verify two different genuine client addresses through the
+   isolated Railway ingress, forged incoming headers, native session IP
+   attribution and login rate limiting before moving the public domain.
+   Local loopback tests prove configuration behavior, not Railway edge trust.
    Keep the prior public routing ready to restore.
 5. Test the actual isolated deployment before enabling automatic browser sync:
    native health/root, OAuth redirect and login, native API/socket/streaming
@@ -121,3 +134,5 @@ References: [OpenBot architecture](../../../docs/architecture.md),
 [Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy),
 [Railway private networking](https://docs.railway.com/networking/private-networking),
 [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+Client IP references: [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits), [Caddy trusted proxies](https://caddyserver.com/docs/caddyfile/options#trusted-proxies).

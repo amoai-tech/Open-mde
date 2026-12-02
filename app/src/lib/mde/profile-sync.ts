@@ -23,7 +23,12 @@ export async function syncMdeProfile(
     signal,
   });
   if (!response.ok) throw new Error("Business profile unavailable");
-  const result: unknown = await response.json();
+  let result: unknown;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("Business profile unavailable");
+  }
   if (
     !result ||
     typeof result !== "object" ||
@@ -34,5 +39,25 @@ export async function syncMdeProfile(
     )
   ) {
     throw new Error("Business profile unavailable");
+  }
+}
+
+// Use the baseline AbortController API, including on older Safari/Chromium.
+// Each retry owns a fresh timer; cleanup removes both the timer and listener.
+export async function withProfileSyncTimeout(
+  lifetime: AbortSignal,
+  operation: (signal: AbortSignal) => Promise<void> = syncMdeProfile,
+  timeoutMs = 30000,
+) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (lifetime.aborted) abort();
+  else lifetime.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, timeoutMs);
+  try {
+    if (!controller.signal.aborted) await operation(controller.signal);
+  } finally {
+    clearTimeout(timer);
+    lifetime.removeEventListener("abort", abort);
   }
 }
