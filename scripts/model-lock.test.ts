@@ -5,8 +5,10 @@ import {
   DEFAULT_ENGINES,
   emptyPairs,
   lockAllows,
+  lockVerdict,
   MODEL_LOCK,
   type ModelLock,
+  modelSelectionVerdict,
 } from "../shared/model-lock";
 import {
   brokenVerified,
@@ -201,7 +203,6 @@ test("temporary provider failures retain historical models without hiding a sour
     "HTTP 504: Gateway Timeout",
     "HTTP 503: Service Unavailable",
     'HTTP 500: Service Unavailable; logged: stack: "AI_APICallError: Service Unavailable\\n at <anonymous>',
-    'HTTP 500: Not Found; logged: stack: "AI_APICallError: Not Found\\n at <anonymous>',
   ];
   for (const detail of errors) {
     const failure = row("claude-sonnet-5-5", "fail", detail);
@@ -228,16 +229,42 @@ test("temporary provider failures retain historical models without hiding a sour
   ).toBe(false);
 });
 
-test("MDE retires only the two old managed Mastra catalog choices on refresh", () => {
+test("wrapped Mastra Not Found stays refused, including when both images fail", () => {
+  const before = buildLock(undefined, [run], "2026-11-17");
+  const detail =
+    'HTTP 500: Not Found; logged: stack: "AI_APICallError: Not Found\\n at <anonymous>';
+  const failed = row("claude-sonnet-5-5", "fail", detail);
+  const unknown = row("never-verified", "fail", detail);
+  const results = [
+    failed,
+    unknown,
+    row("claude-sonnet-5-5", "fail", detail, { tag: "latest" }),
+  ];
+  const after = buildLock(before, [{ results }], "2026-11-18");
+  expect(inconclusive(detail)).toBe(false);
+  for (const model of [failed.model, unknown.model]) {
+    expect(lockVerdict(after, "agent-claude-sdk", "anthropic", model)).toEqual({
+      status: "refused",
+      said: detail,
+    });
+    expect(lockAllows(after, "agent-claude-sdk", "anthropic", model)).toBe(
+      false,
+    );
+  }
+  expect(brokenVerified(before, [failed])).toEqual([failed]);
+  expect(brokenVerified(before, results)).toEqual([]);
+});
+
+test("MDE selection exclusions retain evidence and do not affect other harnesses", () => {
   const models = [
     {
-      providerId: "openai",
+      providerId: "openai" as const,
       provider: "OpenAI",
       old: "gpt-4.1-mini",
       next: "gpt-6-luna",
     },
     {
-      providerId: "google",
+      providerId: "google" as const,
       provider: "Google",
       old: "gemini-2.5-flash",
       next: "gemini-4-argon",
@@ -252,17 +279,36 @@ test("MDE retires only the two old managed Mastra catalog choices on refresh", (
   );
   const refreshed = buildLock(undefined, [{ results: rows }], "2026-12-02");
   for (const { old, next, providerId } of models) {
-    const provider = providerId as "openai" | "google";
-    expect(lockAllows(refreshed, "agent-mastra", provider, old)).toBe(false);
-    expect(lockAllows(refreshed, "agent-mastra", provider, next)).toBe(true);
-    expect(lockAllows(refreshed, "agent-langgraph-ts", provider, old)).toBe(
+    expect(lockVerdict(refreshed, "agent-mastra", providerId, old)).toEqual({
+      status: "verified",
+    });
+    expect(
+      modelSelectionVerdict(refreshed, "agent-mastra", providerId, old),
+    ).toEqual({
+      status: "excluded",
+      said: "Removed from the managed Mastra model choices by the MDE owner.",
+    });
+    expect(lockAllows(refreshed, "agent-mastra", providerId, old)).toBe(false);
+    expect(lockAllows(refreshed, "agent-mastra", providerId, next)).toBe(true);
+    expect(lockAllows(refreshed, "agent-langgraph-ts", providerId, old)).toBe(
       true,
     );
-    expect(lockAllows(MODEL_LOCK, "agent-mastra", provider, old)).toBe(false);
+    expect(lockAllows(MODEL_LOCK, "agent-mastra", providerId, old)).toBe(false);
+    expect(
+      lockAllows(
+        { checkedAt: "2026-12-02", engines: {} },
+        "agent-mastra",
+        providerId,
+        old,
+      ),
+    ).toBe(false);
   }
-  expect(buildLock(refreshed, [{ results: rows }], "2026-12-03")).toEqual(
-    refreshed,
-  );
+  expect(
+    describeLockChange(
+      refreshed,
+      buildLock(refreshed, [{ results: rows }], "2026-12-03"),
+    ),
+  ).toBe("No model changed.");
 });
 
 test("a model that starts answering after a client bump is verified, and the clients move with it", () => {

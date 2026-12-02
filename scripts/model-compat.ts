@@ -1378,11 +1378,11 @@ export function aboutTheKey(detail: string): boolean {
   return RATE_LIMITED.test(detail) || UNAVAILABLE_TO_KEY.test(detail);
 }
 
-// Mastra wraps upstream errors as HTTP 500; a bare missing model or temporary
-// upstream outage is not evidence of permanent incompatibility. Keep the guard
+// Temporary upstream outages are not evidence of permanent incompatibility.
+// A wrapped Not Found is a real refusal, not an outage. Keep the guard
 // unchanged: a source-only failure of a previously verified model still fails it.
 const BARE_PROVIDER_FAILURE =
-  /^(?:HTTP (?:503: Service Unavailable|504: Gateway Timeout)|HTTP 500: (?:Not Found|Service Unavailable); logged: stack: "AI_APICallError: (?:Not Found|Service Unavailable)\\n at )/;
+  /^(?:HTTP (?:503: Service Unavailable|504: Gateway Timeout)|HTTP 500: Service Unavailable; logged: stack: "AI_APICallError: Service Unavailable\\n at )/;
 
 export function inconclusive(detail: string): boolean {
   return (
@@ -1447,22 +1447,6 @@ export function buildLock(
         else if (earlier?.verified.includes(row.model)) verified.add(row.model);
         else if (earlier?.refused[row.model] !== undefined)
           refused[row.model] = earlier.refused[row.model] ?? "";
-      }
-      // MDE owner selection: retire these two choices from this fork's managed
-      // Mastra catalog, even if a later model check passes them. This is a
-      // catalog decision, not a provider refusal. Keep raw check evidence and
-      // all other harnesses unchanged.
-      if (harness === "agent-mastra") {
-        const retiredChoice =
-          id === "openai"
-            ? "gpt-4.1-mini"
-            : id === "google"
-              ? "gemini-2.5-flash"
-              : undefined;
-        if (retiredChoice) {
-          verified.delete(retiredChoice);
-          delete refused[retiredChoice];
-        }
       }
       providers[id] = {
         verified: [...verified].sort(),

@@ -1,0 +1,10 @@
+{
+  "agent-mastra": {
+    "openai": {
+      "gpt-4.1-mini": "Removed from the managed Mastra model choices by the MDE owner."
+    },
+    "google": {
+      "gemini-2.5-flash": "Removed from the managed Mastra model choices by the MDE owner."
+    }
+  }
+}
