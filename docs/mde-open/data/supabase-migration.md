@@ -1,6 +1,6 @@
 # Legacy Supabase audit and improved migration design
 
-**Read-only catalog audit: 2026-11-29.** Source: existing MDE Supabase; target: new mdeai open Supabase. Related [SAN-1759](https://linear.app/amo100/issue/SAN-1759), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1765](https://linear.app/amo100/issue/SAN-1765). This is a candidate migration inventory, not authorization to import records or an applied schema.
+**Read-only catalog audit: 2026-11-29.** Source: existing MDE Supabase; target: new mdeai open Supabase. Related [SAN-1759](https://linear.app/amo100/issue/SAN-1759), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1765](https://linear.app/amo100/issue/SAN-1765). This is a historical candidate migration inventory, not authorization to import records or an applied schema. For the current Rentals dependency manifest and source reconciliation, use the merged [SAN-1759 inventory](san-1759-rentals-inventory.md); this table is not a new implementation backlog.
 
 ## 1. Verified source and target
 
@@ -51,7 +51,7 @@ flowchart TD
 | Cross-schema dependency | partners references sponsor.organizations, partner_organizations, landlord_profiles and profiles | Keep only required partner relations; deliberately map optional sponsor link instead of replaying sponsor schema wholesale. |
 | Legacy search and vectors | Three vector(768) columns and 140 rows; six semantic/hybrid functions are invoker | Regenerate from canonical documents with model/version/hash; keep structured fallback. Benchmark exact search first, then HNSW if warranted. |
 | Privileged functions | ticket checkout/finalize/refund/validate and admin viewing functions include SECURITY DEFINER variants; ticket checkout has both invoker and definer overloads | Inspect signatures, grants, callers, search_path and actor checks; prefer invoker where feasible, least privilege and idempotent atomic operations. |
-| Business approval gates | legacy event approval FK and rental test/verification/runtime tables exist | Keep useful history and authorized admin actions; remove development blocking predicates at source, retain auth and audit. |
+| Business approval gates | legacy event approval FK and rental test/verification/runtime tables exist | Keep useful history and authorized admin actions; remove only commercial blocking predicates in the new business baseline; never edit legacy, retain auth and audit. |
 
 ## 4. Legacy relationship diagrams (observed FK edges, selected subset)
 
@@ -108,26 +108,35 @@ Use existing names where possible to reduce adapter changes; naming and cardinal
 
 ### Identity, rental CRM and partners
 
+Pending 12-table schema from [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) (declarative package reviewed at 78131de4), not deployed. This is the single Rentals diagram; SQL is authoritative. The other module diagrams below remain logical proposals.
+
 ```mermaid
 erDiagram
-    PROFILE ||--o{ ACTOR_IDENTITY : maps
-    PROFILE ||--o{ ROLE_ASSIGNMENT : holds
+    PROFILE ||--o{ USER_ROLE : holds
+    PROFILE ||--o| LANDLORD_PROFILE : represents
+    PROFILE ||--o{ PARTNER : owns
     PROFILE ||--o{ PARTNER_MEMBER : joins
     PARTNER ||--o{ PARTNER_MEMBER : contains
-    PARTNER ||--o{ PARTNER_LOCATION : operates
-    PARTNER o|--o{ APARTMENT : manages
+    LANDLORD_PROFILE o|--o| PARTNER : affiliates
+    LANDLORD_PROFILE ||--o{ APARTMENT : manages
+    NEIGHBORHOOD ||--o{ APARTMENT : locates
+    RENTAL_LISTING_SOURCE o|--o{ APARTMENT : supplies
     APARTMENT ||--o{ RENTAL_LISTING_IMAGE : includes
-    NEIGHBORHOOD o|--o{ APARTMENT : locates
-    APARTMENT o|--o{ LEAD : relates_to
-    PROFILE o|--o{ LEAD : requests
-    PROFILE o|--o{ LEAD : assigned_agent
-    LEAD ||--o{ SHOWING : schedules
+    APARTMENT ||--o{ LEAD : receives
+    PROFILE ||--o{ LEAD : requests
+    PROFILE ||--o{ LEAD : assigned_agent
+    PARTNER o|--o{ LEAD : affiliates
+    PROFILE ||--o{ IDEMPOTENCY_KEY : owns
+    IDEMPOTENCY_KEY ||--o| LEAD : deduplicates
+    LEAD ||--o| SHOWING : schedules
     APARTMENT ||--o{ SHOWING : hosts
-    APARTMENT ||--o{ LISTING_EMBEDDING : indexes
-    PROFILE ||--o{ ACTION_RECEIPT : owns
 ```
 
-Preserve lead ownership for authenticated viewing; optional links permit general enquiries or explicitly supported guest flows, not unauthorized actions. Enforce matching listing on showing and listing-specific lead in shared transaction. Use unique actor/operation/idempotency key and atomic persisted receipts. No blanket manager requirement for development inventory.
+Each entity denotes its plural SQL table (PROFILE = profiles, USER_ROLE = user_roles, etc.). The 12 public tables include user_roles, partners and partner_members; native issuer/subject is stored on profiles, not a separate actor_identity. Private issuer bindings, provisioning receipts and role audit are separate internal support tables. One landlord profile per owner/broker; a partner may optionally link to that landlord and must match its profile. Each listing requires a neighborhood and landlord, not commercial approval or a partner. Each viewing lead requires its authenticated customer, listing, corresponding landlord and assigned agent; the optional partner must correspond to that landlord. Composite FKs prevent wrong-owner and wrong-apartment links. General legacy inquiries with missing IDs need an explicit mapping/adaptation, not invented IDs. Role assignments are global capabilities, not blanket business access: partner membership and record ownership scope individual actions. The current read policies cover own records and assigned active broker; future agency staff delegation and admin mutation RPCs still need explicit authorization and tests.
+
+One actor-scoped request key (actor_id, operation, key), canonical request hash, one lead and at most one showing in the schema. The future SAN-1762 workflow must atomically claim and finalize the receipt with the lead/showing, reject changed-payload replay and return the persisted result on identical retry. No direct API writes. No inferred booking confirmation. Listing embeddings and partner locations are later modules, not part of the first 12 tables.
+
+Mermaid notation: `||--o{` means each child requires one parent; `o|--o{` means a child may have zero or one parent, and either parent can have many children. Optional parent edges in later conceptual ERDs do not limit the parent to one child. Confirm their nullability from actual domain migrations before implementation.
 
 ### Events, ticketing and payments
 
@@ -208,9 +217,9 @@ Storage metadata alone does not copy object bytes; reconcile object count/checks
 
 ## 8. Security and execution
 
-- Identity: choose authority in SAN-1760, verify issuer/audience/expiry and server-owned role membership. Do not assume old JWT or native OpenBot session is a valid fresh-project Supabase JWT. No email-only mapping.
-- Data API: explicit grants and RLS on exposed tables, owner/partner predicates, USING and WITH CHECK, security-invoker views, minimal callable RPC privileges. Keep internal queues, receipts and privileged functions private where supported. New public key is not a permission grant.
-- Migration: new versioned baseline, local reset/seed and pgTAP tests, generated types, target-ref guard, separate native and business migration ledgers. CLI v3 is local by default; inspect command help and explicitly target intended hosted project only when authorized.
+- Identity: native OpenBot Google/Better Auth is selected by merged PR #7; SAN-1760 must prove the trusted transport and server-side role/membership checks. Do not assume old JWT or native OpenBot session is a valid fresh-project Supabase JWT. No email-only mapping.
+- Data API: explicit grants and RLS on exposed tables, owner/partner predicates, USING and WITH CHECK, security-invoker views, minimal callable RPC privileges. Keep internal queues, receipts and privileged functions private where supported. New public key is not a permission grant. Secret/service-role keys bypass RLS; no direct privileged business table access or generic proxy. Use scoped roles and verified actor-bound SQL/RPCs, including internal ownership checks.
+- Migration: declarative desired state under supabase/schemas/ and pg-delta CLI-generated pending migrations (PR #17); local reset/seed, existing probes and eventual pgTAP coverage, generated types, target-ref guard, separate native and business migration ledgers. Preserve the applied security baseline and documented cluster-role/ownership exceptions. CLI v3 is local by default; inspect command help and explicitly target intended hosted project only when authorized.
 - Import: select authorized data with source ID mapping and dependency closure, use labeled development fixtures first; compare counts/checksums, FK integrity, retry and rollback. No writes to legacy and no public cutover without owner authorization.
 - Do not drop/replay native extensions on either business database. Keep native OpenBot and Mastra workflow storage private and independently owned.
 
@@ -374,4 +383,4 @@ All 144 public table names from the live catalog classified provisionally. Count
 - [Hybrid search](https://supabase.com/docs/guides/ai/hybrid-search), [Storage access](https://supabase.com/docs/guides/storage/security/access-control), [Mermaid ER](https://mermaid.js.org/syntax/entityRelationshipDiagram.html).
 - [Native architecture and database boundaries](README.md), [legacy source repository](https://github.com/amoai-tech/mdeai).
 
-**Remaining:** Full source/caller and function/trigger dependency closure, actual physical target schema, live privilege testing, identity mapping validation, imported-row reconciliation and Mermaid render/CI proof. This audit is not implementation completion. No database writes or private record exports.
+**Remaining:** Full source/caller and function/trigger dependency closure, reviewed schema activation, live privilege testing, identity mapping validation and imported-row reconciliation. See SAN-1759 for the merged inventory and PR #17 for the pending schema and disposable tests. This audit is not implementation completion. No database writes or private record exports.

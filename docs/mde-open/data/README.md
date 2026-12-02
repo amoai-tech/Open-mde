@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-11-29. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
-**Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — live catalog comparison, all 144 public table candidates, verified dependency risks and seven additional diagrams. The companion's Rentals ERD refines the earlier conceptual model below.
+**Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — live catalog comparison, all 144 public table candidates, verified dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to the pending PR #17 schema. Historical observations are not current deployment claims.
 
 ## 1. Current native OpenBot PostgreSQL setup
 
@@ -41,7 +41,7 @@ The computer and harness must not receive database credentials. The diagram is a
 
 ## 2. New Supabase project: observed state
 
-Read-only catalog query on 2026-11-29 against [mdeai open](https://supabase.com/dashboard/project/gczueoawsjyockieqqqg): PostgreSQL 17.12, zero public tables. Installed extensions: pg_stat_statements, pgcrypto, plpgsql, supabase_vault, uuid-ossp. The vector extension was not installed. No DDL was executed. Zero public tables does not mean managed Auth/Storage schemas are absent.
+Read-only catalog query on 2026-11-29 against [mdeai open](https://supabase.com/dashboard/project/gczueoawsjyockieqqqg): PostgreSQL 17.12, zero public tables. Installed extensions: pg_stat_statements, pgcrypto, plpgsql, supabase_vault, uuid-ossp. The vector extension was not installed. Read-only recheck on 2026-12-01 returned PostgreSQL 17.12, zero public tables and one migration receipt (security baseline). No DDL was executed. Zero public tables does not mean managed Auth/Storage schemas are absent.
 
 Reproduce with a read-only connection to the **new business project only**:
 
@@ -51,9 +51,9 @@ select current_setting('server_version') as version,
        (select json_agg(extname order by extname) from pg_extension) as extensions;
 ```
 
-## 3. Target architecture — recommended, not deployed
+## 3. Target architecture — approved direction, not deployed
 
-Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use Supabase JS, proven SQL/RPCs and Supabase CLI versioned business migrations instead. One migration owner per database.
+Keep the existing OpenBot Drizzle ORM and automatic startup migrations unchanged. **Do not introduce Drizzle ORM or Drizzle Kit into the MDE business backend.** Use restricted PostgreSQL connections and typed SQL/RPCs for business data; use Supabase SDK for supported scoped services such as Storage. Use declarative schema management and CLI-generated migrations as proposed in PR #17. One migration owner per database.
 
 The pinned v1.2.2 image inspection found 184 SQL migration files and 177 tables in the final Drizzle snapshot. Migration 0000 creates vector, 0010 drops it and 0146 creates pg_trgm. Never run these migrations against either MDE business database. OpenBot's official deployment guide supports embedded or external PostgreSQL; isolated Railway PostgreSQL is the MDE-specific recommendation.
 
@@ -67,13 +67,13 @@ flowchart TD
     H --> M[Managed Mastra]
     M --> W[(Private workflow storage)]
     H --> S[Shared authenticated MDE business service]
-    M --> S
-    S --> R[Supabase SDK and SQL RPCs]
+    M -->|Verified server actor context| S
+    S --> R[Restricted SQL roles and typed RPCs]
     R --> D[(Fresh Supabase business PostgreSQL)]
-    D --> V[pgvector and hybrid search]
+    D -.-> V[Later pgvector and hybrid search]
     D --> B[Business tables and RLS]
-    S --> O[Supabase Storage]
-    C[Supabase CLI versioned migrations] --> D
+    S -.-> O[Scoped Storage integration pending]
+    C[Reviewed declarative CLI migrations] --> D
     L[(Legacy MDE database)] -.->|Selective authorized import| D
 ```
 
@@ -82,11 +82,15 @@ flowchart TD
 | Native OpenBot | Bundled Drizzle + Railway PostgreSQL | All native platform tables; automatic startup migrations |
 | Intelligence | Dedicated project | Conversation events, replay and entitled memory |
 | Mastra | Private workflow storage | Required execution state and checkpoints |
-| MDE business service | Supabase SDK + typed SQL RPCs | Business queries, transactions, RLS and Storage |
-| Business schema | Supabase CLI | One versioned SQL migration ledger; no second ORM runner |
+| MDE business service | Restricted SQL roles + typed RPCs | Business queries, transactions, RLS and Storage |
+| Business schema | Supabase CLI | Declarative desired state and one versioned migration ledger; no second ORM runner |
 | Legacy MDE | Independent old database | Read-only inventory and authorized selective import |
 
-Single trusted identity authority is resolved under SAN-1760. A native session is not automatically a Supabase JWT: prove supported delegation or narrowly authorized server operations. Keep browser publishable keys separate from server credentials. No shared business approval gates during development.
+PR #7 has merged: [AGENTS.md](../../../AGENTS.md) selects native OpenBot Google/Better Auth and a verified issuer/subject mapped to one stable business profile UUID. PR #13 merged the candidate restricted profile adapter; its live entry point and two-real-user proof remain SAN-1760 work. A native session is not automatically a Supabase JWT. Never pass a model-supplied actor ID as trusted identity. Validate native identity on the server, bind actor context transaction-locally only through a restricted authorized role, and enforce ownership and membership in SQL. A shared Mastra service token authenticates the service, not the customer.
+
+Supabase secret/service-role keys bypass RLS; never use them for direct business table reads/writes or a generic privileged proxy. Any exceptional privileged operation must be a narrowly granted, reviewed RPC with server-verified actor binding and explicit ownership/membership checks, not a user-supplied identity parameter. Prefer invoker SQL and restricted roles without BYPASSRLS. The pending PR #17 roles/policies are not a deployed authorization interface. No commercial approval gates during development.
+
+**Integration status:** the existing native Mastra harness and OpenBot CopilotKit/AG-UI transport are the reuse points, not a new runtime. The current tenant rentals skill exposes external research tools, while viewing has no registered tools. SAN-1762 must bind canonical structured search and a transactional viewing tool to verified actor context. SAN-1742 owns supported native result rendering (cards, maps, typed actions); render only returned listing facts and persisted receipts. External results do not establish MDE inventory or availability. Private workflow checkpoints are separate from native conversation history.
 
 ### Selected native relationships
 
@@ -113,86 +117,31 @@ flowchart LR
 
 Official references: [OpenBot v1.2.2 deployment](https://github.com/CopilotKit/OpenBot/blob/v1.2.2/docs/deployment.md), [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase Drizzle integration (supported but not required)](https://supabase.com/docs/guides/database/drizzle).
 
-## 4. Proposed business ER diagram — Rentals first
+## 4. Rentals business schema — one reference
 
-This is a logical design for SAN-1759/1760/1761, not a verified physical schema. Entity names, columns, cardinalities and constraints must be reconciled with the legacy dependency inventory and the eventual new migrations. No cross-database FK to OpenBot; map trusted issuer and subject to the business profile in the service. Broker assignment and viewing transaction rules require verification.
+Use the [sole Rentals ERD in the migration companion](supabase-migration.md#identity-rental-crm-and-partners). It reflects the 12-table pending PR #17 package, not a deployed database. It supersedes the older conceptual RENTAL_LISTING/ACTOR_IDENTITY model. PR #13 maps issuer and subject directly on profiles; no duplicate identity table. The SQL declarations and reviewed migrations in [PR #17](https://github.com/amoai-tech/Open-mde/pull/17) take precedence over diagrams.
 
-```mermaid
-erDiagram
-    PROFILE ||--o{ ACTOR_IDENTITY : maps
-    PROFILE ||--o{ ROLE_ASSIGNMENT : holds
-    PROFILE ||--o{ RENTAL_LISTING : manages
-    RENTAL_LISTING ||--o{ LISTING_PHOTO : includes
-    RENTAL_LISTING ||--o{ RENTAL_LEAD : receives
-    PROFILE ||--o{ RENTAL_LEAD : requests
-    PROFILE o|--o{ RENTAL_LEAD : assigned_broker
-    RENTAL_LEAD ||--o{ SHOWING : schedules
-    RENTAL_LISTING ||--o{ LISTING_EMBEDDING : indexes
-    PROFILE {
-        uuid id PK
-    }
-    ACTOR_IDENTITY {
-        uuid id PK
-        uuid profile_id FK
-        string issuer
-        string subject
-    }
-    ROLE_ASSIGNMENT {
-        uuid id PK
-        uuid profile_id FK
-        string role
-    }
-    RENTAL_LISTING {
-        uuid id PK
-        uuid manager_id FK
-        numeric monthly_price
-        string provenance
-    }
-    LISTING_PHOTO {
-        uuid id PK
-        uuid listing_id FK
-        string object_path
-    }
-    RENTAL_LEAD {
-        uuid id PK
-        uuid listing_id FK
-        uuid customer_id FK
-        uuid broker_id FK
-    }
-    SHOWING {
-        uuid id PK
-        uuid lead_id FK
-        string status
-    }
-    LISTING_EMBEDDING {
-        uuid id PK
-        uuid listing_id FK
-        string model_version
-        string content_hash
-        vector embedding
-    }
-```
-
-A lead may have multiple showing records over its lifecycle; a retried identical viewing request must not create duplicates. Proposed uniqueness: issuer+subject for actor mapping, actor+operation+idempotency key for receipts, and appropriate listing/model/version uniqueness for embeddings. Exact FK nullability, RLS predicates, vector dimensions and broker rules belong to the implementation migrations. Historical SAN-1759 reports 768-dimensional vectors; verify model and dimensions before selecting the new baseline.
-
-Events, venues, orders, tickets, payment records, restaurant requests and trips are later domain-owned extensions, not prerequisites for first Rentals proof. Do not introduce business approval gates during development; maintain server authorization and real transactions.
-
-## 5. Rental viewing data flow
+## 5. Rental viewing data flow — required SAN-1762 contract, not implemented
 
 ```mermaid
 flowchart TD
-    A[User requests viewing] --> B[Verify trusted actor and listing]
-    B --> C{Authorized request?}
-    C -->|No| X[Return safe error]
-    C -->|Yes| D[Shared atomic RPC or transaction]
-    D --> E{Existing idempotency receipt?}
-    E -->|Yes| F[Return existing receipt]
-    E -->|No| G[Persist lead and showing with broker]
-    G --> H{Commit succeeds?}
-    H -->|Yes| F
-    H -->|No| R[Rollback and return error]
-    F --> I[Show persisted status in chat or workspace]
+    A[Customer chooses listing and confirms request] --> B[Verify native actor and authorize listing action]
+    B --> C{Authorized?}
+    C -->|No| X[Safe error without writes]
+    C -->|Yes| D[Begin transaction and claim unique actor operation key]
+    D --> E{Claim outcome}
+    E -->|Existing same payload| F[Read committed receipt]
+    E -->|Different payload| R
+    E -->|New claim| G[Insert lead for listing owner or broker and one showing]
+    G --> H[Finalize receipt with persisted IDs and status]
+    H --> J{Commit succeeds?}
+    J -->|No| R[Rollback all writes and return error]
+    J -->|Yes| I[Return committed receipt]
+    F --> I
+    I --> K[Render requested status in native chat or workspace]
 ```
+
+Use the unique key (actor_id, operation, key) in idempotency_keys and compare a canonical request hash. Concurrent requests must serialize at the unique claim; after waiting for the winner, read the committed result in a fresh statement or retry the transaction as appropriate. Do not use check-then-insert. A failed claim or write rolls back the whole transaction; no success before commit. Reusing a key with changed input is a conflict. PR #17 requires a canonical landlord/owner and matching assigned agent on each lead; optional partner affiliation is not a commercial broker certification gate. Agency staff delegation and general or unassigned inquiries need a separate reviewed workflow, not fabricated identities. One showing per viewing lead; status requested is not confirmed availability. The schema tests prove constraints, not the live atomic RPC or concurrent viewing replay.
 
 ## 6. Migration execution order
 
@@ -235,7 +184,9 @@ Simplified dependency flow; consult actual Linear edges for UI, maps, deployment
 
 - [Architecture](../../architecture.md), [configuration](../../configuration.md), [API and migration rules](../../api-and-migrations.md), [Compose](../../../docker-compose.yml), [pinned images](../../../backend-images.env).
 - [MDE tenant](../../../examples/mde/README.md), [Dockerfile](../../../examples/mde/Dockerfile), [QA environment template](../../../examples/mde/.env.example).
-- [Mermaid ER syntax](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [flowchart syntax](https://mermaid.ai/open-source/syntax/flowchart.html).
+- [Mermaid ER syntax](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [flowchart syntax](https://mermaid.js.org/syntax/flowchart.html).
 - [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [hybrid search](https://supabase.com/docs/guides/ai/hybrid-search).
 
-**Evidence limit:** Source and read-only Supabase catalog inspected. Native physical schema, hosted Railway runtime and actual identity/agent integration were not tested by this documentation change. No migrations, credentials or deployment settings changed.
+**Documentation verification (2026-12-01):** All 12 Mermaid fences across these two documents rendered locally with Mermaid CLI 12.2.0 and Chrome; the legacy inventory contains exactly 144 distinct candidates with matching category totals. Source and read-only Supabase catalog inspected. Native physical schema, hosted Railway runtime and actual identity/agent integration were not tested by this documentation change. No migrations, credentials or deployment settings changed.
+
+- [Supabase declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas), [Postgres roles](https://supabase.com/docs/guides/database/postgres/roles), [Mastra tools](https://mastra.ai/docs/agents/tools), [CopilotKit AG-UI](https://docs.copilotkit.ai/mastra/ag-ui).
