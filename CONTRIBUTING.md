@@ -46,11 +46,24 @@ Changed app browser test files still run in Chromium, even when app code
 or CI configuration changes in the same pull request.
 Native Rust changes retain the separate Desktop core workflow.
 
+Automatic component Docker checks retain Mastra, LangGraph TypeScript,
+LangGraph AG-UI, Google ADK, Claude SDK (native Claude-plan dependency)
+and OpenAI Agents. The other 9 published agent images are
+checked on explicitly labelled `full-ci` PRs, manual CI and actual releases,
+not routine main pushes or merge groups. Their caches may expire between
+certifications and breakage can first surface there. The deferred list is
+validated against the full published-image manifest; publishing is unchanged.
+Actual releases run full CI rather than reusing reduced main CI.
+Model Lock uses the same deferred list for ordinary PRs; a full-ci PR or
+manual Model Lock dispatch on main checks all supported locked engines.
+A changed deferred engine lock record also selects that engine automatically.
+
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label
 changes alone do not restart required CI. Changes to CI inputs always require
-full validation of automatic checks before merge. These compatibility checks remain opt-in via
-manual CI or full release calls, even on a `full-ci` PR. No test files are deleted.
+full validation of automatic checks before merge. WebKit, desktop startup and
+Python harness tests remain opt-in via manual CI or full release calls, even on
+a `full-ci` PR. No test files are deleted.
 
 Native Windows/macOS signing regression jobs and native release upgrade tests
 are opt-in on PRs: apply `desktop-certification` or `full-ci` before the next

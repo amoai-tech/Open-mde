@@ -7,6 +7,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { allowedDiff, changedFiles } from "./release-candidate-check";
 import {
   CI_WORKFLOW,
   type CiRun,
@@ -15,7 +16,6 @@ import {
   type GateDeps,
   releaseFileViolations,
 } from "./release-ci-gate";
-import { allowedDiff, changedFiles } from "./release-candidate-check";
 
 const REPOSITORY = "CopilotKit/OpenBot";
 const repos: string[] = [];
@@ -118,7 +118,12 @@ function ciRun(overrides: Partial<CiRun> & { head_sha: string }): CiRun {
 }
 
 /** The decision for the release commit at HEAD, with main's CI answering `answers` in turn. */
-function gate(repo: string, answers: CiRun[][], waitSeconds = 600) {
+function gate(
+  repo: string,
+  answers: CiRun[][],
+  waitSeconds = 600,
+  requireFull = false,
+) {
   let clock = 0;
   let asked = 0;
   const slept: number[] = [];
@@ -135,7 +140,11 @@ function gate(repo: string, answers: CiRun[][], waitSeconds = 600) {
   };
   const sha = run(repo, "rev-parse", "HEAD");
   return {
-    decision: decide(sha, REPOSITORY, deps, { waitSeconds, pollSeconds: 30 }),
+    decision: decide(sha, REPOSITORY, deps, {
+      waitSeconds,
+      pollSeconds: 30,
+      requireFull,
+    }),
     asked: () => asked,
     slept,
   };
@@ -148,6 +157,14 @@ test("a release PR as Create release PR writes it, onto a commit main's CI passe
   expect(decision.fullChecks).toBe(false);
   expect(decision.parent).toBe(parent);
   expect(decision.reason).toContain("changes only release files");
+});
+
+test("MDE release certification cannot reuse reduced main CI", () => {
+  const { repo, parent } = mainAt();
+  release(repo);
+  const result = gate(repo, [[ciRun({ head_sha: parent })]], 600, true);
+  expect(result.decision.fullChecks).toBe(true);
+  expect(result.asked()).toBe(0);
 });
 
 // The point of the guard: a code change riding in the release PR is never published on the

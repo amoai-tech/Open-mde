@@ -8,8 +8,10 @@ name: Model lock
 # model the lock verifies no longer answers. See docs/releasing.md, "Model lock".
 #
 # Only for pull requests from this repository: a fork's pull request is never given the provider
-# keys, so it is skipped and the daily check covers it once it merges.
+# keys, so it is skipped. Manual certification is restricted to main.
+# Routine MDE checks defer unused frameworks using the shared Docker policy.
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "agent-*/requirements.txt"
@@ -21,17 +23,20 @@ on:
       - "shared/model-lock.json"
       - "scripts/model-compat.ts"
       - ".github/workflows/model-lock.yml"
+      - ".github/deferred-agent-images.json"
 
 permissions: {}
 
 concurrency:
-  group: model-lock-${{ github.event.pull_request.number }}
+  group: model-lock-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   changed:
     name: Harnesses whose client changed
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     # A lock change starts a job per harness on standard GitHub-hosted runners.
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -49,22 +54,40 @@ jobs:
           bun-version: 1.4.3
       - id: list
         env:
+          FULL_CERTIFICATION: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          changed=""
+          if [ "$FULL_CERTIFICATION" != true ]; then
+            changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          fi
           # The harnesses the check runs: the published ones, and every engine the lock names,
           # published yet or not, that has a row in shared/harnesses.json.
           checked=$(bun scripts/model-compat.ts harnesses)
           # The check itself, or the lock, changed: every harness the lock names is checked.
-          if grep -qxE 'shared/model-lock.json|scripts/model-compat.ts|\.github/workflows/model-lock.yml' <<<"$changed"; then
+          if [ "$FULL_CERTIFICATION" = true ] || grep -qxE 'shared/model-lock.json|scripts/model-compat.ts|\.github/workflows/model-lock.yml|\.github/deferred-agent-images.json' <<<"$changed"; then
             harnesses=$(jq -c --argjson checked "$checked" \
               '[.engines | keys[] | select(. as $h | $checked | index($h))]' shared/model-lock.json)
           else
-            harnesses=$(grep -oE '^agent-[a-z0-9-]+/' <<<"$changed" | tr -d / | sort -u \
+            harnesses=$({ grep -oE '^agent-[a-z0-9-]+/' <<<"$changed" || true; } | tr -d / | sort -u \
               | jq -R . | jq -sc --argjson checked "$checked" \
                 'map(select(. as $h | $checked | index($h)))')
+          fi
+          if [ "$FULL_CERTIFICATION" != true ]; then
+            harnesses=$(jq -ce --slurpfile deferred .github/deferred-agent-images.json '. - $deferred[0]' <<<"$harnesses")
+            # A deferred engine's changed lock record must still be validated.
+            # Compare the PR's actual merge base and head, not the synthetic checkout.
+            if grep -qx 'shared/model-lock.json' <<<"$changed"; then
+              merge_base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+              before=$(git show "$merge_base:shared/model-lock.json")
+              after=$(git show "$HEAD_SHA:shared/model-lock.json")
+              changed_engines=$(jq -cn --argjson before "$before" --argjson after "$after" --argjson checked "$checked" '
+                [($after.engines | keys[]) as $h | select($checked | index($h)) |
+                 select($before.engines[$h] != $after.engines[$h]) | $h]')
+              harnesses=$(jq -ce --argjson changed "$changed_engines" '. + $changed | unique' <<<"$harnesses")
+            fi
           fi
           echo "harnesses=$harnesses" >> "$GITHUB_OUTPUT"
           echo "Harnesses to check: $harnesses"
