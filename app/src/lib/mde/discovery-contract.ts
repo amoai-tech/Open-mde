@@ -88,6 +88,8 @@ export const COORDINATE_PRECISIONS = [
   "exact",
   "street",
   "neighborhood",
+  /** The source carries no accuracy metadata, so the pin must not claim to be exact. */
+  "unknown",
 ] as const;
 
 export const GeoPointSchema = z
@@ -110,7 +112,17 @@ export const MediaSchema = z
     provider: z.enum(RECORD_PROVIDERS).optional(),
     attribution: z.string().optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((media, ctx) => {
+    // An imported picture without its provider cannot be attributed, so it is not acceptable.
+    if (media.provenance === "imported" && media.provider === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "imported media must name its provider",
+        path: ["provider"],
+      });
+    }
+  });
 export type Media = z.infer<typeof MediaSchema>;
 
 export const RESULT_ACTIONS = ["details", "compare", "save", "source"] as const;
@@ -118,18 +130,24 @@ export const RESULT_ACTIONS = ["details", "compare", "save", "source"] as const;
 export const DiscoveryResultSchema = z
   .object({
     ref: RecordRefSchema,
-    title: nonEmpty,
-    media: z.array(MediaSchema),
+    title: nonEmpty.max(300),
+    media: z.array(MediaSchema).max(20),
     /**
      * Storage references from a **private** bucket (`listing-photos`). They are not URLs and must
      * never be rendered directly; a resolver turns them into signed URLs (SAN-1768).
      */
-    imagePaths: z.array(nonEmpty).optional(),
+    imagePaths: z.array(nonEmpty).max(50).optional(),
+    /** Where an external listing lives, so the `source` action has a destination. */
+    sourceUrl: httpsUrl.optional(),
+    /** Amenities stay a list; a joined string loses which comma separated which item. */
+    amenities: z.array(nonEmpty).max(50).optional(),
     price: factSchema(PriceSchema).optional(),
     location: factSchema(GeoPointSchema).optional(),
     facts: z.record(
       z.string(),
-      factSchema(z.union([z.string(), z.number(), z.boolean()])),
+      factSchema(
+        z.union([z.string().max(500), z.number().finite(), z.boolean()]),
+      ),
     ),
     actions: z.array(z.enum(RESULT_ACTIONS)),
   })
@@ -138,21 +156,48 @@ export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
 
 export const DiscoveryPageSchema = z
   .object({
-    /** Request order. A reply older than the accepted one is discarded, never merged. */
+    /**
+     * Which search this page belongs to. A new search gets a higher generation, so its first
+     * request is newer than every request from the previous search, even though it restarts at 1.
+     */
+    searchGeneration: z.number().int().nonnegative(),
+    /** Request order within the generation. An older reply is discarded, never merged. */
     requestSeq: z.number().int().nonnegative(),
     /** Identifies the accepted result set; bumped only when a page is accepted. */
     resultRevision: nonEmpty,
-    results: z.array(DiscoveryResultSchema),
+    results: z.array(DiscoveryResultSchema).max(100),
     total: z.number().int().nonnegative(),
     appliedFilters: z.record(z.string(), z.unknown()),
     /** A newer request is in flight; the results on screen are the last safe ones. */
     stale: z.boolean(),
     asOf: z.string().datetime({ offset: true }),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    // A page cannot report fewer totals than the results it actually carries.
+    if (value.total < value.results.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "total must be at least the number of results on the page",
+        path: ["total"],
+      });
+    }
+  });
 export type DiscoveryPage = z.infer<typeof DiscoveryPageSchema>;
 
+/** A cheap ceiling before Zod walks the whole tree. */
+export const MAX_PAGE_BYTES = 1_000_000;
+
 export function parseDiscoveryPage(input: unknown): DiscoveryPage {
+  let size = 0;
+  try {
+    size = JSON.stringify(input)?.length ?? 0;
+  } catch {
+    throw new Error("discovery page is not serialisable");
+  }
+  if (size > MAX_PAGE_BYTES) {
+    throw new Error(`discovery page is too large: ${size} bytes`);
+  }
   return DiscoveryPageSchema.parse(input);
 }
 
@@ -171,6 +216,10 @@ export function acceptPage(
   next: DiscoveryPage,
 ): DiscoveryPage {
   if (!accepted) return next;
+  // A new search always wins: its sequence restarts, so the generation is compared first.
+  if (next.searchGeneration !== accepted.searchGeneration) {
+    return next.searchGeneration > accepted.searchGeneration ? next : accepted;
+  }
   return next.requestSeq > accepted.requestSeq ? next : accepted;
 }
 
@@ -196,7 +245,7 @@ export const SearchRentalRowSchema = z.object({
   pet_friendly: z.boolean().nullable(),
   latitude: numeric.nullable(),
   longitude: numeric.nullable(),
-  source_url: z.string().nullable(),
+  source_url: httpsUrl.nullable(),
   image_paths: z.array(z.string()),
 });
 export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
@@ -206,6 +255,8 @@ const UNKNOWN_NEIGHBORHOOD = /^location pending/i;
 
 const toNumber = (value: number | string | null): number | undefined => {
   if (value === null) return undefined;
+  // Number("") is 0, which would turn an unknown price into a free one.
+  if (typeof value === "string" && value.trim() === "") return undefined;
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
@@ -230,6 +281,7 @@ export function searchRentalToResult(
   const size = toNumber(row.size_sqm);
 
   const facts: DiscoveryResult["facts"] = {};
+  let resultAmenities: string[] | undefined;
   if (
     row.neighborhood !== null &&
     !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood)
@@ -244,10 +296,11 @@ export function searchRentalToResult(
   if (row.pet_friendly !== null)
     facts.petFriendly = { value: row.pet_friendly };
   if (row.amenities !== null && row.amenities.length > 0) {
-    facts.amenities = { value: row.amenities.join(", ") };
+    // Kept as a list on the result; a joined string cannot be split back reliably.
+    resultAmenities = row.amenities;
   }
   if (row.description !== null) facts.description = { value: row.description };
-  if (row.source_url !== null) facts.sourceUrl = { value: row.source_url };
+  // The source URL is a typed destination, not a fact to be re-parsed.
 
   const result: DiscoveryResult = {
     ref: {
@@ -260,18 +313,30 @@ export function searchRentalToResult(
     media: options.media ?? [],
     // Price and currency arrive together in the data; a half-price is not representable.
     facts,
-    actions: ["details", "compare", "save", "source"],
+    // Advertise `source` only when there is somewhere to go.
+    actions:
+      row.source_url !== null
+        ? ["details", "compare", "save", "source"]
+        : ["details", "compare", "save"],
   };
 
   if (amount !== undefined && currency !== null) {
     result.price = { value: { amount, currency, period: "month" } };
   }
   // The row is both-or-neither; a single coordinate is treated as absent rather than (0,0).
+  // It also carries no accuracy metadata, so the pin is `unknown`, never `exact`.
   if (lat !== undefined && lng !== undefined) {
-    result.location = { value: { lat, lng, precision: "exact" } };
+    result.location = { value: { lat, lng, precision: "unknown" } };
   }
   if (row.image_paths.length > 0) {
     result.imagePaths = row.image_paths;
   }
-  return result;
+  if (row.source_url !== null) {
+    result.sourceUrl = row.source_url;
+  }
+  if (resultAmenities !== undefined) {
+    result.amenities = resultAmenities;
+  }
+  // The mapper's output is validated too: a mapped result cannot violate its own contract.
+  return DiscoveryResultSchema.parse(result);
 }

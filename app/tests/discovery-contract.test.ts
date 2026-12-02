@@ -7,16 +7,23 @@ import {
   searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
 
-const page = (overrides: Record<string, unknown> = {}) => ({
-  requestSeq: 1,
-  resultRevision: "rev-1",
-  results: [],
-  total: 0,
-  appliedFilters: {},
-  stale: false,
-  asOf: "2026-12-02T18:00:00Z",
-  ...overrides,
-});
+const page = (overrides: Record<string, unknown> = {}) => {
+  const merged: Record<string, unknown> = {
+    searchGeneration: 0,
+    requestSeq: 1,
+    resultRevision: "rev-1",
+    results: [],
+    appliedFilters: {},
+    stale: false,
+    asOf: "2026-12-02T18:00:00Z",
+    ...overrides,
+  };
+  // `total` defaults to the page it carries; the contract rejects a smaller total.
+  if (overrides.total === undefined) {
+    merged.total = (merged.results as unknown[]).length;
+  }
+  return merged;
+};
 
 const result = (overrides: Record<string, unknown> = {}) => ({
   ref: {
@@ -36,9 +43,10 @@ describe("identity", () => {
   test("the provider is part of the record's identity", () => {
     const fromMde = result({ ref: { ...result().ref, provider: "mde" } });
     const fromExa = result({ ref: { ...result().ref, provider: "exa" } });
-    expect(
-      DiscoveryPageSchema.parse(page({ results: [fromMde, fromExa] })).results,
-    ).toHaveLength(2);
+    const parsed = DiscoveryPageSchema.parse(
+      page({ results: [fromMde, fromExa] }),
+    ).results;
+    expect(parsed.map((item) => item.ref.provider)).toEqual(["mde", "exa"]);
   });
 
   test("a record without a version is rejected", () => {
@@ -129,35 +137,51 @@ describe("media", () => {
   });
 });
 
+const pageWith = (seq: number, revision: string, title: string) =>
+  parseDiscoveryPage(
+    page({
+      requestSeq: seq,
+      resultRevision: revision,
+      results: [result({ title })],
+      total: 1,
+    }),
+  );
+
 describe("out-of-order replies", () => {
   test("an older request does not replace the accepted page", () => {
-    const accepted = parseDiscoveryPage(
-      page({ requestSeq: 2, resultRevision: "rev-2" }),
-    );
-    const late = parseDiscoveryPage(
-      page({ requestSeq: 1, resultRevision: "rev-1" }),
-    );
-    expect(acceptPage(accepted, late).resultRevision).toBe("rev-2");
+    const accepted = pageWith(2, "rev-2", "accepted");
+    const late = pageWith(1, "rev-1", "late");
+    expect(acceptPage(accepted, late)).toEqual(accepted);
+    expect(acceptPage(accepted, late).results[0].title).toBe("accepted");
   });
 
   test("a newer request replaces it", () => {
-    const accepted = parseDiscoveryPage(
-      page({ requestSeq: 2, resultRevision: "rev-2" }),
+    const accepted = pageWith(2, "rev-2", "accepted");
+    const next = pageWith(3, "rev-3", "next");
+    expect(acceptPage(accepted, next)).toEqual(next);
+    expect(acceptPage(accepted, next).results[0].title).toBe("next");
+  });
+
+  test("a new search wins even though its sequence restarts", () => {
+    const previous = pageWith(9, "rev-9", "previous search");
+    const nextSearch = parseDiscoveryPage(
+      page({
+        searchGeneration: 1,
+        requestSeq: 1,
+        resultRevision: "rev-new",
+        results: [result({ title: "new search" })],
+      }),
     );
-    const next = parseDiscoveryPage(
-      page({ requestSeq: 3, resultRevision: "rev-3" }),
+    expect(acceptPage(previous, nextSearch).results[0].title).toBe(
+      "new search",
     );
-    expect(acceptPage(accepted, next).resultRevision).toBe("rev-3");
   });
 
   test("a duplicate request number is treated as stale", () => {
-    const accepted = parseDiscoveryPage(
-      page({ requestSeq: 2, resultRevision: "rev-2" }),
-    );
-    const same = parseDiscoveryPage(
-      page({ requestSeq: 2, resultRevision: "rev-2b" }),
-    );
-    expect(acceptPage(accepted, same).resultRevision).toBe("rev-2");
+    const accepted = pageWith(2, "rev-2", "accepted");
+    const same = pageWith(2, "rev-2b", "same");
+    expect(acceptPage(accepted, same)).toEqual(accepted);
+    expect(acceptPage(accepted, same).results[0].title).toBe("accepted");
   });
 });
 
@@ -201,7 +225,7 @@ describe("search_rentals row mapping", () => {
     expect(mapped.location?.value).toEqual({
       lat: 6.2442,
       lng: -75.5911,
-      precision: "exact",
+      precision: "unknown",
     });
     expect(mapped.ref.provider).toBe("mde");
     expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
@@ -272,5 +296,99 @@ describe("search_rentals row mapping", () => {
     expect(
       parseDiscoveryPage(page({ results: [first, second] })).results,
     ).toHaveLength(2);
+  });
+});
+
+describe("review corrections", () => {
+  test("a blank numeric string is unknown, not zero", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, price_monthly: "   " }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.price).toBeUndefined();
+  });
+
+  test("coordinates without accuracy metadata are not labelled exact", () => {
+    const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "v1",
+    });
+    expect(mapped.location?.value?.precision).toBe("unknown");
+  });
+
+  test("the source action exists only when there is a destination", () => {
+    const withUrl = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "v1",
+    });
+    expect(withUrl.sourceUrl).toBe("https://example.com/listing/abc-123");
+    expect(withUrl.actions).toContain("source");
+
+    const withoutUrl = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, source_url: null }),
+      { recordVersion: "v1" },
+    );
+    expect(withoutUrl.actions).not.toContain("source");
+  });
+
+  test("a non-https source URL is rejected", () => {
+    expect(() =>
+      SearchRentalRowSchema.parse({
+        ...row,
+        source_url: "http://example.com/x",
+      }),
+    ).toThrow();
+  });
+
+  test("amenities stay a list", () => {
+    const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "v1",
+    });
+    expect(mapped.amenities).toEqual(["balcony", "gym"]);
+  });
+
+  test("an empty amenities list is omitted, not blank", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, amenities: [] }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.amenities).toBeUndefined();
+    expect(mapped.facts.amenities).toBeUndefined();
+  });
+
+  test("imported media must name its provider", () => {
+    const broken = result({
+      media: [{ url: "https://example.com/a.jpg", provenance: "imported" }],
+    });
+    expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+
+    const ok = result({
+      media: [
+        {
+          url: "https://example.com/a.jpg",
+          provenance: "imported",
+          provider: "exa",
+        },
+      ],
+    });
+    expect(parseDiscoveryPage(page({ results: [ok] }))).toBeTruthy();
+  });
+
+  test("an infinite fact is rejected", () => {
+    const broken = result({
+      facts: { rating: { value: Number.POSITIVE_INFINITY } },
+    });
+    expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+  });
+
+  test("a total smaller than the page is rejected", () => {
+    const bad = page({ requestSeq: 1, results: [result()], total: 0 });
+    expect(() => parseDiscoveryPage(bad)).toThrow();
+  });
+
+  test("an oversized page is rejected before parsing", () => {
+    const huge = page({
+      requestSeq: 1,
+      appliedFilters: { blob: "x".repeat(1_100_000) },
+    });
+    expect(() => parseDiscoveryPage(huge)).toThrow(/too large/);
   });
 });
