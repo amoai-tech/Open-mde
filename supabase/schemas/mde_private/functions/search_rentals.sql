@@ -24,7 +24,7 @@ CREATE OR REPLACE FUNCTION mde_private.search_rentals (
     longitude     numeric,
     source_url    text,
     image_paths   text[],
-    updated_at    timestamptz
+    updated_at    timestamp with time zone
   )
   LANGUAGE plpgsql
   STABLE
