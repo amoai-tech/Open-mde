@@ -60,3 +60,7 @@ extension/**/*.pem
 
 # The folder scripts/start.sh mounts into the server's container for a model sign-in file.
 .openbot/
+
+# Developer-only Graphify environment and generated local graph
+.mde-dev-tools/
+graphify-out/
