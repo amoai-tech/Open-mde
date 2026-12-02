@@ -1,0 +1,269 @@
+import { expect, test } from "bun:test";
+import { SQL } from "bun";
+import { verifyOpenBotPerson } from "../examples/mde/data/identity";
+import {
+  createProfileHandler,
+  PROFILE_PATH,
+} from "../examples/mde/data/profile-http";
+import { profileStore } from "../examples/mde/data/provision";
+
+const url = process.env.MDE_PROFILE_QA_URL;
+
+test.skipIf(!url)(
+  "restricted database login provisions two stable profiles across concurrent replicas",
+  async () => {
+    const target = new URL(url!);
+    if (
+      target.hostname !== "127.0.0.1" ||
+      target.pathname !== "/mde_profile_qa" ||
+      target.username !== "mde_profile_qa_login"
+    ) {
+      throw new Error("Only the disposable profile QA database is allowed");
+    }
+    // Keep connection establishment timeout distinct from the 5s reservation deadline.
+    const first = new SQL({ url: url!, max: 1, connectionTimeout: 30 });
+    const second = new SQL({ url: url!, max: 1, connectionTimeout: 5 });
+    const adminTarget = new URL(target);
+    adminTarget.username = "postgres";
+    const admin = new SQL(adminTarget.toString());
+    const verify = (subject: string, issuer = "qa-openbot") =>
+      verifyOpenBotPerson(
+        {
+          origin: "https://openbot.example.invalid",
+          issuer,
+          organizationId: "mde",
+        },
+        "__Secure-better-auth.session_token=synthetic",
+        (async () =>
+          Response.json({
+            person: {
+              id: subject,
+              email: "same@example.invalid",
+              name: "QA",
+              revoked: false,
+            },
+          })) as unknown as typeof fetch,
+      );
+    const person = await verify("concurrent-a");
+    const other = await verify("concurrent-b");
+    const wrong = await verify("concurrent-a", "wrong-issuer");
+    try {
+      const [a, b] = await Promise.all([
+        first`select pg_backend_pid() as pid`,
+        second`select pg_backend_pid() as pid`,
+      ]);
+      expect(a[0].pid).not.toBe(b[0].pid);
+      await expect(profileStore(first)({ ...person })).rejects.toThrow(
+        "Native identity verification required",
+      );
+      await expect(profileStore(admin)(person)).rejects.toThrow(
+        "Dedicated identity database login required",
+      );
+      // Bun SQL exposes the server SQLSTATE as errno, while code is a
+      // driver category. Preserve the real error contract used by diagnostics.
+      await expect(profileStore(first)(wrong)).rejects.toMatchObject({
+        message: expect.stringContaining("Profile issuer not authorized"),
+        code: "ERR_POSTGRES_SERVER_ERROR",
+        errno: "42501",
+      });
+      const stores = [profileStore(first), profileStore(second)];
+      const ids = await Promise.all(
+        Array.from({ length: 24 }, (_, i) =>
+          stores[i % 2]!(i < 12 ? person : other),
+        ),
+      );
+      expect(new Set(ids.slice(0, 12)).size).toBe(1);
+      expect(new Set(ids.slice(12)).size).toBe(1);
+      expect(ids[0]).not.toBe(ids[12]);
+
+      await admin.begin(async (tx) => {
+        await tx`select id from public.profiles where id = ${ids[0]} for update`;
+        await expect(stores[0]!(person)).rejects.toThrow(/lock timeout/i);
+      });
+      // Occupy the sole pool slot. A queued request must abort before it can write.
+      const held = await first.reserve();
+      try {
+        const start = performance.now();
+        await expect(stores[0]!(person)).rejects.toMatchObject({
+          name: "TimeoutError",
+        });
+        const elapsed = performance.now() - start;
+        expect(elapsed).toBeGreaterThanOrEqual(4500);
+        expect(elapsed).toBeLessThan(9000);
+      } finally {
+        await held.release();
+      }
+      // Real HTTP + real database; the native identity provider is synthetic here.
+      const origin = "https://openbot.example.invalid";
+      const native = (async (_url: URL, init: RequestInit) => {
+        const cookie = new Headers(init.headers).get("Cookie");
+        const token = cookie?.split("=")[1];
+        if (token === "foreign") return Response.json({}, { status: 404 });
+        if (token === "unavailable") {
+          return Response.json({ internal: "not public" }, { status: 500 });
+        }
+        if (token === "malformed") return Response.json({ person: {} });
+        if (!["a", "b", "revoked"].includes(token ?? "")) {
+          return Response.json({}, { status: 401 });
+        }
+        return Response.json({
+          person: {
+            id: token === "b" ? "concurrent-b" : "concurrent-a",
+            email: "same@example.invalid",
+            name: "QA",
+            revoked: token === "revoked",
+          },
+        });
+      }) as unknown as typeof fetch;
+      const diagnostics: string[] = [];
+      const report = (code: string) => diagnostics.push(code);
+      const server = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: createProfileHandler(
+          { origin, issuer: "qa-openbot", organizationId: "mde" },
+          stores[0]!,
+          native,
+          report,
+        ),
+      });
+      try {
+        const call = (token: string, init: RequestInit = {}, suffix = "") => {
+          const headers = new Headers({
+            Origin: origin,
+            "Sec-Fetch-Site": "same-origin",
+            "X-MDE-Profile-Request": "1",
+            Cookie: token ? `__Secure-better-auth.session_token=${token}` : "",
+          });
+          for (const [key, value] of new Headers(init.headers))
+            headers.set(key, value);
+          return fetch(new URL(PROFILE_PATH + suffix, server.url), {
+            method: "POST",
+            ...init,
+            headers,
+          });
+        };
+        for (const [token, id] of [
+          ["a", ids[0]],
+          ["b", ids[12]],
+        ] as const) {
+          const response = await call(token);
+          expect(response.status).toBe(200);
+          expect(response.headers.get("Cache-Control")).toBe(
+            "private, no-store",
+          );
+          expect(await response.json()).toEqual({ profileId: id });
+        }
+        expect((await call("")).status).toBe(401);
+        expect((await call("bad")).status).toBe(401);
+        expect((await call("foreign")).status).toBe(403);
+        expect((await call("revoked")).status).toBe(403);
+        for (const token of ["unavailable", "malformed"]) {
+          const response = await call(token);
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        }
+        expect(
+          (await call("a", { headers: { Origin: "https://foreign.invalid" } }))
+            .status,
+        ).toBe(403);
+        expect(
+          (await call("a", { headers: { "Sec-Fetch-Site": "cross-site" } }))
+            .status,
+        ).toBe(403);
+        expect(
+          (await call("a", { headers: { "X-MDE-Profile-Request": "" } }))
+            .status,
+        ).toBe(403);
+        expect((await call("a", { method: "GET" })).status).toBe(405);
+        expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
+        expect((await call("a", {}, "/other")).status).toBe(404);
+        expect(
+          (await call("a", { body: JSON.stringify({ profileId: ids[12] }) }))
+            .status,
+        ).toBe(400);
+        expect((await call("a", {}, `?profileId=${ids[12]}`)).status).toBe(400);
+        const diagnosticRequest = () =>
+          new Request(origin + PROFILE_PATH, {
+            method: "POST",
+            headers: {
+              Origin: origin,
+              "Sec-Fetch-Site": "same-origin",
+              "X-MDE-Profile-Request": "1",
+              Cookie: "__Secure-better-auth.session_token=a",
+            },
+          });
+        // Real SQL misconfiguration and authorization failures must be distinct
+        // for operators while returning the same redacted client response.
+        for (const handler of [
+          createProfileHandler(
+            { origin, issuer: "qa-openbot", organizationId: "mde" },
+            profileStore(admin),
+            native,
+            report,
+          ),
+          createProfileHandler(
+            { origin, issuer: "wrong-issuer", organizationId: "mde" },
+            stores[0]!,
+            native,
+            report,
+          ),
+        ]) {
+          const response = await handler(diagnosticRequest());
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        }
+        // Verify actual Bun fetch timeout diagnostics, not an invented exception.
+        // The loopback endpoint receives no real session credential; shorten only
+        // the test transport timeout so the production deadline stays unchanged.
+        const slowNative = Bun.serve({
+          hostname: "127.0.0.1",
+          port: 0,
+          async fetch() {
+            await Bun.sleep(300);
+            return Response.json({});
+          },
+        });
+        try {
+          const timeoutHandler = createProfileHandler(
+            { origin, issuer: "qa-openbot", organizationId: "mde" },
+            stores[0]!,
+            (() =>
+              fetch(slowNative.url, {
+                signal: AbortSignal.timeout(30),
+              })) as unknown as typeof fetch,
+            report,
+          );
+          const response = await timeoutHandler(diagnosticRequest());
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        } finally {
+          await slowNative.stop(true);
+        }
+        // The exact log payload is allowlisted; no thrown message or SQL escapes.
+        expect(diagnostics).toEqual([
+          "native_unavailable",
+          "native_invalid_response",
+          "database_login_configuration",
+          "database_authorization_denied",
+          "native_timeout",
+        ]);
+        const [counts] = await admin`select
+          (select count(*)::int from public.profiles) as profiles,
+          (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+        expect(counts).toEqual({ profiles: 2, receipts: 26 });
+      } finally {
+        await server.stop(true);
+      }
+    } finally {
+      await Promise.all([first.close(), second.close(), admin.close()]);
+    }
+  },
+  20000,
+);

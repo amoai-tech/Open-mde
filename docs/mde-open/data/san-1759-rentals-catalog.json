@@ -1,0 +1,1576 @@
+{
+  "source": "legacy MDE public schema, read-only catalog snapshot 2026-12-01",
+  "scope": "15 proposed Rentals-first tables; no row data",
+  "tables": [
+    {
+      "name": "apartments",
+      "rls": true,
+      "indexes": 19,
+      "policies": 8,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "neighborhood",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "city",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "latitude",
+          "type": "numeric(10,7)",
+          "required": false
+        },
+        {
+          "name": "longitude",
+          "type": "numeric(10,7)",
+          "required": false
+        },
+        {
+          "name": "location",
+          "type": "geography(Point,4326)",
+          "required": false
+        },
+        {
+          "name": "bedrooms",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "bathrooms",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "size_sqm",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "furnished",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "floor_number",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "total_floors",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "wifi_speed",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "amenities",
+          "type": "text[]",
+          "required": false
+        },
+        {
+          "name": "building_amenities",
+          "type": "text[]",
+          "required": false
+        },
+        {
+          "name": "price_monthly",
+          "type": "numeric(10,2)",
+          "required": false
+        },
+        {
+          "name": "price_weekly",
+          "type": "numeric(10,2)",
+          "required": false
+        },
+        {
+          "name": "price_daily",
+          "type": "numeric(10,2)",
+          "required": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "deposit_amount",
+          "type": "numeric(10,2)",
+          "required": false
+        },
+        {
+          "name": "utilities_included",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "available_from",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "available_to",
+          "type": "date",
+          "required": false
+        },
+        {
+          "name": "minimum_stay_days",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "maximum_stay_days",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "pet_friendly",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "smoking_allowed",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "parking_included",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "images",
+          "type": "text[]",
+          "required": false
+        },
+        {
+          "name": "video_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "virtual_tour_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "rating",
+          "type": "numeric(2,1)",
+          "required": false
+        },
+        {
+          "name": "review_count",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "host_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "host_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "host_response_time",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "featured",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "verified",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source_listing_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "freshness_status",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "last_checked_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "raw_amenities",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "landlord_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "moderation_status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "rejection_reason",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "fts_content",
+          "type": "tsvector",
+          "required": false
+        },
+        {
+          "name": "listing_workflow_status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "published_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "ready_for_review_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "workflow_changed_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "workflow_changed_at",
+          "type": "timestamp with time zone",
+          "required": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "apartments_created_by_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (created_by) REFERENCES auth.users(id)"
+        },
+        {
+          "name": "apartments_host_id_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (host_id) REFERENCES auth.users(id)"
+        },
+        {
+          "name": "apartments_landlord_id_fkey",
+          "target": "landlord_profiles",
+          "definition": "FOREIGN KEY (landlord_id) REFERENCES landlord_profiles(id) ON DELETE RESTRICT"
+        },
+        {
+          "name": "apartments_published_by_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (published_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "apartments_workflow_changed_by_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (workflow_changed_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "apartments_enforce_initial_state",
+          "function": "enforce_apartment_initial_state()"
+        },
+        {
+          "name": "apartments_material_edit_guard",
+          "function": "apartments_material_edit_guard()"
+        },
+        {
+          "name": "apartments_protect_provenance",
+          "function": "protect_apartment_provenance()"
+        },
+        {
+          "name": "apartments_updated_at",
+          "function": "update_updated_at()"
+        },
+        {
+          "name": "trg_enqueue_embed_apartment",
+          "function": "enqueue_embedding_job()"
+        },
+        {
+          "name": "trg_sync_apartment_location",
+          "function": "sync_apartment_location()"
+        }
+      ]
+    },
+    {
+      "name": "embedding_jobs",
+      "rls": true,
+      "indexes": 4,
+      "policies": 1,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "entity_type",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "entity_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "dimensions",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "lease_token",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [],
+      "triggers": []
+    },
+    {
+      "name": "idempotency_keys",
+      "rls": true,
+      "indexes": 3,
+      "policies": 1,
+      "columns": [
+        {
+          "name": "key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "endpoint",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "response",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "idempotency_keys_user_id_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": []
+    },
+    {
+      "name": "landlord_profiles",
+      "rls": true,
+      "indexes": 3,
+      "policies": 4,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "whatsapp_e164",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "phone_e164",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "bio",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "avatar_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "primary_neighborhood",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "languages",
+          "type": "text[]",
+          "required": false
+        },
+        {
+          "name": "verification_status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "total_listings",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "active_listings",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "total_leads_received",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "total_replies_sent",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "median_response_time_minutes",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "landlord_profiles_user_id_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "landlord_profiles_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "leads",
+      "rls": true,
+      "indexes": 18,
+      "policies": 9,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "neighborhood_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "score",
+          "type": "numeric(5,2)",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "assigned_agent_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "intent",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "budget_min",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "budget_max",
+          "type": "numeric",
+          "required": false
+        },
+        {
+          "name": "pipeline_stage",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "score_breakdown",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "last_contacted_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "next_followup_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "conversion_probability",
+          "type": "double precision",
+          "required": false
+        },
+        {
+          "name": "hot_lead_alerted",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "apartment_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "preferred_showing_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "trip_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "listing_kind",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "listing_id",
+          "type": "uuid",
+          "required": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "leads_apartment_id_fkey",
+          "target": "apartments",
+          "definition": "FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "leads_assigned_agent_id_fkey",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (assigned_agent_id) REFERENCES profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "leads_neighborhood_id_fkey",
+          "target": "neighborhoods",
+          "definition": "FOREIGN KEY (neighborhood_id) REFERENCES neighborhoods(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "leads_partner_id_fkey",
+          "target": "partners",
+          "definition": "FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "leads_trip_id_fkey",
+          "target": "trips",
+          "definition": "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "leads_user_id_fkey",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "block_nonadmin_test_lead",
+          "function": "block_nonadmin_test_viewing()"
+        },
+        {
+          "name": "leads_updated_at",
+          "function": "update_updated_at()"
+        },
+        {
+          "name": "san1286_preserve_viewing_request_identity",
+          "function": "san1286_preserve_viewing_request_identity()"
+        },
+        {
+          "name": "trg_compute_lead_score",
+          "function": "compute_lead_score()"
+        }
+      ]
+    },
+    {
+      "name": "listing_embeddings",
+      "rls": true,
+      "indexes": 3,
+      "policies": 6,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "listing_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "embedding",
+          "type": "vector(768)",
+          "required": true
+        },
+        {
+          "name": "model",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "content_hash",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "listing_embeddings_listing_id_fkey",
+          "target": "apartments",
+          "definition": "FOREIGN KEY (listing_id) REFERENCES apartments(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "listing_embeddings_updated_at",
+          "function": "touch_embedding_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "neighborhoods",
+      "rls": true,
+      "indexes": 4,
+      "policies": 5,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "city",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "safety_score",
+          "type": "numeric(4,1)",
+          "required": false
+        },
+        {
+          "name": "walkability_score",
+          "type": "numeric(4,1)",
+          "required": false
+        },
+        {
+          "name": "nomad_score",
+          "type": "numeric(4,1)",
+          "required": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [],
+      "triggers": [
+        {
+          "name": "neighborhoods_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "partner_members",
+      "rls": true,
+      "indexes": 2,
+      "policies": 8,
+      "columns": [
+        {
+          "name": "partner_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "partner_members_partner_id_fkey",
+          "target": "partners",
+          "definition": "FOREIGN KEY (partner_id) REFERENCES partners(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "partner_members_profile_id_fkey",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": []
+    },
+    {
+      "name": "partner_organizations",
+      "rls": true,
+      "indexes": 2,
+      "policies": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "legal_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "tax_id",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [],
+      "triggers": [
+        {
+          "name": "partner_organizations_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "partners",
+      "rls": true,
+      "indexes": 6,
+      "policies": 7,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "profile_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "type",
+          "type": "partner_type",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "partner_status",
+          "required": true
+        },
+        {
+          "name": "completion_score",
+          "type": "smallint",
+          "required": true
+        },
+        {
+          "name": "sponsor_organization_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "landlord_profile_id",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "settings",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "activated_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "partners_landlord_profile_id_fkey",
+          "target": "landlord_profiles",
+          "definition": "FOREIGN KEY (landlord_profile_id) REFERENCES landlord_profiles(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "partners_organization_id_fkey",
+          "target": "partner_organizations",
+          "definition": "FOREIGN KEY (organization_id) REFERENCES partner_organizations(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "partners_profile_id_fkey",
+          "target": "profiles",
+          "definition": "FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE RESTRICT"
+        },
+        {
+          "name": "partners_sponsor_organization_id_fkey",
+          "target": "sponsor.organizations",
+          "definition": "FOREIGN KEY (sponsor_organization_id) REFERENCES sponsor.organizations(id) ON DELETE SET NULL"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "partners_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "profiles",
+      "rls": true,
+      "indexes": 4,
+      "policies": 3,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "full_name",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "avatar_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "language",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "ai_enabled",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "proactive_suggestions_enabled",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "notification_preferences",
+          "type": "jsonb",
+          "required": false
+        },
+        {
+          "name": "onboarding_completed",
+          "type": "boolean",
+          "required": false
+        },
+        {
+          "name": "last_active_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "role",
+          "type": "user_role",
+          "required": true
+        }
+      ],
+      "foreign_keys": [],
+      "triggers": [
+        {
+          "name": "profiles_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "rental_listing_images",
+      "rls": true,
+      "indexes": 3,
+      "policies": 2,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "listing_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "source_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "storage_path",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "mime_type",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "sort_order",
+          "type": "integer",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "rights_status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "rights_evidence",
+          "type": "text",
+          "required": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "rental_listing_images_listing_id_fkey",
+          "target": "apartments",
+          "definition": "FOREIGN KEY (listing_id) REFERENCES apartments(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "rental_listing_images_review_guard",
+          "function": "rental_listing_images_review_guard()"
+        }
+      ]
+    },
+    {
+      "name": "rental_listing_sources",
+      "rls": true,
+      "indexes": 3,
+      "policies": 3,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "source_key",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "base_url",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "is_enabled",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "rate_limit_config",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "last_crawl_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [],
+      "triggers": []
+    },
+    {
+      "name": "showings",
+      "rls": true,
+      "indexes": 8,
+      "policies": 4,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "lead_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "apartment_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "host_notes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "renter_notes",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "metadata",
+          "type": "jsonb",
+          "required": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "trip_id",
+          "type": "uuid",
+          "required": false
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "showings_apartment_id_fkey",
+          "target": "apartments",
+          "definition": "FOREIGN KEY (apartment_id) REFERENCES apartments(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "showings_lead_id_fkey",
+          "target": "leads",
+          "definition": "FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE"
+        },
+        {
+          "name": "showings_trip_id_fkey",
+          "target": "trips",
+          "definition": "FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "block_nonadmin_test_showing",
+          "function": "block_nonadmin_test_viewing()"
+        },
+        {
+          "name": "showings_updated_at",
+          "function": "update_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "user_roles",
+      "rls": true,
+      "indexes": 5,
+      "policies": 5,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "required": true
+        },
+        {
+          "name": "role",
+          "type": "user_role",
+          "required": true
+        },
+        {
+          "name": "granted_by",
+          "type": "uuid",
+          "required": false
+        },
+        {
+          "name": "granted_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "required": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "required": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "required": true
+        }
+      ],
+      "foreign_keys": [
+        {
+          "name": "user_roles_granted_by_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (granted_by) REFERENCES auth.users(id) ON DELETE SET NULL"
+        },
+        {
+          "name": "user_roles_user_id_fkey",
+          "target": "auth.users",
+          "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "update_user_roles_updated_at",
+          "function": "update_updated_at_column()"
+        }
+      ]
+    }
+  ],
+  "additional_dependencies": [
+    {
+      "name": "rental_runtime_settings",
+      "classification": "required phase-control dependency; verified source migration and read-only live catalog",
+      "source": "https://github.com/amoai-tech/mdeai/blob/74a33065a6836ed3d3d795022199aa4ea6c98f11/supabase/migrations/20261016101500_san1502_development_rental_gates.sql",
+      "source_columns": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "primary_key": true,
+          "default": true,
+          "check": "singleton"
+        },
+        {
+          "name": "phase",
+          "type": "text",
+          "required": true,
+          "check": "phase in ('development','launch')"
+        },
+        {
+          "name": "changed_at",
+          "type": "timestamptz",
+          "required": true,
+          "default": "now()"
+        }
+      ],
+      "target_seed": {
+        "singleton": true,
+        "phase": "development"
+      },
+      "target_rls": true,
+      "target_mutation_authority": "trusted migration/operator only; revoke all from PUBLIC, anon, authenticated, service_role and ordinary runtime roles; verify effective memberships",
+      "dependency_order": "before any retained rental_development_active reader and dependent functions, policies, triggers",
+      "decision": "adapt singleton only; remove unnecessary commercial approval branches; preserve security and provenance; explicit owner authorization required for launch",
+      "verification": "source migration and legacy live catalog/ACL verified; target migration, effective grants and disposable target proof pending SAN-1761",
+      "legacy_catalog": {
+        "rls": true,
+        "owner": "postgres",
+        "direct_acl": "{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}",
+        "policy_count": 0,
+        "constraints": [
+          "CHECK ((phase = ANY (ARRAY['development'::text, 'launch'::text])))",
+          "PRIMARY KEY (singleton)",
+          "CHECK (singleton)"
+        ],
+        "verified_date": "2026-12-01"
+      }
+    }
+  ]
+}
