@@ -11,21 +11,21 @@ COPY tokens/package.json tokens/package.json
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY app/src/ app/src/
 COPY app/public/ app/public/
-COPY app/index.html app/vite.config.ts app/tsconfig.json app/
+COPY app/index.html app/artifact-print.html app/vite.config.ts app/tsconfig.json app/
 COPY shared/ shared/
 COPY release-policy.json ./
 COPY tokens/ tokens/
 COPY scripts/generate-app-config.ts scripts/generate-app-config.ts
 COPY examples/mde/ examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
-ENV OPENBOT_BUILD_VERSION=v1.2.2
+ENV OPENBOT_BUILD_VERSION=v1.2.7
 # The upstream generator expects an env file; the tenant value comes from ENV.
 RUN touch .env \
     && bun run generate:app-config \
     && bun examples/mde/prepare-web.ts \
     && bun run --filter app build
 
-FROM ghcr.io/copilotkit/openbot@sha256:6d1aa900d87574a9b523b201fafbe4aebf717dd85b814745b7ef5c1fef16bd89
+FROM ghcr.io/copilotkit/openbot@sha256:4ce33fbb81b434b6de3d120a77e31c11dbede08a62029048e423c3dce74a9cdb
 COPY examples/mde/ /app/examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
 RUN rm -rf /app/app/dist
