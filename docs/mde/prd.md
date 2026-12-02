@@ -1,6 +1,6 @@
 # MDE AI — Product Requirements Document (PRD)
 
-**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (not deployed or reconciled yet)
+**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (merged source; hosted proof pending)
 
 **Product:** Medellín AI concierge, marketplace and business operating workspace.  
 **Execution:** [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) · [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls)
@@ -50,7 +50,7 @@ Do not introduce monetization gates, subscriptions, automatic charges, advertisi
 
 ## 2. Current baseline and decisions requiring reconciliation
 
-Verified baseline reviewed December 1, 2026; not runtime certification. The tenant README and merged foundation work establish a Fintech-derived MDE tenant at v1.2.2 with a synthetic chat and ten configured skills. That is not business workflow proof. The target is v1.2.7. Do not merge a raw upstream branch over MDE changes.
+Verified source baseline refreshed December 1, 2026 (Medellín time); not runtime certification. The original Fintech-derived tenant at v1.2.2 provided a synthetic chat and ten configured skills. PR #18 has merged and main now pins v1.2.7. Verify the exact deployed revision, reseed, real sign-in and business workflows; a merged source upgrade is not hosted readiness.
 
 | Decision / durable reference | Product implication |
 | --- | --- |
@@ -61,9 +61,9 @@ Verified baseline reviewed December 1, 2026; not runtime certification. The tena
 | [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Technical Mastra companion; verify installed harness and actor transport |
 | [#5](https://github.com/amoai-tech/Open-mde/pull/5), [#8](https://github.com/amoai-tech/Open-mde/pull/8), [#15](https://github.com/amoai-tech/Open-mde/pull/15) | Reuse engineering guidance, testing and CI fixes; preserve upstream compatibility |
 
-Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. SAN-1721 was marked Done at the review date while SAN-1762 was Todo: reconcile the earlier proof with the new target and rerun the vertical journey before asserting current readiness. Do not reopen or duplicate tasks based on status alone.
+Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. SAN-1721 is historical Done while the newer SAN-1762 integration remains unfinished: reconcile the earlier proof with the new target and rerun the vertical journey before asserting current readiness. Do not reopen or duplicate tasks based on status alone.
 
-**Identity and database decision (target architecture; runtime proof pending):** PR #7 is now merged and current main [AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) explicitly specifies native OpenBot Google/Better Auth, verified issuer + subject mapped to one stable profile UUID in the fresh MDE business Supabase, and separate native operational PostgreSQL. This agrees with [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760) and [SAN-1719](https://linear.app/amo100/issue/SAN-1719). The older PR branch may still contain the previous reuse-existing-Supabase policy; synchronize with merged main before integration. All fresh-Supabase ownership and native identity references below describe the agreed target, not a second active authority or verified runtime. Verify the actual session mapping, current membership, provisioning, migration and isolation under those tasks before activating private customer data. Preserve legacy MDE independently until explicitly authorized cutover; no email-only linking, parallel customer login or indiscriminate copying of private accounts.
+**Identity and database decision (target architecture; runtime proof pending):** PR #7 is now merged and current main [AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) explicitly specifies native OpenBot Google/Better Auth, verified issuer + subject mapped to one stable profile UUID in the fresh MDE business Supabase, and separate native operational PostgreSQL. This agrees with [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760) and [SAN-1719](https://linear.app/amo100/issue/SAN-1719). This documentation branch incorporates the merged identity policy; check current main again before implementation. All fresh-Supabase ownership and native identity references below describe the agreed target, not a second active authority or verified runtime. Verify the actual session mapping, current membership, provisioning, migration and isolation under those tasks before activating private customer data. Preserve legacy MDE independently until explicitly authorized cutover; no email-only linking, parallel customer login or indiscriminate copying of private accounts.
 
 ### Upstream release value
 

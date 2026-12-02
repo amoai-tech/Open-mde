@@ -6,14 +6,14 @@
 
 OpenBot supplies the AI workspace, chat, agent integration, skills, native UI, history, memory, apps, permissions, routines and (from v1.2.5) persistent Artifacts. MDE supplies the local marketplace, canonical business records, authorized discovery, booking and payment workflows, and domain-specific screens.
 
-**Recommendation: upgrade directly from v1.2.2 to v1.2.7**, then reuse supported native capabilities instead of developing a second platform. Estimated upgrade usefulness to MDE: **97/100**. All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
+**Recommendation: reuse the merged direct v1.2.2 to v1.2.7 source upgrade**, verify the actual hosted version, then reuse supported native capabilities instead of developing a second platform. Estimated upgrade usefulness to MDE: **97/100**. All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
 
 | Evidence | Current verified state |
 | --- | --- |
-| MDE main source pin | v1.2.2 in [tenant Dockerfile](../../examples/mde/Dockerfile); not a claim about the live deployment |
+| MDE main source pin | v1.2.7 in [main tenant Dockerfile](https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/Dockerfile) after merged PR #18; not a claim about live deployment |
 | Latest stable upstream | [v1.2.7](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7), published December 1, 2026 at 21:46 UTC |
 | [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) | Engineering documentation for v1.2.7; not a runtime upgrade |
-| [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) | At review time, open draft still targeting v1.2.5; reconcile against current main and v1.2.7 |
+| [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) | Merged direct v1.2.7 upgrade; validate hosted runtime and remaining SAN-1716 acceptance |
 | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) | Merged target architecture: native Google/Better Auth, one stable profile in fresh business Supabase, separate operational PostgreSQL |
 | Actual MDE feature availability | Configured tenant/skills baseline exists; runtime grants, entitlement, identity, integrations and business journeys require independent proof |
 

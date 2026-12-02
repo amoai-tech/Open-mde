@@ -27,16 +27,16 @@ Keep commercial approval, verification, title/broker paperwork, photo-rights app
 
 | Item | Verified source finding / decision | Owner and next proof |
 | --- | --- | --- |
-| OpenBot source | Main tenant Dockerfile pins v1.2.2. Official latest stable v1.2.7 at review date; [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) still draft targeting v1.2.5 | SAN-1716 reconcile accepted source/image; prove upgrade, not just version label |
+| OpenBot source | Main tenant Dockerfile now pins v1.2.7 after merged [PR #18](https://github.com/amoai-tech/Open-mde/pull/18); deployed version not independently verified | SAN-1716 verify accepted source/image, hosted runtime and remaining authenticated acceptance |
 | Identity | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) merged; current main AGENTS.md specifies native identity and fresh business Supabase | SAN-1760/1719; actual mapping and isolation pending; synchronize stale branches |
 | Native tenant | Existing examples/mde config and ten skills; SAN-1717 Done in Linear | Verify seed/reseed and real user context on upgraded target |
 | Mastra | PR #19 reports upstream Core 1.82.0 control, 1.86 candidate under SAN-1741; native harness is Mastra HTTP, not a second AG-UI server | Verify pinned lockfile, actual receiver/bridge and actor propagation before adopting candidate |
 | Data migration | SAN-1757 requires accounting for 260 historical migration versions module by module, not replaying them blindly | SAN-1759 coverage manifest; SAN-1761 clean SQL packages; SAN-1763 final reconciliation |
-| First Rentals proof | SAN-1721 marked Done, but SAN-1762 still Todo at review date | Compare historical evidence to current architecture and repeat actual journey; no status change from this document |
+| First Rentals proof | SAN-1721 historical Done; SAN-1762 remains unfinished (In Progress at refresh) | Compare historical evidence to current architecture and repeat actual journey; no status change from this document |
 | Engineering guides | PR #5 is docs-only and open at review date | Reuse guides and tests; no app deployment solely for docs |
 | Actual runtime | No live MDE, database, auth or Railway execution performed for this plan | SAN-1764 isolated deployment; SAN-1734 hosted proof |
 
-Version-sensitive decisions must use actual installed types, source and supported extension contract. Do not install latest packages to satisfy a stale example. PR #19 still mentions older repository policy in its branch; merged main/PR #7 settle the identity target, not its runtime readiness. Existing worktrees and implementation PRs must synchronize prerequisites without overwriting concurrent changes.
+Version-sensitive decisions must use actual installed types, source and supported extension contract. Do not install latest packages to satisfy a stale example. Merged main/PR #7 settle the identity target, and PR #19 follows that policy, not a claim of runtime readiness. Existing worktrees and implementation PRs must synchronize prerequisites without overwriting concurrent changes.
 
 ## 3. Target engineering architecture and data boundaries
 
@@ -127,7 +127,7 @@ flowchart TD
 
 ### A/B. Upgrade the native platform and preserve operations — SAN-1716, SAN-1758, SAN-1717, SAN-1764
 
-1. Read current PR #18 diff, accepted release policy, upstream upgrade docs and actual worktree; reconcile v1.2.7 with MDE main rather than merging a raw upstream branch. Pin source and matching released backend digest; retain MDE tenant and upstream examples.
+1. Reuse merged PR #18's v1.2.7 integration. Read its exact diff, accepted release policy, upstream upgrade docs and actual worktree; verify pinned source and matching released backend digest, tenant and upstream examples. Do not recreate the completed upgrade.
 2. Provision or verify a separate authorized development service and native PostgreSQL, with dedicated credentials, backed-up encryption/config and isolated data. Do not reuse Fintech volume or either business database.
 3. Rehearse fresh boot and direct upgrade on a copied v1.2.2 database. Official policy lists v1.2.2 as supported: 13 intervening native migrations to 0206_artifacts_collab, no extra migrations in v1.2.6/7. Recovery requires restore-backup; rollbackCompatible=false. Do not downgrade a migrated database. Do not promise zero downtime from upstream rolling policy.
 4. Verify tenant reseed, one Ask MDE and ten skills, history, real model stream, Stop/Retry, correct error state, restart and restore. Stage isolated Railway development; a synthetic reply or Fintech health check is not MDE business proof.
