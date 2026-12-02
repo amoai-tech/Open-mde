@@ -1,3 +1,4 @@
+import exclusions from "./model-exclusions.json";
 import manifest from "./model-lock.json";
 
 /**
@@ -97,13 +98,38 @@ export function lockVerdict(
     : { status: "refused", said };
 }
 
-/** Whether a model may be offered: proven on the pair, or the pair is not locked. */
+/** Selection policy is separate from compatibility evidence and never rewrites it. */
+export type ModelSelectionVerdict =
+  | LockVerdict
+  | { status: "excluded"; said: string };
+
+const MODEL_EXCLUSIONS: Record<
+  string,
+  Partial<Record<LockProvider, Record<string, string>>>
+> = exclusions;
+
+export function modelSelectionVerdict(
+  lock: ModelLock,
+  engine: string | undefined,
+  provider: LockProvider | undefined,
+  model: string,
+): ModelSelectionVerdict {
+  const choices =
+    engine && provider ? MODEL_EXCLUSIONS[engine]?.[provider] : undefined;
+  const said =
+    choices && Object.hasOwn(choices, model) ? choices[model] : undefined;
+  return said
+    ? { status: "excluded", said }
+    : lockVerdict(lock, engine, provider, model);
+}
+
+/** Whether a model may be offered: not excluded, and proven or on an open pair. */
 export function lockAllows(
   lock: ModelLock,
   engine: string | undefined,
   provider: LockProvider | undefined,
   model: string,
 ): boolean {
-  const { status } = lockVerdict(lock, engine, provider, model);
+  const { status } = modelSelectionVerdict(lock, engine, provider, model);
   return status === "verified" || status === "open";
 }

@@ -20,6 +20,7 @@ import {
   apiKeyOrPlaceholder,
   botSettings,
   providerSpec,
+  requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
 import { progressReminder } from "./progress-reminder";
@@ -75,6 +76,11 @@ async function buildModel(runKey?: string) {
   const compatible =
     Boolean(baseURL) &&
     baseURL?.replace(/\/+$/, "") !== "https://api.openai.com/v1";
+  // The native gateway serves both APIs. Select the Responses route for models
+  // that require it, without assuming that arbitrary compatible endpoints do.
+  const useChat =
+    compatible &&
+    !(baseURL && onTheGateway(baseURL) && requiresResponsesApi(model));
   const openai = createOpenAI({
     baseURL: baseURL || "https://api.openai.com/v1",
     apiKey:
@@ -85,12 +91,10 @@ async function buildModel(runKey?: string) {
     // A compatible address may stream tool calls without the index the SDK requires
     // (tool-call-index.ts), and may serve Gemini, which refuses a handed-back call without its
     // thought signature (gemini-signatures.ts). OpenAI's own Responses path needs neither.
-    ...(compatible
-      ? { fetch: withDefaultToolCallIndexes(signingFetch()) }
-      : {}),
+    ...(useChat ? { fetch: withDefaultToolCallIndexes(signingFetch()) } : {}),
   });
-  // Compatible endpoints commonly expose Chat Completions; OpenAI keeps its Responses default.
-  return compatible ? openai.chat(model) : openai(model);
+  // Preserve Chat Completions on other compatible endpoints and Gemini routes.
+  return useChat ? openai.chat(model) : openai(model);
 }
 const port = listenPort(process.env.PORT, 4213);
 if (!port.ok) throw new Error(port.reason);

@@ -1,5 +1,5 @@
-# Mastra, as a Bot. Bun and Mastra's own server, because Mastra serves its AG-UI route itself
-# rather than handing back a handler to mount.
+# Mastra, as a Bot: its native HTTP server runs in Bun.
+# OpenBot translates AG-UI through its managed bridge; there is no AG-UI route here.
 FROM oven/bun:1.4-alpine
 
 WORKDIR /app
