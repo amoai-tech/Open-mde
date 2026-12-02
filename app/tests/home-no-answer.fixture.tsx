@@ -64,10 +64,20 @@ const other = {
   name: "Other Bot",
   packageBotId: undefined,
 };
-const missing = new URLSearchParams(window.location.search).has("missing");
+const params = new URLSearchParams(window.location.search);
+const missing = params.has("missing");
+const duplicate = params.has("duplicate");
 queryClient.setQueryData(
   agentKeys.list(false),
-  mde ? (missing ? [other] : [other, { ...bot, id: "org-ask-mde" }]) : [bot],
+  mde
+    ? missing
+      ? [other]
+      : [
+          other,
+          { ...bot, id: "org-ask-mde" },
+          ...(duplicate ? [{ ...bot, id: "second-ask-mde" }] : []),
+        ]
+    : [bot],
 );
 
 function StartedConversation() {

@@ -3,12 +3,6 @@ import {
   type AttachmentsConfig,
   useAttachments,
 } from "@copilotkit/react-core/v2";
-import {
-  IconArrowUp,
-  IconLoader2,
-  IconPlayerStopFilled,
-  IconPlus,
-} from "@/components/icons";
 import { PromptArea, type PromptAreaHandle } from "prompt-area";
 import {
   isSegmentsEmpty,
@@ -29,6 +23,12 @@ import {
   useState,
 } from "react";
 import { attachmentModality } from "@/components/channels/chat-messages";
+import {
+  IconArrowUp,
+  IconLoader2,
+  IconPlayerStopFilled,
+  IconPlus,
+} from "@/components/icons";
 import { IconWaveform } from "@/components/icons/waveform";
 import { useTouchTyping } from "@/hooks/use-touch-typing";
 import {
@@ -192,7 +192,10 @@ export type ComposerProps = {
    * Receives the whole draft rather than a string, so a mention or a command reaches the caller as
    * structured data instead of something it would have to re-parse out of the text.
    */
-  onSubmit?: (draft: ComposerDraft) => void | Promise<void>;
+  onSubmit?: (
+    draft: ComposerDraft,
+    segments: Segment[],
+  ) => void | Promise<void>;
   /**
    * Park this message until the turn in flight is over, instead of refusing the keystroke.
    *
@@ -283,6 +286,8 @@ export type ComposerProps = {
    */
   stoppable?: boolean;
   initialValue?: string;
+  /** Original editor segments from a failed home start, retaining recipient and skill chips. Read once. */
+  initialSegments?: readonly Segment[];
   /** Optional editable starter questions on a full-size composer. Never sends a message. */
   starterPrompts?: readonly { id: string; label: string; message: string }[];
   onStarterPrompt?: () => void;
@@ -450,6 +455,7 @@ export function Composer({
   initialFiles,
   stoppable,
   initialValue,
+  initialSegments,
   starterPrompts,
   onStarterPrompt,
   droppedAttachments,
@@ -466,14 +472,16 @@ export function Composer({
     draftKey ? savedDraftKey(draftKey) : undefined,
   );
   const [saved] = useState(() =>
-    savedKey && !initialValue && !initialFiles?.length
+    savedKey && !initialSegments && !initialValue && !initialFiles?.length
       ? readSavedDraft(savedKey)
       : undefined,
   );
   const [value, setValue] = useState<Segment[]>(() =>
-    initialValue
-      ? [{ type: "text", text: initialValue }]
-      : (saved?.segments ?? []),
+    initialSegments
+      ? [...initialSegments]
+      : initialValue
+        ? [{ type: "text", text: initialValue }]
+        : (saved?.segments ?? []),
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submitInFlight = useRef(false);
@@ -1642,7 +1650,7 @@ export function Composer({
       const riding = submitted.attachments.map((attachment) => attachment.id);
       setSending(riding);
       try {
-        await onSubmit(submitted);
+        await onSubmit(submitted, segments);
         // Only once the send has become a message, and only the ones that rode on it —
         // `consumeAttachments()` would also swallow anything attached while the run was in
         // flight, which belongs to the next message and has never been sent.

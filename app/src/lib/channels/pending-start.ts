@@ -1,3 +1,4 @@
+import type { Segment } from "prompt-area/helpers";
 import type { Failure } from "@/lib/load-failure";
 
 /**
@@ -66,6 +67,8 @@ export function startedChannelFor(id: string): string | null {
  */
 export type FailedStart = {
   text: string;
+  /** The original editor segments, when available, retain explicit Bot and skill selections. */
+  segments?: readonly Segment[];
   /**
    * Why it failed, kept whole rather than as its words: a start refused while OpenBot holds off for
    * now is said calmly under the box, not as a failure (lib/load-failure.tsx).

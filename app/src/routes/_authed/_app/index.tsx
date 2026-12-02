@@ -7,6 +7,7 @@ import {
   useRouter,
   useSearch,
 } from "@tanstack/react-router";
+import type { Segment } from "prompt-area/helpers";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { AgentCard } from "@/components/agents/agent-card";
@@ -179,6 +180,7 @@ function RouteComponent() {
     appConfig.brand.tenantId,
     agents,
   );
+  const ambiguousAskMde = Boolean(discoveryPrompts && !askMde);
   const explore = agents?.filter(isSharedWithYou);
   const capabilities = useQuery(deploymentCapabilitiesQueryOptions());
   const attachmentLimits = useAttachmentLimits();
@@ -277,8 +279,11 @@ function RouteComponent() {
     pendingId: string,
     draft: ComposerDraft,
     starter = false,
+    segments?: readonly Segment[],
   ) => {
-    const { startChosen, startPicked } = starter ? suggested : typedStart;
+    const { start, startChosen, startPicked } = starter
+      ? suggested
+      : typedStart;
     // A `/` skill stays at the start of the words, where the server finds it and gives the Bot its
     // instructions, only if the Bot holds it (server/src/plugins/picked-skill.ts).
     try {
@@ -298,19 +303,15 @@ function RouteComponent() {
       }
       // Discover has a known default assistant. Preserve explicit choices above and native
       // skill routing below. Do not record the default as a user-selected @ mention.
-      if (mdeHome && usesMdeHomeDefault(draft)) {
+      if (mdeHome && usesMdeHomeDefault(draft, agents)) {
         if (!askMde)
           throw new Error(
-            "Ask MDE is unavailable. Try again or choose a Bot with @.",
+            ambiguousAskMde
+              ? "More than one Ask MDE Bot is available. Choose a Bot with @."
+              : "Ask MDE is unavailable. Try again or choose a Bot with @.",
           );
         const { pick, notUsed } = await pickFor(askMde.id);
-        await typedStart.start(
-          askMde.id,
-          draft.text,
-          pick,
-          pendingId,
-          draft.attachments,
-        );
+        await start(askMde.id, draft.text, pick, pendingId, draft.attachments);
         notUsed?.();
         return;
       }
@@ -332,6 +333,7 @@ function RouteComponent() {
             }
           : {
               text: draft.text,
+              ...(mdeHome && segments ? { segments } : {}),
               error: failureOf(
                 caught,
                 "Couldn't start the conversation. Try again.",
@@ -353,20 +355,24 @@ function RouteComponent() {
    * the Bot is picked and the channel made behind it; see `pending-start.ts`. Waiting here for both
    * is what kept send looking dead for seconds.
    */
-  const send = async (draft: ComposerDraft, starter = false) => {
+  const send = async (
+    draft: ComposerDraft,
+    starter = false,
+    segments?: readonly Segment[],
+  ) => {
     setError(null);
     const pendingId = newId();
     beginPendingStart(pendingId, {
       text: draft.text,
       agentId:
         draft.agentId ??
-        (usesMdeHomeDefault(draft) ? (askMde?.id ?? null) : null),
+        (usesMdeHomeDefault(draft, agents) ? (askMde?.id ?? null) : null),
     });
     await navigate({
       params: { startId: pendingId },
       to: "/start/$startId",
     });
-    void startBehind(pendingId, draft, starter);
+    void startBehind(pendingId, draft, starter, segments);
   };
 
   return (
@@ -481,12 +487,15 @@ function RouteComponent() {
               {...(restored
                 ? {
                     initialValue: restored.text,
+                    ...(restored.segments
+                      ? { initialSegments: restored.segments }
+                      : {}),
                     ...(restored.files ? { initialFiles: restored.files } : {}),
                   }
                 : asked
                   ? { initialValue: asked, autoFocus: true }
                   : {})}
-              onSubmit={(draft) => send(draft)}
+              onSubmit={(draft, segments) => send(draft, false, segments)}
             />
           </div>
           <div className="absolute inset-x-0 top-full flex flex-col items-center pb-8">
@@ -529,7 +538,12 @@ function RouteComponent() {
                     !fallback && (!mdeHome || loading) && "invisible",
                   )}
                 >
-                  {discoveryPrompts ? (
+                  {ambiguousAskMde ? (
+                    <>
+                      More than one Ask MDE Bot is available. Choose a Bot with{" "}
+                      <code>@</code>.
+                    </>
+                  ) : discoveryPrompts ? (
                     <>
                       Questions go to Ask MDE by default. Type <code>@</code> to
                       choose another Bot.

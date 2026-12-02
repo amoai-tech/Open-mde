@@ -198,22 +198,38 @@ test("Ask MDE is selected by unique caller-visible package identity, not name or
   expect(mdeAskBot("mde", [other])).toBeUndefined();
   expect(mdeAskBot("mde", undefined)).toBeUndefined();
   expect(mdeAskBot("mde", [ask, { ...ask, id: "duplicate" }])).toBeUndefined();
+  expect(mdeDiscoveryPrompts("mde", [ask, { ...ask, id: "duplicate" }])).toBe(
+    MDE_DISCOVERY_PROMPTS,
+  );
   expect(mdeAskBot("mde", [{ ...ask, hidden: true }])).toBeUndefined();
   expect(mdeAskBot("mde", [{ ...ask, withheld: true }])).toBeUndefined();
 });
 
 test("ordinary discovery defaults to Ask MDE without swallowing explicit native addresses", () => {
   const draft = { agentId: null, commandIds: [], text: "Find apartments" };
-  expect(usesMdeHomeDefault(draft)).toBe(true);
-  expect(
-    usesMdeHomeDefault({ ...draft, text: "Email hello@example.com" }),
-  ).toBe(true);
-  expect(usesMdeHomeDefault({ ...draft, agentId: "other" })).toBe(false);
-  expect(usesMdeHomeDefault({ ...draft, commandIds: ["search"] })).toBe(false);
-  expect(usesMdeHomeDefault({ ...draft, text: "@Other Bot hello" })).toBe(
+  const agents = [{ name: "Other Bot" }, { name: "Jazz" }];
+  for (const text of [
+    "Find apartments",
+    "Email hello@example.com",
+    "Is @provenzacafe open late?",
+    "Events by @medellinjazz",
+    "@Other Botany restaurant hours?",
+    "@Jazz.club tonight?",
+  ]) {
+    expect(usesMdeHomeDefault({ ...draft, text }, agents)).toBe(true);
+  }
+  expect(usesMdeHomeDefault({ ...draft, agentId: "other" }, agents)).toBe(
     false,
   );
-  expect(usesMdeHomeDefault({ ...draft, text: "/search apartments" })).toBe(
+  expect(usesMdeHomeDefault({ ...draft, commandIds: ["search"] }, agents)).toBe(
     false,
   );
+  for (const text of [
+    "@Other Bot hello",
+    "hello @other bot",
+    "@Other Bot, hello",
+    "/search apartments",
+  ]) {
+    expect(usesMdeHomeDefault({ ...draft, text }, agents)).toBe(false);
+  }
 });

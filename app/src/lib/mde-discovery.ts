@@ -28,46 +28,76 @@ export const MDE_DISCOVERY_PROMPTS = [
   { id: "trips", label: "Trips", message: "Plan a three-day Medellín trip." },
 ] as const;
 
-/** Resolve the caller's actual package bot, including organization-specific copies.
- * A missing or ambiguous package identity must not silently pick a different Bot.
- */
-export function mdeAskBot<
-  T extends {
-    packageBotId?: string | null;
-    hidden?: boolean;
-    withheld?: boolean;
-  },
->(tenantId: string, agents: readonly T[] | undefined): T | undefined {
-  if (tenantId !== "mde") return undefined;
-  const matches = agents?.filter(
+type PackageBot = {
+  packageBotId?: string | null;
+  hidden?: boolean;
+  withheld?: boolean;
+};
+
+function askMdeCandidates<T extends PackageBot>(
+  tenantId: string,
+  agents: readonly T[] | undefined,
+): T[] {
+  if (tenantId !== "mde") return [];
+  return (agents ?? []).filter(
     (agent) =>
       agent.packageBotId === "ask-mde" && !agent.hidden && !agent.withheld,
   );
-  return matches?.length === 1 ? matches[0] : undefined;
+}
+
+/** Resolve the caller's actual package bot, including organization-specific copies.
+ * A missing or ambiguous package identity must not silently pick a different Bot.
+ */
+export function mdeAskBot<T extends PackageBot>(
+  tenantId: string,
+  agents: readonly T[] | undefined,
+): T | undefined {
+  const matches = askMdeCandidates(tenantId, agents);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export function mdeDiscoveryPrompts(
   tenantId: string,
-  agents:
-    | readonly {
-        packageBotId?: string | null;
-        hidden?: boolean;
-        withheld?: boolean;
-      }[]
-    | undefined,
+  agents: readonly PackageBot[] | undefined,
 ) {
-  return mdeAskBot(tenantId, agents) ? MDE_DISCOVERY_PROMPTS : undefined;
+  return askMdeCandidates(tenantId, agents).length > 0
+    ? MDE_DISCOVERY_PROMPTS
+    : undefined;
 }
 
-/** Keep native routing for explicit chips and plain-text addresses restored after a failed start. */
-export function usesMdeHomeDefault(draft: {
-  agentId: string | null;
-  commandIds: readonly string[];
-  text: string;
-}) {
+/** Restored or pasted plain-text Bot addresses retain native routing. Social handles do not. */
+function namesBot(
+  text: string,
+  agents: readonly { name: string }[] | undefined,
+): boolean {
+  const addresses = text
+    .toLowerCase()
+    .split(/(?:^|\s)@/)
+    .slice(1);
+  return addresses.some((address) =>
+    agents?.some((agent) => {
+      const name = agent.name.toLowerCase();
+      return (
+        name.length > 0 &&
+        address.startsWith(name) &&
+        /^(?:$|\s|[,!?;:.](?:\s|$))/.test(address.slice(name.length))
+      );
+    }),
+  );
+}
+
+export function usesMdeHomeDefault(
+  draft: {
+    agentId: string | null;
+    commandIds: readonly string[];
+    text: string;
+  },
+  agents: readonly { name: string }[] | undefined,
+) {
   return (
     !draft.agentId &&
     draft.commandIds.length === 0 &&
-    !/(?:^|\s)@\S|(?:^|\n)\s*\/\S/.test(draft.text)
+    !/(?:^|\n)\s*\/\S/.test(draft.text) &&
+    !namesBot(draft.text, agents)
   );
 }

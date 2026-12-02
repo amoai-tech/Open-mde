@@ -212,6 +212,7 @@ async function open(
   mde = false,
   width = 1280,
   missing = false,
+  duplicate = false,
 ): Promise<Page> {
   const browser = browsers.get(engine);
   if (!browser) throw new Error(`no ${engine}`);
@@ -236,7 +237,7 @@ async function open(
     });
   });
   await page.goto(
-    `${ORIGIN}/${mde ? `?mde=1${missing ? "&missing=1" : ""}` : ""}`,
+    `${ORIGIN}/${mde ? `?mde=1${missing ? "&missing=1" : ""}${duplicate ? "&duplicate=1" : ""}` : ""}`,
   );
   return page;
 }
@@ -465,10 +466,79 @@ describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
         await page.getByRole("alert").waitFor();
         expect(trail.creates).toEqual([["other-bot"]]);
         expect(await box.textContent()).toContain("@Other Bot");
+        // The original chip must survive so editing the failed draft does not change its recipient.
+        await box.press("End");
+        await page.keyboard.type(" again");
         trail.succeed = true;
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByTestId("started-message").waitFor();
         expect(trail.creates).toEqual([["other-bot"], ["other-bot"]]);
+        expect(
+          await page.getByTestId("started-message").textContent(),
+        ).toContain("again");
+      } finally {
+        await page.close();
+      }
+    }, 60000);
+  }
+});
+
+describe.skipIf(!asked)("MDE Discover review regressions", () => {
+  for (const engine of engines) {
+    for (const question of [
+      "Is @provenzacafe open late?",
+      "Events by @medellinjazz",
+      "@Other Botany restaurant hours?",
+    ]) {
+      test(`social handle stays with Ask MDE: ${question}, ${engine}`, async () => {
+        const trail: Trail = {
+          routed: 0,
+          unanswered: 0,
+          creates: [],
+          succeed: true,
+        };
+        const page = await open(engine, "light", trail, true, 390);
+        try {
+          await page.getByRole("textbox", { name: "Message" }).fill(question);
+          await page.getByRole("button", { name: "Send message" }).click();
+          await page.getByTestId("started-message").waitFor();
+          expect(trail.creates).toEqual([["org-ask-mde"]]);
+          expect(trail.routed).toBe(0);
+          expect(await page.getByTestId("started-message").textContent()).toBe(
+            question,
+          );
+        } finally {
+          await page.close();
+        }
+      }, 60000);
+    }
+    test(`duplicate Ask MDE keeps Discover and asks for an explicit choice, ${engine}`, async () => {
+      const trail: Trail = { routed: 0, unanswered: 0, creates: [] };
+      const page = await open(engine, "dark", trail, true, 390, false, true);
+      try {
+        await page.getByRole("textbox", { name: "Message" }).waitFor();
+        expect(
+          await page
+            .getByRole("heading", { name: "Discover Medellín" })
+            .count(),
+        ).toBe(1);
+        expect(
+          await page
+            .getByRole("region", { name: "Discovery topics" })
+            .getByRole("button")
+            .count(),
+        ).toBe(6);
+        await page.getByRole("button", { name: "Add Rentals prompt" }).click();
+        await page.getByRole("button", { name: "Send message" }).click();
+        await page.getByRole("alert").waitFor();
+        expect(await page.getByRole("alert").textContent()).toContain(
+          "More than one Ask MDE",
+        );
+        expect(
+          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        ).toBe("Find furnished apartments in Laureles.");
+        expect(trail.creates).toEqual([]);
+        expect(trail.routed).toBe(0);
       } finally {
         await page.close();
       }
