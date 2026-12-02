@@ -194,6 +194,39 @@ test("a bad day for the runner takes nothing away", () => {
   expect(after.checkedAt).toBe("2026-11-17");
 });
 
+test("temporary provider failures retain historical models without hiding a source-only regression", () => {
+  const before = buildLock(undefined, [run], "2026-11-17");
+  const errors = [
+    "HTTP 504: Gateway Timeout",
+    "HTTP 503: Service Unavailable",
+    'HTTP 500: Service Unavailable; logged: stack: "AI_APICallError: Service Unavailable\\n at <anonymous>',
+    'HTTP 500: Not Found; logged: stack: "AI_APICallError: Not Found\\n at <anonymous>',
+  ];
+  for (const detail of errors) {
+    const failure = row("claude-sonnet-5-5", "fail", detail);
+    const results = [
+      failure,
+      row("claude-sonnet-5-5", "fail", detail, { tag: "latest" }),
+      row("claude-haiku-5-5", "pass"),
+      row("claude-opus-5-5", "fail", OPUS_REFUSED),
+    ];
+    expect(buildLock(before, [{ results }], "2026-11-18")).toEqual(before);
+    expect(brokenVerified(before, [failure])).toEqual([failure]);
+    expect(brokenVerified(before, results)).toEqual([]);
+    const unknown = row("never-verified", "fail", detail);
+    const fresh = buildLock(undefined, [{ results: [unknown] }], "2026-11-18");
+    expect(
+      fresh.engines["agent-claude-sdk"]?.providers.anthropic?.verified,
+    ).toEqual([]);
+  }
+  expect(
+    inconclusive("HTTP 500: Not Found; only supported in v1/responses"),
+  ).toBe(false);
+  expect(
+    inconclusive("HTTP 504: Gateway Timeout; model has been retired"),
+  ).toBe(false);
+});
+
 test("a model that starts answering after a client bump is verified, and the clients move with it", () => {
   const before = buildLock(undefined, [run], "2026-11-17");
   const bumped: Results = {
