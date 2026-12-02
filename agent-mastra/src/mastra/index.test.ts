@@ -703,14 +703,32 @@ describe("OpenBot Mastra provider requests", () => {
  * without one keeps the environment's key.
  */
 describe("OpenBot Mastra on OpenBot's model gateway", () => {
-  for (const wire of ["openai", "anthropic"] as const) {
-    test(`a run's own token is the key it calls the ${wire} wire with`, async () => {
+  for (const { wire, model, path } of [
+    {
+      wire: "openai",
+      model: "gpt-6-luna",
+      path: "/api/model-provider/v1/responses",
+    },
+    {
+      wire: "openai",
+      model: "gemini-4-argon",
+      path: "/api/model-provider/v1/chat/completions",
+    },
+    {
+      wire: "anthropic",
+      model: "claude-sonnet-5-5",
+      path: "/api/model-provider/anthropic/v1/messages",
+    },
+  ] as const) {
+    test(`a run uses its own token and the ${model} gateway route`, async () => {
       const seen: (string | null)[] = [];
+      const paths: string[] = [];
       const gateway = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
         async fetch(request) {
           const body = await request.json();
+          paths.push(new URL(request.url).pathname);
           seen.push(
             wire === "anthropic"
               ? request.headers.get("x-api-key")
@@ -726,6 +744,31 @@ describe("OpenBot Mastra on OpenBot's model gateway", () => {
               stop_reason: "end_turn",
               stop_sequence: null,
               usage: { input_tokens: 1, output_tokens: 1 },
+            });
+          if (new URL(request.url).pathname.endsWith("/responses"))
+            return Response.json({
+              id: "resp",
+              object: "response",
+              created_at: 0,
+              model: body.model,
+              status: "completed",
+              output: [
+                {
+                  id: "msg",
+                  type: "message",
+                  role: "assistant",
+                  status: "completed",
+                  content: [
+                    { type: "output_text", text: "hello", annotations: [] },
+                  ],
+                },
+              ],
+              usage: {
+                input_tokens: 1,
+                output_tokens: 1,
+                input_tokens_details: { cached_tokens: 0 },
+                output_tokens_details: { reasoning_tokens: 0 },
+              },
             });
           return Response.json({
             id: "chat",
@@ -770,7 +813,7 @@ describe("OpenBot Mastra on OpenBot's model gateway", () => {
             DO_NOT_TRACK: "1",
             NODE_ENV: "test",
             BOT_PROVIDER: wire,
-            BOT_MODEL: wire === "anthropic" ? "claude-sonnet-5-5" : "gpt-5.5",
+            BOT_MODEL: model,
             ANTHROPIC_API_KEY:
               wire === "anthropic" ? "deployment-gateway-token" : "",
             OPENAI_API_KEY:
@@ -785,6 +828,7 @@ describe("OpenBot Mastra on OpenBot's model gateway", () => {
             `gateway probe exited ${exitCode}\n${stdout}\n${stderr}`,
           );
         expect(stdout).toContain('"texts":["hello","hello"]');
+        expect(paths).toEqual([path, path]);
         const expected = (key: string) =>
           wire === "anthropic" ? key : `Bearer ${key}`;
         expect(seen).toEqual([
@@ -805,9 +849,15 @@ describe("OpenBot Mastra on OpenBot's model gateway", () => {
  * gemini-signatures.ts.
  */
 describe("OpenBot Mastra hands a tool call back to Gemini", () => {
-  for (const [model, placeholder] of [
-    ["gemini-3.8-flash", "skip_thought_signature_validator"],
-    ["gpt-5.5", undefined],
+  for (const [model, placeholder, basePath] of [
+    [
+      "gemini-3.8-flash",
+      "skip_thought_signature_validator",
+      "/api/model-provider/v1",
+    ],
+    ["gpt-5.2", undefined, "/api/model-provider/v1"],
+    // Preserve a third-party chat-only endpoint's existing contract even for a newer OpenAI model.
+    ["gpt-5.5", undefined, "/v1"],
   ] as const) {
     test(`${model}: the call goes back ${placeholder ? "with Google's placeholder" : "as it was"}`, async () => {
       const sent: unknown[] = [];
@@ -901,7 +951,7 @@ describe("OpenBot Mastra hands a tool call back to Gemini", () => {
             BOT_PROVIDER: "openai",
             BOT_MODEL: model,
             OPENAI_API_KEY: "deployment-gateway-token",
-            OPENAI_BASE_URL: `${gateway.url.toString().replace(/\/+$/, "")}/api/model-provider/v1`,
+            OPENAI_BASE_URL: `${gateway.url.toString().replace(/\/+$/, "")}${basePath}`,
             ANTHROPIC_API_KEY: "",
             ANTHROPIC_BASE_URL: "",
           },

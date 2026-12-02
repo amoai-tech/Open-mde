@@ -110,3 +110,22 @@ test("closing narrow details invokes the owner and unmounts detail work", async 
   view.rerender(<DetailPanel {...props} open={false} />);
   await waitFor(() => expect(view.queryByText("Browser preview")).toBeNull());
 });
+
+test("closed desktop details are inert rather than an invisible tab stop", async () => {
+  const props = {
+    title: "Details",
+    onClose: () => {},
+    detail: <button type="button">Detail action</button>,
+    children: <textarea aria-label="Draft" />,
+  };
+  const view = render(<DetailPanel {...props} open={false} />);
+  await resize(view.container, 1440);
+  const pane = view.container.querySelector('[data-slot="detail-pane"]');
+  expect(pane).not.toBeNull();
+  expect(pane?.closest("[inert]")).not.toBeNull();
+  view.rerender(<DetailPanel {...props} open />);
+  expect(pane?.closest("[inert]")).toBeNull();
+  expect(view.getByRole("button", { name: "Detail action" })).toBeTruthy();
+  view.rerender(<DetailPanel {...props} open={false} />);
+  expect(pane?.closest("[inert]")).not.toBeNull();
+});

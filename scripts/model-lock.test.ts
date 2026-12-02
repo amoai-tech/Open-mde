@@ -4,8 +4,11 @@ import { join } from "node:path";
 import {
   DEFAULT_ENGINES,
   emptyPairs,
+  lockAllows,
+  lockVerdict,
   MODEL_LOCK,
   type ModelLock,
+  modelSelectionVerdict,
 } from "../shared/model-lock";
 import {
   brokenVerified,
@@ -192,6 +195,120 @@ test("a bad day for the runner takes nothing away", () => {
   expect(after).toEqual(before);
   // Nothing changed, so neither did the date, and the daily check opens no pull request.
   expect(after.checkedAt).toBe("2026-11-17");
+});
+
+test("temporary provider failures retain historical models without hiding a source-only regression", () => {
+  const before = buildLock(undefined, [run], "2026-11-17");
+  const errors = [
+    "HTTP 504: Gateway Timeout",
+    "HTTP 503: Service Unavailable",
+    'HTTP 500: Service Unavailable; logged: stack: "AI_APICallError: Service Unavailable\\n at <anonymous>',
+  ];
+  for (const detail of errors) {
+    const failure = row("claude-sonnet-5-5", "fail", detail);
+    const results = [
+      failure,
+      row("claude-sonnet-5-5", "fail", detail, { tag: "latest" }),
+      row("claude-haiku-5-5", "pass"),
+      row("claude-opus-5-5", "fail", OPUS_REFUSED),
+    ];
+    expect(buildLock(before, [{ results }], "2026-11-18")).toEqual(before);
+    expect(brokenVerified(before, [failure])).toEqual([failure]);
+    expect(brokenVerified(before, results)).toEqual([]);
+    const unknown = row("never-verified", "fail", detail);
+    const fresh = buildLock(undefined, [{ results: [unknown] }], "2026-11-18");
+    expect(
+      fresh.engines["agent-claude-sdk"]?.providers.anthropic?.verified,
+    ).toEqual([]);
+  }
+  expect(
+    inconclusive("HTTP 500: Not Found; only supported in v1/responses"),
+  ).toBe(false);
+  expect(
+    inconclusive("HTTP 504: Gateway Timeout; model has been retired"),
+  ).toBe(false);
+});
+
+test("wrapped Mastra Not Found stays refused, including when both images fail", () => {
+  const before = buildLock(undefined, [run], "2026-11-17");
+  const detail =
+    'HTTP 500: Not Found; logged: stack: "AI_APICallError: Not Found\\n at <anonymous>';
+  const failed = row("claude-sonnet-5-5", "fail", detail);
+  const unknown = row("never-verified", "fail", detail);
+  const results = [
+    failed,
+    unknown,
+    row("claude-sonnet-5-5", "fail", detail, { tag: "latest" }),
+  ];
+  const after = buildLock(before, [{ results }], "2026-11-18");
+  expect(inconclusive(detail)).toBe(false);
+  for (const model of [failed.model, unknown.model]) {
+    expect(lockVerdict(after, "agent-claude-sdk", "anthropic", model)).toEqual({
+      status: "refused",
+      said: detail,
+    });
+    expect(lockAllows(after, "agent-claude-sdk", "anthropic", model)).toBe(
+      false,
+    );
+  }
+  expect(brokenVerified(before, [failed])).toEqual([failed]);
+  expect(brokenVerified(before, results)).toEqual([]);
+});
+
+test("MDE selection exclusions retain evidence and do not affect other harnesses", () => {
+  const models = [
+    {
+      providerId: "openai" as const,
+      provider: "OpenAI",
+      old: "gpt-4.1-mini",
+      next: "gpt-6-luna",
+    },
+    {
+      providerId: "google" as const,
+      provider: "Google",
+      old: "gemini-2.5-flash",
+      next: "gemini-4-argon",
+    },
+  ];
+  const rows = models.flatMap(({ old, next, ...provider }) =>
+    ["agent-mastra", "agent-langgraph-ts"].flatMap((harness) =>
+      [old, next].map((model) =>
+        row(model, "pass", "OK", { harness, ...provider }),
+      ),
+    ),
+  );
+  const refreshed = buildLock(undefined, [{ results: rows }], "2026-12-02");
+  for (const { old, next, providerId } of models) {
+    expect(lockVerdict(refreshed, "agent-mastra", providerId, old)).toEqual({
+      status: "verified",
+    });
+    expect(
+      modelSelectionVerdict(refreshed, "agent-mastra", providerId, old),
+    ).toEqual({
+      status: "excluded",
+      said: "Removed from the managed Mastra model choices by the MDE owner.",
+    });
+    expect(lockAllows(refreshed, "agent-mastra", providerId, old)).toBe(false);
+    expect(lockAllows(refreshed, "agent-mastra", providerId, next)).toBe(true);
+    expect(lockAllows(refreshed, "agent-langgraph-ts", providerId, old)).toBe(
+      true,
+    );
+    expect(lockAllows(MODEL_LOCK, "agent-mastra", providerId, old)).toBe(false);
+    expect(
+      lockAllows(
+        { checkedAt: "2026-12-02", engines: {} },
+        "agent-mastra",
+        providerId,
+        old,
+      ),
+    ).toBe(false);
+  }
+  expect(
+    describeLockChange(
+      refreshed,
+      buildLock(refreshed, [{ results: rows }], "2026-12-03"),
+    ),
+  ).toBe("No model changed.");
 });
 
 test("a model that starts answering after a client bump is verified, and the clients move with it", () => {
