@@ -177,6 +177,20 @@ export const PYTHON_HARNESSES = [
 
 export const CI_RULES: Rule[] = [
   {
+    output: "mde_identity_postgres",
+    checks: ["MDE identity PostgreSQL"],
+    reads: (path) =>
+      matcher(
+        "examples/mde/data/**",
+        "supabase/**",
+        "tests/mde-identity.test.ts",
+        "tests/mde-profile-*.test.ts",
+        "package.json",
+        "bun.lock",
+        "bunfig.toml",
+      )(path) || ciInputs(path),
+  },
+  {
     output: "static",
     checks: ["format, lint, types"],
     // Formats, lints and type checks the tests too.
