@@ -349,6 +349,11 @@ export function reportFinding(
     : `GitHub Issues disabled; summary only: ${title} — ${comment}`;
 }
 
+/** Keep continuation blocks inside the summary's Markdown list item. */
+export function summaryItem(text: string): string {
+  return `- ${text.replace(/\n(?=[^\n])/g, "\n  ")}`;
+}
+
 const FLAKY_BODY =
   "A test that failed and then passed on the same commit, with no change to the code. Each comment below is one time it happened, with the run and the job. Fix the cause and close this; it reopens if the test fails that way again.";
 const FLAKY_JOB_BODY =
@@ -379,7 +384,7 @@ if (import.meta.main) {
   ];
   const say = (line: string) => {
     console.log(line);
-    summary.push(`- ${line}`);
+    summary.push(summaryItem(line));
   };
 
   if (run.head_repository && run.head_repository.full_name !== repository) {

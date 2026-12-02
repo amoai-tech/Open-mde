@@ -11,6 +11,7 @@ import {
   overBudget,
   quiet,
   reportFinding,
+  summaryItem,
 } from "./ci-watch";
 
 /**
@@ -147,4 +148,17 @@ test("Issues-enabled reporting preserves existing publish behavior and does not 
       throw new Error("permission denied");
     }),
   ).toThrow("permission denied");
+});
+
+test("summary preserves multiline flaky-job errors as literal code within the list item", () => {
+  const comment =
+    "[Failed](https://github.com/example/repo/actions/runs/123), then passed.\n\n    **error** [link](https://example.com)\n    <tag> - # heading";
+  const finding = reportFinding(false, "Flaky job: CI / tests", comment, () => {
+    throw new Error("issue API must not be called");
+  });
+  expect(summaryItem(finding)).toBe(
+    "- GitHub Issues disabled; summary only: Flaky job: CI / tests — [Failed](https://github.com/example/repo/actions/runs/123), then passed.\n\n      **error** [link](https://example.com)\n      <tag> - # heading",
+  );
+  expect(summaryItem("single line")).toBe("- single line");
+  expect(summaryItem("first\n\nsecond")).toBe("- first\n\n  second");
 });
