@@ -99,14 +99,19 @@ test "$(sql -At -c "select string_agg(version, ',' order by version) from supaba
 echo 'Incremental upgrade from security baseline, dry run and repeat: PASS'
 # Test the actual deployed predecessor independently: three schema receipts,
 # empty neighborhoods, only the new DML migration pending.
-supabase --workdir "$qa" db reset --version 20261202041853 --no-seed >"$qa/prior-reset.log" 2>&1
+supabase --workdir "$qa" db reset --version 20261202041853 --no-seed >"$qa/prior-reset.log" 2>&1 || { echo 'Prior deployed-core reset failed' >&2; tail -12 "$qa/prior-reset.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 0
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/prior-plan.log" 2>&1
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/prior-plan.log")" = 20261202071232_import_legacy_neighborhoods.sql
-supabase --workdir "$qa" migration up --agent no >"$qa/prior-upgrade.log" 2>&1
+supabase --workdir "$qa" migration up --agent no >"$qa/prior-upgrade.log" 2>&1 || { echo 'Predecessor upgrade failed' >&2; tail -12 "$qa/prior-upgrade.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 13
 test "$(sql -At -c "set timezone='UTC'; select md5(jsonb_agg(to_jsonb(n) order by slug)::text) from public.neighborhoods n;" | tail -1)" = f9126b05b352a4594c8a2d20c075aec7
-echo 'Upgrade from deployed core schema: 13 source neighborhoods match exactly: PASS'
+supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/prior-repeat.log" 2>&1 || { echo 'Prior repeat dry-run failed' >&2; tail -12 "$qa/prior-repeat.log" >&2; exit 1; }
+if grep -Eq '[0-9]{14}_[a-z_]+\.sql' "$qa/prior-repeat.log"; then
+  echo 'Unexpected pending migration after predecessor upgrade' >&2
+  exit 1
+fi
+echo 'Upgrade from deployed core schema: 13 source neighborhoods match exactly, no pending migrations: PASS'
 
 
 supabase --workdir "$qa" db reset --no-seed >"$qa/reset.log" 2>&1 || { echo 'Local reset failed' >&2; grep -Ei 'error|failed|sqlstate' "$qa/reset.log" | head -15 >&2 || true; exit 1; }
