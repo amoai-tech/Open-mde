@@ -25,9 +25,9 @@ Inspect only the intended service's logs. Redact secrets and private data before
 | Install token refusal | Local single-user token missing | Configure the private startup token; verify protected-route status with missing, invalid and valid tokens. Team single-user mode is not a sign-in boundary. Use dedicated network and supported auth for shared QA |
 | Public startup refused | Single-user mode or missing auth | Supported authenticated HTTPS and exact origins; never bypass |
 | 502 | Wrong port, DB/init, entitlement or startup | Wait for /health with bounded retry; inspect startup logs and protected API separately |
-| PostgreSQL init fails on nonempty directory | Volume mounted too deep (lost+found) | New isolated mount at /var/lib/postgresql, preserve source |
+| PostgreSQL init fails on nonempty directory | Local embedded volume mounted too deep (lost+found) | New isolated mount at /var/lib/postgresql, preserve source |
 | Extension owner/migration error | Incorrect DB target or incompatible history | Stop, inspect migration contract; restore compatible backup; never change MDE business DB for OpenBot |
-| Lost workspace after restart | Missing volume or different deployment identity | Compare mount, original keys, deployment identity and Intelligence scope; restore from a coordinated checkpoint and reconcile thread mappings |
+| Lost workspace after restart | Missing native DB/local volume or different deployment identity | Compare native DB target or local mount, original keys, deployment identity and Intelligence scope; restore from a coordinated checkpoint and reconcile thread mappings |
 | Duplicate bot | Reused seed identity/Fintech volume | Preserve history; verify migration plan; use fresh isolated QA |
 | Healthy URL shows old code | Wrong service or stale image | Compare exact commit, digest, tenant and API |
 | Provider refuses model | Wrong key, entitlement, endpoint or model | Verify actual supported provider; do not silently switch |
@@ -40,14 +40,14 @@ See [Railway healthchecks](https://docs.railway.com/deployments/healthchecks) an
 
 | Problem | Likely cause | Fix and proof |
 | --- | --- | --- |
-| Existing customer cannot log in | OAuth callback, domain routing, unsupported token bridge | Verify pinned provider and actor contract in SAN-1719; no second login |
+| Customer cannot log in | Native Google OAuth callback, session or actor mapping | Verify SAN-1760 issuer/subject mapping and SAN-1719 journey; no second login or email-only linking |
 | Private chats/files visible to others | Shared default org or computer treated as isolation | Disable affected access; prove two-user isolation |
 | Broker reads another business | Membership or RLS missing | Resolve actual membership/ownership server-side; test direct denial |
 | Supabase 401/403 | Token or policy failure | Verify actor, expiry, project and RLS; no service-role fallback |
 | Rental search empty | Missing inventory, filters, embeddings or stale business predicate | Compare structured/semantic results and canonical phase; fix owner |
-| Hybrid search fails | Embedding provider/dimension/RPC mismatch | Verify existing model and vector(768) contract; fallback only for retrieval failure |
+| Hybrid search fails | Embedding provider/dimension/RPC mismatch | Verify actual embedding model and column dimension in fresh schema; fallback only for retrieval failure |
 | Price/pin missing | Projection incomplete or unknown data | Hydrate canonical record through same actor; preserve null |
-| Development event hidden | Existing public SELECT publication restriction | Fix canonical event development-phase behavior while retaining private protections |
+| Development event hidden | Legacy predicate copied into fresh schema | Fix canonical event development-phase behavior while retaining private protections |
 
 ## 4. Mastra and interactive UI
 
@@ -63,7 +63,19 @@ See [Railway healthchecks](https://docs.railway.com/deployments/healthchecks) an
 | Refresh loses transcript | Wrong Intelligence thread mapping or replay | Verify canonical mapping and reconnect |
 | Stop/Retry duplicates action | Missing stable idempotency key | Retry canonical action contract; verify one receipt |
 
-## 5. Transactions and CI
+## 5. Candidate v1.2.7 runtime and Artifacts
+
+| Problem | Fix and proof |
+| --- | --- |
+| Native migration error | Verify exact source/image, migration head and isolated DB target. Rehearse restore-backup per v1.2.7 policy; do not downgrade migrated DB. |
+| Long tool run stalls or provider returns 429 | Verify actual upgrade, progress and backoff; retry reads only where safe and keep stable action idempotency. |
+| Artifact API unavailable | Confirm optional store is enabled, supported provider and separate versioned bucket pass probe; do not add a custom editor. |
+| Artifact startup probe fails | Verify versioning, dedicated credentials and stale-write protection; never expire historical objects accidentally. |
+| Artifact page blank | Check separate ARTIFACTS_PUBLIC_HOST origin, TLS, registry and browser CSP; never weaken isolation. |
+| Old session cannot open artifact | Verify v1.2.6+ permission fix; test actual viewer authorization, do not grant broad access. |
+| Hosted Desktop return address fails | Verify v1.2.7 server; inspect sanitized hosted-sign-in-refused reason and metrics. Native Google login is a separate path. |
+
+## 6. Transactions and CI
 
 | Problem | Fix |
 | --- | --- |
@@ -75,7 +87,7 @@ See [Railway healthchecks](https://docs.railway.com/deployments/healthchecks) an
 | Merge blocked | Inspect exact required checks and head; override is not validation |
 | Worktree behind | Fetch base, check dependencies and dirty state; sync without overwriting work |
 
-## 6. Escalation checklist
+## 7. Escalation checklist
 
 - [ ] Reproduce exact commit, isolated target, verified QA actor.
 - [ ] Identify first failing boundary and existing Linear owner.
