@@ -15,7 +15,7 @@ create table public.user_roles (
   check (expires_at is null or expires_at > granted_at),
   check (revoked_at is null or revoked_at >= granted_at),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   unique (user_id, role)
 );
 create index user_roles_granted_by on public.user_roles(granted_by);
@@ -104,7 +104,7 @@ create table public.partners (
   type text not null check (type in ('host','venue','broker','sponsor','agency','vendor','tour','creator','developer')),
   display_name text not null check (btrim(display_name) <> ''),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   foreign key (landlord_profile_id, profile_id)
     references public.landlord_profiles(id,user_id) on delete restrict,
   unique (id, landlord_profile_id)
@@ -116,7 +116,7 @@ create table public.partner_members (
   profile_id uuid not null references public.profiles(id) on delete restrict,
   role text not null check (role in ('owner','manager','agent','member')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   primary key (partner_id,profile_id)
 );
 create index partner_members_profile on public.partner_members(profile_id,partner_id);
@@ -149,7 +149,7 @@ create table public.leads (
   request_operation text not null default 'request_viewing' check (request_operation = 'request_viewing'),
   idempotency_key text not null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   foreign key (apartment_id,landlord_id)
     references public.apartments(id,landlord_id) on delete restrict,
   -- First rental workflow routes directly to the listing's broker/owner.
@@ -179,7 +179,7 @@ create table public.showings (
   renter_notes text,
   host_notes text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
+  updated_at timestamptz not null default now() check (isfinite(updated_at)),
   foreign key (lead_id,apartment_id) references public.leads(id,apartment_id) on delete restrict
 );
 create index showings_apartment_time on public.showings(apartment_id,scheduled_at);

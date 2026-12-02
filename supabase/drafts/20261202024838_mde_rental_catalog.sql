@@ -9,7 +9,7 @@ create table public.landlord_profiles (
   kind text not null check (btrim(kind) <> ''),
   display_name text not null check (btrim(display_name) <> ''),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now() check (isfinite(updated_at))
 );
 
 create table public.rental_listing_sources (
@@ -48,7 +48,7 @@ create table public.apartments (
   -- dedicated search service. Keep private drafts/contacts outside it.
   -- No verified, freshness, moderation, ownership-document or publish gate.
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now() check (isfinite(updated_at))
 );
 create index apartments_search_budget on public.apartments
   (neighborhood_id, currency, price_monthly, id);

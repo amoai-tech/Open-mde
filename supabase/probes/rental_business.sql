@@ -193,6 +193,12 @@ begin
       raise exception 'Missing table or RLS: %',t;
     end if;
   end loop;
+  foreach t in array array['neighborhoods','apartments','landlord_profiles','user_roles','partners','partner_members','leads','showings'] loop
+    if not exists (select 1 from pg_constraint c where c.conrelid=to_regclass('public.' || t)
+      and c.contype='c' and c.convalidated and pg_get_expr(c.conbin,c.conrelid)='isfinite(updated_at)') then
+      raise exception 'Missing finite update timestamp constraint: %',t;
+    end if;
+  end loop;
   foreach t in array array['user_roles','partners','partner_members','leads','showings','idempotency_keys'] loop
     relation := to_regclass('public.' || t);
     foreach r in array array['anon','authenticated','service_role','mde_profile_runtime','mde_profile_writer','mde_rental_reader'] loop
