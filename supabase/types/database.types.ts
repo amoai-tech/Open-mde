@@ -126,6 +126,7 @@ export type Database = {
           size_sqm: number;
           source_url: string;
           title: string;
+          updated_at: string;
         }[];
       };
     };
