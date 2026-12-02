@@ -44,83 +44,35 @@ A configured skill is not a working transaction. Prove each journey before claim
 
 ## MDE development status
 
-| Capability | Current foundation / next step |
+| Capability | Foundation / next step |
 | --- | --- |
-| Branded OpenBot workspace | Pinned OpenBot v1.2.2 base image, native web UI, one built-in Ask MDE and ten configured skills |
-| MDE data and operational storage | Separate operational database; connect canonical Supabase reads in SAN-1718 |
-| Shared login and isolation | SAN-1719: verify existing Supabase identity and per-user/business boundaries |
-| Mastra runtime and memory | SAN-1741 and SAN-1740: verify compatible versions and separate storage |
-| Business tools and interactive UI | SAN-1742 and SAN-1720: connect native Mastra transport and typed results |
-| Real rental journey | SAN-1721: search, compare, view details and persist one authorized viewing request |
-
-A configured skill is not proof that a tool, booking or transaction works. The existing MDE application remains in service. Follow linked Linear tasks and exact GitHub/runtime evidence for current implementation status.
-
-### Current transition architecture
-
-```mermaid
-flowchart TD
-    U["Customer or business user"] --> W["MDE OpenBot workspace"]
-    AUTH["Existing Supabase Auth"] -.-> W
-    W --> O["Separate OpenBot operational PostgreSQL"]
-    W --> I["CopilotKit Intelligence: conversations"]
-    W --> A["One Ask MDE and ten skills"]
-    A -.-> M["Native Mastra adapter and runtime"]
-    M --> S["Canonical MDE tools and workflows"]
-    S --> DB["Existing Supabase: RLS, RPCs, pgvector"]
-    S --> R["Maps and public research"]
-    M --> UI["Native CopilotKit UI"]
-    UI --> W
-    M -.-> MEM["Optional private workflow state (not customer chat memory)"]
-```
-
-Dashed connections represent integration work, not functionality already proven. OpenBot is the workspace and conversation experience; Mastra runs agents and business tools; Supabase remains the identity and business-data authority during the transition. The new project becomes authoritative only after verified cutover. Use existing CopilotKit components where the pinned renderer supports them. In this baseline, the documented standard catalog excludes Map, Favicon, LinkCard and Citation; verify supported extensions rather than assuming those components are available. For example, a renter asks for a furnished apartment in Laureles, receives real prices and locations, and requests a viewing only when the authorized transaction workflow is connected and returns a persisted receipt.
+| OpenBot | Main pins v1.2.2; SAN-1716 / PR #18 owns the v1.2.7 upgrade |
+| Native authentication | Google/Better Auth; SAN-1760 / PR #13 must prove stable business profile provisioning and two-user isolation |
+| Data | Separate Railway native PostgreSQL; fresh business Supabase with security baseline applied; Rentals-first schema under SAN-1761 |
+| Mastra | Maintained native HTTP harness; upstream frozen baseline before evaluating newer versions |
+| Rentals | SAN-1762 / SAN-1721: actual inventory, maps, details and atomic viewing receipt |
 
 ## New Supabase migration roadmap
 
 ```mermaid
 flowchart TD
- U[Customer] --> O[Native OpenBot]
- O --> I[CopilotKit Intelligence: conversations and supported memory]
- O --> M[Managed Mastra: tools and workflows]
- O -.-> P[Native operational PostgreSQL]
- M --> B[New Supabase business schema and Auth]
- M -.-> S[Private workflow storage if needed]
- P -.-> C[New Supabase hosting only if SAN-1758 proves compatibility]
+ U["Customer"] --> O["OpenBot native Google sign-in"]
+ O --> P["Separate native PostgreSQL on Railway"]
+ O --> I["Intelligence history"]
+ O -.-> A["Verified server identity mapping"]
+ A --> S["Fresh business Supabase"]
+ O -.-> M["Managed Mastra"]
+ M --> B["Authorized business services"]
+ B --> S
+ M -.-> W["Private checkpoints if needed"]
+ L["Legacy MDE remains independent"] -.->|Authorized selective import| S
 ```
 
-This is the proposed target, not deployed functionality. If native PostgreSQL compatibility fails, retain separate operational PostgreSQL. Existing Supabase remains authoritative until authorized cutover. Older integration tasks above describe transition work; reconcile their scope in Linear against SAN-1757 before implementing. Do not run both migration strategies concurrently.
+Dashed edges are pending integration, not deployed features. Native PostgreSQL is the default, not a fallback. Never point OpenBot at the existing or new business database, even in another schema. Preserve canonical profile, role and membership relationships through verified issuer/subject mapping; never link by email alone. A native session is not automatically a Supabase JWT. Preserve authentication, RLS, actor scope, atomicity, idempotency and audit; no commercial approval gates during development. Keep old MDE and Fintech intact. Public cutover requires separate explicit authorization.
 
-| Product journey | Planned outcome |
-| --- | --- |
-| Rentals | Search real inventory, compare and persist a viewing |
-| Events | Discover, checkout with Stripe TEST and receive a ticket |
-| Local discovery | Grounded places and supported reservation requests |
-| Trips and concierge | Personalized itineraries and authorized actions |
+One versioned business SQL ledger via Supabase CLI; no legacy history replay or business Drizzle. Native managed Mastra must use verified actor context and one shared service for manual UI and AI, not the old Vercel API or a second CopilotKit runtime. Native Intelligence owns conversations; optional workflow state is separate. Use supported native UI components (the pinned standard catalog excludes Map, Favicon, LinkCard and Citation); verify extensions. Reconcile business data and media provenance before authorized import.
 
-Technology: OpenBot React/Vite workspace, CopilotKit Intelligence and AG-UI, Mastra, Supabase PostgreSQL/pgvector/Auth, Google Maps, Stripe and Railway. Verify pinned versions and supported capabilities before implementation.
-
-
-The target is an independent Open-mde application with a fresh Supabase business backend. The diagram above describes the transition foundation, not a completed migration. Keep the existing MDE service and database intact until cutover is proven.
-
-| Data domain | Target ownership |
-| --- | --- |
-| OpenBot operations | Native PostgreSQL migrations; new Supabase hosting only if compatibility is proven |
-| Customer conversations | Native OpenBot and CopilotKit Intelligence |
-| Mastra workflow state | Private, explicitly initialized PostgreSQL storage where required |
-| MDE business records | New Supabase project with selected canonical SQL, RLS, RPCs, pgvector and integrations |
-
-Reuse the maintained [native Mastra harness](agent-mastra/), not the older [demo](examples/mastra-bot/). The ten configured skills need real authorized business tools. Preserve one customer identity and verify signed actor scope; do not assume Supabase Auth is already integrated into OpenBot or that Mastra's default admin authorization fits customers.
-
-| Order | Task |
-| --- | --- |
-| 1 | [SAN-1758](https://linear.app/amo100/issue/SAN-1758): prove native PostgreSQL compatibility or use separate native PostgreSQL |
-| 2 | [SAN-1759](https://linear.app/amo100/issue/SAN-1759): inventory and select business dependencies (parallel with step 1) |
-| 3 | [SAN-1760](https://linear.app/amo100/issue/SAN-1760): one identity and secure actor scope |
-| 4 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761): isolated storage and selective business migration |
-| 5 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762): managed Mastra adapter and real workflows |
-| 6 | [SAN-1763](https://linear.app/amo100/issue/SAN-1763): safe release, reconciliation and cutover |
-
-See [migration epic](https://linear.app/amo100/issue/SAN-1757), [Mastra PostgreSQL](https://mastra.ai/integrations/databases/postgresql), [Mastra Supabase Auth](https://mastra.ai/integrations/auth/supabase) and [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres). These are planned changes, not instructions to point the local QA container at a hosted business database. No new project or deployment is implied.
+Follow the [seven-child migration epic SAN-1757](https://linear.app/amo100/issue/SAN-1757) for current dependencies and evidence: native storage and inventory in parallel, identity, modular business schema, tools and embeddings, then hosted proof and authorized cutover. See [Supabase migrations](https://supabase.com/docs/guides/deployment/database-migrations), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) and [native agent frameworks](docs/agent-frameworks.md).
 
 ## MDE local quick start
 
@@ -179,7 +131,7 @@ The root [`.env.example`](.env.example) and [upstream source setup](#run-from-so
 | Setting | Purpose |
 | --- | --- |
 | `TENANT_PACKAGE_DIR` | Select the MDE tenant |
-| `EMBEDDED_POSTGRES` / `DATABASE_URL` | Local QA operational storage only; hosted native PostgreSQL requires compatibility proof; never target the business schema |
+| `EMBEDDED_POSTGRES` / `DATABASE_URL` | Native operational storage only; never the existing or new MDE business database |
 | `DEPLOYMENT_ID` | Unique, stable identity for the isolated deployment |
 | `KEY_ENCRYPTION_KEY`, `OPENBOT_INSTALL_TOKEN` | Protect stored credentials and the local administrator |
 | `INTELLIGENCE_API_URL`, `INTELLIGENCE_GATEWAY_WS_URL`, `CPK_INTELLIGENCE_API_KEY` | Authorized QA Intelligence connection |

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Keep inherited review/security checks; correct only MDE's task-title rule.
+inheritance: true
+reviews:
+  pre_merge_checks:
+    title:
+      requirements: >-
+        Start MDE pull request titles with the actual verified Linear issue key
+        SAN- followed by digits, a middle dot, and a concise plain-English
+        outcome. Example: SAN-1746 · Developer agents share one skill library
+        across Claude Code and Codex. Do not require an IPI prefix, invent a
+        tracker key, or duplicate the verified issue key. Preserve all other
+        inherited review requirements.

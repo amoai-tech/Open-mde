@@ -76,6 +76,8 @@ describe("what a changed file is", () => {
       "docs/release/process.md",
       "desktop/TELEMETRY.md",
       ".claude/skills/openbot-copy/SKILL.md",
+      ".agents/skills/tasks/SKILL.md",
+      ".agents/skills/tasks/references",
       "LICENSE",
     ]) {
       expect(isDocs(path)).toBe(true);
