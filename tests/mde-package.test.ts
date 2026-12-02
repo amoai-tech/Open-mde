@@ -63,7 +63,7 @@ test("Ask MDE prefers native visual replies with a text fallback and all ten ski
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
   expect(prompt).toContain("render_ui");
-  expect(prompt).toMatch(/simple questions.*text/i);
+  expect(prompt).toContain("Prefer concise text for simple questions");
   expect(prompt).toMatch(/render_ui is unavailable or rejected/i);
   expect(prompt).toMatch(/source-backed text/i);
   const expected = {
@@ -84,6 +84,36 @@ test("Ask MDE prefers native visual replies with a text fallback and all ten ski
     for (const name of components) {
       expect(skill.instructions).toContain(name);
     }
+  }
+});
+
+test("Ask MDE avoids nonfunctional filters and untrusted inline media", () => {
+  const { agents } = parse(read("agents.yaml"));
+  const { skills } = parse(read("skills.yaml"));
+  const prompt: string = agents[0].system_prompt;
+  expect(prompt).toContain("Never embed arbitrary external image URLs");
+  expect(prompt).toContain(
+    "omit inline images if trusted media is unavailable",
+  );
+  expect(prompt).toContain(
+    "Do not present a search filter as working without a supported Apply action",
+  );
+  for (const slug of ["rentals", "events"]) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill.instructions).toContain(
+      "Refine with a text follow-up and rerun the connected search",
+    );
+  }
+  for (const slug of [
+    "rentals",
+    "events",
+    "restaurants",
+    "explore",
+    "trip",
+    "venues",
+  ]) {
+    const skill = skills.find((entry: { slug: string }) => entry.slug === slug);
+    expect(skill.instructions).toContain("trusted media");
   }
 });
 
