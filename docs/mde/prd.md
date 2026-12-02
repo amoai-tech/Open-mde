@@ -1,6 +1,6 @@
 # MDE AI — Product Requirements Document (PRD)
 
-**Updated:** 2026-12-01 · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (not deployed or reconciled yet)
+**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (not deployed or reconciled yet)
 
 **Product:** Medellín AI concierge, marketplace and business operating workspace.  
 **Execution:** [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) · [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls)
@@ -25,21 +25,43 @@ OpenBot is the application foundation, not an extra chatbot attached to the old 
 
 Non-goals for the initial slice: replacing the legacy site in place, autonomous marketing blasts, speculative investment guarantees, a separate AI assistant per page, custom artifact editor, global marketplace, general-purpose privileged database access, a second agent runtime or unapproved public launch.
 
+### Product principles and success measures
+
+- Answer first: useful grounded results before optional reports or elaborate analysis. Explain why a result matches; distinguish a known mismatch from missing information.
+- Browse without AI: deterministic search, details, accounts and business actions remain usable when the model fails.
+- One workspace and one business record: native navigation, assistant and role context; every authorized write updates the same canonical data.
+- Medellín first: use COP, explicit monthly/nightly price periods, America/Bogota date/time, clear local neighborhood names, and English/Spanish customer-facing copy. Preserve provider names and source-language facts; never silently translate legal or payment terms.
+- Trust and accessibility: show provenance, unknowns, actual status and actionable errors; support keyboard, responsive web and both native themes.
+
+Product outcome measures (proposed, not observed): discovery-to-detail rate, detail-to-request rate, completed viewing rate, paid-ticket checkout conversion, reservation response time, repeat use and business retention. Instrument privacy-minimized events with stable operation IDs and a defined denominator; never count suggested or failed actions as completed. Establish a baseline before choosing commercial targets.
+
+### Business model hypotheses (not implementation commitments)
+
+| Domain | Potential value / revenue | Validation before expanding |
+| --- | --- | --- |
+| Rentals | Broker CRM subscription or qualified lead service | Real lead quality, viewing completion, broker adoption |
+| Events | Ticketing service fee | Paid-order conversion, reconciliation, refunds and organizer retention |
+| Local venues | Partner subscription, supported reservation or qualified inquiry service | Partner response and completed requests |
+| Private events | Qualified venue inquiries or booking commission | Accepted proposals and actual confirmed bookings |
+| Reports / concierge | Premium planning or business analytics | Repeat usage and willingness to pay |
+| Investment | Developer subscription or qualified inquiries | Sourced project data and qualified interest; no guaranteed return |
+
+Do not introduce monetization gates, subscriptions, automatic charges, advertising spend or new payment flows just to validate these hypotheses. Stripe test ticketing is the initial payment slice; business pricing and public commercial terms require a separate owner decision.
+
 ## 2. Current baseline and decisions requiring reconciliation
 
-Evidence snapshot from GitHub main, PR metadata/files, Linear and upstream release history on 2026-12-01. This is not runtime certification.
+Verified baseline reviewed December 1, 2026; not runtime certification. The tenant README and merged foundation work establish a Fintech-derived MDE tenant at v1.2.2 with a synthetic chat and ten configured skills. That is not business workflow proof. The target is v1.2.7. Do not merge a raw upstream branch over MDE changes.
 
-| Source | Finding | Product implication |
-| --- | --- | --- |
-| [Tenant README](../../examples/mde/README.md) / merged [#1](https://github.com/amoai-tech/Open-mde/pull/1) | Branded Fintech-derived tenant pins v1.2.2; one built-in Ask MDE; ten configured skills; synthetic chat proof only | Native foundation exists, business workflows not proven |
-| [#18](https://github.com/amoai-tech/Open-mde/pull/18) | Open draft, title/branch target v1.2.5; raw upstream branch diverges from MDE main | Reuse existing PR; reconcile to v1.2.7, preserve tenant and CI, do not merge as-is |
-| [#3](https://github.com/amoai-tech/Open-mde/pull/3) / [#7](https://github.com/amoai-tech/Open-mde/pull/7) | #3 marked reference-only/superseded; #7 proposes fresh business Supabase and native runtime | Selectively adapt tested contracts; never deploy #3's legacy-target migrations |
-| [#12](https://github.com/amoai-tech/Open-mde/pull/12), [#13](https://github.com/amoai-tech/Open-mde/pull/13), [#14](https://github.com/amoai-tech/Open-mde/pull/14) | #12 merged security baseline; #13 open identity implementation, #14 closed as consolidation; full hosted integration unproven | Complete stable identity binding, current membership and two-real-user proof |
-| [#11](https://github.com/amoai-tech/Open-mde/pull/11), [#16](https://github.com/amoai-tech/Open-mde/pull/16), [#17](https://github.com/amoai-tech/Open-mde/pull/17) | Open database documentation, rental inventory and neighborhood foundation | Use dependency inventory and existing schemas; reconcile imported IDs and media |
-| [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Open Mastra architecture plan, documentation only | Technical companion; verify harness and actor transport before claiming execution |
-| [#5](https://github.com/amoai-tech/Open-mde/pull/5), [#8](https://github.com/amoai-tech/Open-mde/pull/8) | Open engineering/development docs | Reuse deployment, testing and architecture guidance; remove conflicting descriptions when merged |
-| [#15](https://github.com/amoai-tech/Open-mde/pull/15) | Open CI reliability fix | Keep API compatibility and security tests enabled |
-| [#2](https://github.com/amoai-tech/Open-mde/pull/2), [#4](https://github.com/amoai-tech/Open-mde/pull/4), [#6](https://github.com/amoai-tech/Open-mde/pull/6), [#9](https://github.com/amoai-tech/Open-mde/pull/9), [#10](https://github.com/amoai-tech/Open-mde/pull/10) | Merged CI, setup, developer skills, tooling and task documentation | Preserve existing developer workflow |
+| Decision / durable reference | Product implication |
+| --- | --- |
+| [Tenant README](../../examples/mde/README.md), [#1](https://github.com/amoai-tech/Open-mde/pull/1), [#18](https://github.com/amoai-tech/Open-mde/pull/18) | Retain tenant and native features; prove isolated upgrade/reseed/restore |
+| [#3](https://github.com/amoai-tech/Open-mde/pull/3), [#7](https://github.com/amoai-tech/Open-mde/pull/7) | Treat superseded legacy-target migrations as reference only; reconcile the target database and identity policy |
+| [#12](https://github.com/amoai-tech/Open-mde/pull/12), [#13](https://github.com/amoai-tech/Open-mde/pull/13), [#14](https://github.com/amoai-tech/Open-mde/pull/14) | Preserve security baseline and consolidated identity implementation; prove current membership and independent users |
+| [#11](https://github.com/amoai-tech/Open-mde/pull/11), [#16](https://github.com/amoai-tech/Open-mde/pull/16), [#17](https://github.com/amoai-tech/Open-mde/pull/17) | Reuse dependency inventory, rental and neighborhood data contracts; reconcile IDs and media |
+| [#19](https://github.com/amoai-tech/Open-mde/pull/19) | Technical Mastra companion; verify installed harness and actor transport |
+| [#5](https://github.com/amoai-tech/Open-mde/pull/5), [#8](https://github.com/amoai-tech/Open-mde/pull/8), [#15](https://github.com/amoai-tech/Open-mde/pull/15) | Reuse engineering guidance, testing and CI fixes; preserve upstream compatibility |
+
+Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. SAN-1721 was marked Done at the review date while SAN-1762 was Todo: reconcile the earlier proof with the new target and rerun the vertical journey before asserting current readiness. Do not reopen or duplicate tasks based on status alone.
 
 **Decision conflict:** main AGENTS.md and tenant notes still describe reusing existing Supabase Auth/business data. The newer verified Linear [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1719](https://linear.app/amo100/issue/SAN-1719) and PRs #7/#19 specify native Google/Better Auth and a fresh business Supabase project, with stable issuer+subject mapping. This PRD adopts that newer direction as the **proposed target**, not a claim that main implements it. Reconcile authoritative repo instructions, supported auth contract, provisioning and migration approvals in those existing tasks before activating customer data. Preserve legacy application and records; do not silently change identity authority or copy private accounts. The fresh project's current provisioning and live runtime were not checked in this docs review.
 
@@ -70,14 +92,30 @@ Latest published tag verified: v1.2.7, December 1, 2026. Do not use unreleased m
 
 Role switches never change the authenticated person. A business role applies only to its current authorized membership and records. Platform admin powers are not exposed through customer skill grants.
 
+### Role and permission matrix
+
+A person can belong to multiple businesses only through verified current membership. The role and selected business are validated on every privileged read/write. No self-assignment of admin or business roles.
+
+| Capability | Customer | Broker | Organizer | Venue partner | Super Admin |
+| --- | --- | --- | --- | --- | --- |
+| Discover, compare, save, request | Own | Own customer context | Own customer context | Own customer context | Own customer context |
+| Personal chat, memory, files and reports | Own only | Own only | Own only | Own only | Own only; no blanket private-content access |
+| Manage listings, photos, rental leads/showings | Own request status | Authorized business inventory and assigned leads | No | No | Authorized platform administration |
+| Create events, manage tiers/orders/check-in | Own ticket/status | No | Authorized events | No unless separately authorized | Authorized platform administration |
+| Manage venue profile, packages and requests | Own request status | No | No unless separately authorized | Authorized venue | Authorized platform administration |
+| Metrics and exports | Own data | Scoped rental business | Scoped event business | Scoped venue business | Authorized marketplace aggregates |
+| Roles, grants, integrations, bots and skills | Personal settings only | Personal settings only | Personal settings only | Personal settings only | Audited platform administration |
+
+Business roles never imply access to another user's personal content or unrelated business records. Role revocation must stop future access, including cached views, tool runs, routines and report sharing. Native administrator controls are reused where available; MDE business-role grants remain canonical and server validated.
+
 ## 4. Scope and requirements
 
 P0 = foundation and first Rentals proof. P1 = core marketplace development and launch-supporting features; exact launch scope is separately authorized. P2 = optional expansion. Native Artifacts infrastructure can progress independently after the upgrade and use fixture data until authorized real reads are proven. It is not a dependency for viewing or ticketing.
 
 | Product area | Core requirement | Priority | Existing owner |
 | --- | --- | --- | --- |
-| Workspace | Native registration/login, onboarding, Ask MDE, history, settings, Stop/Retry, recovery | P0 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719), SAN-1743 |
-| Shared discovery | Query/filter, ranked cards/list, source labels, map/detail sync, saves, error/empty states | P0 | SAN-1725, SAN-1768 |
+| Workspace | Native registration/login, onboarding, Ask MDE, history, settings, Stop/Retry, recovery | P0 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719), SAN-1722, SAN-1743 |
+| Shared discovery | Query/filter, ranked cards/list, source labels, map/detail sync, saves, error/empty states | P0 | SAN-1725, SAN-1765, SAN-1768 |
 | Rentals | Budget, bedrooms, furnishing, neighborhood, amenities; compare; details; atomic viewing request | P0 | SAN-1721, [SAN-1727](https://linear.app/amo100/issue/SAN-1727), SAN-1762 |
 | Rental CRM | Listings create/edit/photos/publish, leads, viewing calendar/status, scoped analytics | P0/P1 | [SAN-1728](https://linear.app/amo100/issue/SAN-1728), SAN-1769 |
 | Events | Browse/date/filter, detail, organizer create/publish, real ticket tiers and inventory | P1 | [SAN-1729](https://linear.app/amo100/issue/SAN-1729) |
@@ -88,8 +126,48 @@ P0 = foundation and first Rentals proof. P1 = core marketplace development and l
 | Dashboard templates | Five role-scoped operational views, shared metrics, deterministic first paint | P0/P1 | [SAN-1772](https://linear.app/amo100/issue/SAN-1772), SAN-1723 |
 | Artifacts | Native reports, editing, version history, export, private sharing | P1 supporting | [SAN-1774](https://linear.app/amo100/issue/SAN-1774) |
 | Saved places / trips | Collections, editable trip timeline, grounded routes and linked bookings | P1/P2 | SAN-1744, [SAN-1745](https://linear.app/amo100/issue/SAN-1745) |
-| Memory / routines | User-owned preferences, scoped scheduled reports and reminders | P1/P2 | SAN-1743, SAN-1736 |
+| Memory and continuity | User-owned preferences, history, corrections and saved context | P1 | SAN-1743; native memory contract |
+| Routines / goals / check-ins | Opt-in scheduled reports and alerts | P2 / Post-MVP | SAN-1736 (advanced; SAN-1735 dependency) |
+| Channels / agent collaboration | Authorized native channels and specialist collaboration only when justified | P2 / Post-MVP candidate | SAN-1735; verify existing channel owner before work |
 | Property investment | Actual units, comparisons, transparent calculation and inquiry; no sale checkout | P2 | [SAN-1739](https://linear.app/amo100/issue/SAN-1739) |
+
+### MVP development slice and launch classification
+
+The first engineering milestone is a fully working renter-to-broker journey, not a public release. It is intentionally smaller than the complete marketplace. Build each feature in development without commercial gates, using real persisted records and test-mode payments where applicable.
+
+| Classification | Proposed scope and evidence |
+| --- | --- |
+| Launch Blocker (for proposed Rentals-first launch scope) | Pinned isolated workspace, one login, one Ask MDE, authorized business services, real Rentals discovery/detail/map/compare, viewing receipt, assigned broker CRM, minimal account/admin, data isolation, reliable rollback and browser/API/DB proof |
+| Launch Supporting | Native reports, broader dashboards, saved-place UX, Explore and personalization; useful but do not block initial Rentals development |
+| Core expansion (P1; launch classification depends on owner scope) | Events + Stripe test ticketing, restaurants and private-venue requests, organizer and partner operations; each requires its own real journey evidence |
+| Post-MVP | Investment, advanced trips, specialist agent collaboration, native routines/goals/check-ins, WhatsApp or other new messaging channels; no separate scheduler or runtime |
+| Complete | Only requirements with current accepted evidence for the target deployment; not assigned by this PRD |
+| Removed/Obsolete | Legacy page-specific chatbots, duplicate UI/agent runtimes, obsolete legacy routes, commercial development gates and duplicated business services |
+
+Map to existing MVP_MDE labels during roadmap review; no Linear label changes or public launch authorization are implied. Core expansion can proceed while independent foundation and QA work runs. Explicit launch certification is separate from development readiness.
+
+### Native OpenBot capability matrix
+
+Evidence refers to the checked baseline architecture/configuration, not a claim that every feature is active in MDE. Recheck against the reconciled v1.2.7 deployment before assigning implementation.
+
+| Capability | Reuse decision | MDE outcome / proof |
+| --- | --- | --- |
+| Workspace, sidebar, settings, onboarding | Reuse/configure | Branded workspace, single navigation and session |
+| Chat, thread history, progress, Stop/Retry | Reuse | Resume a search after refresh/restart; safe interruption |
+| Bots and skills | Configure | One stable Ask MDE and ten customer skills; reseed without duplicates |
+| Apps, integrations and grants | Configure supported apps | Scoped Maps/search/business tools; revoke and audit |
+| Intelligence memory/history | Reuse when entitled | Remember and correct a preference, no cross-user leakage |
+| Channels | Reuse supported native channel model | Authorized personal conversations; external messaging is optional and consent-based |
+| Computer/browser and files | Reuse only with proven isolation | User-specific research, no shared credential or workspace leakage; otherwise disabled |
+| Routines, goals and check-ins | Reuse native, Post-MVP | Scheduled scoped broker report, pause/revoke; no second scheduler |
+| Artifacts and native sharing | Configure v1.2.5+ | Versioned report, export and permission-scoped sharing |
+| Image generation | Optional v1.2.4+ provider capability | Clearly labeled promotional concepts, never fabricated listing photos |
+| Generative UI | Reuse supported OPENBOT_UI | Native typed cards/forms/tables/charts where supported |
+| Maps and source navigation | Minimal domain adaptation | Actual record pin, safe source links, list fallback |
+| Discovery, domain CRUD and transactions | Adapt proven business logic | Shared authorized service, not another agent/runtime |
+| Operational dashboards | Adapt five reusable native templates | Deterministic first paint and optional AI explanations |
+
+Native availability, provider entitlement, app grants, user isolation and the supported extension interface must be verified separately. No feature is enabled merely because a skill mentions it.
 
 ### Development policy (mandatory)
 
@@ -123,7 +201,7 @@ flowchart TD
 
 | Layer | Technology and ownership |
 | --- | --- |
-| Frontend | Native OpenBot web app, React/TypeScript, tenant configuration, native design system and supported generative UI; keep upstream examples unchanged |
+| Frontend | Native OpenBot web app (React/Vite/TypeScript), existing router and query client, tenant configuration, native design system and supported generative UI; keep upstream examples unchanged |
 | Identity | Target native Google/Better Auth, stable issuer+subject mapping to one business profile; canonical roles/memberships verified server-side |
 | Orchestration | Native OpenBot managed Mastra harness, one concierge initially, typed tools, deterministic workflows; freeze supported package baseline and test candidates in isolation |
 | Agent transport | Native managed adapter and documented AG-UI bridge; no second CopilotKit runtime; verify per-run actor context |
@@ -164,6 +242,54 @@ One initial concierge uses domain tools. Extract a specialist only if evaluation
 - Validate tool inputs and current actor scope. Use narrow reads or atomic RPCs for simple tasks; workflows only when multi-step execution/recovery is useful.
 - Action receipt includes canonical ID/status, timestamp and reference to originating record. Confirmation follows authoritative persistence, not an optimistic LLM message. Retry safely using idempotency keys and reauthorize on resume. No fallback bypass after a permission denial.
 
+### Workflow capabilities and recovery contracts
+
+Use deterministic domain services for reads and writes; the concierge chooses from explicitly granted tools. A tool name below is a product capability, not an invented SDK method. Use a specialist only when measured routing, accuracy or cost warrants it.
+
+| Operation | Inputs / checks | Authoritative output | Failure / retry |
+| --- | --- | --- | --- |
+| Search / compare | Filters, stable selected IDs, price period, provenance | Ranked real records, typed comparisons and unknowns | Structured fallback on vector/provider failure; no invented results |
+| Request viewing | Listing, contact/time, consent, current actor and broker assignment | Atomic lead + showing receipt | Invalid date/record: explain; conflict: re-read; same intent: one result |
+| Manage listing / event / venue | Verified business scope, validated fields and media | Updated record and current status | Field errors retain input; stale edit conflicts; audit |
+| Purchase ticket | Event/tier, quantity, capacity, reviewed total, test checkout | Signed webhook creates paid order and exact tickets | Redirect stays pending until verified; replay and reconcile |
+| Request reservation / proposal | Place, date/time, party, contact and consent | Assigned request with actual status | Unsupported provider: contact/source; no fake booking |
+| Save trip or place | Verified owner, ordered stops/IDs | Durable collection or itinerary | Retry deduplicates; route failure does not erase saved stops |
+| Read metrics / generate report | Scope, period, definitions and allowed fields | Deterministic aggregates; optional versioned artifact | Missing data labeled; artifact failure leaves operational data intact |
+| Scheduled report (advanced) | Opt-in, schedule/timezone, current scope at execution | Private report/authorized delivery | No duplicate sends; revoke/pause stops future runs |
+
+```mermaid
+flowchart TD
+  A["Ask MDE or manual action"] --> B["Resolve intent and verified actor"]
+  B --> C{"Operation"}
+  C --> D["Read / search"]
+  C --> E["Review and authorize write"]
+  C --> F["Read scoped metrics"]
+  D --> G["Grounded results and sources"]
+  E --> H["Canonical atomic service"]
+  H --> I["Persisted receipt or typed failure"]
+  F --> J["Deterministic metric response"]
+  J --> K["Optional native Artifact"]
+  G --> L["Native workspace"]
+  I --> L
+  J --> L
+  K --> L
+```
+
+The manual action path is deterministic, not an instruction to call the model. Never generate a success receipt before persistence. For external irreversible actions show the actual target, cost and effect; explicit user consent is not a commercial approval gate.
+
+### Personalization, memory and communication
+
+| Feature | Core behavior | Example / privacy |
+| --- | --- | --- |
+| Conversation continuity | Native thread restoration and selected discovery context | Continue Laureles search after restart; do not replay a mutation |
+| Preferences | User-owned explicit correction/removal and source/recency | Remember furnished apartments; a new unfurnished request overrides the old preference |
+| Saved items | Canonical user-owned IDs and collections | Save apartment and café; refresh restores, retry does not duplicate |
+| Notifications | Persisted in-app status first; optional authorized delivery | Viewing requested, ticket paid, partner replies; no unsolicited messaging |
+| Channels (advanced) | Verify external connector and per-user binding, opt-in/out and delivery status | WhatsApp may notify a user of their own booking only after supported integration proof |
+| Routines (advanced) | Native scheduling, timezone, scope check at runtime, pause/delete | Monday report from real prior-week metrics |
+
+Separate transient chat context, long-lived preferences, canonical bookings and operational audit retention. Clearing a preference is not deletion of a paid order or required audit record. Expose actual supported memory correction/deletion behavior, do not promise blanket removal where retention or backups differ.
+
 ## 7. Frontend experience and information architecture
 
 These are proposed logical destinations, not claims that these exact URLs exist. Map to native OpenBot routing, workspace and extensions before adding routes. Preserve a single assistant composer and thread across discovery; business area context changes without cross-role leakage.
@@ -182,9 +308,64 @@ These are proposed logical destinations, not claims that these exact URLs exist.
 | Business | Broker, organizer, partner, Super Admin views | Deterministic tables, CRUD, metrics, scoped AI actions |
 | Account | Native identity and preferences/settings | Current role, memory control, revoke/logout |
 
-Desktop: native sidebar/navigation; main content area with conversation and result canvas, contextual detail/map panel where useful. Mobile (390px): one main focus, list/map/detail navigation or sheet, sticky composer when applicable, no three compressed columns. Support keyboard and focus restoration, readable labels, light/dark semantic tokens, explicit loading/empty/error/denied and retry states. Follow [app guidelines](../app-guidelines.md) and [design system](../design-system.md), not copied legacy amber palette or obsolete CopilotKit v1 hooks.
+Desktop (1440px): native sidebar/navigation; main content area with conversation and result canvas, contextual detail/map panel where useful. Tablet (768px): collapse secondary panels into native navigation or sheets, preserve filters and selected record. Mobile web (390px): one main focus, list/map/detail navigation or sheet, sticky composer when applicable, no three compressed columns. Support keyboard and focus restoration, readable labels, light/dark semantic tokens, explicit loading/empty/error/denied and retry states. Follow [app guidelines](../app-guidelines.md) and [design system](../design-system.md), not copied legacy amber palette or obsolete CopilotKit v1 hooks.
 
 Prefer native core/advanced components for supported text, tables, forms, cards and charts. The baseline native catalog may not support Map, Favicon, LinkCard or Citation; verify against the pinned renderer. Build a minimal supported map/source adapter only when required. Do not promise unsupported components or substitute a decorative map for real synchronized records. Cards and map pins must derive from the same result set, and detail opens the selected ID without another model inference. Manual filters, URL/navigation and chat refinements use one state contract.
+
+### Proposed sitemap and page ownership
+
+Logical destinations only; verify the native router and reuse shared workspace shell (SAN-1722), shared discovery (SAN-1725), templates (SAN-1723) and map/media (SAN-1768). No duplicate legacy Next.js routes. Native phone app is not a full marketplace clone; responsive web is the initial target.
+
+| Navigation group | Pages / subpages | Access / scope |
+| --- | --- | --- |
+| Discover | Ask MDE Home, Rentals search/detail/compare, Events list/detail/checkout, Restaurants, Cafés, Nightlife, Private Venues, Explore; Investment (advanced) | Customer discovery and permitted public-source data |
+| My Workspace | Bookings, tickets/wallet, saved places, trips/itinerary, native Artifacts, conversation history | Current user's records |
+| Business | Broker CRM and listing editor; organizer event/ticket management; restaurant/venue profile and packages; respective analytics | Current authorized business membership |
+| Super Admin | Users/roles, marketplace records, transaction exceptions, bots/skills, apps/integrations, audit and platform health | Verified admin; audited actions |
+| Settings | Profile, preferences/memory, connections, channels, routines | Native settings and current grants; advanced features only when enabled |
+
+### Discovery page requirements
+
+All lists show actual result count, loading, empty, partial-source, unavailable and error states. Keep hard filters explicit; allow reset, refine, sort, selection and stable back navigation. Use source-aware trusted media, not generated property photos. When a record lacks coordinates, show it in the list without a fabricated pin.
+
+| Page | Filters / ordering | Card and detail content | Primary actions |
+| --- | --- | --- | --- |
+| Rentals | Neighborhood, max/min COP, price period, beds/baths, furnishing, amenities, sort | Price, period, photos, location, amenities/unknowns, source, listing ID; compare selected records | Save, compare, request viewing or original listing |
+| Events | Date window, category, venue, tier price, location | Start/end timezone, venue, images, tier/price and actual capacity/status | Save, select tier and quantity, checkout |
+| Restaurants | Cuisine, location, price, atmosphere, known hours | Place name, address, source, menu if available, price/hours provenance | Directions, save, supported reservation |
+| Cafés | Location, verified Wi-Fi/workspace attributes, hours | Source, address, photos, known amenities | Save, directions |
+| Nightlife | Location, music/vibe, event/date, known hours | Venue/event distinction, source and known price/hours | Discover, directions, supported request |
+| Private venues | Capacity, date, budget, facilities | Packages, known capacity, price basis, media/source | Request proposal / inquiry |
+| Explore | Interest, area, distance where known | Place, description, location, source, known hours | Save, add to trip, directions |
+| Investment (advanced) | Project type, location, price range | Actual project/unit, source/date, assumptions and unknowns | Compare, consultation/inquiry |
+| Trips | Dates, interests, budget, travel preferences | Ordered stops, route, timings, conflicts and source | Save/edit/reorder, optional report, link existing bookings |
+
+Illustrative Rentals desktop experience:
+
+```text
+Native sidebar | Search results and filter chips | Grounded map / selected detail
+               | Cards, price and source          | Same selected listing ID
+               | One Ask MDE composer            | No second inference for detail
+```
+
+Tablet and phone web show a single focused list/map/detail surface with safe back navigation; retain selection and composer state. Native configuration screens use PageShell/PageSection/PageRows/Item and semantic tokens; discovery canvases may need a justified layout variation. No custom color palette or duplicate primitive set. See [native layout skill](../../.claude/skills/openbot-screen-layout/SKILL.md).
+
+### UI component requirements and fallback
+
+These are product needs, not a promise that each named component is registered under that name. The checked [baseline renderer](../../app/src/lib/copilot/a2ui.ts) extends standardUI with explicit omissions, Code/Markdown/TextField overrides and Breakdown. Inspect the target catalog, props, writable fields and grants before use. Deterministic pages use native primitives and typed data; model-authored surfaces use only supported OPENBOT_UI or a narrowly granted domain component.
+
+| UI need | Reuse strategy / example |
+| --- | --- |
+| Text, Markdown, status, progress | Native replies and supported primitives; explain match/unknown, show real execution state |
+| Cards and trusted image groups | Supported cards/media; rental/event/place result; missing photo placeholder |
+| Tables and charts | Supported catalog or native deterministic tables/charts; rental comparison, real sales |
+| Form fields and action controls | Supported inputs and native form/action validation; date, party size, consent |
+| Tabs, calendars, dialogs/sheets | Native deterministic navigation/controls; booking review and viewing calendar; verify model catalog separately |
+| Map | SAN-1768 minimal grounded adapter; honest list fallback; no fake pin |
+| Source links and citations | Safe explicit source display; do not globally enable Favicon/LinkCard/Citation omissions |
+| Artifact viewer | Native v1.2.5+ library/viewer and export controls, verified permissions |
+
+Model output cannot supply trusted identity, arbitrary navigation destinations, executable HTML or confirmation of a write. Validate action IDs and values server-side, handle stale surfaces, and preserve keyboard focus. Use shared filters and selection state across manual and AI surfaces.
 
 ## 8. Five operational dashboards and native AI reports
 
@@ -200,6 +381,22 @@ Operational pages are **live deterministic views**, useful even when the model i
 
 Metrics contract: metric key, exact definition, owner scope, date window, time zone (America/Bogota), currency/units, count/sum grain, data timestamp, source query and version. Example: viewing conversion = distinct leads with a linked showing in the defined cohort / distinct leads in that cohort; show zero denominator as unavailable, not 0% by default. Ticket gross/net/refunds/fees must reconcile to authoritative Stripe and business records; attendance is distinct checked-in valid tickets, not tickets sold. Distinguish actual and test transactions. Enforce the same definitions across tables, charts, reports and routines. Clear scoped cache on logout/role change; requery on mutations; explicit refresh creates a new report version. No AI-invented metric or implicit public sharing of business data.
 
+### Dashboard page and action requirements
+
+| Dashboard | Pages and deterministic controls | Metrics / optional AI actions |
+| --- | --- | --- |
+| Customer | Overview, saved items, bookings, wallet, trips, reports; open/cancel/change only when supported | Own request/ticket status; compare saved rentals or explain next step |
+| Broker | Overview, listings, editor/media, lead inbox, viewing calendar, analytics; create/edit/publish development inventory, update assigned lead/showing | Listing counts by state, distinct leads, scheduled/completed viewings, response time; explain conversion or generate report |
+| Organizer | Event list/editor, ticket tiers, inventory, orders, attendees, scanner/check-in, refunds, analytics | Orders, sold/remaining tickets, paid/refunded/net totals, valid distinct check-ins; event report |
+| Partner | Profile, menus, packages, requests, status and analytics; edit own offerings, accept/decline supported requests | Requests by state, response time, confirmed requests; proposal or trend report |
+| Super Admin | Users and roles, tenant/bot/skill/app/channel controls, all authorized business inventories, transaction exceptions, audit and health | Scoped counts, exceptions, failures, queue/health and marketplace aggregates; investigate anomalies |
+
+Each dashboard has date/scope filters, definitions and updated-at time; loading/empty/error/denied states; pagination when needed; accessible table and export; query invalidation after actual writes. A failed AI explanation never hides the operational table.
+
+### Super Admin functional requirements
+
+Reuse native platform administration, adding only missing MDE business controls. Admin can create/import/activate/publish/update/unpublish/restore development inventory across rentals, events and venues; manage authorized user roles/memberships; configure bots, skills, apps, channels and integrations using native grants; inspect/retry supported failed operations with the same idempotent service; inspect sanitized audit and health. Separate record lifecycle from commercial eligibility. Explicit business-role changes and sensitive operations require verified admin, validated fields and audit, never model-supplied role authority. No blanket personal chat, credentials or report access. Admin dashboard must not depend on AI.
+
 ### Artifacts (SAN-1774)
 
 | Kind | MDE application | Native export expected from v1.2.5+ |
@@ -212,6 +409,21 @@ Metrics contract: metric key, exact definition, owner scope, date window, time z
 | Sandboxed page | Interactive housing cost scenario or trip guide | HTML, PDF, image |
 
 Dedicated storage must support actual versioning and stale-write rejection, tested by native startup probe. Configure separate artifact credentials, `ARTIFACTS_STORE`, `ARTIFACTS_BUCKET`, provider settings and `ARTIFACTS_PUBLIC_HOST`; test private access, DNS/TLS, separate origin, safe caching and package registry access for compiled pages. No version-expiration lifecycle rule unless explicitly reconciled with native retention policy and backups. Never assume generic S3-compatible storage supports all required semantics. Start with private audience, disable public links/outside invitations until authorized and tested; prevent app cookies or secrets reaching sandboxed pages. Page access to connected apps or model/data requires native consent and scoped authorization. Version restoration creates a new version; stale edits conflict, not overwrite. Verify private sharing, revocation, existing sessions, exported content and backup/restore. Native report output must not be a second booking or data write path.
+
+### Report Center product requirements
+
+Use native Artifacts as the report center (not a second editor or analytics database). Users can open their own artifact library, create from current authorized records, edit permitted content, see version/date/source and data period, refresh explicitly, export, share privately and revoke. A report snapshot is labeled as such, and editing a report does not change a booking, price or ticket.
+
+| Use case | Native artifact | Required source |
+| --- | --- | --- |
+| Compare apartments | Document / sheet | Canonical rental IDs, monthly costs, unknowns |
+| Broker monthly report | Dashboard / sheet | Defined leads/viewings metrics and scope |
+| Event sponsor proposal / recap | Deck / document | Actual event facts and authorized ticket metrics |
+| Venue reservations | Dashboard / sheet | Actual request status and response metrics |
+| Three-day travel guide | Sandboxed page / document | Sourced stops and itinerary; no invented bookings |
+| Investment scenario (advanced) | Sheet / page | Explicit assumptions, no guaranteed returns |
+
+Verify all six native artifact kinds against the pinned capability; the first slice proves document/dashboard/sheet/page, then deck/diagram with supported export. Report sharing is private by default. No new report editor, public link system, untrusted executable UI or alternative transaction path.
 
 ## 9. Real-world user journeys
 
@@ -268,7 +480,7 @@ Broker logs in → listings, lead inbox and viewing schedule load without AI →
 | Venues, reservations, packages | Business Supabase | Owned records, real requests/status and partner routing |
 | Saved items, trips, stops | Business Supabase | User-owned canonical links, no duplicate saved items on retry |
 | Artifact content and versions | Dedicated object store | Native ACL/version contract, separate host, backup and revocation |
-| Agent checkpoints | Private Mastra persistence if needed | Minimal scoped workflow state; no duplicate transcript store |
+| Agent checkpoints | Private Mastra persistence if needed (SAN-1740) | Minimal scoped workflow state; no duplicate transcript store |
 
 Proposed contracts, not schema claims: inspect inventory/DDL, generated types, RLS, grants, constraints, indexes, storage and RPCs in SAN-1759/SAN-1761 before adding tables. Use Supabase CLI for business migrations, not OpenBot's migration runner. Reconcile IDs, source URLs and lawful media during selective import; validate counts, referential integrity and rollback on a disposable target. Never copy auth credentials or private records indiscriminately.
 
@@ -281,11 +493,11 @@ Linear owns live status, exact dependencies and implementation acceptance. These
 | Phase | Existing owner / dependency | Outcome |
 | --- | --- | --- |
 | A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; PR #7 policy reconciliation | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
-| B — Identity and agent | SAN-1760 / #13, SAN-1719, SAN-1761, SAN-1741, SAN-1742, SAN-1720 / #19 | One identity, separate stores, verified per-run actor, compatible Mastra |
-| C — Rentals proof | SAN-1762, SAN-1721, SAN-1725, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views |
+| B — Identity and agent | SAN-1760 / #13, SAN-1719, SAN-1761, SAN-1741, SAN-1740, SAN-1742, SAN-1720 / #19 | One identity, separate stores, verified per-run actor, compatible Mastra |
+| C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1765, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views |
 | D — Core expansion | SAN-1729/1731, SAN-1730/1732, SAN-1726, SAN-1770/1773 | Events payment/ticketing, local discovery/request and business operations |
-| E — Shared value | SAN-1772/1723, SAN-1774, SAN-1743/1744/1745, SAN-1736 | Role dashboards, reports, memory, saved/trips and routines; artifact infrastructure can prepare in parallel after A |
-| F — Expansion / certification | SAN-1739, relevant parity/QA tasks and explicit owner authorization | Optional investment; public-launch certification only when requested |
+| E — Shared value | SAN-1772/1723, SAN-1774, SAN-1743/1744/1745 | Role dashboards, reports, memory and saved/trips; artifact infrastructure can prepare in parallel after A |
+| F — Expansion / certification | SAN-1739, SAN-1735/1736 (advanced), relevant parity/QA tasks and explicit owner authorization | Optional investment, collaboration and routines; public-launch certification only when requested |
 
 Mastra version choice: PR #19 reports upstream v1.2.7 harness resolves Core 1.82.0, while SAN-1741 targets clean 1.86 runtime. Use pinned baseline as control, then verify candidate with actual compatible dependencies, actor propagation and regression tests before adoption. Do not force version upgrades or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified.
 
@@ -306,9 +518,40 @@ All criteria are requirements pending current exact-head implementation/runtime 
 | PRD-09 | Five dashboards load from scoped canonical data without AI, reconcile metrics, refresh after mutation and show empty/denial states |
 | PRD-10 | Native artifacts create at least document/dashboard/sheet/page from authorized data; verify exports, version restore, conflict, private sharing, revocation and unrelated-user denial |
 | PRD-11 | Saved items, trip stops, history and memory survive restart; isolated access and user correction/deletion tested |
-| PRD-12 | Real browser journeys at desktop and 390px, keyboard and light/dark; Stop/Retry, interrupted workflow recovery, provider failure and no duplicate effects |
-| PRD-13 | Scoped scheduled report uses same metric query and current membership at run time; no duplicates after retry, revoke/delete stops future execution |
+| PRD-12 | Real browser journeys at 1440px, 768px and 390px, keyboard and light/dark; Stop/Retry, interrupted workflow recovery, provider failure and no duplicate effects |
+| PRD-13 (Post-MVP) | Scoped scheduled report uses same metric query and current membership at run time; no duplicates after retry, revoke/delete stops future execution |
 | PRD-14 | Railway exact deployed commit, health/logs and browser/API/DB proof; rollback rehearsed on isolated copy, no destructive legacy changes |
+
+### Additional measurable product acceptance
+
+| Requirement | Pass evidence |
+| --- | --- |
+| PRD-15 | Manual navigation and AI refinements preserve filters, selected IDs and back state; no additional model call for deterministic detail; no unsupported component promised |
+| PRD-16 | Each role's dashboard and permitted actions work without AI; cross-role switch clears cache; own ticket/lead/request is visible and outsiders denied |
+| PRD-17 | Authorized user can correct a preference and delete a saved item; later search obeys explicit current intent; history restore does not replay writes |
+| PRD-18 | Six artifact kinds verified by supported capability; export content, edit, stale conflict and private ACL validated on enabled target; unsupported features disclosed |
+| PRD-19 | Source labels, missing data, COP units, timezone, English/Spanish copy, keyboard focus and 1440/768/390px layouts checked |
+| PRD-20 | Analytics events reconcile to real business records; no duplicate success metrics; no sensitive chat/contact payload in telemetry |
+| PRD-21 (Post-MVP) | Optional external channel or routine checks consent and current scope, handles opt-out/revoke, retries without duplicate delivery; core transactions independent |
+
+### Proposed nonfunctional targets (baseline first)
+
+Targets are planning hypotheses, not measured results or guarantees. Measure on a representative isolated Railway deployment with documented dataset size, region, network, concurrency, warm/cold state, model and provider. Record sample count, p50/p95 and failures; tune after baseline instead of weakening correctness.
+
+| Metric | Proposed target / measurement |
+| --- | --- |
+| Dashboard initial usable data | p95 under 2s, authorized representative query; separate cold starts |
+| Internal structured discovery | p95 under 1s for service query; measure dataset and filters |
+| AI grounded discovery | p95 under 10s to first useful grounded result on benchmark; external provider latency separately; show progress and allow Stop |
+| Known hard filters / mapped selection | 100% match on defined golden set; unknowns never presented as known matches |
+| AI intent / skill routing | At least 95% on versioned labeled English/Spanish evaluation set; inspect failures |
+| Duplicate side effects / unauthorized exposure | Zero in retry, concurrent and two-user negative suites; any confirmed violation is a defect |
+| Core golden journeys | 100% pass for declared acceptance cases on exact release head |
+| Accessibility | WCAG 2.2 AA target for responsive web; automated and manual keyboard/focus tests |
+| Backup recovery | Proposed RPO at most 24h, RTO at most 60 min for isolated development recovery; validate actual service capabilities and set stricter payment reconciliation targets before live payments |
+| AI cost and quotas | Record tokens/provider cost per successful task, tool-call count and quota errors; establish budget before choosing ceilings; never bypass auth or truncate required receipt |
+
+Capture sanitized correlation IDs, provider failures, transaction status, latency, retrieval fallback, token costs and queue health. Alert operators on repeated failures; recovery must preserve user data and never silently duplicate writes. Monitoring and QA owners SAN-1766/1767; benchmark embeddings in SAN-1765.
 
 Evidence for implementation: exact commit, PR and Linear owner, commands/output, environment and version, browser screenshots, sanitized DB receipts, negative tests and actual observed results. Run focused tests, repository format/lint/types, DB/RLS/grants/RPC tests, Docker build and runtime smoke, Playwright desktop/mobile and CI; use actual package scripts from checkout and existing [development guide](../development.md). Legacy `npm run floor` is only for legacy changes where applicable. A merged doc, passing CI or healthy URL does not prove the above business journeys. This documentation PR requires links, Markdown/Mermaid and consistency review, not live deployment.
 
@@ -327,6 +570,20 @@ Evidence for implementation: exact commit, PR and Linear owner, commands/output,
 | Legacy data import and launch confusion | Preserve legacy, authorized selective import, label development records, separate public-launch authorization |
 
 Advanced/post-MVP candidates: deeper neighborhood intelligence, sponsor CRM and proposals, advanced analytics, automated marketing drafts, multichannel delivery, investment tools and more specialized agents. No autonomous external messaging, marketing spend, sale closing or unapproved migration is required for MVP.
+
+### Decisions to resolve without duplicating work
+
+| Decision | Existing owner / smallest next step |
+| --- | --- |
+| Identity authority and fresh versus existing business DB | SAN-1757/1760/1719 and PR #7; reconcile AGENTS/tenant documentation, confirm actual mapping and environment before activating private data |
+| Native renderer, map and shell | SAN-1722/1723/1768; inspect pinned catalog, supported extension and generated/native client |
+| Search quality and embedding lifecycle | SAN-1762/1765; canonical structured fallback, evaluate derived embeddings independently |
+| Current first Rentals proof | SAN-1721/1762/1727/1728; reconcile earlier Done evidence against new runtime and actual records |
+| Workflow checkpoints and recovery | SAN-1740; private storage, scoped resume and no duplicate transcript store |
+| Feature launch classification, commercial pricing and targets | Owner review of existing MVP_MDE labels and measured baselines; no implicit public launch |
+| Native Artifacts provider and optional channels/routines | SAN-1774/1735/1736; verify supported grants, versions, storage and isolation; independent from first viewing |
+
+Do not create additional Linear issues for these existing responsibilities. Keep implementation dependencies in the roadmap and Linear. Historical proof or documentation changes do not by themselves satisfy any runtime acceptance criterion.
 
 ## 14. References and document ownership
 
@@ -348,4 +605,4 @@ Advanced/post-MVP candidates: deeper neighborhood intelligence, sponsor CRM and 
 | [S3 Versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html) | Verify object history and provider semantics |
 | [Playwright](https://playwright.dev/docs/intro) | Real browser and negative-path acceptance |
 
-This file owns **what** MDE should deliver and acceptance outcomes. A separate implementation plan owns **how** and a roadmap owns **when/order**; Linear owns live execution. Existing technical PRs remain authoritative for detailed contracts after review and merge. This PRD does not change code, database, runtime, secrets, provider configuration or launch authorization.
+This file owns **what** MDE should deliver and acceptance outcomes. Keep the document set lean: future docs/mde/README.md indexes the PRD, plan and roadmap; a separate mvp.md, sitemap.md, features.md, workflows.md, dashboard.md or design.md is justified only if this PRD's sections outgrow maintainable scope. Reuse the existing engineering docs from PR #5 and Mastra plan from PR #19 rather than creating competing architecture/deployment/testing documents. A separate implementation plan owns **how** and a roadmap owns **when/order**; Linear owns live execution. Existing technical PRs remain authoritative for detailed contracts after review and merge. This PRD does not change code, database, runtime, secrets, provider configuration or launch authorization.
