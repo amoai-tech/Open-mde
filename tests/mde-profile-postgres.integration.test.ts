@@ -59,9 +59,13 @@ test.skipIf(!url)(
       await expect(profileStore(admin)(person)).rejects.toThrow(
         "Dedicated identity database login required",
       );
-      await expect(profileStore(first)(wrong)).rejects.toThrow(
-        "Profile issuer not authorized",
-      );
+      // Bun SQL exposes the server SQLSTATE as errno, while code is a
+      // driver category. Preserve the real error contract used by diagnostics.
+      await expect(profileStore(first)(wrong)).rejects.toMatchObject({
+        message: expect.stringContaining("Profile issuer not authorized"),
+        code: "ERR_POSTGRES_SERVER_ERROR",
+        errno: "42501",
+      });
       const stores = [profileStore(first), profileStore(second)];
       const ids = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
@@ -213,12 +217,42 @@ test.skipIf(!url)(
             error: "profile_unavailable",
           });
         }
+        // Verify actual Bun fetch timeout diagnostics, not an invented exception.
+        // The loopback endpoint receives no real session credential; shorten only
+        // the test transport timeout so the production deadline stays unchanged.
+        const slowNative = Bun.serve({
+          hostname: "127.0.0.1",
+          port: 0,
+          async fetch() {
+            await Bun.sleep(300);
+            return Response.json({});
+          },
+        });
+        try {
+          const timeoutHandler = createProfileHandler(
+            { origin, issuer: "qa-openbot", organizationId: "mde" },
+            stores[0]!,
+            (() =>
+              fetch(slowNative.url, {
+                signal: AbortSignal.timeout(30),
+              })) as unknown as typeof fetch,
+            report,
+          );
+          const response = await timeoutHandler(diagnosticRequest());
+          expect(response.status).toBe(503);
+          expect(await response.json()).toEqual({
+            error: "profile_unavailable",
+          });
+        } finally {
+          await slowNative.stop(true);
+        }
         // The exact log payload is allowlisted; no thrown message or SQL escapes.
         expect(diagnostics).toEqual([
           "native_unavailable",
           "native_invalid_response",
           "database_login_configuration",
           "database_authorization_denied",
+          "native_timeout",
         ]);
         const [counts] = await admin`select
           (select count(*)::int from public.profiles) as profiles,
