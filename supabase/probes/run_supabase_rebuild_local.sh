@@ -4,6 +4,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD"
+generate=""
+if [[ $# -gt 0 ]]; then
+  [[ $# == 2 && "$1" == --generate && "$2" =~ ^[a-z][a-z0-9_]*$ ]] || {
+    echo 'Usage: run_supabase_rebuild_local.sh [--generate migration_name]' >&2; exit 2;
+  }
+  generate="$2"
+fi
+test "$(supabase --version 2>/dev/null)" = 3.2.0
 qa="$(mktemp -d /tmp/mde-core-supabase.XXXXXX)"
 project="mde-core-qa-$(id -u)-$$"
 cleanup() {
@@ -21,9 +29,36 @@ sed "s/^project_id = .*/project_id = \"$project\"/" supabase/config.toml > "$qa/
   printf '%s\n' 'end if; end $bootstrap$;'
 } > "$qa/supabase/migrations/20261130205556_qa_rls_bootstrap.sql"
 cp supabase/migrations/*.sql "$qa/supabase/migrations/"
-for file in 20261130221355_mde_business_identity.sql 20261201215427_mde_neighborhoods.sql 20261202024838_mde_rental_catalog.sql 20261202032750_mde_rental_business.sql; do
-  cp "supabase/drafts/$file" "$qa/supabase/migrations/"
-done
+# Cluster-role DDL is outside database-scope pg-delta; enforce exact parity.
+role_declaration=supabase/schemas/_custom/business_roles.sql
+role_migration=supabase/drafts/generated/20261202041647_mde_business_roles.sql
+cmp "$role_declaration" <(head -n "$(wc -l < "$role_declaration")" "$role_migration")
+cp supabase/drafts/generated/*.sql "$qa/supabase/migrations/"
+cp -a supabase/schemas "$qa/supabase/"
+# Restore the platform-only shadow definitions for this disposable environment.
+cp -a supabase/probes/declarative-platform/. "$qa/supabase/schemas/"
+# Regeneration compares the desired schema to the exact pending migration ledger.
+# Strict coverage plus no new migration file is required; never use a live database diff.
+before="$(find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort)"
+if [[ -n "$generate" ]]; then
+  supabase --workdir "$qa" db schema declarative sync -f "$generate" --no-apply --strict-coverage --agent no
+  mapfile -t files < <(comm -13 <(printf '%s\n' "$before") <(find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort))
+  if [[ ${#files[@]} == 0 ]]; then
+    echo 'No new migration generated.'
+  else
+    for file in "${files[@]}"; do
+      dest="$root/supabase/drafts/generated/$(basename "$file")"
+      test ! -e "$dest"
+      cp "$file" "$dest"
+      echo "Pending migration: $dest — review before running tests."
+    done
+  fi
+  exit 0
+fi
+supabase --workdir "$qa" db schema declarative sync -f verify_no_drift --no-apply --strict-coverage --agent no >"$qa/drift.log" 2>&1 || { tail -20 "$qa/drift.log" >&2; exit 1; }
+test "$before" = "$(find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort)"
+grep -F 'No schema changes found' "$qa/drift.log"
+echo 'Declarative schema / generated migration drift: PASS'
 cp supabase/seed.sql "$qa/supabase/seed.sql"
 # Database-only stack: native auth and public service integrations are not in this proof.
 # Ports in this local config must be free; fail rather than stop someone else's stack.
@@ -39,6 +74,9 @@ db="supabase_db_$project"
 sql() { docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 12
 sql < supabase/probes/business_identity.sql >/dev/null
+sql < supabase/probes/neighborhoods.sql >/dev/null
+sql < supabase/probes/rental_business.sql >/dev/null
+test "$(sql -At -c "select pg_get_userbyid(proowner) = 'mde_profile_writer' and not has_schema_privilege('mde_profile_writer','mde_private','CREATE') from pg_proc where oid='mde_private.ensure_profile(text,text,text,text)'::regprocedure;")" = t
 { printf "%s\n" "set local mde.allow_development_seed = 'on';"; cat supabase/seed.sql; } | sql -1 >/dev/null
 { printf "%s\n" "set local mde.allow_development_seed = 'on';"; cat supabase/seed.sql; } | sql -1 >/dev/null
 # Managed postgres is not a superuser; allow explicit SET ROLE only inside this disposable DB.
@@ -58,8 +96,12 @@ mkdir -p "$root/supabase/types"
 # Normalize CLI-generated formatting using the repo's pinned Biome.
 biome="${MDE_BIOME_BIN:-$root/node_modules/.bin/biome}"
 test -x "$biome"
-cp "$qa/database.types.ts" "$root/supabase/types/database.types.ts"
-"$biome" format --write "$root/supabase/types/database.types.ts" >/dev/null
+"$biome" format --write "$qa/database.types.ts" >/dev/null
+if [[ "${MDE_WRITE_TYPES:-0}" == 1 ]]; then
+  cp "$qa/database.types.ts" "$root/supabase/types/database.types.ts"
+else
+  cmp "$qa/database.types.ts" "$root/supabase/types/database.types.ts"
+fi
 echo 'Generated TypeScript schema types: PASS'
 # Fail on any warning or error; this is an isolated local stack, not a hosted scan.
 supabase --workdir "$qa" db advisors --type all --level warn --fail-on warn >"$qa/advisors.log" 2>&1 || { echo 'Local advisors failed' >&2; grep -Ei 'error|failed' "$qa/advisors.log" | head -10 >&2 || true; exit 1; }

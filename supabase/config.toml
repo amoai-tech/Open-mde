@@ -34,3 +34,6 @@ enabled = false
 enabled = false
 [analytics]
 enabled = false
+
+[experimental.pgdelta]
+enabled = true

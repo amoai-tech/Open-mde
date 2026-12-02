@@ -972,7 +972,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.mde_identity_postgres == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -985,6 +985,11 @@ jobs:
         run: bash supabase/probes/run_identity_local.sh
       - name: Verify all 12 disposable business tables and rental search
         run: bash supabase/probes/run_neighborhoods_local.sh
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: '3.2.0'
+      - name: Verify declarative schema drift, Supabase reset, types and advisors
+        run: bash supabase/probes/run_supabase_rebuild_local.sh
 
   # One check for branch protection to require. A new job above is covered by this without anybody
   # remembering to add it to a list, and a job that was skipped for the wrong reason is not a pass.
