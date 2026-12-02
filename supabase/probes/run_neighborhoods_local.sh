@@ -40,9 +40,14 @@ if [[ -n "$identity" ]]; then
   echo 'Combined identity, neighborhoods and rental search schema/ACL/rollback: PASS.'
   sql -1 < supabase/drafts/20261202032750_mde_rental_business.sql
   sql < supabase/probes/rental_business.sql
+  sql < supabase/probes/business_identity.sql
   test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 12
   for table in user_roles partners partner_members leads showings idempotency_keys; do
     test "$(sql -At -c "select count(*) from public.$table;")" = 0
   done
   echo '12 core tables: constraints, role isolation, duplicate request protection, atomic rollback: PASS.'
+  { printf "%s\n" "set local mde.allow_development_seed = 'on';"; cat supabase/seed.sql; } | sql -1
+  { printf "%s\n" "set local mde.allow_development_seed = 'on';"; cat supabase/seed.sql; } | sql -1
+  sql < supabase/probes/business_rls.sql
+  echo 'Seed replay and scoped customer/broker read isolation: PASS.'
 fi

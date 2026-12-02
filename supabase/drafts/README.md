@@ -12,7 +12,7 @@ gates, real imports, or separate authentication system.
 | 20261202024838_mde_rental_catalog.sql | landlord_profiles, apartments, rental_listing_images, rental_listing_sources |
 | 20261202032750_mde_rental_business.sql | user_roles, partners, partner_members, leads, showings, idempotency_keys |
 
-The two private identity support tables remain internal, not extra public business tables.
+The two private identity support tables and the new private append-only user_role_events audit table remain internal, not extra public business tables.
 
 ## Discovery
 
@@ -41,9 +41,15 @@ receipt on retry. This schema does not yet implement that runtime RPC, concurren
 request replay, role grant API, storage bucket or signed image URLs.
 
 All 12 tables have RLS. The six new private business tables grant no access to
-anon, authenticated, service_role, profile or catalog runtime roles. No client can
-self-elevate or write leads directly. Native actor transport and scoped policies/
-RPCs must be verified before granting runtime write capabilities. This is a
+anon, authenticated, service_role, profile or catalog runtime roles. The separate
+NOLOGIN business reader has column-limited, actor-scoped SELECT policies for
+profiles, roles, partner membership, partners, leads, showings and receipts.
+It has no provisioned runtime login or write access. Broker access requires
+assignment and a non-revoked, non-expired broker/owner role. Private notes and
+other customers' profiles are ungranted. The trusted native server must verify
+the identity before setting transaction-local actor context; a custom GUC is
+not authentication and may never come from client/model arguments. Native actor
+transport and scoped write RPCs remain to be implemented and tested live. This is a
 security boundary, not a commercial gate. Never use a generic privileged proxy.
 
 ## Reproducible database tests
@@ -80,3 +86,41 @@ ledger in dependency order in a reviewed activation change. Never apply the QA
 bootstrap to hosted. Connect the existing Mastra structured search and scoped
 viewing workflow under SAN-1762. Reuse the same tables; embeddings and further
 marketplace modules are separate. No public launch or real listing import.
+
+
+## Role audit and local Supabase development
+
+Role grants, revocations, restorations and modifications produce a private
+append-only audit event with before/after state, operator profile when supplied
+by trusted server code, database login and timestamp. Update/delete/truncate
+of the audit trail and role deletion are refused. The migration owner may
+perform maintenance with a NULL operator; future scoped admin RPCs must set a
+verified transaction-local operator and authorize the action. No admin write
+endpoint is exposed here.
+
+The committed local config uses PostgreSQL 17 and distinct ports. Native
+OpenBot remains the only sign-in system. Supabase seed is disabled by default.
+The synthetic fixture requires explicit transaction-local opt-in and rejects
+non-QA profiles; never use it on a hosted database. It provides four synthetic
+profiles, two agencies, six apartments, two leads and two viewing requests;
+the Laureles search returns two rows. No invented real images or coordinates.
+Rerunning the seed preserves all counts and audit history.
+
+Run the quick required PostgreSQL probe or the full isolated Supabase CLI
+database rebuild (CLI 3.2.0, repository dependencies installed, ports free):
+
+```sh
+bash supabase/probes/run_neighborhoods_local.sh
+bash supabase/probes/run_supabase_rebuild_local.sh
+```
+
+The full runner stages exactly four drafts plus the security baseline and
+local-only RLS bootstrap in a fresh unlinked temporary project. It runs an
+actual local Supabase PostgreSQL reset, identity/ACL and scoped read tests,
+seed replay, generates types into supabase/types/database.types.ts using the
+CLI and pinned Biome, then runs security and performance advisors (fails on
+warnings/errors). It stops only its own disposable project. Never link the
+temporary project or use its QA bootstrap on hosted. The generated types
+describe schema shapes, not user permissions; SQL function result nullability
+must still be validated at the Mastra boundary. The CLI database-only test
+does not prove hosted Data API/auth/storage or a real customer session.

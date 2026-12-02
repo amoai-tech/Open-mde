@@ -23,7 +23,9 @@ begin
     (customer_b,'qa-business','customer-b','b@example.invalid'),
     (broker_a,'qa-business','broker-a','broker-a@example.invalid'),
     (broker_b,'qa-business','broker-b','broker-b@example.invalid');
-  insert into public.user_roles(user_id,role) values (customer_a,'user'),(broker_a,'broker');
+  insert into public.user_roles(user_id,role) values (customer_a,'user');
+  perform set_config('mde.role_actor_id',broker_b::text,true);
+  insert into public.user_roles(user_id,role,granted_by) values (broker_a,'broker',broker_b);
   begin
     insert into public.user_roles(user_id,role) values (broker_a,'broker');
     raise exception 'Duplicate role accepted';
@@ -34,6 +36,34 @@ begin
   exception when check_violation then null; end;
   update public.user_roles set revoked_at=clock_timestamp() where user_id=broker_a and role='broker';
   update public.user_roles set revoked_at=null where user_id=broker_a and role='broker';
+
+  if (select array_agg(e.action order by e.id) from mde_private.user_role_events e
+      join public.user_roles r on r.id=e.user_role_id where r.user_id=broker_a)
+    is distinct from array['grant','revoke','restore']::text[] then
+    raise exception 'Role audit history lost';
+  end if;
+  if (select count(*) from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
+      where r.user_id=broker_a and e.actor_id=broker_b and e.runtime_login=session_user) <> 3 then
+    raise exception 'Role audit actor attribution failed';
+  end if;
+  if not exists(select 1 from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
+      where r.user_id=broker_a and e.action='restore' and e.previous_state->>'revoked_at' is not null) then
+    raise exception 'Original revocation lost';
+  end if;
+  perform set_config('mde.role_actor_id','',true);
+  update public.user_roles set expires_at=clock_timestamp()+interval '1 day' where user_id=broker_a;
+  if not exists(select 1 from mde_private.user_role_events e join public.user_roles r on r.id=e.user_role_id
+      where r.user_id=broker_a and e.action='change' and e.actor_id is null and e.runtime_login=session_user) then
+    raise exception 'Stale operator attribution';
+  end if;
+  begin update mde_private.user_role_events set action='change'; raise exception 'Audit mutation accepted';
+  exception when insufficient_privilege then null; end;
+  begin delete from mde_private.user_role_events; raise exception 'Audit deletion accepted';
+  exception when insufficient_privilege then null; end;
+  begin truncate mde_private.user_role_events; raise exception 'Audit truncate accepted';
+  exception when insufficient_privilege then null; end;
+  begin delete from public.user_roles where user_id=broker_a; raise exception 'Role deletion accepted';
+  exception when insufficient_privilege then null; end;
 
   insert into public.landlord_profiles(id,user_id,kind,display_name) values
     (landlord_a,broker_a,'broker','QA Broker A'),(landlord_b,broker_b,'broker','QA Broker B');
