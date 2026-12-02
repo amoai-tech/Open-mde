@@ -50,8 +50,12 @@ owner authorization.
    The profile-only route limits each service process to 120 admitted requests
    per 60-second window and eight concurrent requests before native auth;
    each verified native subject gets six provisioning attempts per window
-   and at most one in flight. Excess requests receive HTTP 429 with
-   Retry-After. Failed attempts consume quota and release concurrency slots.
+   and at most one database operation in flight. Independently authenticated
+   concurrent requests for that subject share the pending result (or failure),
+   not a cached identity or additional write. Each request still consumes
+   route admission; only the actual database attempt consumes subject quota.
+   Excess requests receive HTTP 429 with Retry-After. Failed attempts consume
+   quota and release concurrency slots.
    Quotas use monotonic time and bounded process-local state; a new process
    resets them. Run exactly one profile-service replica until a shared
    cross-replica limiter is implemented and verified. This is not an edge

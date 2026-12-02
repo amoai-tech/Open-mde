@@ -16,7 +16,7 @@ export function createProfileLimits(now = () => performance.now()) {
   let requests = 0;
   let active = 0;
   const subjects = new Map<string, number>();
-  const busy = new Set<string>();
+  const inFlight = new Map<string, Promise<string>>();
   const refresh = () => {
     if (now() < end) return;
     end = now() + WINDOW_MS;
@@ -38,17 +38,21 @@ export function createProfileLimits(now = () => performance.now()) {
       };
     },
     // Only a freshly verified native subject can consume a customer quota.
-    async forSubject<T>(subject: string, operation: () => Promise<T>) {
+    async forSubject(subject: string, operation: () => Promise<string>) {
       refresh();
-      if (busy.has(subject)) throw new ProfileRateLimit(1);
+      // Every caller has independently passed native verification and route
+      // admission. Share only this subject's pending result, never a cached ID.
+      const pending = inFlight.get(subject);
+      if (pending) return pending;
       const count = subjects.get(subject) ?? 0;
       if (count >= SUBJECT_LIMIT) throw new ProfileRateLimit(retryAfter());
       subjects.set(subject, count + 1);
-      busy.add(subject);
+      const result = Promise.resolve().then(operation);
+      inFlight.set(subject, result);
       try {
-        return await operation();
+        return await result;
       } finally {
-        busy.delete(subject);
+        inFlight.delete(subject);
       }
     },
   };

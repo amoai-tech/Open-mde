@@ -295,7 +295,62 @@ test("bounded concurrent native requests recover after errors", async () => {
   expect(calls).toBe(9);
 });
 
-test("one actor cannot queue concurrent database requests; failed writes release admission", async () => {
+test("two tabs share the verified actor's in-flight result without a false sync failure", async () => {
+  const aId = "10000000-0000-4000-8000-000000000001";
+  const bId = "10000000-0000-4000-8000-000000000002";
+  let release!: () => void;
+  let started!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const verified: string[] = [];
+  const writes: string[] = [];
+  const native = (async (url: URL, init: RequestInit) => {
+    const token = new Headers(init.headers).get("Cookie")?.split("=")[1] ?? "";
+    verified.push(token);
+    if (token === "revoked") return Response.json({}, { status: 403 });
+    return nativeResponse(token === "b" ? "person-b" : "person-a")(url, init);
+  }) as unknown as typeof fetch;
+  const handler = createProfileHandler(
+    authority,
+    async (person) => {
+      writes.push(person.subject);
+      if (person.subject === "person-b") return bId;
+      started();
+      await held;
+      return aId;
+    },
+    native,
+  );
+  const browser = (token: string) =>
+    syncMdeProfile(new AbortController().signal, () =>
+      handler(profileRequest(token)),
+    );
+  const first = browser("tab-a");
+  await entered;
+  const second = browser("tab-a-reloaded").then(
+    () => true,
+    () => false,
+  );
+  try {
+    const other = await handler(profileRequest("b"));
+    expect(await other.json()).toEqual({ profileId: bId });
+    expect((await handler(profileRequest("revoked"))).status).toBe(403);
+    expect((await handler(profileRequest(""))).status).toBe(401);
+    expect(writes).toEqual(["person-a", "person-b"]);
+  } finally {
+    release();
+    await first;
+  }
+  expect(await second).toBe(true);
+  expect(verified).toEqual(["tab-a", "tab-a-reloaded", "b", "revoked"]);
+  expect(writes).toEqual(["person-a", "person-b"]);
+});
+
+test("concurrent same-actor failure is shared and a later retry can succeed", async () => {
   let release!: () => void;
   let started!: () => void;
   const entered = new Promise<void>((resolve) => {
@@ -309,22 +364,30 @@ test("one actor cannot queue concurrent database requests; failed writes release
     authority,
     async () => {
       writes++;
-      started();
-      await held;
-      throw new Error("database failed");
+      if (writes === 1) {
+        started();
+        await held;
+        throw new Error("database failed");
+      }
+      return "profile";
     },
     nativeResponse("person-a"),
     () => {},
   );
-  const pending = handler(profileRequest());
+  const first = handler(profileRequest());
   await entered;
+  const second = handler(profileRequest("new-session"));
   try {
-    expect((await handler(profileRequest("new-session"))).status).toBe(429);
+    // Yield through an independent request so the second verification completes.
+    expect((await handler(profileRequest(""))).status).toBe(401);
     expect(writes).toBe(1);
   } finally {
     release();
-    expect((await pending).status).toBe(503);
   }
-  expect((await handler(profileRequest())).status).toBe(503);
+  for (const response of await Promise.all([first, second])) {
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "profile_unavailable" });
+  }
+  expect((await handler(profileRequest())).status).toBe(200);
   expect(writes).toBe(2);
 });
