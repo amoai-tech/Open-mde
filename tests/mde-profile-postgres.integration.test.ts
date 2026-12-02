@@ -5,7 +5,11 @@ import {
   createProfileHandler,
   PROFILE_PATH,
 } from "../examples/mde/data/profile-http";
-import { profileStore } from "../examples/mde/data/provision";
+import {
+  checkProfileReadiness,
+  profileStore,
+} from "../examples/mde/data/provision";
+import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
 
@@ -66,6 +70,141 @@ test.skipIf(!url)(
         code: "ERR_POSTGRES_SERVER_ERROR",
         errno: "42501",
       });
+      // A dedicated profile login must not gain a broader business capability.
+      await admin`grant mde_rental_reader to mde_profile_qa_login with inherit false, set true`;
+      try {
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke mde_rental_reader from mde_profile_qa_login`;
+      }
+      await checkProfileReadiness(first);
+      await expect(checkProfileReadiness(admin)).rejects.toThrow(
+        "Dedicated identity database login required",
+      );
+      // A direct column grant is independent of role membership.
+      await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
+      try {
+        await expect(checkProfileReadiness(first)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke select (id) on public.profiles from mde_profile_qa_login`;
+      }
+      await admin`grant select (id) on public.profiles to mde_profile_runtime`;
+      try {
+        await expect(checkProfileReadiness(first)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke select (id) on public.profiles from mde_profile_runtime`;
+      }
+      // Metadata drift must deny both readiness and writes even with unchanged EXECUTE.
+      const metadataDrift = [
+        {
+          break: () =>
+            admin`alter function mde_private.ensure_profile(text, text, text, text) security invoker`,
+          restore: () =>
+            admin`alter function mde_private.ensure_profile(text, text, text, text) security definer`,
+        },
+        {
+          break: () =>
+            admin`alter function mde_private.ensure_profile(text, text, text, text) set search_path = public`,
+          restore: () =>
+            admin`alter function mde_private.ensure_profile(text, text, text, text) set search_path = ''`,
+        },
+        {
+          break: () => admin`alter role mde_profile_writer bypassrls`,
+          restore: () => admin`alter role mde_profile_writer nobypassrls`,
+        },
+        {
+          break: () =>
+            admin`alter function mde_private.ensure_profile(text, text, text, text) owner to postgres`,
+          restore: async () => {
+            await admin`grant create on schema mde_private to mde_profile_writer`;
+            try {
+              await admin`alter function mde_private.ensure_profile(text, text, text, text) owner to mde_profile_writer`;
+            } finally {
+              await admin`revoke create on schema mde_private from mde_profile_writer`;
+            }
+          },
+        },
+      ];
+      for (const drift of metadataDrift) {
+        await drift.break();
+        try {
+          await expect(checkProfileReadiness(first)).rejects.toThrow(
+            "Dedicated identity database login required",
+          );
+          await expect(profileStore(first)(person)).rejects.toThrow(
+            "Dedicated identity database login required",
+          );
+          const [counts] = await admin`select
+            (select count(*)::int from public.profiles) as profiles,
+            (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+          expect(counts).toEqual({ profiles: 0, receipts: 0 });
+        } finally {
+          await drift.restore();
+        }
+        await checkProfileReadiness(first);
+      }
+      // A public RPC can expose business data even without a table grant.
+      // Use the same name/signature as the private allowlisted RPC to prove
+      // that the exception is tied to its schema and OID, not its name.
+      await admin`create function public.ensure_profile(text, text, text, text)
+        returns integer language sql security definer set search_path = ''
+        as 'select 1'`;
+      try {
+        await admin`revoke all on function public.ensure_profile(text, text, text, text) from public`;
+        await checkProfileReadiness(first);
+        const grants = [
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to mde_profile_qa_login`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from mde_profile_qa_login`,
+          },
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to mde_profile_runtime`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from mde_profile_runtime`,
+          },
+          {
+            grant: () =>
+              admin`grant execute on function public.ensure_profile(text, text, text, text) to public`,
+            revoke: () =>
+              admin`revoke execute on function public.ensure_profile(text, text, text, text) from public`,
+          },
+        ];
+        for (const { grant, revoke } of grants) {
+          await grant();
+          try {
+            await expect(checkProfileReadiness(first)).rejects.toThrow(
+              "Dedicated identity database login required",
+            );
+            await expect(profileStore(first)(person)).rejects.toThrow(
+              "Dedicated identity database login required",
+            );
+          } finally {
+            await revoke();
+          }
+          await checkProfileReadiness(first);
+        }
+        const [counts] = await admin`select
+          (select count(*)::int from public.profiles) as profiles,
+          (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+        expect(counts).toEqual({ profiles: 0, receipts: 0 });
+      } finally {
+        await admin`drop function public.ensure_profile(text, text, text, text)`;
+      }
       const stores = [profileStore(first), profileStore(second)];
       const ids = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
@@ -117,17 +256,252 @@ test.skipIf(!url)(
       }) as unknown as typeof fetch;
       const diagnostics: string[] = [];
       const report = (code: string) => diagnostics.push(code);
-      const server = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: createProfileHandler(
+      const server = serveProfile(
+        createProfileHandler(
           { origin, issuer: "qa-openbot", organizationId: "mde" },
           stores[0]!,
           native,
           report,
         ),
+        "127.0.0.1",
+        0,
+        () => checkProfileReadiness(first),
+      );
+      // Exercise the same ingress configuration intended for deployment, with
+      // the actual HTTP handler and database behind it. The native upstream is
+      // deliberately a synthetic test authority; no live service is contacted.
+      const nativeUpstream = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch(request) {
+          return Response.json({
+            path: new URL(request.url).pathname,
+            host: request.headers.get("host"),
+            proto: request.headers.get("x-forwarded-proto"),
+            ip: request.headers.get("x-forwarded-for"),
+            realIp: request.headers.get("x-real-ip"),
+            forwarded: request.headers.get("forwarded"),
+          });
+        },
       });
+      const reservation = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        fetch: () => new Response(null, { status: 503 }),
+      });
+      const port = reservation.port;
+      await reservation.stop(true);
+      const ingress = `mde-profile-ingress-qa-${process.pid}`;
+      const proxy = new URL(`http://127.0.0.1:${port}`);
+      let started = false;
       try {
+        expect((await fetch(new URL("/health", server.url))).status).toBe(200);
+        expect(
+          (
+            await fetch(
+              new URL("/api/v2/organizations/mde/people/me", server.url),
+            )
+          ).status,
+        ).toBe(404);
+        const image = process.env.MDE_INGRESS_QA_IMAGE;
+        if (!image?.startsWith("mde-ingress-qa:"))
+          throw new Error("Run the existing identity QA runner");
+        const user = Bun.spawnSync([
+          "docker",
+          "run",
+          "--rm",
+          "--network",
+          "none",
+          "--entrypoint",
+          "id",
+          image,
+          "-u",
+        ]);
+        expect(user.exitCode).toBe(0);
+        expect(user.stdout.toString().trim()).toBe("10001");
+
+        expect((await fetch(new URL("/ready", server.url))).status).toBe(200);
+        await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
+        try {
+          const failure = await fetch(new URL("/ready", server.url));
+          expect(failure.status).toBe(503);
+          expect(await failure.text()).toBe("unavailable");
+        } finally {
+          await admin`revoke select (id) on public.profiles from mde_profile_qa_login`;
+        }
+        for (const ranges of [
+          "",
+          "   ",
+          "private_ranges",
+          "0.0.0.0/0",
+          "::/0",
+          "127.0.0.1/99",
+          "not-an-ip/24",
+          "127.0.0.1",
+        ]) {
+          const invalid = Bun.spawnSync([
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "-e",
+            `MDE_TRUSTED_EDGE_CIDRS=${ranges}`,
+            "-e",
+            "MDE_PUBLIC_HOST=openbot.example.invalid",
+            "-e",
+            "MDE_PROFILE_UPSTREAM=127.0.0.1:3002",
+            "-e",
+            "OPENBOT_UPSTREAM=127.0.0.1:3001",
+            image,
+            "caddy",
+            "validate",
+            "--config",
+            "/etc/caddy/Caddyfile",
+            "--adapter",
+            "caddyfile",
+          ]);
+          expect(invalid.exitCode).toBe(1);
+          expect(invalid.stderr.toString()).toContain(
+            "MDE ingress requires valid",
+          );
+        }
+        const docker = Bun.spawnSync([
+          "docker",
+          "run",
+          "--rm",
+          "-d",
+          "--network",
+          "host",
+          "--name",
+          ingress,
+          "-e",
+          `PORT=${port}`,
+          "-e",
+          "MDE_INGRESS_BIND=127.0.0.1",
+          "-e",
+          "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
+          "-e",
+          "MDE_PUBLIC_HOST=openbot.example.invalid",
+          "-e",
+          `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
+          "-e",
+          `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
+          image,
+        ]);
+        expect(docker.exitCode).toBe(0);
+        started = true;
+        let ready = false;
+        for (let i = 0; i < 40; i++) {
+          try {
+            const response = await fetch(new URL("/health", proxy), {
+              signal: AbortSignal.timeout(1000),
+            });
+            if (response.ok) {
+              expect(await response.json()).toEqual({
+                path: "/health",
+                host: "openbot.example.invalid",
+                proto: "https",
+                ip: "127.0.0.1",
+                realIp: "127.0.0.1",
+                forwarded: null,
+              });
+              ready = true;
+              break;
+            }
+          } catch {
+            // Wait only for local ingress startup.
+          }
+          await Bun.sleep(100);
+        }
+        expect(ready).toBe(true);
+        // The public route never exposes the private readiness handler.
+        expect(
+          await (await fetch(new URL("/ready", proxy))).json(),
+        ).toMatchObject({ path: "/ready" });
+        const nativePath = "/api/v2/organizations/mde/people/me";
+        expect(await (await fetch(new URL(nativePath, proxy))).json()).toEqual({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+          ip: "127.0.0.1",
+          realIp: "127.0.0.1",
+          forwarded: null,
+        });
+        // Trusted edge supplies the client IP. Forged chain entries must not
+        // reach native auth; an untrusted peer cannot set either IP header.
+        for (const ip of ["203.0.113.10", "203.0.113.11"]) {
+          const response = await fetch(new URL(nativePath, proxy), {
+            headers: {
+              "X-Real-IP": ip,
+              "X-Forwarded-For": `198.51.100.99, ${ip}`,
+              Forwarded: "for=198.51.100.99",
+            },
+          });
+          expect(await response.json()).toEqual({
+            path: nativePath,
+            host: "openbot.example.invalid",
+            proto: "https",
+            ip,
+            realIp: ip,
+            forwarded: null,
+          });
+        }
+        const fallback = await fetch(new URL(nativePath, proxy), {
+          headers: { "X-Forwarded-For": "198.51.100.99, 203.0.113.12" },
+        });
+        expect(await fallback.json()).toEqual({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+          ip: "203.0.113.12",
+          realIp: "203.0.113.12",
+          forwarded: null,
+        });
+        // The immediate peer is not trusted even if it forges the forwarded IP.
+        // Reject both native and profile paths without reaching either upstream.
+        for (const path of [nativePath, PROFILE_PATH, "/health"]) {
+          const untrusted = Bun.spawn(
+            [
+              "curl",
+              "-sS",
+              ...(path === PROFILE_PATH
+                ? [
+                    "-X",
+                    "POST",
+                    "-H",
+                    `Origin: ${origin}`,
+                    "-H",
+                    "Sec-Fetch-Site: same-origin",
+                    "-H",
+                    "X-MDE-Profile-Request: 1",
+                    "-H",
+                    "Cookie: __Secure-better-auth.session_token=a",
+                  ]
+                : []),
+              "--max-time",
+              "5",
+              "--interface",
+              "127.0.0.2",
+              "-w",
+              "%{http_code}",
+              "-H",
+              "X-Real-IP: 127.0.0.1",
+              "-H",
+              "X-Forwarded-For: 127.0.0.1",
+              "-H",
+              "Forwarded: for=127.0.0.1",
+              new URL(path, proxy).href,
+            ],
+            { stdout: "pipe", stderr: "pipe" },
+          );
+          const [body, exit] = await Promise.all([
+            new Response(untrusted.stdout).text(),
+            untrusted.exited,
+          ]);
+          expect(exit).toBe(0);
+          expect(body).toBe("Forbidden403");
+        }
         const call = (token: string, init: RequestInit = {}, suffix = "") => {
           const headers = new Headers({
             Origin: origin,
@@ -137,7 +511,7 @@ test.skipIf(!url)(
           });
           for (const [key, value] of new Headers(init.headers))
             headers.set(key, value);
-          return fetch(new URL(PROFILE_PATH + suffix, server.url), {
+          return fetch(new URL(PROFILE_PATH + suffix, proxy), {
             method: "POST",
             ...init,
             headers,
@@ -258,12 +632,28 @@ test.skipIf(!url)(
           (select count(*)::int from public.profiles) as profiles,
           (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
         expect(counts).toEqual({ profiles: 2, receipts: 26 });
+        // A already made one successful call; five more consume the remaining
+        // quota. Rejected requests create no receipts; B remains independent.
+        for (let i = 0; i < 5; i++) {
+          expect((await call("a")).status).toBe(200);
+        }
+        const limited = await call("a");
+        expect(limited.status).toBe(429);
+        expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+        expect(await limited.json()).toEqual({ error: "rate_limited" });
+        expect((await call("b")).status).toBe(200);
+        const [afterLimit] = await admin`select
+          (select count(*)::int from public.profiles) as profiles,
+          (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
+        expect(afterLimit).toEqual({ profiles: 2, receipts: 32 });
       } finally {
+        if (started) Bun.spawnSync(["docker", "stop", ingress]);
+        await nativeUpstream.stop(true);
         await server.stop(true);
       }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
     }
   },
-  20000,
+  30000,
 );
