@@ -22,7 +22,12 @@ owner authorization.
    `docker build -f examples/mde/data/Dockerfile .`. Bun 1.4.3 is pinned by
    the same digest as the MDE web build. Give the service only its own secret
    connection, never the native DATABASE_URL, postgres owner URL, service-role
-   key or credentials from legacy. Its /health is process liveness only.
+   key or credentials from legacy. Its `/health` is process liveness only; the private `/ready` endpoint
+   checks bounded database connectivity and the same effective business ACLs
+   used by provisioning. It returns only 200/503 with a fixed message and
+   never creates a profile. Do not publish or route it through public ingress.
+   It does not verify issuer binding or native membership; those require the
+   authorized real profile request.
 2. Configure its server environment:
 
    | Variable | Value |
@@ -54,8 +59,9 @@ owner authorization.
    `mde_private.ensure_profile`, cannot select/modify business tables directly,
    cannot SET another role, and cannot assert an unbound issuer. Do not grant
    business/rental readers, admin capability or generic SQL execution. The
-   profile adapter now refuses extra role memberships and inherited/admin
-   grants. Provisioning has NOT been performed by this PR.
+   profile adapter refuses unexpected role memberships/flags, direct or PUBLIC
+   business table/column/sequence permissions, schema CREATE, extra private
+   function execution and direct login execution of the provision RPC. Provisioning has NOT been performed by this PR.
 4. Configure the trusted ingress to route exactly POST /mde/business/profile
    to that private service (other methods fail 405); other /mde/business/
    paths return 404. All native paths remain with OpenBot. If using the supplied
@@ -76,13 +82,21 @@ owner authorization.
    Both upstream IP headers are rewritten to the resolved address and the
    raw Forwarded header is removed. Confirm the edge overwrites client-
    supplied X-Real-IP and appends X-Forwarded-For before using this path.
+   The ingress image validates the explicit list at startup, rejects empty,
+   malformed, /0 and private_ranges shortcut values, and will not bind on
+   invalid configuration. Valid CIDR syntax is not evidence of edge ownership.
+   Railway's published header table documents X-Real-IP but not the immediate
+   peer ranges, spoof-overwrite semantics or X-Forwarded-For append behavior;
+   obtain that evidence before enabling this ingress.
    No production CIDR is assumed in source. If the edge peer ranges or
    header behavior cannot be independently established, retain the original
    native route. Verify two different genuine client addresses through the
    isolated Railway ingress, forged incoming headers, native session IP
    attribution and login rate limiting before moving the public domain.
    Local loopback tests prove configuration behavior, not Railway edge trust.
-   Keep the prior public routing ready to restore.
+   Keep the prior public routing ready to restore. Use existing supported
+   same-origin routing if it can provide equivalent isolation and trust; do
+   not introduce a separate ingress merely because this image exists.
 5. Test the actual isolated deployment before enabling automatic browser sync:
    native health/root, OAuth redirect and login, native API/socket/streaming
    parity, authenticated same-origin POST, denied anonymous and forged actor
@@ -99,7 +113,11 @@ owner authorization.
    inside the native authenticated organization boundary, sends a bounded
    no-body same-origin POST, and reports a recoverable failure using the
    native toast with retry. No profile UUID is stored in the browser or used
-   as an authorization token. Profile identity comes solely from a freshly
+   as an authorization token. Authorized server-side business entry points
+   must reuse the verified provisioning function when needed; do not require
+   the browser effect to have succeeded first. That integration belongs to
+   SAN-1762/SAN-1779 and must not broaden this profile-only service.
+   Profile identity comes solely from a freshly
    verified session on the server; logout or switch aborts the old UI request.
 7. Rollback: disable the web-build opt-in, restore the previous public routing
    and image, disable the dedicated login and revoke its capability/binding
@@ -118,6 +136,10 @@ and revocation/foreign scope denial. The existing identity PostgreSQL runner
 also starts the pinned Caddy image on loopback, checks native passthrough,
 and sends the real profile HTTP calls through the configured ingress into
 the disposable database. Native responses in that test are synthetic.
+The local runner builds the actual ingress image and exercises its startup
+guard, including missing/invalid configuration and direct column-grant drift
+for the login and runtime role. The private readiness probe is checked with
+real PostgreSQL and an unexpected ACL; it is not exposed by the ingress.
 Both private service/ingress images build; do not confuse these results
 with the missing live two-user test or hosted service deployment.
 

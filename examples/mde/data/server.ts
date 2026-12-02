@@ -1,25 +1,40 @@
 import { SQL } from "bun";
 import { createProfileHandler, PROFILE_PATH } from "./profile-http";
-import { profileStore } from "./provision";
+import { checkProfileReadiness, profileStore } from "./provision";
 
 // This service owns only the MDE profile endpoint, not native authentication.
 export function serveProfile(
   handler: ReturnType<typeof createProfileHandler>,
   hostname: string,
   port: number,
+  readiness?: () => Promise<void>,
 ) {
   return Bun.serve({
     hostname,
     port,
     idleTimeout: 30,
     maxRequestBodySize: 1024,
-    fetch(request) {
+    async fetch(request) {
       if (
         request.method === "GET" &&
         new URL(request.url).pathname === "/health"
       ) {
         // Process liveness only; a real profile request proves DB readiness.
         return new Response("ok", { headers: { "Cache-Control": "no-store" } });
+      }
+      // Private network only; the ingress never forwards /ready here.
+      if (
+        request.method === "GET" &&
+        new URL(request.url).pathname === "/ready" &&
+        readiness
+      ) {
+        const headers = { "Cache-Control": "no-store" };
+        try {
+          await readiness();
+          return new Response("ok", { headers });
+        } catch {
+          return new Response("unavailable", { status: 503, headers });
+        }
       }
       if (new URL(request.url).pathname !== PROFILE_PATH) {
         return new Response(null, { status: 404 });
@@ -98,6 +113,7 @@ if (import.meta.main) {
       createProfileHandler(config.authority, profileStore(db)),
       "::",
       config.port,
+      () => checkProfileReadiness(db),
     );
     const stop = async () => {
       await server.stop(true);

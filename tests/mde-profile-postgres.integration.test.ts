@@ -1,12 +1,14 @@
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 import { SQL } from "bun";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 import {
   createProfileHandler,
   PROFILE_PATH,
 } from "../examples/mde/data/profile-http";
-import { profileStore } from "../examples/mde/data/provision";
+import {
+  checkProfileReadiness,
+  profileStore,
+} from "../examples/mde/data/provision";
 import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
@@ -77,6 +79,33 @@ test.skipIf(!url)(
       } finally {
         await admin`revoke mde_rental_reader from mde_profile_qa_login`;
       }
+      await checkProfileReadiness(first);
+      await expect(checkProfileReadiness(admin)).rejects.toThrow(
+        "Dedicated identity database login required",
+      );
+      // A direct column grant is independent of role membership.
+      await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
+      try {
+        await expect(checkProfileReadiness(first)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke select (id) on public.profiles from mde_profile_qa_login`;
+      }
+      await admin`grant select (id) on public.profiles to mde_profile_runtime`;
+      try {
+        await expect(checkProfileReadiness(first)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke select (id) on public.profiles from mde_profile_runtime`;
+      }
       const stores = [profileStore(first), profileStore(second)];
       const ids = await Promise.all(
         Array.from({ length: 24 }, (_, i) =>
@@ -137,6 +166,7 @@ test.skipIf(!url)(
         ),
         "127.0.0.1",
         0,
+        () => checkProfileReadiness(first),
       );
       // Exercise the same ingress configuration intended for deployment, with
       // the actual HTTP handler and database behind it. The native upstream is
@@ -174,6 +204,55 @@ test.skipIf(!url)(
             )
           ).status,
         ).toBe(404);
+        const image = process.env.MDE_INGRESS_QA_IMAGE;
+        if (!image?.startsWith("mde-ingress-qa:"))
+          throw new Error("Run the existing identity QA runner");
+        expect((await fetch(new URL("/ready", server.url))).status).toBe(200);
+        await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
+        try {
+          const failure = await fetch(new URL("/ready", server.url));
+          expect(failure.status).toBe(503);
+          expect(await failure.text()).toBe("unavailable");
+        } finally {
+          await admin`revoke select (id) on public.profiles from mde_profile_qa_login`;
+        }
+        for (const ranges of [
+          "",
+          "   ",
+          "private_ranges",
+          "0.0.0.0/0",
+          "::/0",
+          "127.0.0.1/99",
+          "not-an-ip/24",
+          "127.0.0.1",
+        ]) {
+          const invalid = Bun.spawnSync([
+            "docker",
+            "run",
+            "--rm",
+            "--network",
+            "none",
+            "-e",
+            `MDE_TRUSTED_EDGE_CIDRS=${ranges}`,
+            "-e",
+            "MDE_PUBLIC_HOST=openbot.example.invalid",
+            "-e",
+            "MDE_PROFILE_UPSTREAM=127.0.0.1:3002",
+            "-e",
+            "OPENBOT_UPSTREAM=127.0.0.1:3001",
+            image,
+            "caddy",
+            "validate",
+            "--config",
+            "/etc/caddy/Caddyfile",
+            "--adapter",
+            "caddyfile",
+          ]);
+          expect(invalid.exitCode).toBe(1);
+          expect(invalid.stderr.toString()).toContain(
+            "MDE ingress requires valid",
+          );
+        }
         const docker = Bun.spawnSync([
           "docker",
           "run",
@@ -195,9 +274,7 @@ test.skipIf(!url)(
           `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
           "-e",
           `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
-          "-v",
-          `${join(import.meta.dir, "..", "examples", "mde", "data", "Caddyfile")}:/etc/caddy/Caddyfile:ro`,
-          "caddy@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+          image,
         ]);
         expect(docker.exitCode).toBe(0);
         started = true;
@@ -225,6 +302,10 @@ test.skipIf(!url)(
           await Bun.sleep(100);
         }
         expect(ready).toBe(true);
+        // The public route never exposes the private readiness handler.
+        expect(
+          await (await fetch(new URL("/ready", proxy))).json(),
+        ).toMatchObject({ path: "/ready" });
         const nativePath = "/api/v2/organizations/mde/people/me";
         expect(await (await fetch(new URL(nativePath, proxy))).json()).toEqual({
           path: nativePath,
