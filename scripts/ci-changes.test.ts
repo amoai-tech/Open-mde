@@ -645,6 +645,14 @@ test("native signing and upgrade certification are opt-in for PRs", () => {
     if (name === "desktop-upgrade.yml") {
       expect(workflow.on).toHaveProperty("schedule");
       expect(condition).toContain("needs.legs.result == 'success'");
+      const source = readFileSync(
+        join(ROOT, ".github/workflows", name),
+        "utf8",
+      );
+      expect(source).toContain("RELEASE=v1.2.2");
+      expect(source).toContain("bf3c31dacafc23a3c93dc7776ccb673890c45921");
+      expect(source).toContain("OPENBOT_UPGRADE_FROM_REPOSITORY:");
+      expect(source).toContain("OPENBOT_RELEASE_REPOSITORY:");
     } else {
       expect(workflow.jobs.sign?.needs).toBe("checks");
       if (name === "desktop-signing.yml")

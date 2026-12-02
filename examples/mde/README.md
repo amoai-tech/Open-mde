@@ -18,4 +18,4 @@ No package channels are seeded: use supported per-user conversation creation and
 
 Do not apply this package blindly to the existing Fintech volume: the current manually created MDE Bot and private /rentals skill could collide or survive package seeding. Verify supported migration/retirement and preserve existing records. Shared browser/computer is not a tenant boundary. Keep the current reference deployment unchanged until boot, reseed, two-user isolation, grants and actual MDE journeys pass. See SAN-1719 for identity integration.
 
-References: https://github.com/CopilotKit/OpenBot/blob/v1.2.2/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.2.
+References: https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7.

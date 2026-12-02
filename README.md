@@ -46,7 +46,7 @@ A configured skill is not a working transaction. Prove each journey before claim
 
 | Capability | Foundation / next step |
 | --- | --- |
-| OpenBot | Main pins v1.2.2; SAN-1716 / PR #18 owns the v1.2.7 upgrade |
+| OpenBot | v1.2.7 source and image; SAN-1716 / PR #18 owns runtime certification |
 | Native authentication | Google/Better Auth; SAN-1760 / PR #13 must prove stable business profile provisioning and two-user isolation |
 | Data | Separate Railway native PostgreSQL; fresh business Supabase with security baseline applied; Rentals-first schema under SAN-1761 |
 | Mastra | Maintained native HTTP harness; upstream frozen baseline before evaluating newer versions |
