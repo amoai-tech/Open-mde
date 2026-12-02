@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   DEFAULT_ENGINES,
   emptyPairs,
+  lockAllows,
   MODEL_LOCK,
   type ModelLock,
 } from "../shared/model-lock";
@@ -225,6 +226,43 @@ test("temporary provider failures retain historical models without hiding a sour
   expect(
     inconclusive("HTTP 504: Gateway Timeout; model has been retired"),
   ).toBe(false);
+});
+
+test("MDE retires only the two old managed Mastra catalog choices on refresh", () => {
+  const models = [
+    {
+      providerId: "openai",
+      provider: "OpenAI",
+      old: "gpt-4.1-mini",
+      next: "gpt-6-luna",
+    },
+    {
+      providerId: "google",
+      provider: "Google",
+      old: "gemini-2.5-flash",
+      next: "gemini-4-argon",
+    },
+  ];
+  const rows = models.flatMap(({ old, next, ...provider }) =>
+    ["agent-mastra", "agent-langgraph-ts"].flatMap((harness) =>
+      [old, next].map((model) =>
+        row(model, "pass", "OK", { harness, ...provider }),
+      ),
+    ),
+  );
+  const refreshed = buildLock(undefined, [{ results: rows }], "2026-12-02");
+  for (const { old, next, providerId } of models) {
+    const provider = providerId as "openai" | "google";
+    expect(lockAllows(refreshed, "agent-mastra", provider, old)).toBe(false);
+    expect(lockAllows(refreshed, "agent-mastra", provider, next)).toBe(true);
+    expect(lockAllows(refreshed, "agent-langgraph-ts", provider, old)).toBe(
+      true,
+    );
+    expect(lockAllows(MODEL_LOCK, "agent-mastra", provider, old)).toBe(false);
+  }
+  expect(buildLock(refreshed, [{ results: rows }], "2026-12-03")).toEqual(
+    refreshed,
+  );
 });
 
 test("a model that starts answering after a client bump is verified, and the clients move with it", () => {

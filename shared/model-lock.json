@@ -858,7 +858,6 @@
         },
         "google": {
           "verified": [
-            "gemini-2.5-flash",
             "gemini-2.5-pro",
             "gemini-3-flash-preview",
             "gemini-3.1-flash-lite",
@@ -892,7 +891,6 @@
         "openai": {
           "verified": [
             "gpt-4.1",
-            "gpt-4.1-mini",
             "gpt-4o",
             "gpt-4o-mini",
             "gpt-5",

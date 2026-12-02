@@ -1448,6 +1448,22 @@ export function buildLock(
         else if (earlier?.refused[row.model] !== undefined)
           refused[row.model] = earlier.refused[row.model] ?? "";
       }
+      // MDE owner selection: retire these two choices from this fork's managed
+      // Mastra catalog, even if a later model check passes them. This is a
+      // catalog decision, not a provider refusal. Keep raw check evidence and
+      // all other harnesses unchanged.
+      if (harness === "agent-mastra") {
+        const retiredChoice =
+          id === "openai"
+            ? "gpt-4.1-mini"
+            : id === "google"
+              ? "gemini-2.5-flash"
+              : undefined;
+        if (retiredChoice) {
+          verified.delete(retiredChoice);
+          delete refused[retiredChoice];
+        }
+      }
       providers[id] = {
         verified: [...verified].sort(),
         refused: sortedRecord(refused),
