@@ -7,6 +7,10 @@ description: "Use for native OpenBot Mastra harness, agents, tools, workflows, R
 
 Read [AGENTS](../../../AGENTS.md), [native integration contract](../../../docs/agent-frameworks.md), [MDE plan](../../../docs/mde/mastra-plan.md) and exact Linear scope. Inspect the owning manifest, lockfile, installed docs/types and actual code before implementing. Use [reference index](references/index.md) on demand. For verification questions, actually read the relevant source/lockfile before giving a verdict; if unavailable, label the evidence gap instead of repeating a documented snapshot as verified fact.
 
+## Pinned official engineering reference
+
+When available, use the read-only local release snapshot `/home/sk/github-repos/mastra--mastra-core-1.86.0/` before implementing Mastra work. Verify `packages/core/package.json` and `packages/cli/package.json`; fall back to the [official Core 1.86.0 tag](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.86.0) on other machines. Read relevant `AGENTS.md`, `docs/src/content/en/docs/`, package types/source, `examples/`, and `templates/`. For regressions read `.agents/skills/real-world-testing/SKILL.md` and `packages/core/src/loop/test-utils/aimock/scenarios/`. Adapt only useful patterns into the existing MDE worktree; do not build or modify the whole reference monorepo. Core 1.86.0 is the selected target, CLI 1.40.2 is the matching source snapshot; verify installed versions, native bridge and lockfile. Core 1.82.0 is comparison/rollback only. Studio is optional, local/restricted developer tooling; no managed token in a browser. Do not import additional runtimes or activate unrelated storage.
+
 ## Boundaries
 
 - Reuse [agent-mastra](../../../agent-mastra/src/mastra/index.ts), the managed Mastra HTTP server. OpenBot owns native AG-UI translation. [examples/mastra-bot](../../../examples/mastra-bot/src/index.ts) is a separate protocol example, not the managed runtime. [examples/mde](../../../examples/mde/README.md) is the native tenant, not a second Mastra app.

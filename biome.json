@@ -5,6 +5,7 @@
       "**",
       "!**/dist",
       "!app/dist-artifacts-kit",
+      "!agent-mastra/.mastra",
       "!.",
       "!.superpowers",
       "!.mde-dev-tools",
