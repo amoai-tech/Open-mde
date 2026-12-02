@@ -308,11 +308,21 @@ test("two tabs share the verified actor's in-flight result without a false sync 
   });
   const verified: string[] = [];
   const writes: string[] = [];
+  // Synthetic session fixtures, not production credential verification.
+  const sessions = new Map<string, typeof fetch>([
+    ["tab-a", nativeResponse("person-a")],
+    ["tab-a-reloaded", nativeResponse("person-a")],
+    ["b", nativeResponse("person-b")],
+    [
+      "revoked",
+      (async () => Response.json({}, { status: 403 })) as typeof fetch,
+    ],
+  ]);
   const native = (async (url: URL, init: RequestInit) => {
     const token = new Headers(init.headers).get("Cookie")?.split("=")[1] ?? "";
     verified.push(token);
-    if (token === "revoked") return Response.json({}, { status: 403 });
-    return nativeResponse(token === "b" ? "person-b" : "person-a")(url, init);
+    const session = sessions.get(token);
+    return session ? session(url, init) : Response.json({}, { status: 401 });
   }) as unknown as typeof fetch;
   const handler = createProfileHandler(
     authority,
@@ -339,6 +349,7 @@ test("two tabs share the verified actor's in-flight result without a false sync 
     const other = await handler(profileRequest("b"));
     expect(await other.json()).toEqual({ profileId: bId });
     expect((await handler(profileRequest("revoked"))).status).toBe(403);
+    expect((await handler(profileRequest("unknown"))).status).toBe(401);
     expect((await handler(profileRequest(""))).status).toBe(401);
     expect(writes).toEqual(["person-a", "person-b"]);
   } finally {
@@ -346,7 +357,13 @@ test("two tabs share the verified actor's in-flight result without a false sync 
     await first;
   }
   expect(await second).toBe(true);
-  expect(verified).toEqual(["tab-a", "tab-a-reloaded", "b", "revoked"]);
+  expect(verified).toEqual([
+    "tab-a",
+    "tab-a-reloaded",
+    "b",
+    "revoked",
+    "unknown",
+  ]);
   expect(writes).toEqual(["person-a", "person-b"]);
 });
 
