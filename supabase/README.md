@@ -107,3 +107,90 @@ Official references: [Declarative schemas](https://supabase.com/docs/guides/loca
 [Supabase CLI](https://github.com/supabase/cli),
 [CLI setup action](https://github.com/supabase/setup-cli),
 [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## SAN-1777: import legacy neighborhoods
+
+The data-only migration `20261202071232_import_legacy_neighborhoods.sql`
+contains the 13 reference records read from legacy on December 2, 2026.
+All UUIDs, canonical slugs, names, cities, scores, timestamps and metadata
+are retained. Source slugs already meet the target constraint; no alias or
+location inference was required. Astorga's unusually low historical scores
+are retained without rescaling; scores and metadata remain private under the
+existing ACL. Do not use them as independently validated safety estimates.
+The original applied SQL comment mentions seeded descriptions; only scores
+and metadata are present. The applied migration file is preserved byte for
+byte; clarify historical wording here, never edit the applied SQL.
+The 28 previously unmatched apartment location labels remain a separate
+catalog reconciliation step. This is not a QA seed and does not modify
+the declarative schema, roles, customer accounts or other tables.
+
+The migration locks the reference table against concurrent writes, fails
+atomically on changed or conflicting IDs/slugs, preserves unrelated rows,
+and replays identical records without updating timestamps. The existing
+neighborhoods runner checks the complete source digest, repeats the import,
+preserves an unrelated fixture and tests both ID and slug conflict rollback.
+The Supabase rebuild runner additionally tests the upgrade from the deployed
+core version, clean reset, no schema drift and unchanged generated types.
+
+The table lock is `SHARE ROW EXCLUSIVE` and covers only the 13-row insert.
+Before releasing, confirm no writer holds `public.neighborhoods` and give the
+release session bounded `lock_timeout` and `statement_timeout` before
+executing the migration statement; verify the settings apply to the actual
+migration connection. Never wait indefinitely behind an unrelated writer. This applies to a fresh environment; the development target
+already has the migration, so its SQL is not rewritten.
+
+For controlled development release, follow [activation.md](activation.md)
+for verified TLS/target, actual current backup and separate restore, review
+and one protected writer. **The old activation pair is already installed**;
+the only expected pending file is the neighborhood import above. Use a
+clean merged checkout, recheck source digest and target state (0 reference
+rows before the first import), and run the documented session-pooler
+migration list and dry-run. Stop on unexpected versions or source changes.
+Apply only the reviewed new migration, then repeat dry-run and verify four
+expected migration receipts and 13 source rows with exact UUID/slug and
+digest parity. Read-only verification query:
+
+```sql
+set timezone = 'UTC';
+select count(*), md5(jsonb_agg(to_jsonb(n) order by slug)::text)
+from public.neighborhoods n;
+```
+
+Expected: 13 and f9126b05b352a4594c8a2d20c075aec7 for the initial import.
+If the target contains other legitimate records, compare the selected
+source UUIDs separately; never delete unrelated rows. Confirm no change to
+legacy and no broadened grants. Preserve committed data on rollback; if
+correction is necessary, use a reviewed forward migration. Do not re-run
+old migrations, restore over live, or activate runtime credentials as part
+of this reference-data import.
+
+### SAN-1777: central MDE development owner
+
+The project owner authorized one MDE business operator for all 45 imported
+development rentals. Preserve each original source and landlord reference in
+the restricted import manifest; do not migrate nine landlord accounts or
+legacy role grants. This is not an assertion of property title.
+
+After SAN-1760 is deployed and the real MDE Google login is verified, the
+existing profile provisioning endpoint must return the canonical profile.
+Use the independently verified native issuer and subject (not an email-only
+match) and the authorized account email. The reviewed operator-only
+`supabase/import/bootstrap_mde_owner.sql` uses the existing audited postgres
+maintenance grant path to create the landlord, agency partner, owner
+membership and owner role atomically. It refuses conflicting ownership,
+missing provisioning receipts and revoked/time-limited role grants. No
+super_admin role is granted. Replaying identical input is safe.
+
+Run only through the protected operator connection to the verified target,
+after the reviewed release and backup/restore procedure in activation.md.
+Pass `owner_issuer`, `owner_subject`, and `owner_email` as psql variables;
+never put real identity subjects or credentials in Git or logs. Do not run
+this script through a browser, agent, or profile runtime role. The local
+neighborhoods probe tests the bootstrap with synthetic identities only.
+This does not import apartments or activate the live profile service.
+This is a separate, authorization-sensitive operator action, not part of
+`supabase db push`. Review its role, membership and audit behavior explicitly.
+The development target already contains a provisional owner and imported
+inventory. Do not rerun bootstrap or create a second profile to reconcile
+it. Use an audited native identity cutover preserving the existing profile
+UUID and rental relationships under SAN-1760 after real login verification.
