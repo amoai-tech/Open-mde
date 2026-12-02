@@ -253,7 +253,8 @@ jobs:
           echo "becomes_latest=$becomes_latest" >> "$GITHUB_OUTPUT"
           echo "$VERSION becomes the latest release: $becomes_latest."
 
-  # Whether the full CI suite runs again on the release commit (scripts/release-ci-gate.ts). A release
+  # MDE always certifies an actual release because routine CI defers checks.
+  # The upstream reuse path remains in scripts/release-ci-gate.ts. A release
   # PR that changes only the release files (the versions, CHANGELOG.md and release-policy.json),
   # merged onto a commit main's CI passed, has a tree that has already been through every check, so
   # `checks` below is skipped and that run stands in for it. Anything else in the diff, or a parent
@@ -288,6 +289,8 @@ jobs:
         name: Decide whether the full checks run again
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Routine MDE CI is not full compatibility certification.
+          OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"
         run: bun scripts/release-ci-gate.ts "$GITHUB_SHA"
       - if: steps.decide.outputs.full_checks == 'false'
         run: bun install --frozen-lockfile
