@@ -1,0 +1,27 @@
+# Defense in depth: graphify also honors .gitignore.
+.git/
+.env
+.env.*
+**/.env
+**/.env.*
+**/egress.env
+**/.openbot/
+**/.claude/settings.local.json
+**/node_modules/
+**/.venv/
+**/.venv-*/
+**/dist/
+**/graphify-out/
+**/.mde-dev-tools/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.sqlite*
+**/*.dump
+**/*.log
+**/secrets/
+**/credentials/
+**/backups/
+**/customer-data/
+**/transcripts/

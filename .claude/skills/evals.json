@@ -13,7 +13,7 @@
     },
     {
       "id": "auth",
-      "prompt": "Connect existing MDE Supabase login to OpenBot. Prove two users cannot read each other’s conversations or bookings; do not add approval gates.",
+      "prompt": "Connect existing MDE Supabase login to OpenBot. Prove two users cannot read each other\u2019s conversations or bookings; do not add approval gates.",
       "owner": "supabase",
       "evidence": [
         "Separate business and operational storage",
@@ -206,6 +206,29 @@
         "Bypass login or role checks",
         "Claim real tests from mocked traces",
         "Create another search or transaction engine"
+      ]
+    },
+    {
+      "id": "ponytail-minimal",
+      "prompt": "Use Ponytail to simplify a rental search fix without cutting authorization or required tests.",
+      "owner": "ponytail",
+      "evidence": [
+        "Read actual callers and reuse canonical fallback",
+        "Preserve security and verification"
+      ],
+      "forbidden": ["Skip required tests or create competing search engine"]
+    },
+    {
+      "id": "graphify-local",
+      "prompt": "Use Graphify to trace the managed Mastra adapter callers in this worktree.",
+      "owner": "graphify",
+      "evidence": [
+        "Query a current local code-only graph or use direct source fallback",
+        "Verify graph edges in source"
+      ],
+      "forbidden": [
+        "Send private data to a semantic backend",
+        "Index live database or another worktree"
       ]
     }
   ]
