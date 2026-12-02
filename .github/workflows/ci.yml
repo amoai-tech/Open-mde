@@ -1087,6 +1087,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Verify disposable identity SQL and adapter
         run: bash supabase/probes/run_identity_local.sh
+      - name: Verify rental import safety without private data
+        run: python3 supabase/probes/test_rental_import_safety.py
       - name: Verify all 12 disposable business tables and rental search
         run: bash supabase/probes/run_neighborhoods_local.sh
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0

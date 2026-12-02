@@ -194,3 +194,68 @@ The development target already contains a provisional owner and imported
 inventory. Do not rerun bootstrap or create a second profile to reconcile
 it. Use an audited native identity cutover preserving the existing profile
 UUID and rental relationships under SAN-1760 after real login verification.
+
+### SAN-1777: import the 45 rentals and 500 photo references
+
+This repository is public. Never commit actual apartment descriptions, original
+owner references, source URLs, storage paths, or photo bytes. Keep the reviewed
+payload directory in protected operator storage (directory 0700, files 0600)
+with `apartments.json`, `images.json`, `rental_photos.csv` and the original
+reconciliation evidence. The renderer and staging tool pin exact SHA-256
+digests. Changed inputs require explicit review and new digests.
+
+One central MDE development owner manages all 45 rentals; the original
+landlord/source history stays in restricted evidence. The import requires
+the exact verified native issuer, subject, email, provisioning receipt,
+agency partner, owner membership and non-revoked owner grant. It refuses
+different existing rental ownership or changed rows. Twenty unmatched
+location labels use an explicit pending-location reference, not an invented
+barrio. The 14 missing coordinate pairs remain null. Preserve both suspected
+duplicate rentals until the owner confirms they are the same property.
+
+Use the reviewed release and verified TLS target, backup and separate restore
+in [activation.md](activation.md). Provision the real native identity and run
+the owner bootstrap first. From a protected shell (no tracing or saved
+credential commands), set the connection/identity variables through the
+approved operator mechanism. Verify the target against the runbook before
+running any SQL. Never pass the legacy database URL as the target.
+
+```bash
+set -o pipefail
+# PAYLOAD_DIR is the restricted reviewed payload directory.
+# Environment: LEGACY_SUPABASE_URL, LEGACY_SERVICE_ROLE_KEY,
+# TARGET_SUPABASE_URL, TARGET_SERVICE_ROLE_KEY (injected securely).
+python3 supabase/import/stage_rental_photos.py --manifest "$PAYLOAD_DIR/rental_photos.csv"
+python3 supabase/import/stage_rental_photos.py --manifest "$PAYLOAD_DIR/rental_photos.csv" --apply --create-bucket
+
+python3 supabase/import/render_rental_import.py apartments "$PAYLOAD_DIR/apartments.json" |
+  psql -X "$TARGET_DATABASE_URL" -v owner_issuer="$OWNER_ISSUER" -v owner_subject="$OWNER_SUBJECT" -v owner_email="$OWNER_EMAIL"
+python3 supabase/import/render_rental_import.py images "$PAYLOAD_DIR/images.json" |
+  psql -X "$TARGET_DATABASE_URL" -v owner_issuer="$OWNER_ISSUER" -v owner_subject="$OWNER_SUBJECT" -v owner_email="$OWNER_EMAIL"
+```
+
+Do not save or print rendered SQL. Protect database logs as sensitive data.
+Stage photos before inserting photo references: storage and SQL are separate
+transactions. The tool validates exact source/target projects and private
+bucket status, rejects conflicting bytes instead of overwriting, verifies
+every staged object via SHA-256 readback, and never deletes any object. The
+SQL guard verifies storage catalog presence, not actual byte integrity;
+both steps are necessary. Photo serving/signed URLs remain SAN-1769.
+
+Expected: 45 apartments, one owner, 25 canonical locations and 20 pending,
+13 canonical neighborhoods + one pending reference, 7 sources, 500 ordered
+photo references for 24 apartments, 21 without normalized photos, 14 without
+coordinates. Duplicate provider search page URLs are removed from listing URL
+fields but retained in the restricted source evidence. No legacy leads,
+showings, roles or credentials are copied.
+
+```bash
+python3 supabase/probes/test_rental_import_safety.py
+bash supabase/probes/run_rentals_local.sh "$PAYLOAD_DIR"
+```
+
+The first command is suitable for public CI using synthetic inputs and mocked
+storage requests. The second requires the protected real payload and runs
+against disposable PostgreSQL with a synthetic native owner and simulated
+storage metadata. It is not a hosted import or proof of application photo
+serving. Keep real payloads out of CI logs and public artifacts.
