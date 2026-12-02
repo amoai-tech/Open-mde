@@ -21,7 +21,7 @@ The following documents are owned by existing PRs, not copied into this follow-u
 | --- | --- |
 | [PR #20 — Product documentation](https://github.com/amoai-tech/Open-mde/pull/20) | `docs/mde/prd.md` — requirements; `user-experience.md` — journeys and wizards; `openbot-features.md` — native reuse; `plan.md` — implementation; `roadmap.md` — dependencies |
 | [PR #5 — Engineering guides](https://github.com/amoai-tech/Open-mde/pull/5) | `docs/mde/ARCHITECTURE.md`, `DEPLOYMENT.md`, `TESTING.md`, `TROUBLESHOOTING.md` — detailed engineering procedures |
-| [PR #11 — Database architecture](https://github.com/amoai-tech/Open-mde/pull/11) | Database diagrams under `docs/mde-open/data/`; connect them to the [data index](data/README.md) after merge |
+| [PR #11 — Database architecture](https://github.com/amoai-tech/Open-mde/pull/11) | PR #11 currently proposes the old paths; target `docs/mde/data/` for the canonical diagrams before merge. Integrate its index content with the [data index](data/README.md), preserving compatibility pointers if needed |
 
 When these PRs merge, update this index to relative links to the accepted files. Do not recreate or relocate their unmerged content in this PR.
 
