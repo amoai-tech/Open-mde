@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import mapping from "../docs/mde-open/data/san-1759/import_map.json";
-import applied from "../docs/mde-open/data/san-1759/legacy_applied_versions.json";
-import coverage from "../docs/mde-open/data/san-1759/legacy_coverage.json";
-import counts from "../docs/mde-open/data/san-1759/source_counts.json";
-import integrity from "../docs/mde-open/data/san-1759/source_integrity_counts.json";
-import catalog from "../docs/mde-open/data/san-1759-rentals-catalog.json";
+import mapping from "../docs/mde/data/san-1759/import_map.json";
+import applied from "../docs/mde/data/san-1759/legacy_applied_versions.json";
+import coverage from "../docs/mde/data/san-1759/legacy_coverage.json";
+import counts from "../docs/mde/data/san-1759/source_counts.json";
+import integrity from "../docs/mde/data/san-1759/source_integrity_counts.json";
+import catalog from "../docs/mde/data/san-1759-rentals-catalog.json";
 
 test("every applied migration has pinned source provenance; candidates never imply completion", () => {
   const versions = coverage.history.map((entry) => entry.version);
