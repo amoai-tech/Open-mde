@@ -61,7 +61,7 @@ See [Railway healthchecks](https://docs.railway.com/deployments/healthchecks) an
 | Plain JSON instead of cards | Wrong schema/renderer or missing grant | Verify installed native A2UI catalog and actual typed payload |
 | Map absent | Baseline standard catalog excludes Map, or missing coordinates | Verify supported extension; honest text fallback |
 | Refresh loses transcript | Wrong Intelligence thread mapping or replay | Verify canonical mapping and reconnect |
-| Stop/Retry duplicates action | Missing stable idempotency key | Retry canonical action contract; verify one receipt |
+| Stop/Retry duplicates action | Missing stable idempotency key | Retry the canonical action contract with the same stable idempotency key (`Idempotency-Key` where supported); verify one persisted receipt. If its deduplication window expired, reconcile the existing receipt before retrying. |
 
 ## 5. Candidate v1.2.7 runtime and Artifacts
 
