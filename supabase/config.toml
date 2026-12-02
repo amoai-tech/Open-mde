@@ -1,0 +1,39 @@
+# Local business database only; never link this config to legacy MDE.
+# CLI 3.2.0, PostgreSQL 17; native OpenBot owns authentication.
+project_id = "mde-open-business-local"
+[api]
+enabled = true
+port = 56421
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+[db]
+port = 56422
+shadow_port = 56420
+major_version = 17
+[db.pooler]
+enabled = false
+[db.migrations]
+enabled = true
+# Seed is opt-in via the disposable QA runner. Never send fixtures to hosted.
+[db.seed]
+enabled = false
+sql_paths = ["./seed.sql"]
+[studio]
+enabled = false
+port = 56423
+[local_smtp]
+enabled = false
+port = 56424
+[auth]
+enabled = false
+site_url = "http://127.0.0.1:3000"
+[storage]
+enabled = false
+[realtime]
+enabled = false
+[analytics]
+enabled = false
+
+[experimental.pgdelta]
+enabled = true

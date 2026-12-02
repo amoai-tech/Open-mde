@@ -237,12 +237,13 @@
       "owner": "supabase",
       "evidence": [
         "Reconcile historical effects and dependency closure by module",
-        "Separate active SQL, draft and local-only bootstrap; verify target, ledger, upgrade and rollback"
+        "Edit declarative schemas first; use the pinned isolated no-apply strict-coverage generator, preserve applied ledger and local-only bootstrap; verify target, no-drift, upgrade and rollback"
       ],
       "forbidden": [
         "Replay all historical files blindly",
         "Run native migrations on business DB",
-        "Activate draft or mutate hosted DB without authorized scope"
+        "Activate draft or mutate hosted DB without authorized scope",
+        "Author business schema via direct SQL, db diff or frozen historical drafts"
       ]
     },
     {
@@ -308,7 +309,7 @@
       "evidence": [
         "Read the business README and distinguish disposable PostgreSQL proof from full Supabase reset/upgrade evidence",
         "Verify local-only bootstrap or tested equivalent and enabled ensure_rls calling public.rls_auto_enable() before baseline replay; preserve or recreate prerequisite across reset",
-        "Report certification pending until actual clean rebuild and upgrade proof under SAN-1761/SAN-1763"
+        "Recognize merged PR #17 database-only reset proof for its exact pending package; require fresh proof for the next package and separate previous-version upgrade/restore evidence under SAN-1761/SAN-1763"
       ],
       "forbidden": [
         "Claim full Supabase reset passed from a PostgreSQL-only probe",
