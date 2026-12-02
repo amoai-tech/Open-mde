@@ -38,13 +38,16 @@ create role mde_profile_writer nologin noinherit;
 create role mde_qa_untrusted;
 grant mde_profile_writer to mde_qa_untrusted;
 SQL
-if sql -1 < supabase/drafts/20261130221355_mde_business_identity.sql > /dev/null 2>&1; then
+roles=supabase/drafts/generated/20261202041647_mde_business_roles.sql
+if sql -1 < "$roles" > /dev/null 2>&1; then
   echo "Unsafe pre-existing writer membership accepted" >&2
   exit 1
 fi
 test "$(sql -At -c "select to_regclass('public.profiles') is null;")" = t
 sql -c 'drop role mde_qa_untrusted; drop role mde_profile_writer;'
-sql -1 < supabase/drafts/20261130221355_mde_business_identity.sql
+for migration in supabase/drafts/generated/*.sql; do
+  sql -1 < "$migration"
+done
 sql < supabase/probes/business_identity.sql
 printf "create role mde_profile_qa_login login noinherit password '%s'; grant mde_profile_runtime to mde_profile_qa_login with inherit false, set true; insert into mde_private.profile_issuers values ('mde_profile_qa_login','qa-openbot');\n" "$qa_password" | sql
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
