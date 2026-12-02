@@ -31,13 +31,12 @@ sed "s/^project_id = .*/project_id = \"$project\"/" supabase/config.toml > "$qa/
 cp supabase/migrations/*.sql "$qa/supabase/migrations/"
 # Cluster-role DDL is outside database-scope pg-delta; enforce exact parity.
 role_declaration=supabase/schemas/_custom/business_roles.sql
-role_migration=supabase/drafts/generated/20261202041647_mde_business_roles.sql
+role_migration=supabase/migrations/20261202041647_mde_business_roles.sql
 cmp "$role_declaration" <(head -n "$(wc -l < "$role_declaration")" "$role_migration")
-cp supabase/drafts/generated/*.sql "$qa/supabase/migrations/"
 cp -a supabase/schemas "$qa/supabase/"
 # Restore the platform-only shadow definitions for this disposable environment.
 cp -a supabase/probes/declarative-platform/. "$qa/supabase/schemas/"
-# Regeneration compares the desired schema to the exact pending migration ledger.
+# Regeneration compares the desired schema to the exact active migration ledger.
 # Strict coverage plus no new migration file is required; never use a live database diff.
 before="$(find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort)"
 if [[ -n "$generate" ]]; then
@@ -47,10 +46,10 @@ if [[ -n "$generate" ]]; then
     echo 'No new migration generated.'
   else
     for file in "${files[@]}"; do
-      dest="$root/supabase/drafts/generated/$(basename "$file")"
+      dest="$root/supabase/migrations/$(basename "$file")"
       test ! -e "$dest"
       cp "$file" "$dest"
-      echo "Pending migration: $dest — review before running tests."
+      echo "Generated migration: $dest — review before running tests."
     done
   fi
   exit 0
@@ -68,6 +67,37 @@ if ! supabase --workdir "$qa" start --exclude gotrue,realtime,storage-api,imgpro
   exit 1
 fi
 echo 'Supabase local start: PASS'
+# Rehearse upgrading the existing security-baseline database, not merely a fresh reset.
+supabase --workdir "$qa" db reset --version 20261130205557 --no-seed >"$qa/upgrade-reset.log" 2>&1 || { echo 'Baseline reset failed' >&2; tail -10 "$qa/upgrade-reset.log" >&2; exit 1; }
+db="supabase_db_$project"
+sql() { docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557
+supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-plan.log" 2>&1
+# Reject additional, missing or reordered migration versions in the first release.
+expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql)"
+actual_plan="$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-plan.log")"
+if [[ "$actual_plan" != "$expected_plan" ]]; then
+  echo 'Unexpected migration plan; expected exactly the reviewed activation pair in order' >&2
+  exit 1
+fi
+printf '%s\n' "$actual_plan"
+test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
+supabase --workdir "$qa" migration up --agent no >"$qa/upgrade.log" 2>&1 || { echo 'Incremental upgrade failed' >&2; tail -12 "$qa/upgrade.log" >&2; exit 1; }
+test "$(sql -At -c "select count(*) from pg_tables where schemaname='public' and rowsecurity;")" = 12
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853
+# rental_catalog.sql switches session authorization to a disposable login;
+# it runs in the existing plain PostgreSQL neighborhoods runner, not managed Postgres.
+sql < supabase/probes/business_identity.sql >/dev/null
+sql < supabase/probes/rental_business.sql >/dev/null
+supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-repeat.log" 2>&1
+if grep -Eq '[0-9]{14}_[a-z_]+\.sql' "$qa/upgrade-repeat.log"; then
+  echo 'Unexpected pending migration after incremental upgrade' >&2
+  exit 1
+fi
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853
+echo 'Incremental upgrade from security baseline, dry run and repeat: PASS'
+
 supabase --workdir "$qa" db reset --no-seed >"$qa/reset.log" 2>&1 || { echo 'Local reset failed' >&2; grep -Ei 'error|failed|sqlstate' "$qa/reset.log" | head -15 >&2 || true; exit 1; }
 echo 'Supabase local migration reset: PASS'
 db="supabase_db_$project"
