@@ -1,0 +1,659 @@
+[
+  {
+    "tablename": "apartments",
+    "policyname": "anyone_can_view_active_apartments",
+    "permissive": "PERMISSIVE",
+    "roles": "{public}",
+    "cmd": "SELECT",
+    "qual": "rental_listing_is_public(status, moderation_status, listing_workflow_status, landlord_id, metadata)",
+    "with_check": null
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_insert_broker",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(is_admin() OR (landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)) OR (rental_development_active() AND (created_by = auth.uid())))"
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_select_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_select_authorized_test_actor",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(is_authorized_test_actor() AND rental_test_listing_is_available(status, moderation_status, listing_workflow_status, metadata))",
+    "with_check": null
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_select_broker_or_catalog",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)) OR ( SELECT is_admin() AS is_admin) OR rental_listing_is_public(status, moderation_status, listing_workflow_status, landlord_id, metadata))",
+    "with_check": null
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_select_development_creator",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(rental_development_active() AND (created_by = auth.uid()))",
+    "with_check": null
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "apartments_update_broker",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(is_admin() OR (landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)) OR (rental_development_active() AND (created_by = auth.uid())))",
+    "with_check": "(is_admin() OR (landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)) OR (rental_development_active() AND (created_by = auth.uid())))"
+  },
+  {
+    "tablename": "apartments",
+    "policyname": "service_role_full_access_apartments",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "embedding_jobs",
+    "policyname": "embedding_jobs_service_all",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "idempotency_keys",
+    "policyname": "Service role full access on idempotency_keys",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "policyname": "landlords_insert_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "policyname": "landlords_update_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+    "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
+  },
+  {
+    "tablename": "landlord_profiles",
+    "policyname": "landlords_view_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(( SELECT auth.uid() AS uid) = user_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "landlord_profiles",
+    "policyname": "service_role_manage_landlord_profiles",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_delete_own_or_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_insert_own_user",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(user_id = ( SELECT auth.uid() AS uid))"
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_select_broker_listing",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(((apartment_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = leads.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)))))) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_select_own_or_agent_or_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR (assigned_agent_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_select_partner_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((partner_id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user)) AND lead_listing_owner_aligned(partner_id, listing_kind, listing_id, apartment_id))",
+    "with_check": null
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_update_broker_listing",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(((apartment_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = leads.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)))))) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": "(((apartment_id IS NOT NULL) AND (EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = leads.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids)))))) OR ( SELECT is_admin() AS is_admin))"
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_update_own_or_agent_or_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((user_id = ( SELECT auth.uid() AS uid)) OR (assigned_agent_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": "((user_id = ( SELECT auth.uid() AS uid)) OR (assigned_agent_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))"
+  },
+  {
+    "tablename": "leads",
+    "policyname": "leads_update_partner_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((partner_id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user)) AND lead_listing_owner_aligned(partner_id, listing_kind, listing_id, apartment_id))",
+    "with_check": "((partner_id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user)) AND lead_listing_owner_aligned(partner_id, listing_kind, listing_id, apartment_id))"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "Service role can delete listing embeddings",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "DELETE",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "Service role can insert listing embeddings",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "true"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "Service role can update listing embeddings",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "UPDATE",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "listing_embeddings_select_anon",
+    "permissive": "PERMISSIVE",
+    "roles": "{anon}",
+    "cmd": "SELECT",
+    "qual": "rental_enrichment_is_readable(listing_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "listing_embeddings_select_authenticated",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "rental_enrichment_is_readable(listing_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "listing_embeddings",
+    "policyname": "listing_embeddings_service_write",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "neighborhoods",
+    "policyname": "neighborhoods_delete_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "neighborhoods",
+    "policyname": "neighborhoods_insert_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+    "tablename": "neighborhoods",
+    "policyname": "neighborhoods_select_public",
+    "permissive": "PERMISSIVE",
+    "roles": "{public}",
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "neighborhoods",
+    "policyname": "neighborhoods_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "neighborhoods",
+    "policyname": "neighborhoods_update_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_delete_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_delete_owner",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "(partner_id IN ( SELECT private.partner_owner_ids_for_user() AS partner_owner_ids_for_user))",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_insert_service",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "true"
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_select_own",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_select_team",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(partner_id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user))",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_update_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+    "tablename": "partner_members",
+    "policyname": "partner_members_update_owner",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(partner_id IN ( SELECT private.partner_owner_ids_for_user() AS partner_owner_ids_for_user))",
+    "with_check": "(partner_id IN ( SELECT private.partner_owner_ids_for_user() AS partner_owner_ids_for_user))"
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_delete_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_insert_service",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "true"
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_select_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_select_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(id IN ( SELECT partner_organization_ids_for_user() AS partner_organization_ids_for_user))",
+    "with_check": null
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_update_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+    "tablename": "partner_organizations",
+    "policyname": "partner_organizations_update_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(id IN ( SELECT partner_organization_ids_for_user() AS partner_organization_ids_for_user))",
+    "with_check": "(id IN ( SELECT partner_organization_ids_for_user() AS partner_organization_ids_for_user))"
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_delete_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": null
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_insert_service",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "true"
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_select_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user))",
+    "with_check": null
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_select_owner",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((profile_id = ( SELECT auth.uid() AS uid)) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_update_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "( SELECT is_admin() AS is_admin)",
+    "with_check": "( SELECT is_admin() AS is_admin)"
+  },
+  {
+    "tablename": "partners",
+    "policyname": "partners_update_member",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user))",
+    "with_check": "(id IN ( SELECT partner_ids_for_user() AS partner_ids_for_user))"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "authenticated_users_can_insert_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(( SELECT auth.uid() AS uid) = id)"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "authenticated_users_can_update_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(( SELECT auth.uid() AS uid) = id)",
+    "with_check": "(( SELECT auth.uid() AS uid) = id)"
+  },
+  {
+    "tablename": "profiles",
+    "policyname": "authenticated_users_can_view_own_profile",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(( SELECT auth.uid() AS uid) = id)",
+    "with_check": null
+  },
+  {
+    "tablename": "rental_listing_images",
+    "policyname": "rental_listing_images_select_owner_or_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = rental_listing_images.listing_id) AND (is_admin() OR (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids))))))",
+    "with_check": null
+  },
+  {
+    "tablename": "rental_listing_images",
+    "policyname": "service_role_all_rental_listing_images",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "policyname": "anon_select_rental_listing_sources",
+    "permissive": "PERMISSIVE",
+    "roles": "{anon}",
+    "cmd": "SELECT",
+    "qual": "(is_enabled = true)",
+    "with_check": null
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "policyname": "authenticated_select_rental_listing_sources",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "true",
+    "with_check": null
+  },
+  {
+    "tablename": "rental_listing_sources",
+    "policyname": "service_role_all_rental_listing_sources",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "showings",
+    "policyname": "showings_delete_admin_or_parties",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "((EXISTS ( SELECT 1\n   FROM leads l\n  WHERE ((l.id = showings.lead_id) AND ((l.user_id = ( SELECT auth.uid() AS uid)) OR (l.assigned_agent_id = ( SELECT auth.uid() AS uid)))))) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "showings",
+    "policyname": "showings_select_visible",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((EXISTS ( SELECT 1\n   FROM leads l\n  WHERE ((l.id = showings.lead_id) AND ((l.user_id = ( SELECT auth.uid() AS uid)) OR (l.assigned_agent_id = ( SELECT auth.uid() AS uid)))))) OR (EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = showings.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids))))) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": null
+  },
+  {
+    "tablename": "showings",
+    "policyname": "showings_service_role",
+    "permissive": "PERMISSIVE",
+    "roles": "{service_role}",
+    "cmd": "ALL",
+    "qual": "true",
+    "with_check": "true"
+  },
+  {
+    "tablename": "showings",
+    "policyname": "showings_update_broker_or_admin",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "((EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = showings.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids))))) OR ( SELECT is_admin() AS is_admin))",
+    "with_check": "((EXISTS ( SELECT 1\n   FROM apartments a\n  WHERE ((a.id = showings.apartment_id) AND (a.landlord_id IN ( SELECT acting_landlord_ids() AS acting_landlord_ids))))) OR ( SELECT is_admin() AS is_admin))"
+  },
+  {
+    "tablename": "user_roles",
+    "policyname": "admins_view_all_roles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "is_admin()",
+    "with_check": null
+  },
+  {
+    "tablename": "user_roles",
+    "policyname": "super_admins_delete_roles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "DELETE",
+    "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::user_role)",
+    "with_check": null
+  },
+  {
+    "tablename": "user_roles",
+    "policyname": "super_admins_insert_roles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::user_role)"
+  },
+  {
+    "tablename": "user_roles",
+    "policyname": "super_admins_update_roles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::user_role)",
+    "with_check": "has_role(( SELECT auth.uid() AS uid), 'super_admin'::user_role)"
+  },
+  {
+    "tablename": "user_roles",
+    "policyname": "users_view_own_roles",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(user_id = ( SELECT auth.uid() AS uid))",
+    "with_check": null
+  }
+]

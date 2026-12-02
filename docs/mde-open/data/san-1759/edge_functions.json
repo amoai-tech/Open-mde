@@ -1,0 +1,330 @@
+[
+  {
+    "name": "sponsor-moderate",
+    "verify_jwt": true,
+    "version": 42,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "ticket-payment-webhook",
+    "verify_jwt": false,
+    "version": 111,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "approval-commit",
+    "verify_jwt": true,
+    "version": 26,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "postiz-approval-webhook",
+    "verify_jwt": true,
+    "version": 31,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "rules-engine",
+    "verify_jwt": false,
+    "version": 68,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-audience-match",
+    "verify_jwt": true,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "p1-crm",
+    "verify_jwt": true,
+    "version": 52,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "investigate legacy-only deployed source; implement selected rental paths from verified canonical contracts, not blind redeploy"
+  },
+  {
+    "name": "sponsor-optimize",
+    "verify_jwt": true,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "google-directions",
+    "verify_jwt": false,
+    "version": 70,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-click",
+    "verify_jwt": false,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "lead-reminder-tick",
+    "verify_jwt": false,
+    "version": 45,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "outbox-dispatch",
+    "verify_jwt": false,
+    "version": 32,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "contestant-social-enrich",
+    "verify_jwt": true,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "failed-deliveries-digest",
+    "verify_jwt": false,
+    "version": 32,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "vote-cast",
+    "verify_jwt": true,
+    "version": 103,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "vote-nonce",
+    "verify_jwt": true,
+    "version": 73,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "ticket-checkout",
+    "verify_jwt": false,
+    "version": 112,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "event-staff-link-generator",
+    "verify_jwt": true,
+    "version": 47,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "postiz-schedule-posts",
+    "verify_jwt": false,
+    "version": 32,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "lead-from-form",
+    "verify_jwt": false,
+    "version": 48,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "investigate legacy-only deployed source; implement selected rental paths from verified canonical contracts, not blind redeploy"
+  },
+  {
+    "name": "listing-create",
+    "verify_jwt": true,
+    "version": 47,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "investigate legacy-only deployed source; implement selected rental paths from verified canonical contracts, not blind redeploy"
+  },
+  {
+    "name": "ticket-validate",
+    "verify_jwt": false,
+    "version": 48,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-creative-gen",
+    "verify_jwt": true,
+    "version": 42,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "process-embedding-jobs",
+    "verify_jwt": false,
+    "version": 8,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "adapt rental-only worker and restrict queue credentials"
+  },
+  {
+    "name": "sponsor-roi-explain",
+    "verify_jwt": true,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-cancel",
+    "verify_jwt": true,
+    "version": 40,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "whatsapp-webhook",
+    "verify_jwt": false,
+    "version": 54,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "sponsor-impression",
+    "verify_jwt": false,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-contract-generate",
+    "verify_jwt": false,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "openclaw-delivery-webhook",
+    "verify_jwt": false,
+    "version": 36,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "event-photo-moderate",
+    "verify_jwt": true,
+    "version": 96,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "openclaw-outreach",
+    "verify_jwt": false,
+    "version": 32,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer messaging/automation until owning workflow and auth reviewed"
+  },
+  {
+    "name": "notify-entity-approved",
+    "verify_jwt": false,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-application-create",
+    "verify_jwt": true,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "chat-lead-capture",
+    "verify_jwt": false,
+    "version": 38,
+    "status": "ACTIVE",
+    "pinned_source_present": true,
+    "decision": "adapt atomic viewing contract; no guest write in new authenticated flow"
+  },
+  {
+    "name": "sponsor-payment-webhook",
+    "verify_jwt": false,
+    "version": 40,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "fraud-scan",
+    "verify_jwt": false,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "listing-moderate",
+    "verify_jwt": false,
+    "version": 47,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "investigate legacy-only deployed source; implement selected rental paths from verified canonical contracts, not blind redeploy"
+  },
+  {
+    "name": "sponsor-checkout",
+    "verify_jwt": true,
+    "version": 39,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "moderate-asset",
+    "verify_jwt": true,
+    "version": 43,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  },
+  {
+    "name": "sponsor-contract-sign",
+    "verify_jwt": true,
+    "version": 42,
+    "status": "ACTIVE",
+    "pinned_source_present": false,
+    "decision": "defer to owning non-Rentals module; deployed source gap if absent"
+  }
+]

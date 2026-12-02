@@ -1,0 +1,42 @@
+[
+  {
+    "table_name": "development_projects",
+    "column_count": 31,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "event_embeddings",
+    "column_count": 6,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "events",
+    "column_count": 49,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "property_verifications",
+    "column_count": 9,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "rental_freshness_log",
+    "column_count": 7,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "rental_test_access",
+    "column_count": 12,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "restaurant_embeddings",
+    "column_count": 6,
+    "decision": "defer or replace at Rentals-first boundary"
+  },
+  {
+    "table_name": "restaurants",
+    "column_count": 42,
+    "decision": "defer or replace at Rentals-first boundary"
+  }
+]
