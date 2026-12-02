@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { ChatTranscript } from "@/components/channels/chat-transcript";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generativeUiProviderOptions, OPENBOT_UI } from "@/lib/copilot/a2ui";
+import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 /**
  * A conversation with interfaces a Bot drew, as a page of its own for a2ui-frame.test.tsx to bundle
@@ -37,7 +38,10 @@ function surface(surfaceId: string, components: Component[]): Message {
           createSurface: {
             surfaceId,
             catalogId: OPENBOT_UI.id,
-            dataModel: { transport: 100, lodging: 250, food: 80 },
+            dataModel:
+              surfaceId === "mde-discovery"
+                ? { day: 0 }
+                : { transport: 100, lodging: 250, food: 80 },
           },
         },
         { version: "1.0", updateComponents: { surfaceId, components } },
@@ -136,9 +140,15 @@ const messages: Message[] = [
     id: "u1",
     role: "user",
     content:
-      "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
+      only === "mde-discovery"
+        ? "Show the synthetic QA apartments, compare them, and plan two itinerary days."
+        : "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
   },
-  ...Object.entries(SURFACES)
+  ...Object.entries(
+    only === "mde-discovery"
+      ? { "mde-discovery": MDE_DISCOVERY_COMPONENTS }
+      : SURFACES,
+  )
     .filter(([name]) => !only || name === only)
     .map(([name, components]) => surface(name, components)),
 ];

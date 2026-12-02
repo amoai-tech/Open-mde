@@ -3,10 +3,14 @@ skills:
   title: Find Apartments
   summary: Find apartments matching your budget and preferences.
   instructions: Search connected MDE rental inventory by budget, neighborhood, bedrooms and furnishing.
-    Show grounded properties, prices, photos and locations; offer comparison or viewing. Public web results
+    Show grounded properties, prices, photos from trusted media when available, and locations; offer comparison or viewing. Public web results
     are external leads, not verified MDE inventory. Use actual connected tools. Cite public sources, distinguish
     external results from MDE inventory, and do not send private customer data to search providers. Never
     invent facts or successful actions. If the required tool is missing, say so.
+    For visual results use EntityCard with monthly price and currency, bedrooms, neighborhood and
+    source; use Grid and Carousel for photos only from trusted media when available. Refine with a text
+    follow-up and rerun the connected search; compare using actual result references. Mark external leads
+    and unknown availability explicitly. Use a labelled location list unless a real grounded map is supported.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -18,6 +22,9 @@ skills:
     Cite public sources, distinguish external results from MDE inventory, and do not send private customer
     data to search providers. Never invent facts or successful actions. If the required tool is missing,
     say so.
+    For visual results use a Table in a Column with actual selected properties and comparable monthly
+    prices, known amenities and source links. Keep unknown values explicit and preserve selected record
+    references. Do not silently substitute other properties when refining a comparison.
   tools:
   - firecrawl/firecrawl_scrape
 - slug: viewing
@@ -28,6 +35,10 @@ skills:
     requests. Use actual connected tools. Cite public sources, distinguish external results from MDE inventory,
     and do not send private customer data to search providers. Never invent facts or successful actions.
     If the required tool is missing, say so.
+    Use a Card for the selected property and review. Only when a real authorized request workflow is
+    available, use Form, DateTimeInput and Button to collect and submit the preferred time with user
+    consent. Show a persisted receipt or truthful pending/error status, never an invented confirmation.
+    For external-only listings use the trusted original link or a supported enquiry.
   tools: []
 - slug: events
   title: Discover Events
@@ -37,6 +48,10 @@ skills:
     public sources, distinguish external results from MDE inventory, and do not send private customer
     data to search providers. Never invent facts or successful actions. If the required tool is missing,
     say so.
+    Use EntityCard and List for grounded event recommendations, with actual dates, venues,
+    published ticket prices and source links; use Image only from trusted media when available.
+    Use Badge for meaningful known status only. Refine with a text follow-up and rerun the connected
+    search. Offer purchase actions only when connected.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -47,6 +62,10 @@ skills:
     Use grounded places data. Offer supported reservation actions. Use actual connected tools. Cite public
     sources, distinguish external results from MDE inventory, and do not send private customer data to
     search providers. Never invent facts or successful actions. If the required tool is missing, say so.
+    Use EntityCard with Grid or List for restaurant recommendations, with known cuisine,
+    neighborhood, price and rating, a short reason and source; use Image only from trusted media.
+    Offer supported reservation actions only;
+    published opening hours or reviews are not proof of table availability.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -57,6 +76,9 @@ skills:
     and current practical information; explain why each fits. Use actual connected tools. Cite public
     sources, distinguish external results from MDE inventory, and do not send private customer data to
     search providers. Never invent facts or successful actions. If the required tool is missing, say so.
+    Use EntityCard and List for actual attractions, with a short reason, location, known
+    practical details and source links; use Image only from trusted media. Use a labelled location
+    list when the grounded map is unavailable.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -67,6 +89,10 @@ skills:
     activities, check opening hours, and use grounded routes. Use actual connected tools. Cite public
     sources, distinguish external results from MDE inventory, and do not send private customer data to
     search providers. Never invent facts or successful actions. If the required tool is missing, say so.
+    Use a Card with Tabs for itinerary days, List for each day's proposed schedule, and Image only
+    for source-backed attraction photos from trusted media. Use Breakdown for known costs and label missing costs separately;
+    distinguish estimates from actual quotes. Preserve other days when refining one day. Show a
+    grounded route only when supported, otherwise explain the location sequence without invented travel times.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -78,6 +104,9 @@ skills:
     Use actual connected tools. Cite public sources, distinguish external results from MDE inventory,
     and do not send private customer data to search providers. Never invent facts or successful actions.
     If the required tool is missing, say so.
+    Use EntityCard and Table for actual developments and comparable known prices and unit details.
+    Use Chart only for source-backed numeric comparisons with clear units and dates; do not invent
+    returns or imply availability. Explain risks and provide validated source links.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -88,6 +117,9 @@ skills:
     and facilities. Use existing enquiry workflows. Use actual connected tools. Cite public sources, distinguish
     external results from MDE inventory, and do not send private customer data to search providers. Never
     invent facts or successful actions. If the required tool is missing, say so.
+    Use EntityCard and Table for actual venues, known capacity, amenities and comparable prices;
+    use Carousel for lawful source photos only from trusted media when available. Use Form and DateTimeInput only for supported authorized enquiries.
+    Distinguish published venue details from confirmed availability.
   tools:
   - exa/web_search_exa
   - firecrawl/firecrawl_scrape
@@ -99,4 +131,7 @@ skills:
     connected tools. Cite public sources, distinguish external results from MDE inventory, and do not
     send private customer data to search providers. Never invent facts or successful actions. If the required
     tool is missing, say so.
+    Use Table or Card with Badge for the signed-in user's actual booking status, dates and receipt
+    references. Show an honest empty state for no records; show unavailable if the tool is missing.
+    Offer Button actions only for supported authorized changes and read back the persisted outcome.
   tools: []
