@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ApartmentRowSchema,
   acceptPage,
-  apartmentToResult,
   DiscoveryPageSchema,
   parseDiscoveryPage,
+  SearchRentalRowSchema,
+  searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
 
 const page = (overrides: Record<string, unknown> = {}) => ({
@@ -161,29 +161,35 @@ describe("out-of-order replies", () => {
   });
 });
 
-describe("apartment row mapping", () => {
-  const row = {
-    id: "8f1a6f3e-0000-4000-8000-000000000001",
-    title: "Furnished two-bedroom in Laureles",
-    neighborhood_id: "9a2b7f4e-0000-4000-8000-000000000002",
-    bedrooms: 2,
-    bathrooms: "1.5",
-    size_sqm: "78.00",
-    furnished: true,
-    price_monthly: "3000000.00",
-    currency: "COP",
-    amenities: ["balcony", "gym"],
-    latitude: "6.2442000",
-    longitude: "-75.5911000",
-    source_key: null,
-    source_listing_id: null,
-    source_url: null,
-    updated_at: "2026-12-02T17:00:00Z",
-  };
+/**
+ * Rows shaped exactly like `mde_private.search_rentals(...)` returns them: numerics as strings,
+ * `neighborhood`/`city` as text, `image_paths` as storage paths, and no `updated_at`.
+ */
+const row = {
+  id: "8f1a6f3e-0000-4000-8000-000000000001",
+  title: "Furnished two-bedroom in Laureles",
+  description: "Tercer piso, ascensor.",
+  neighborhood: "Laureles",
+  city: "Medellín",
+  bedrooms: 2,
+  bathrooms: "1.5",
+  size_sqm: "78.00",
+  furnished: true,
+  price_monthly: "3000000.00",
+  currency: "COP",
+  amenities: ["balcony", "gym"],
+  pet_friendly: true,
+  latitude: "6.2442000",
+  longitude: "-75.5911000",
+  source_url: "https://example.com/listing/abc-123",
+  image_paths: ["source-review/fincaraiz/8f1a6f3e/1-abc.webp"],
+};
 
+describe("search_rentals row mapping", () => {
   test("numeric strings from Postgres become numbers", () => {
-    const parsed = ApartmentRowSchema.parse(row);
-    const mapped = apartmentToResult(parsed);
+    const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "2026-12-02T17:00:00Z",
+    });
     expect(mapped.price?.value).toEqual({
       amount: 3_000_000,
       currency: "COP",
@@ -191,6 +197,7 @@ describe("apartment row mapping", () => {
     });
     expect(mapped.facts.bedrooms?.value).toBe(2);
     expect(mapped.facts.bathrooms?.value).toBe(1.5);
+    expect(mapped.facts.petFriendly?.value).toBe(true);
     expect(mapped.location?.value).toEqual({
       lat: 6.2442,
       lng: -75.5911,
@@ -200,37 +207,70 @@ describe("apartment row mapping", () => {
     expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
   });
 
-  test("a listing without a price has no price", () => {
-    const mapped = apartmentToResult(
-      ApartmentRowSchema.parse({ ...row, price_monthly: null, currency: null }),
+  test("a row without a price has no price", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        price_monthly: null,
+        currency: "COP",
+      }),
+      { recordVersion: "v1" },
     );
     expect(mapped.price).toBeUndefined();
   });
 
   test("a single coordinate is absent, not (0,0)", () => {
-    const mapped = apartmentToResult(
-      ApartmentRowSchema.parse({ ...row, longitude: null }),
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, longitude: null }),
+      { recordVersion: "v1" },
     );
     expect(mapped.location).toBeUndefined();
   });
 
-  test("an imported row keeps its source identifiers as facts", () => {
-    const mapped = apartmentToResult(
-      ApartmentRowSchema.parse({
-        ...row,
-        source_key: "fincaraiz",
-        source_listing_id: "abc-123",
-        source_url: "https://example.com/listing/abc-123",
-      }),
-    );
-    expect(mapped.facts.sourceKey?.value).toBe("fincaraiz");
-    expect(mapped.facts.sourceListingId?.value).toBe("abc-123");
+  test("storage paths are paths, never media URLs", () => {
+    const mapped = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "v1",
+    });
+    expect(mapped.media).toEqual([]);
+    expect(mapped.imagePaths).toEqual([
+      "source-review/fincaraiz/8f1a6f3e/1-abc.webp",
+    ]);
   });
 
-  test("a non-numeric price string is treated as unknown, not NaN", () => {
-    const mapped = apartmentToResult(
-      ApartmentRowSchema.parse({ ...row, price_monthly: "not-a-number" }),
+  test("an unknown-neighborhood placeholder is not a neighborhood", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        neighborhood: "Location pending verification",
+      }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.facts.neighborhood).toBeUndefined();
+    expect(mapped.facts.city?.value).toBe("Medellín");
+  });
+
+  test("a non-numeric price string is unknown, not NaN", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, price_monthly: "not-a-number" }),
+      { recordVersion: "v1" },
     );
     expect(mapped.price).toBeUndefined();
+  });
+
+  test("two rows with the same title stay distinct records", () => {
+    const first = searchRentalToResult(SearchRentalRowSchema.parse(row), {
+      recordVersion: "v1",
+    });
+    const second = searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        id: "9a2b7f4e-0000-4000-8000-000000000002",
+      }),
+      { recordVersion: "v1" },
+    );
+    expect(first.ref.recordId).not.toBe(second.ref.recordId);
+    expect(
+      parseDiscoveryPage(page({ results: [first, second] })).results,
+    ).toHaveLength(2);
   });
 });

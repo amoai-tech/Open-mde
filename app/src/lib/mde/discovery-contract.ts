@@ -3,14 +3,13 @@ import { z } from "zod";
 /**
  * The one shape a discovery result has, wherever it came from.
  *
- * A tool result is untrusted input. Nothing in this file trusts a payload: the schemas are parsed at
- * the boundary, and the parsed value — not the raw object — is what a card, a pin or a compare table
+ * A tool result is untrusted input. Nothing here trusts a payload: the schemas are parsed at the
+ * boundary, and the parsed value — not the raw object — is what a card, a pin or a compare table
  * receives. `null` means unknown and stays unknown; it is never coerced to 0, "" or a guess.
  *
- * The rental row schema mirrors `public.apartments` in
- * `supabase/migrations/20261202041853_mde_core_schema.sql`, including the constraints that matter
- * here: price and currency come together, latitude and longitude come together, and a source URL is
- * https or absent.
+ * The rental row schema is the **actual** return type of `mde_private.search_rentals(...)`, read from
+ * the live project. It is not the `public.apartments` table, and the difference matters: the function
+ * returns `neighborhood`/`city` as text, `image_paths` as storage references, and **no** `updated_at`.
  */
 
 /** A record's identity is provider + kind + id: two providers may both call a record "123". */
@@ -51,7 +50,10 @@ export const RecordRefSchema = z
     kind: z.enum(RECORD_KINDS),
     /** Stable within provider + kind. Never an array index and never a display position. */
     recordId: nonEmpty,
-    /** The record's own version (its `updated_at`), not the result set's. */
+    /**
+     * The record's own version, when the source can supply one. `search_rentals` does not return
+     * `updated_at` today, so the caller supplies what it has rather than inventing a value.
+     */
     recordVersion: nonEmpty,
   })
   .strict();
@@ -118,6 +120,11 @@ export const DiscoveryResultSchema = z
     ref: RecordRefSchema,
     title: nonEmpty,
     media: z.array(MediaSchema),
+    /**
+     * Storage references from a **private** bucket (`listing-photos`). They are not URLs and must
+     * never be rendered directly; a resolver turns them into signed URLs (SAN-1768).
+     */
+    imagePaths: z.array(nonEmpty).optional(),
     price: factSchema(PriceSchema).optional(),
     location: factSchema(GeoPointSchema).optional(),
     facts: z.record(
@@ -167,30 +174,35 @@ export function acceptPage(
   return next.requestSeq > accepted.requestSeq ? next : accepted;
 }
 
-/** `public.apartments`, as it actually arrives from Postgres: numerics are strings. */
+/**
+ * One row of `mde_private.search_rentals(...)`, exactly as Postgres returns it: numerics arrive as
+ * strings, and `image_paths` is a text array of storage paths.
+ */
 const numeric = z.union([z.number(), z.string()]);
 
-export const ApartmentRowSchema = z
-  .object({
-    id: z.string().uuid(),
-    title: nonEmpty,
-    neighborhood_id: z.string().uuid(),
-    bedrooms: z.number().int().nullable(),
-    bathrooms: numeric.nullable(),
-    size_sqm: numeric.nullable(),
-    furnished: z.boolean().nullable(),
-    price_monthly: numeric.nullable(),
-    currency: z.string().nullable(),
-    amenities: z.array(z.string()).nullable(),
-    latitude: numeric.nullable(),
-    longitude: numeric.nullable(),
-    source_key: z.string().nullable(),
-    source_listing_id: z.string().nullable(),
-    source_url: z.string().nullable(),
-    updated_at: z.string(),
-  })
-  .strict();
-export type ApartmentRow = z.infer<typeof ApartmentRowSchema>;
+export const SearchRentalRowSchema = z.object({
+  id: z.string().uuid(),
+  title: nonEmpty,
+  description: z.string().nullable(),
+  neighborhood: z.string().nullable(),
+  city: z.string().nullable(),
+  bedrooms: z.number().int().nullable(),
+  bathrooms: numeric.nullable(),
+  size_sqm: numeric.nullable(),
+  furnished: z.boolean().nullable(),
+  price_monthly: numeric.nullable(),
+  currency: z.string().nullable(),
+  amenities: z.array(z.string()).nullable(),
+  pet_friendly: z.boolean().nullable(),
+  latitude: numeric.nullable(),
+  longitude: numeric.nullable(),
+  source_url: z.string().nullable(),
+  image_paths: z.array(z.string()),
+});
+export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
+
+/** A placeholder the importer writes when it does not know the area. It is not a neighborhood. */
+const UNKNOWN_NEIGHBORHOOD = /^location pending/i;
 
 const toNumber = (value: number | string | null): number | undefined => {
   if (value === null) return undefined;
@@ -199,14 +211,15 @@ const toNumber = (value: number | string | null): number | undefined => {
 };
 
 /**
- * One canonical apartment row to one discovery result.
+ * One canonical search row to one discovery result.
  *
- * Unknown stays unknown: a listing without a price has no `price`, and a listing without both
- * coordinates has no `location` — it still appears in the list, it just cannot be a pin.
+ * Unknown stays unknown: a row without a price has no `price`, and a row without both coordinates
+ * has no `location` — it still appears in the list, it just cannot be a pin. Storage paths are kept
+ * as paths; turning them into URLs is a resolver's job, not this mapper's.
  */
-export function apartmentToResult(
-  row: ApartmentRow,
-  options: { images?: Media[]; actions?: DiscoveryResult["actions"] } = {},
+export function searchRentalToResult(
+  row: SearchRentalRow,
+  options: { recordVersion: string; media?: Media[] },
 ): DiscoveryResult {
   const amount = toNumber(row.price_monthly);
   const currency = row.currency;
@@ -216,40 +229,49 @@ export function apartmentToResult(
   const bathrooms = toNumber(row.bathrooms);
   const size = toNumber(row.size_sqm);
 
-  const facts: DiscoveryResult["facts"] = {
-    neighborhoodId: { value: row.neighborhood_id },
-  };
+  const facts: DiscoveryResult["facts"] = {};
+  if (
+    row.neighborhood !== null &&
+    !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood)
+  ) {
+    facts.neighborhood = { value: row.neighborhood };
+  }
+  if (row.city !== null) facts.city = { value: row.city };
   if (bedrooms !== undefined) facts.bedrooms = { value: bedrooms };
   if (bathrooms !== undefined) facts.bathrooms = { value: bathrooms };
   if (size !== undefined) facts.sizeSqm = { value: size };
   if (row.furnished !== null) facts.furnished = { value: row.furnished };
-  if (row.amenities !== null)
+  if (row.pet_friendly !== null)
+    facts.petFriendly = { value: row.pet_friendly };
+  if (row.amenities !== null && row.amenities.length > 0) {
     facts.amenities = { value: row.amenities.join(", ") };
-  if (row.source_key !== null) facts.sourceKey = { value: row.source_key };
-  if (row.source_listing_id !== null) {
-    facts.sourceListingId = { value: row.source_listing_id };
   }
+  if (row.description !== null) facts.description = { value: row.description };
+  if (row.source_url !== null) facts.sourceUrl = { value: row.source_url };
 
-  return {
+  const result: DiscoveryResult = {
     ref: {
       provider: "mde",
       kind: "rental",
       recordId: row.id,
-      recordVersion: row.updated_at,
+      recordVersion: options.recordVersion,
     },
     title: row.title,
-    media: options.images ?? [],
-    // Price and currency arrive together in the schema, so a half-price is not representable.
-    price:
-      amount !== undefined && currency !== null
-        ? { value: { amount, currency, period: "month" } }
-        : undefined,
-    // The schema is both-or-neither; a single coordinate is treated as absent rather than (0,0).
-    location:
-      lat !== undefined && lng !== undefined
-        ? { value: { lat, lng, precision: "exact" } }
-        : undefined,
+    media: options.media ?? [],
+    // Price and currency arrive together in the data; a half-price is not representable.
     facts,
-    actions: options.actions ?? ["details", "compare", "save", "source"],
+    actions: ["details", "compare", "save", "source"],
   };
+
+  if (amount !== undefined && currency !== null) {
+    result.price = { value: { amount, currency, period: "month" } };
+  }
+  // The row is both-or-neither; a single coordinate is treated as absent rather than (0,0).
+  if (lat !== undefined && lng !== undefined) {
+    result.location = { value: { lat, lng, precision: "exact" } };
+  }
+  if (row.image_paths.length > 0) {
+    result.imagePaths = row.image_paths;
+  }
+  return result;
 }
