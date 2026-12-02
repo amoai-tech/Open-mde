@@ -185,14 +185,16 @@ def stage(rows: list[dict], legacy: str, legacy_key: str,
 
     staged = 0
     pool = ThreadPoolExecutor(max_workers=workers)
-    futures = {pool.submit(process, row) for row in rows}
+    futures = []
     try:
+        for row in rows:
+            futures.append(pool.submit(process, row))
         for future in as_completed(futures):
             future.result()
             staged += 1
             if staged % 25 == 0:
                 print(f"{'uploaded' if upload_to else 'verified'} {staged}/{len(rows)}", flush=True)
-    except Exception:  # noqa: BLE001 - cancel pending work and report
+    except (Exception, KeyboardInterrupt):  # noqa: BLE001 - cancel pending work and re-raise
         for future in futures:
             future.cancel()
         pool.shutdown(wait=False, cancel_futures=True)

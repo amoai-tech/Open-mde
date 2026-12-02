@@ -7,7 +7,8 @@ import importlib.util
 import pathlib
 import tempfile
 import unittest
-from unittest.mock import patch
+from concurrent.futures import Future
+from unittest.mock import MagicMock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "import"
 
@@ -66,6 +67,30 @@ class ImportSafety(unittest.TestCase):
                                                        "apikey": "synthetic"})
                     self.assertEqual(result, (code, b"redirect"))
                     self.assertEqual(handler.seen, [stage.LEGACY + "/storage/v1/object/test"])
+
+    def test_interrupt_cancels_pending_transfers(self):
+        pending = Future()
+        running = Future()
+        running.set_running_or_notify_cancel()
+        pool = MagicMock()
+        pool.submit.side_effect = [running, pending]
+        with patch.object(stage, "ThreadPoolExecutor", return_value=pool), patch.object(
+                stage, "as_completed", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                stage.stage([ROW, ROW], stage.LEGACY, "synthetic-key", None, 1)
+        self.assertTrue(pending.cancelled())
+        self.assertTrue(running.running())
+        pool.shutdown.assert_called_once_with(wait=False, cancel_futures=True)
+
+    def test_interrupt_during_submission_cancels_pending_transfers(self):
+        pending = Future()
+        pool = MagicMock()
+        pool.submit.side_effect = [pending, KeyboardInterrupt]
+        with patch.object(stage, "ThreadPoolExecutor", return_value=pool):
+            with self.assertRaises(KeyboardInterrupt):
+                stage.stage([ROW, ROW], stage.LEGACY, "synthetic-key", None, 1)
+        self.assertTrue(pending.cancelled())
+        pool.shutdown.assert_called_once_with(wait=False, cancel_futures=True)
 
     def test_existing_identical_photo_is_not_overwritten(self):
         with patch.object(stage, "request", return_value=(200, BODY)) as req:
