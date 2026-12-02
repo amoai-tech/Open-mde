@@ -46,6 +46,12 @@ Changed app browser test files still run in Chromium, even when app code
 or CI configuration changes in the same pull request.
 Native Rust changes retain the separate Desktop core workflow.
 
+Automatic component Docker checks retain Mastra, LangGraph TypeScript,
+LangGraph AG-UI and OpenAI Agents. The other 11 published agent images are
+checked during manual CI or full release calls, not automatic development runs.
+The existing PR label trigger, full published-image manifest validation and
+release image publishing remain unchanged.
+
 Apply the `full-ci` PR label before the next push/reopen, or manually dispatch CI
 on the desired branch, to request comprehensive compatibility checks. Label
 changes alone do not restart required CI. Changes to CI inputs always require

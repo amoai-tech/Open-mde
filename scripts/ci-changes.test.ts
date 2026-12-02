@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   CACHE_WRITERS,
@@ -664,6 +671,59 @@ describe("MDE hosted PR compatibility scope", () => {
       expect(workflow.jobs.verify?.needs).toContain(job);
     }
   });
+});
+
+test("Docker matrix defers exactly the requested alternative frameworks, preserving certification", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+  ) as {
+    jobs: Record<
+      string,
+      { steps?: { id?: string; run?: string; env?: Record<string, string> }[] }
+    >;
+  };
+  const step = workflow.jobs["component-list"]?.steps?.find(
+    (step) => step.id === "list",
+  );
+  expect(step?.env?.FULL_CERTIFICATION).toBe(
+    `\${{ github.event_name == 'workflow_dispatch' || inputs.full_ci == true }}`,
+  );
+  const manifest = JSON.parse(
+    readFileSync(join(ROOT, ".github/published-images.json"), "utf8"),
+  );
+  const select = (certification: boolean) => {
+    const dir = mkdtempSync(join(tmpdir(), "mde-docker-matrix-"));
+    const output = join(dir, "output");
+    try {
+      const result = Bun.spawnSync(["bash", "-c", step?.run ?? "exit 1"], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          FULL_CERTIFICATION: String(certification),
+          GITHUB_OUTPUT: output,
+        },
+      });
+      expect({
+        exitCode: result.exitCode,
+        stderr: result.stderr.toString(),
+      }).toEqual({ exitCode: 0, stderr: "" });
+      return JSON.parse(
+        readFileSync(output, "utf8")
+          .trim()
+          .replace(/^components=/, ""),
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  expect(select(false)).toEqual([
+    "agent-langgraph-agui",
+    "agent-langgraph-ts",
+    "agent-openai-agents",
+    "agent-mastra",
+  ]);
+  expect(select(true)).toEqual(manifest);
+  expect(manifest).toHaveLength(15);
 });
 
 test("native signing and upgrade certification are opt-in for PRs", () => {

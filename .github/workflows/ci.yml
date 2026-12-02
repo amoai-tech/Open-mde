@@ -990,7 +990,9 @@ jobs:
   #
   # Minutes rather than seconds, so on a pull request these run only when an admin adds the
   # `full-ci` label, the point at which the PR is actually a merge candidate. On main and through
-  # the release's workflow_call they always run. `verify` treats a skipped job as passing.
+  # the release's workflow_call they run. MDE scopes automatic builds to the retained
+  # frameworks; manual CI and full release calls build all published components.
+  # `verify` treats a skipped job as passing.
   #
   # A Dockerfile the release does not publish is one a machine would build from source, so the
   # list and the tree have to agree. Checked here rather than trusted, because the failure is
@@ -1023,7 +1025,21 @@ jobs:
             exit 1
           fi
       - id: list
-        run: echo "components=$(jq -c . .github/published-images.json)" >> "$GITHUB_OUTPUT"
+        env:
+          FULL_CERTIFICATION: ${{ github.event_name == 'workflow_dispatch' || inputs.full_ci == true }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL_CERTIFICATION" = true ]; then
+            components="$(jq -c . .github/published-images.json)"
+          else
+            components="$(jq -c 'map(select(IN(
+              "agent-adk", "agent-microsoft", "agent-ag2", "agent-agno",
+              "agent-antigravity", "agent-claude-sdk", "agent-crewai",
+              "agent-langroid", "agent-llamaindex", "agent-strands",
+              "agent-pydantic-ai"
+            ) | not))' .github/published-images.json)"
+          fi
+          echo "components=$components" >> "$GITHUB_OUTPUT"
       # On a failure, stops the run's other jobs at once (.github/workflows/ci-stop.yml).
       - if: failure()
         uses: $/.github/actions/stop-on-failure
