@@ -34,13 +34,30 @@ jobs:
         id: freshness
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
+          retries: 2
           script: |
             const expectedHead = context.payload.pull_request.head.sha;
-            const { data: current } = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-            });
+            let current;
+            try {
+              ({ data: current } = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: context.issue.number,
+              }));
+            } catch (error) {
+              const status = error?.status;
+              const headers = error?.response?.headers ?? {};
+              const rateLimited = status === 429 || (status === 403 && (
+                headers['x-ratelimit-remaining'] === '0' ||
+                headers['retry-after'] !== undefined ||
+                /secondary rate limit|rate limit exceeded/i.test(error?.message ?? '')
+              ));
+              if (!rateLimited && !(status >= 500 && status < 600)) throw error;
+              // Fail closed: no AI review without a verified current head.
+              core.setOutput('current', 'false');
+              core.warning('GitHub freshness check unavailable (HTTP ' + status + '); PR was not reviewed.');
+              return;
+            }
             const fresh = current.state === 'open' && !current.draft &&
               current.head.sha === expectedHead;
             core.setOutput('current', String(fresh));
