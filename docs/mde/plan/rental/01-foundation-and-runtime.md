@@ -10,7 +10,7 @@ Steps 1 and 3. Prepare local work and identity integration in parallel with Phas
 | --- | --- | --- |
 | Native Discover and channel | Existing (source) | `app/src/routes/_authed/_app/index.tsx`, `channel/$channelId.tsx`; signed-in restore still needs proof |
 | Profile sync | Existing (source), hosted integration unverified | `app/src/lib/mde/profile-sync.ts`, `app/src/components/mde/profile-sync.tsx`, `examples/mde/data/` |
-| Managed harness | Existing generic openbot agent | `agent-mastra/src/mastra/index.ts`; typed rental tool registration proposed; specialist only if justified |
+| Managed harness | Existing generic openbot agent | `agent-mastra/src/mastra/index.ts`; typed rental tool registration proposed; one internal Rentals specialist required by SAN-1742, direct tools for simple requests |
 | Runtime connection | Unverified / configuration gap | Names-only Railway recheck: no directly configured MANAGED_AGENT_TOKEN or dedicated rental DB connection on Mastra |
 | Restricted profile/rental/business roles | Existing capability roles | Live memberships: only postgres direct members in inspected roles; no dedicated non-admin direct login demonstrated |
 

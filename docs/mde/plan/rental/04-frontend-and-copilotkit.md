@@ -161,7 +161,7 @@ The [existing viewing wizard](../../user-experience.md#viewing-wizard) owns the 
 | Existing command / proposed proof | Expected |
 | --- | --- |
 | `bun test app/tests/mde-discovery.test.tsx` | Starter/composer and navigation fixtures |
-| `OPENBOT_APP_BROWSER=1 bun test app/tests/home-no-answer.test.tsx` | Opt-in real-browser fixture for home/channel routing and recovery; install Chromium first, use OPENBOT_APP_ENGINES=chromium,webkit for both engines |
+| `OPENBOT_APP_BROWSER=1 bun test app/tests/home-no-answer.test.tsx` | Opt-in real-browser fixture for home/channel routing and recovery; install Chromium first for the default run; install both Chromium and WebKit (and their platform dependencies) before setting OPENBOT_APP_ENGINES=chromium,webkit. After frozen dependency installation, follow CI: `bunx playwright-core install --with-deps --no-shell chromium` and, for the two-engine run, `bunx playwright-core install --with-deps webkit` |
 | `bun test app/tests/a2ui.test.tsx app/tests/detail-panel.test.tsx` | Catalog and native panel behavior |
 | `bun test app/tests/discovery-contract.test.ts` | Actual typed data boundary |
 | Proposed SAN-1792/1778/1793/1794 browser tests | Native card + detail same ref; actual filters/compare without extra model call |
