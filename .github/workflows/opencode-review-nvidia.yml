@@ -55,7 +55,7 @@ jobs:
               if (!rateLimited && !(status >= 500 && status < 600)) throw error;
               // Fail closed: no AI review without a verified current head.
               core.setOutput('current', 'false');
-              core.warning('GitHub freshness check unavailable (HTTP ' + status + '); PR was not reviewed.');
+              core.setFailed('GitHub freshness check unavailable (HTTP ' + status + '); PR was not reviewed.');
               return;
             }
             const fresh = current.state === 'open' && !current.draft &&
