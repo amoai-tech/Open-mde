@@ -4,6 +4,45 @@
 
 Steps 8 and 13. Verification runs throughout, including before advanced discovery; this document is not a final-only gate.
 
+## Verified capability inventory
+
+| Capability | Status at 2 Dec, main 10307334 | Evidence |
+| --- | --- | --- |
+| Existing contract, harness and native UI tests | Existing source | app/tests/discovery-contract.test.ts, agent-mastra/src/mastra/index.test.ts, app/tests/a2ui.test.tsx |
+| Disposable DB probes | Existing source | supabase/probes/run_identity_local.sh, run_neighborhoods_local.sh, run_rentals_local.sh, run_supabase_rebuild_local.sh |
+| Browser QA | Existing infrastructure, latest QA PR #48 open | SAN-1766; signed-in rental journey unproven |
+| Real search | Observed via administrative query | Eight scenarios previously matched canonical ordered IDs; restricted runtime test still missing |
+| Actual viewing transaction | Not proven | Hosted leads/showings/receipts remain zero in read-only recheck |
+| Diagram rendering | Documentation verification only | All 21 diagrams require repeat rendering after edits |
+
+### Acceptance checkpoints and exact test setup
+
+Run with repository-pinned Bun 1.4.3 and frozen dependencies, in the owning clean worktree; the earlier optional local regression attempt failed before test execution because dependencies were missing and Bun was 1.4.0. Do not bypass preloads or change dependencies for documentation. Confirm executable versions, scripts and authorized local fixture path before use. Existing source tests may pass while the actual feature remains absent.
+
+| Checkpoint | Required evidence | Pass condition |
+| --- | --- | --- |
+| Phase 1 | identity tests + disposable identity probe + signed-in native request | Correct actor, wrong/forged/revoked actor denied, no context leak |
+| Phase 2 | CLI 3.2.0 disposable rebuild, strict drift and grants; optional rental import rehearsal with private reviewed payload | Fresh/incremental pass, correct column ACL, no partial writes, no data loss |
+| Phase 3 | Actual tool result parity and atomic action tests in authorized disposable DB | One lead, one showing, one receipt; replay returns same receipt; changed payload conflict; failure rolls back |
+| Phase 4 | Existing native UI regressions + proposed card/form browser tests | Same record identity, correct details, explicit consent, mobile and no extra model call |
+| First transaction join | Authorized target, exact deployed SHA/image, native customer and assigned broker + separate unrelated users | Real search, details, viewing receipt, broker response and customer read-back; privacy and retry |
+| Phase 5 | Actual maps test + separate degraded test; provider and stale-query regression | Real tiles/grounded pins, correct list, attributed nearby/directions |
+| Final integration | Entire existing 15-row acceptance matrix and exact-head CI | Actual evidence for each row, no fixture-only acceptance |
+
+Use `bash supabase/probes/run_rentals_local.sh "$QA_PAYLOAD_DIR"` only when the private reviewed input directory is available. For a documentation-only change use links, Markdown diff and Mermaid render checks; do not run hosted SQL writes, deploy or reset to prove documentation. For runtime changes use the actual required CI, independent review for security/transaction changes, then approved target activation and real browser/API/DB read-back. Never report skipped tests as passes. If a required test does not exist yet, name the owning task and write the test there, not here.
+
+### Evidence record template
+
+| Field | Record |
+| --- | --- |
+| Task and exact revision | Linear owner, GitHub commit and actual deployed SHA/digest |
+| Scope and target | Local disposable / CI / hosted development; authorized QA identities, no secrets |
+| Command and expected behavior | Actual test or user journey; input class and expected IDs/counts |
+| Observed result | Pass/fail/not run, actual counts or receipt, sanitized log/screenshot links |
+| Remaining risk | Defect, missing evidence or external prerequisite; smallest next action |
+
+Do not open a second tracking issue for the same proof. Keep the UI matrix canonical; the phase tables are checkpoints, not competing acceptance matrices.
+
 ## 7. Execution lanes, files and PRs
 
 | Lane | Source ownership | First deliverable |
@@ -26,7 +65,7 @@ bun --version
 bun test app/tests/discovery-contract.test.ts
 bash supabase/probes/run_identity_local.sh
 bash supabase/probes/run_neighborhoods_local.sh
-bash supabase/probes/run_rentals_local.sh
+bash supabase/probes/run_rentals_local.sh "$QA_PAYLOAD_DIR"
 bash supabase/probes/run_supabase_rebuild_local.sh
 bun run format:check
 bun run lint
@@ -61,6 +100,8 @@ Start with SAN-1762 local search and SAN-1792 fixture UI in parallel while SAN-1
 
 Use this to assign separate owners without making unrelated work wait.
 
+**Diagram 1 — Recommended parallel implementation lanes, not formal dependencies.** Owner: SAN-1727 / SAN-1762 / SAN-1792 / SAN-1766. Steps: 1–8, 13. Source: [Linear dependency snapshot](README.md#formal-dependencies-versus-implementation-order). Verify: Separate worktrees; local fixture and schema work parallel; actual hosted join authorized.
+
 ```mermaid
 flowchart TD
   A[Current main and verified Linear scope] --> B[Backend tools and transactions]
@@ -69,8 +110,8 @@ flowchart TD
   A --> E[QA harness and acceptance]
   B --> F[Integrate real search and viewing]
   C --> F
-  D --> F
-  E --> G[Signed-in proof]
+  D --> G[Signed-in proof after approved release]
+  E --> G
   F --> G
   G --> H[Record evidence in existing tasks]
 ```
@@ -78,6 +119,8 @@ flowchart TD
 ### Testing and controlled release
 
 Use this to distinguish documentation checks, implementation CI and actual deployed acceptance.
+
+**Diagram 2 — Target verification and release workflow.** Owner: SAN-1763 / SAN-1766 / SAN-1764. Steps: 8, 13. Source: [Acceptance matrix](../uiux/08-uiux-plan.md#53-acceptance-matrix-single-source-of-truth-for-done). Verify: Record exact head and target, required CI and reviewed release, actual browser/API/DB evidence.
 
 ```mermaid
 flowchart TD
@@ -100,6 +143,8 @@ flowchart TD
 
 Use this to design signed-in QA with independent customers and the assigned broker.
 
+**Diagram 3 — Target isolation and receipt proof.** Owner: SAN-1766 / SAN-1783. Steps: 8, 13. Source: [Leads policy](../../../../supabase/schemas/public/tables/leads.sql). Verify: Two customers, assigned and unrelated broker; same key receipt; deny outsider/revoked actor.
+
 ```mermaid
 sequenceDiagram
   actor A as Customer A
@@ -109,8 +154,11 @@ sequenceDiagram
   participant D as Business database
   A->>S: Confirm viewing request
   S->>D: Commit lead showing receipt
-  D-->>A: Requested receipt via service
+  D-->>S: Committed receipt
+  S-->>A: Requested receipt
   A->>S: Retry same intent and key
+  S->>D: Reauthorize and read scoped receipt
+  D-->>S: Same persisted receipt
   S-->>A: Same receipt
   B->>S: Attempt access to A request
   S-->>B: Denied without payload
@@ -119,15 +167,22 @@ sequenceDiagram
   S-->>C: Actual request
   C->>S: Confirm viewing
   S->>D: Authorized status update
+  D-->>S: Committed status
+  S-->>C: Confirmed status
   A->>S: Read my status
+  S->>D: Scoped read
+  D-->>S: Persisted confirmed status
   S-->>A: Persisted confirmed status
 ```
 
 ## How to use these Mermaid diagrams
 
-1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
-2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
-3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
-4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+Use the [shared Mermaid instructions](README.md#how-to-use-these-mermaid-diagrams). Keep exactly three phase diagrams with evidence/type labels, and re-render changed blocks.
 
-Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
+## Phase execution checklist
+
+- [ ] Confirm owning worktree, exact task scope, pinned dependencies and test applicability.
+- [ ] Run actual focused checks, isolation and transaction proof; review exact-head CI and approved deployment.
+- [ ] Update existing PR/Linear evidence; report actual skips, gaps, risks and next action.
+
+- [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.

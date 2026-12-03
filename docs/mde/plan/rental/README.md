@@ -9,12 +9,74 @@ This is the Rentals-specific execution companion to [engineering plan §7](../..
 [UI plan](../uiux/08-uiux-plan.md), [Mastra plan](../../mastra-plan.md) and
 [business database workflow](../../../../supabase/README.md). Those documents own their shared contracts and acceptance IDs; Linear owns live task status and dependencies. Do not create duplicate epics or another component catalog.
 
+## Accuracy controls and current delivery baseline
+
+Audit: 2 December 2026 (America/Bogota), GitHub main `10307334`, plan PR #49 before this correction at `3fd68db0`. Read-only hosted Supabase catalog and Railway configuration names rechecked. PR #47 and #48 are still open at this inspection; use current head before editing. No new runtime or transaction tests were run by this documentation change.
+
+| Status | Meaning |
+| --- | --- |
+| Existing (source) | Code or schema inspected; does not mean deployed or accepted |
+| Observed (hosted) | Read-only metadata or actual read at the dated target; not signed-in E2E |
+| Unverified | Requires decisive execution evidence |
+| Proposed / missing | Target interface, not existing route or RPC |
+| Optional | Only build when justified |
+
+### Formal dependencies versus implementation order
+
+Linear relations rechecked on 2 December; this is a snapshot, not a new dependency graph. Selected direct `blockedBy` edges and status:
+
+| Task | Status | Direct blockedBy |
+| --- | --- | --- |
+| SAN-1727 | In Progress | SAN-1721, SAN-1725, SAN-1726 |
+| SAN-1721 | Done | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 |
+| SAN-1725 | In Progress | None |
+| SAN-1720 | In Progress | SAN-1741, SAN-1717 |
+| SAN-1719 | In Progress | SAN-1760, SAN-1717 |
+| SAN-1760 | Done | SAN-1758, SAN-1759 |
+| SAN-1761 | In Progress | SAN-1759, SAN-1760 |
+| SAN-1780 | In Progress | None |
+| SAN-1742 | Todo | SAN-1780, SAN-1720, SAN-1719 |
+| SAN-1762 | In Progress | SAN-1742, SAN-1720, SAN-1760, SAN-1761 |
+| SAN-1763 | In Progress | SAN-1734, SAN-1762, SAN-1761 |
+| SAN-1792 / 1768 / 1778 | Todo / Backlog / Todo | None for each |
+| SAN-1723 | Backlog | SAN-1722 |
+| SAN-1726 | Backlog | SAN-1761, SAN-1723, SAN-1719 |
+| SAN-1781 / 1779 | Todo / Todo | None for each |
+| SAN-1782 | Todo | SAN-1760, SAN-1761, SAN-1781, SAN-1780 |
+| SAN-1783 | Todo | SAN-1782 |
+| SAN-1766 | In Progress | None |
+| SAN-1728 | Backlog | SAN-1769, SAN-1726, SAN-1725 |
+| SAN-1769 | Backlog | SAN-1726, SAN-1725 |
+| SAN-1764 | Todo | SAN-1716, SAN-1717 |
+| SAN-1777 | Done | None |
+| SAN-1785–1789 / 1793–1797 | Todo | None for each |
+| SAN-1765 | Backlog | SAN-1761 |
+| SAN-1737 | Backlog | SAN-1735 |
+| SAN-1767 | Backlog | None |
+| SAN-1791 | In Progress | None |
+| SAN-1799 | In Review | None |
+
+**Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721's historical Done is not current deployed acceptance. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
+
+### Execution lanes and joins
+
+1. Now: verify identity/runtime and prepare migration reconciliation; simultaneously implement the rental tool against the existing contract and disposable fixtures, and build native cards/detail fixtures. Neither map credentials nor unrelated business work blocks these lanes.
+2. Integrate restricted real search, exact detail and authorized media; prove deterministic selection.
+3. Develop atomic viewing locally with scoped customer/broker read-back. At the hosted join, require the approved database release and real trusted actor. No privileged fallback.
+4. Prove signed-in search-to-viewing, one receipt and correct broker response. Then expand maps, filters, comparison, saved records, full CRM and listing management. Mobile/recovery/basic tracing and QA run from the beginning.
+
+For every phase use the same evidence pattern: problem → dated evidence → reuse → missing change → execution → focused tests → actual success criteria. Record the exact SHA, target, test command/result, missing proof and next action in the existing task. No Done claim based on diagrams or CI alone.
+
 ## 1. Outcome and delivery sequence
 
 A signed-in customer asks for furnished apartments in Laureles with at least two bedrooms for COP 3 million or less. Ask MDE searches real MDE inventory, shows matching cards, opens the selected apartment, collects a preferred viewing time and obtains consent. One committed lead and showing reach the correct authorized broker. The customer can read back the request and the broker can respond. Missing photos or coordinates do not prevent discovery.
 
 First vertical slice: search → card → details → request → receipt → broker read-back.
 Then complete maps, filters, comparison, saves, mobile/recovery and listing management. Independent fixture/UI work can run concurrently; the full UI acceptance matrix remains mandatory for completion claims.
+
+### Delivery sequence — parallel lanes and integration
+
+**Diagram 1 — Target engineering sequence.** Owner: SAN-1727 / SAN-1762 / SAN-1766. Steps: 1–13. Source: [Numbered steps](#3-numbered-implementation-steps-and-task-ownership). Verify: Parallel fixture and DB preparation; hosted transaction join needs real authority and reviewed release.
 
 ```mermaid
 flowchart TD
@@ -24,14 +86,16 @@ flowchart TD
   B --> E[Real search and exact-ID detail]
   C --> F[Cards and native DetailPanel]
   E --> F
-  E --> G[Atomic viewing operation in disposable DB]
+  A --> G[Atomic viewing operation in disposable DB]
   F --> H[Consent and viewing receipt]
   G --> H
   D --> I[Reviewed hosted activation]
+  G --> I
+  B --> J
   H --> J[Customer and assigned broker read-back]
   I --> J
   J --> K[Signed-in transaction proof]
-  F --> L[Maps filters comparison and saves]
+  K --> L[Maps filters comparison and saves]
   K --> M[Complete Rentals and CRM]
   L --> M
 ```
@@ -66,8 +130,8 @@ The example Laureles search returned two apartments at COP 2.4M each, neither wi
 | 4 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) | Actual restricted search and exact-ID details. Parse real rows with contract; no fabricated total or version. |
 | 5 | [SAN-1768](https://linear.app/amo100/issue/SAN-1768), [SAN-1792](https://linear.app/amo100/issue/SAN-1792), [SAN-1778](https://linear.app/amo100/issue/SAN-1778) | Scoped media resolver, native cards and detail selection; parallel fixtures from step 1; integrate real returned IDs and photos. |
 | 6 | SAN-1762, SAN-1727 | Prepare viewing, capture consent, atomic commit and receipt recovery; concurrency and rollback tests. |
-| 7 | [SAN-1726](https://linear.app/amo100/issue/SAN-1726), [SAN-1779](https://linear.app/amo100/issue/SAN-1779), [SAN-1782](https://linear.app/amo100/issue/SAN-1782), [SAN-1728](https://linear.app/amo100/issue/SAN-1728) | Scoped customer requests, assigned broker queue, valid status transitions. Minimal read-back before full CRM. |
-| 8 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766), SAN-1721 | Real signed-in search-to-viewing proof including two renters and unrelated broker denial. |
+| 7 | [SAN-1726](https://linear.app/amo100/issue/SAN-1726), [SAN-1779](https://linear.app/amo100/issue/SAN-1779), [SAN-1782](https://linear.app/amo100/issue/SAN-1782), [SAN-1728](https://linear.app/amo100/issue/SAN-1728), [SAN-1781](https://linear.app/amo100/issue/SAN-1781) | Scoped customer requests, assigned broker queue, valid status transitions. Minimal read-back before full CRM. |
+| 8 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766), SAN-1721, [SAN-1783](https://linear.app/amo100/issue/SAN-1783) | Real signed-in search-to-viewing proof including two renters and unrelated broker denial. |
 | 9 | [SAN-1777](https://linear.app/amo100/issue/SAN-1777) | Improve actual inventory through reviewed source import; independent parallel lane; no development gate. |
 | 10 | [SAN-1785](https://linear.app/amo100/issue/SAN-1785), [SAN-1793](https://linear.app/amo100/issue/SAN-1793), [SAN-1794](https://linear.app/amo100/issue/SAN-1794), [SAN-1795](https://linear.app/amo100/issue/SAN-1795) | Native map, filters, comparison, favorites; full UI matrix not replaced by first transaction proof. |
 | 11 | [SAN-1769](https://linear.app/amo100/issue/SAN-1769), SAN-1728, [SAN-1723](https://linear.app/amo100/issue/SAN-1723) | Listing editor, CRM management and reusable templates. Real authorized create/update/upload/publish in development. |
@@ -93,6 +157,8 @@ The numbered step table above remains the execution order; phase files group rel
 
 Use this to verify the visible customer outcome and the broker handoff.
 
+**Diagram 2 — Target customer journey.** Owner: SAN-1727 / SAN-1728. Steps: 4–8. Source: [Tool and transaction contract](03-mastra-tools-and-viewing.md). Verify: One consented write, persisted receipt, correct broker response and customer read-back.
+
 ```mermaid
 flowchart LR
   A[Native login] --> B[Search rentals]
@@ -110,6 +176,8 @@ flowchart LR
 ### System ownership — target architecture
 
 Use this to keep operational data separate and prevent duplicate services.
+
+**Diagram 3 — Target architecture.** Owner: SAN-1720 / SAN-1780 / SAN-1725. Steps: 1–5. Source: [Foundation/runtime](01-foundation-and-runtime.md). Verify: Actual native session, authenticated transport, scoped Supabase, no second runtime.
 
 ```mermaid
 flowchart TD
@@ -131,3 +199,11 @@ flowchart TD
 4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
 
 Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
+
+## Phase execution checklist
+
+- [ ] Recheck current main, open PRs, owner/task and formal dependencies.
+- [ ] Start independent local lanes; keep protected release joins explicit.
+- [ ] Record phase proofs in existing issues and preserve the canonical acceptance matrix.
+
+- [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.

@@ -4,6 +4,40 @@
 
 Steps 1 and 3. Prepare local work and identity integration in parallel with Phase 2.
 
+## Verified capability inventory
+
+| Capability | Status at 2 Dec, main 10307334 | Evidence / next |
+| --- | --- | --- |
+| Native Discover and channel | Existing (source) | `app/src/routes/_authed/_app/index.tsx`, `channel/$channelId.tsx`; signed-in restore still needs proof |
+| Profile sync | Existing (source), hosted integration unverified | `app/src/lib/mde/profile-sync.ts`, `app/src/components/mde/profile-sync.tsx`, `examples/mde/data/` |
+| Managed harness | Existing generic openbot agent | `agent-mastra/src/mastra/index.ts`; Rentals specialist registration proposed |
+| Runtime connection | Unverified / configuration gap | Names-only Railway recheck: no directly configured MANAGED_AGENT_TOKEN or dedicated rental DB connection on Mastra |
+| Restricted profile/rental/business roles | Existing capability roles | Live memberships: only postgres direct members in inspected roles; no dedicated non-admin direct login demonstrated |
+
+### Exact existing authority chain and missing handoff
+
+The profile endpoint is `/mde/business/profile` (`examples/mde/data/profile-http.ts`). `verifyOpenBotPerson` in [identity.ts](../../../../examples/mde/data/identity.ts) accepts exactly one secure Better Auth session cookie, calls the fixed HTTPS native `/api/v2/organizations/{configuredOrganization}/people/me` endpoint, refuses redirects and verifies non-revoked membership. The issuer is a configured stable native deployment identifier and the subject is the returned native person ID, not an email or an arbitrary Google claim. [provision.ts](../../../../examples/mde/data/provision.ts) accepts a verified person and calls the existing private `ensure_profile(issuer, subject, email, name)` through the approved profile runtime. The browser receives a profile ID; it is not authority for subsequent actions.
+
+| Service / owner | Existing configuration names only | Needed evidence |
+| --- | --- | --- |
+| OpenBot tenant | TENANT_PACKAGE_DIR, BETTER_AUTH_URL, TRUSTED_ORIGINS, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET | Native login, unique bot, current org and profile sync |
+| Private profile service | MDE_OPENBOT_ORIGIN, MDE_IDENTITY_ISSUER, MDE_OPENBOT_ORGANIZATION_ID, MDE_PROFILE_DATABASE_URL, MDE_PROFILE_CA_PEM | Deploy/configure through documented ingress and approved credentials; actual authorized profile call |
+| Mastra harness | BOT_PROVIDER, BOT_MODEL; MANAGED_AGENT_TOKEN required by source, absent from inspected service config | Header x-openbot-agent-token verified by harness except /health; prove native signed actor propagation separately |
+| Rental/business access | mde_rental_reader, mde_business_reader; proposed dedicated non-admin runtime connection | Transaction-local trusted `mde.business_actor_id` for scoped business reads, reset after transaction; real login and denial tests |
+
+Do not copy example connection strings, expose QA credentials, or use profile login to execute unrelated rental writes. The `mde_private.business_actor_id()` implementation reads `current_setting('mde.business_actor_id', true)`; it is not itself an authentication mechanism. Set the context only after verified server authorization. The exact trusted managed-adapter handoff remains a missing proof; do not document it as already wired. [Runtime procedure](../../../../examples/mde/data/runtime.md) is authoritative for values, TLS and ingress.
+
+### Phase acceptance and commands
+
+| Existing command (from repo root; pinned Bun 1.4.3 and installed dependencies) | Expected |
+| --- | --- |
+| `bun test tests/mde-identity.test.ts tests/mde-profile-provision.test.ts` | Verified identity, rejected wrong/revoked subject; no caller-selected actor |
+| `bash supabase/probes/run_identity_local.sh` | Disposable Postgres profile, ACL, ingress isolation and rate-limit checks |
+| `cd agent-mastra && bun test src/mastra/index.test.ts src/mastra/delegation.test.ts` | Harness contract tests |
+| Signed-in Railway QA, SAN-1780/1766 | Two unrelated users, correct scoped profile per request, denied forged actor and transport token, no pooled context leak |
+
+Success: actual restricted native-to-tool call under each authorized user, not a successful /health or mock alone.
+
 ### Step 1 — repository and native reuse
 
 Read [AGENTS](../../../../AGENTS.md), [skills index](../../../../.claude/skills/INDEX.md), [API/migration rules](../../../api-and-migrations.md), [app guidelines](../../../app-guidelines.md), [design system](../../../design-system.md), [tenant README](../../../../examples/mde/README.md). Check local status, worktrees, open PRs and current Linear relations. Use tasks as execution owner, with implement, supabase, mastra, copilotkit, testing, task-verifier, railway and 1password as relevant. Use Remote Desktop Commander for local checkout, GitHub/Linear for task ownership, Supabase MCP for read-only live evidence, Context7 for library contracts, Firecrawl for current public official docs only. Never send credentials, private listing data or customer records to public research providers. Use [upstream OpenBot](https://github.com/CopilotKit/OpenBot) pinned release and existing legacy MDE patterns, not a second runtime.
@@ -18,6 +52,8 @@ References: [native frameworks](../../../agent-frameworks.md), [profile runtime]
 ### Native runtime and trust boundaries
 
 Use this to identify the existing service owner before adding infrastructure.
+
+**Diagram 1 — Target trust boundaries; native/profile pieces exist in source.** Owner: SAN-1719 / SAN-1720 / SAN-1780. Steps: 1, 3. Source: [Profile runtime](../../../../examples/mde/data/runtime.md). Verify: Verify actual issuer/subject and two scoped tool calls; no direct client-supplied actor.
 
 ```mermaid
 flowchart TD
@@ -34,6 +70,8 @@ flowchart TD
 ### Identity propagation — proposed verified path
 
 Use this to check each boundary; transport authentication alone does not identify the customer.
+
+**Diagram 2 — Target identity propagation; handoff unverified.** Owner: SAN-1780 / SAN-1760. Steps: 3. Source: [Identity verifier](../../../../examples/mde/data/identity.ts). Verify: Valid membership maps to one profile; stale or forged session rejected.
 
 ```mermaid
 sequenceDiagram
@@ -55,6 +93,8 @@ sequenceDiagram
 
 Use this to define positive, forged-actor, revoked-role and pooled-connection isolation tests.
 
+**Diagram 3 — Target authorization failure path.** Owner: SAN-1780 / SAN-1766. Steps: 3, 8. Source: [Business actor function](../../../../supabase/schemas/mde_private/functions/business_actor_id.sql). Verify: Deny outsider/revoked roles; no private payload or pooled actor leak.
+
 ```mermaid
 flowchart TD
   A[Incoming protected action] --> B{Verified session and actor?}
@@ -71,9 +111,12 @@ flowchart TD
 
 ## How to use these Mermaid diagrams
 
-1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
-2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
-3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
-4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+Use the [shared Mermaid instructions](README.md#how-to-use-these-mermaid-diagrams). Keep exactly three phase diagrams with evidence/type labels, and re-render changed blocks.
 
-Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
+## Phase execution checklist
+
+- [ ] Inspect existing identity, ingress, pinned tool transport and authorized runtime names.
+- [ ] Implement only missing secure handoff; test real restricted identity and revocation.
+- [ ] Record exact revision, two-user proof and remaining gaps.
+
+- [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.

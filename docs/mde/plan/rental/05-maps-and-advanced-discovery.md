@@ -4,6 +4,39 @@
 
 Steps 10 and 12. Extend discovery after the first transaction proof; adapter preparation can proceed independently.
 
+## Verified capability inventory
+
+| Capability | Status at 2 Dec, main 10307334 | Evidence |
+| --- | --- | --- |
+| Latitude/longitude | Observed hosted search | 31/45 coordinate pairs present; 14 missing. Coordinate presence alone does not establish precision |
+| Native Map adapter | Proposed | SAN-1785, no rental-specific map found in inspected app paths; A2UI Map intentionally withheld in a2ui.ts |
+| Map project and key | Unverified | No obvious dedicated Maps variable in inspected Railway service names; actual authorized provider project, Map ID, quotas, billing and deployment key must be verified |
+| Bounds, nearby, routes, details | Proposed | SAN-1786–1789; no API success claimed |
+
+### Implementation contracts and cost control
+
+| Task | Input and provider | Behavior / acceptance |
+| --- | --- | --- |
+| SAN-1785 | Accepted canonical results, finite paired coordinates within [-90,90]/[-180,180] | Grounded Google tiles and markers, price label only with known price; select same RecordRef and revision. Unknown coordinates remain in list |
+| SAN-1786 | Explicit user-selected visible bounds plus current filters | Validate coordinate range, west/east ordering including antimeridian policy, cap result limit; no automatic query for every camera event; reject superseded response |
+| SAN-1787 | Grounded origin, category, bounded radius | Places Nearby Search; approved field mask, attributed result, unknown distance/status not fabricated |
+| SAN-1788 | Verified origin/destination, supported travel mode and optional departure time | Routes API; provider duration and route geometry, no invented traffic/time |
+| SAN-1789 | Verified place ID and necessary field mask | Place Details, source attribution and cost controls; no private MDE data sent unnecessarily |
+
+Use an approved Maps project, Map ID and HTTP-referrer restricted browser key for Maps JS; restrict server-side Places/Routes credentials to necessary APIs and server authority, not browser-exposed secret keys. Do not prescribe a numeric quota, budget or cache duration until the owner verifies project settings and provider terms. Track request counts and billable SKU/field masks, rate-limit and debounce where appropriate, cache only as permitted, return a clear unavailable state on quota/provider failure. Prefer explicit map search. No new paid service or extension solely to draw existing coordinates. [Maps JS API key restrictions](https://developers.google.com/maps/api-security-best-practices), [Map IDs](https://developers.google.com/maps/documentation/javascript/map-ids/mapid-over), [Places field masks](https://developers.google.com/maps/documentation/places/web-service/choose-fields), [Routes](https://developers.google.com/maps/documentation/routes).
+
+### Phase acceptance and commands
+
+| Check | Expected |
+| --- | --- |
+| `bun test app/tests/discovery-contract.test.ts app/tests/detail-panel.test.tsx` | Existing coordinates/selection boundary regression; does not prove map tiles |
+| Proposed SAN-1785 browser test (UI-08) | Actual tiles, count of grounded markers, selected pin matches card and detail; missing coordinate record stays in list |
+| Proposed UI-08b fallback test | Honest labelled list on provider failure; never counts as UI-08 |
+| Proposed SAN-1786–1789 tests | Explicit bounded search, stale-response rejection, attributed nearby results, actual route and fields; quota failure and no unsupported provider claims |
+| SAN-1797 mobile / SAN-1766 integration | List/map toggle preserves selection and camera; actual 390px screenshot and data read-back |
+
+Actual provider configuration and live map rendering remain missing proof.
+
 ## 6. Core and advanced maps
 
 Step 10: SAN-1785 core real tiles, grounded pins, price labels, fit bounds, card/pin/detail synchronization; SAN-1797 mobile. Keep list records with unknown coordinates, label approximate accuracy, do not show zero/zero or invented pins. Map unavailable: honest location list (UI-08b), never counted as real map (UI-08).
@@ -15,6 +48,8 @@ References: [Advanced Markers](https://developers.google.com/maps/documentation/
 ### Core map and selection sync
 
 Use this to test real tiles, grounded pins and the separate degraded-list acceptance case.
+
+**Diagram 1 — Target native Maps adapter and fallback.** Owner: SAN-1785 / SAN-1797. Steps: 10. Source: [Advanced Markers](https://developers.google.com/maps/documentation/javascript/advanced-markers/start). Verify: Real tiles and valid pins; separate UI-08b labelled fallback; missing coordinates retained.
 
 ```mermaid
 flowchart TD
@@ -32,6 +67,8 @@ flowchart TD
 ### Search visible map area
 
 Use this to avoid excessive camera-triggered queries and stale response overwrites.
+
+**Diagram 2 — Target explicit visible-bounds query.** Owner: SAN-1786. Steps: 12. Source: [Discovery contract](../../../../app/src/lib/mde/discovery-contract.ts). Verify: Bounded user-triggered query with current filters; reject older issued responses.
 
 ```mermaid
 sequenceDiagram
@@ -56,6 +93,8 @@ sequenceDiagram
 
 Use this to choose the correct provider and preserve provenance and cost controls.
 
+**Diagram 3 — Target provider enrichment.** Owner: SAN-1787 / SAN-1788 / SAN-1789. Steps: 12. Source: [Places Nearby Search](https://developers.google.com/maps/documentation/places/web-service/nearby-search). Verify: Actual provider fields/attribution and routes; quota and unavailable state tests.
+
 ```mermaid
 flowchart TD
   A[Selected grounded property] --> B{Customer intent}
@@ -72,9 +111,12 @@ flowchart TD
 
 ## How to use these Mermaid diagrams
 
-1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
-2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
-3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
-4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+Use the [shared Mermaid instructions](README.md#how-to-use-these-mermaid-diagrams). Keep exactly three phase diagrams with evidence/type labels, and re-render changed blocks.
 
-Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
+## Phase execution checklist
+
+- [ ] Inspect coordinate pairs and approved project/provider credentials; no paid resource without authorization.
+- [ ] Build native grounded map plus explicit fallback; then bounded queries and enrichment.
+- [ ] Prove real tiles, stable selection, provider failures, quotas and attribution.
+
+- [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.

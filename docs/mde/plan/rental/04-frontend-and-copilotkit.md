@@ -4,23 +4,172 @@
 
 Steps 5, 7, 10 and 11. Start fixtures alongside Phase 3; integrate search, details, consent and receipt first.
 
+## Verified capability inventory
+
+| Capability | Status at 2 Dec, main 10307334 | Evidence |
+| --- | --- | --- |
+| Native Discover, channels, DetailPanel | Existing source | Native route files, detail-panel.tsx and page-shell.tsx; signed-in journey still unverified |
+| Discovery contract and A2UI catalog | Existing source | discovery-contract.ts and a2ui.ts; #47 follow-up remains open |
+| Rentals-specific pages, action bindings and real results | Proposed / not observed in inspected routes | SAN-1727/1792/1778/1762; no claim of completed rental UI |
+| Viewing, broker CRM, saves | Proposed | SAN-1726/1728/1795 |
+| Google Maps | Native adapter proposed | SAN-1785; not the withheld A2UI Map |
+
+### Screen contracts
+
+Reuse native route ownership and semantic tokens. Existing declared TanStack route IDs (not public URL claims): `/_authed/_app/` and `/_authed/_app/channel/$channelId`. Source: [Discover route](../../../../app/src/routes/_authed/_app/index.tsx), [channel route](../../../../app/src/routes/_authed/_app/channel/$channelId.tsx), [PageShell](../../../../app/src/components/layout/page-shell.tsx), [DetailPanel](../../../../app/src/components/layout/detail-panel.tsx), [profile sync](../../../../app/src/components/mde/profile-sync.tsx). Proposed state names below must be verified against actual generated router before creating routes. Prefer shared layouts, not a new route per interaction.
+
+#### Discover / existing
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1791 |
+| Content | Editable starters, English/Spanish; one Ask MDE; no new chat surface. |
+| Source, route and layout | Existing index route; native shell and composer |
+| Native or CopilotKit surface | Title, Card, Grid, FollowUp |
+| Data and action | Native bot/conversation start; editable starters |
+| Loading / empty / failure | Native loading; empty conversation starter; retry without duplicate message |
+| Acceptance | Unique Ask MDE, no send on starter alone |
+
+#### Rental results / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1792/1793/1785 |
+| Content | Results, current filters, sort, list/map switch; desktop map optional for first slice. |
+| Source, route and layout | Native channel or shared Records composition; proposed rentals context |
+| Native or CopilotKit surface | EntityCard **or** deterministic Card, Image, Badge, Button, Select, Slider |
+| Data and action | Parsed DiscoveryPage; query and hard filters |
+| Loading / empty / failure | Keep prior safe results labelled stale; truthful empty/denied state |
+| Acceptance | Returned IDs, ordering, price and filters agree with real SQL |
+
+#### Selected property / proposed record state
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1778/1768 |
+| Content | Gallery, rent/currency, neighborhood, bedrooms/baths/size, amenities, description and source, only when present. |
+| Source, route and layout | Existing DetailPanel; URL-backed selected ref |
+| Native or CopilotKit surface | ImageGrid, Carousel, Tabs, Title, Text, Link |
+| Data and action | Exact-ID details and signed photos; save/compare/view/source actions only if wired |
+| Loading / empty / failure | Record missing or denied, photo placeholder; no invented values |
+| Acceptance | Same ref as card/pin; no extra model call |
+
+#### Compare / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1794 |
+| Content | Factual differences and unknowns; no estimated facts. |
+| Source, route and layout | Shared Records selection; native Table or generated Table |
+| Native or CopilotKit surface | Table, TableRow, TableCell, Button |
+| Data and action | Selected exact records, same revision |
+| Loading / empty / failure | Require selected records; unknown values labelled |
+| Acceptance | No positional-ID mistakes; no model for manual compare |
+
+#### Viewing review / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1762/1727 |
+| Content | Selected property, preferred date/time, notes, review; native askForm/askApproval only if supported and granted. |
+| Source, route and layout | Native detail/form or supported interrupt |
+| Native or CopilotKit surface | Form, DateTimeInput, TextArea, Button |
+| Data and action | Prepare read-only intent, then server-bound consent |
+| Loading / empty / failure | Draft retained on validation; submitting/unknown result handled separately |
+| Acceptance | No write until explicit consent; preferred time not availability |
+
+#### Receipt and My MDE / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1726/1779/1782 |
+| Content | Property, actual time, requested status, receipt and next step. |
+| Source, route and layout | Existing shell + Overview/Management composition |
+| Native or CopilotKit surface | Card, Badge, Table, PageRows |
+| Data and action | Actual persisted receipt and actor-scoped read |
+| Loading / empty / failure | Unknown outcome reconciles; empty requests list |
+| Acceptance | Reload reads same showing, never invent confirmation |
+
+#### Saved apartments / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1795 |
+| Content | Remove and reopen; unknown fields remain honest. |
+| Source, route and layout | Records composition |
+| Native or CopilotKit surface | Card, SegmentedControl, Button |
+| Data and action | Private scoped save/remove/read-back |
+| Loading / empty / failure | Empty collection, safe pending/denied |
+| Acceptance | Duplicate save is no-op, second user denied |
+
+#### Broker leads/viewings / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1728 |
+| Content | Authorized queue, detail, confirm/reschedule/cancel only as implemented. |
+| Source, route and layout | Management layout; scoped DetailPanel |
+| Native or CopilotKit surface | Native Table, filters, row actions, Badge |
+| Data and action | Assigned records, current status, authorized transition |
+| Loading / empty / failure | No assigned requests; stale conflict and denial |
+| Acceptance | Correct broker sees actual lead, unrelated broker denied |
+
+#### Broker listing editor / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1769 |
+| Content | Basics → Location → Pricing/Terms → Photos → Review; draft and publish development listing. |
+| Source, route and layout | Native Editor and upload; no new design system |
+| Native or CopilotKit surface | PageCard, Field, native upload and review |
+| Data and action | Authorized listing CRUD, real images, development publish |
+| Loading / empty / failure | Field errors, retry, draft restoration |
+| Acceptance | Own listing update and authorized publish; outsider denied |
+
+#### Super Admin / proposed
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1726 (admin owner as applicable) |
+| Content | Role and record management with audit; no model-admin shortcut. |
+| Source, route and layout | Reuse existing admin/navigation patterns |
+| Native or CopilotKit surface | Native Management and Editor |
+| Data and action | Canonical role and record actions |
+| Loading / empty / failure | Deny unauthorized action and clear stale private state |
+| Acceptance | Audited admin action, nonadmin denial |
+
+#### Analytics / optional
+
+| Requirement | Contract |
+| --- | --- |
+| Linear owner | SAN-1728/1723 |
+| Content | Known counts, real status/funnel, date range and drilldown; optional. |
+| Source, route and layout | Overview and Analytics composition |
+| Native or CopilotKit surface | Chart, Table, showMetrics if granted |
+| Data and action | Actual server aggregates and date period |
+| Loading / empty / failure | Zero when known, unavailable when unknown |
+| Acceptance | Totals agree with persisted records; no model-computed totals |
+
+For every screen: native responsive fit at 1440/768/390/320 px, both themes, keyboard focus restoration, accessible labels, safe area, no overflow. Preserve selection, camera, scroll and draft on mobile; DetailPanel owns sheet/side-panel behavior. Do not reveal private fields via raw storage paths, generated markup or tool output. Ensure the current accepted result revision governs selection, and explicitly reject superseded issued requests (the existing acceptPage helper only compares accepted responses). Deterministic actions call shared authorized service, not another AI turn. Treat the proposed route, component binding and test file as design until code exists.
+
+### Phase acceptance and commands
+
+| Existing command / proposed proof | Expected |
+| --- | --- |
+| `bun test app/tests/home-no-answer.test.tsx app/tests/mde-discovery.test.tsx` | Existing starter/composer fixtures and channel routing regression |
+| `bun test app/tests/a2ui.test.tsx app/tests/detail-panel.test.tsx` | Catalog and native panel behavior |
+| `bun test app/tests/discovery-contract.test.ts` | Actual typed data boundary |
+| Proposed SAN-1792/1778/1793/1794 browser tests | Native card + detail same ref; actual filters/compare without extra model call |
+| Proposed SAN-1795/1796/1797 tests | Save read-back, Stop/Retry, stale/error state, 4 widths, both themes, keyboard |
+| SAN-1766 signed-in browser | Actual data, screenshot and persisted receipt, not mock-only success |
+
+Use pinned Bun and installed dependencies. Do not claim proposed screens exist or are deployed.
+
 ## 5. Frontend screens, native features and content
 
 Steps 5, 7, 10, 11 use existing native shell and [UI plan §6 and §11](../uiux/08-uiux-plan.md#6-component-compatibility-matrix). Routes below are proposed states; verify TanStack route ownership before adding anything. No second chat, duplicate page for each model, or new design system.
 
-| Screen / state | Content and layout | Native / CopilotKit components | Backend and tasks |
-| --- | --- | --- | --- |
-| Discover (existing) | One composer, editable starters, English/Spanish, sign-in state | Native composer, Card, Grid, FollowUp | Native conversation and Ask MDE; SAN-1791 |
-| Rentals (proposed /rentals) | Chat, results, applied filters, sort, map on desktop; list/map switch on mobile | Records, EntityCard for AI or native Card for deterministic page, Image, Badge, Button, Select, Slider | Shared search; SAN-1792/1793/1785 |
-| Property detail (?record=...) | Gallery, monthly price/currency, neighborhood, bedrooms/baths/size, amenities, description, location, save/compare/viewing or source link | Native DetailPanel, ImageGrid, Carousel, Tabs, List, validated Link | Exact-ID detail and signed media; SAN-1778/1768 |
-| Compare | Selected IDs, factual rows, unknown not provided, differences | Table, TableRow, TableCell; native comparison without model round trip | Shared dataset; SAN-1794 |
-| Viewing review | Selected property, preferred date/time, notes, confirmation summary | Form, DateTimeInput, TextArea, Button; native askForm/askApproval only if supported/granted | Prepare and commit; SAN-1762/1727 |
-| Receipt / My MDE | Requested status, property, actual time, request receipt, next step; no invented confirmation | Card, Badge, Overview, PageRows, Management | Scoped read-back; SAN-1726/1779/1782 |
-| Saved apartments | User-scoped records, remove, reopen, honest missing fields | Records, Card, SegmentedControl | Native saves or minimal scoped persistence; SAN-1795 |
-| Broker leads/viewings | Authorized queue, detail, current status, confirm/reschedule/cancel | Management, native Table/filters/row actions, DetailPanel | Scoped reads and status update; SAN-1728 |
-| Broker listings/editor | Basics → Location → Pricing/Terms → Photos → Review, draft and publish development listing | Editor, PageCard, Field, native upload | Authorized CRUD and storage; SAN-1769 |
-| Admin | Authorized record/user/role management, audited changes | Native management pages, no model-admin shortcut | SAN-1726 and relevant admin owners |
-| Analytics (later) | Counts from actual leads/showings, status/funnel, date range, drilldown | Overview, Analytics, Chart/Table or native showMetrics | Server aggregates only; SAN-1728/1723 |
+See the individual screen contracts above. No proposed path is an existing route claim.
 
 Desktop wireframe (concept, no new route contract):
 
@@ -49,6 +198,8 @@ References: [native renderer](../../../../app/src/lib/copilot/a2ui.ts), [standar
 
 Use this as the proposed navigation map, not proof that these routes already exist.
 
+**Diagram 1 — Target screen navigation; native shell/panel in source.** Owner: SAN-1727 / SAN-1792 / SAN-1778 / SAN-1728. Steps: 5, 7, 10, 11. Source: [Native DetailPanel](../../../../app/src/components/layout/detail-panel.tsx). Verify: Native routes, same ref, real screen actions; no duplicate renderer.
+
 ```mermaid
 flowchart TD
   A[Discover and native composer] --> B[Rentals records]
@@ -68,6 +219,8 @@ flowchart TD
 
 Use this to bind card, map, detail and comparison to the same identity and accepted revision.
 
+**Diagram 2 — Target dataset/rendering boundary.** Owner: SAN-1725 / SAN-1792 / SAN-1793. Steps: 5, 10. Source: [Discovery contract](../../../../app/src/lib/mde/discovery-contract.ts). Verify: Only current accepted response; same record ref across cards, pins and details.
+
 ```mermaid
 flowchart TD
   A[Typed search response] --> B[Parse DiscoveryPage]
@@ -85,6 +238,8 @@ flowchart TD
 ### Viewing form and recovery states
 
 Use this to test consent, failures and read-back on desktop and mobile. These are UI states, not database enums.
+
+**Diagram 3 — Target viewing UI states.** Owner: SAN-1762 / SAN-1796. Steps: 6, 7, 13. Source: [Viewing contract](03-mastra-tools-and-viewing.md). Verify: No unconsented write, safe retry after unknown commit, actual receipt.
 
 ```mermaid
 stateDiagram-v2
@@ -104,9 +259,12 @@ stateDiagram-v2
 
 ## How to use these Mermaid diagrams
 
-1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
-2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
-3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
-4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+Use the [shared Mermaid instructions](README.md#how-to-use-these-mermaid-diagrams). Keep exactly three phase diagrams with evidence/type labels, and re-render changed blocks.
 
-Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
+## Phase execution checklist
+
+- [ ] Check native routes, installed CopilotKit props/actions and actual page ownership.
+- [ ] Build fixture-first with one selection state; connect real data/actions and responsive behavior.
+- [ ] Prove each screen, loading/failure states, identity and keyboard/mobile; update the owner task.
+
+- [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.
