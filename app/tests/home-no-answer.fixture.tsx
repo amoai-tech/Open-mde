@@ -8,11 +8,14 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
+import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { takeFirstMessage } from "@/components/channels/transcript-messages";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { ThemeProvider } from "@/components/theme-provider";
 import { SidebarInset } from "@/components/ui/sidebar";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
+import { authKeys } from "@/lib/auth/queries";
 import { appConfig } from "@/lib/generated/application-config";
 import { setCurrentOrganization } from "@/lib/organizations/current";
 import { queryClient } from "@/query-client";
@@ -27,9 +30,23 @@ import { Route as HomeRoute } from "@/routes/_authed/_app/index";
  * Started in `default`, the organization those routes answer for, as every test does.
  */
 setCurrentOrganization("default");
+queryClient.setQueryData(authKeys.currentUser(), {
+  id: "fixture-person",
+  email: "fixture@example.invalid",
+  role: "member",
+  onboarding: null,
+});
 // Exercise the branded home with the same native route and mocked server.
-const mde = new URLSearchParams(window.location.search).has("mde");
-if (mde) appConfig.brand.tenantId = "mde";
+// Real MDE branding is built into the app; keep the fixture's chosen tenant across a reload
+// after the native start route removes the original query string.
+const fixtureTenant = "home-fixture:mde";
+const mde =
+  new URLSearchParams(window.location.search).has("mde") ||
+  sessionStorage.getItem(fixtureTenant) === "yes";
+if (mde) {
+  sessionStorage.setItem(fixtureTenant, "yes");
+  appConfig.brand.tenantId = "mde";
+}
 
 const bot: AgentProfile = {
   assignedToMe: false,
@@ -55,7 +72,40 @@ const bot: AgentProfile = {
   id: "terra-bot",
   runsOnOpenBotModel: true,
 };
-queryClient.setQueryData(agentKeys.list(false), [bot]);
+// Put a different public bot first: neither roster order nor display name is identity.
+const other = {
+  ...bot,
+  id: "other-bot",
+  name: "Other Bot",
+  packageBotId: undefined,
+};
+const params = new URLSearchParams(window.location.search);
+const missing = params.has("missing");
+const duplicate = params.has("duplicate");
+queryClient.setQueryData(
+  agentKeys.list(false),
+  mde
+    ? missing
+      ? [other]
+      : [
+          other,
+          { ...other, id: "jazz-bot", name: "Jazz" },
+          { ...bot, id: "org-ask-mde" },
+          ...(duplicate ? [{ ...bot, id: "second-ask-mde" }] : []),
+        ]
+    : [bot],
+);
+
+function StartedConversation() {
+  const { channelId } = conversationRoute.useParams();
+  const [first] = useState(() => takeFirstMessage(channelId));
+  return <p data-testid="started-message">{first?.text}</p>;
+}
+const conversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/channel/$channelId",
+  component: StartedConversation,
+});
 
 /** The app's frame around the page, as `_app` draws it, without the sidebar's own lists. */
 const rootRoute = createRootRoute({
@@ -76,6 +126,7 @@ const router = createRouter({
       validateSearch: HomeRoute.options.validateSearch,
       component: HomeRoute.options.component,
     }),
+    conversationRoute,
     createRoute({
       getParentRoute: () => rootRoute,
       path: "/start/$startId",

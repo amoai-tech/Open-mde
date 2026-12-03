@@ -15,6 +15,7 @@ import {
 import { idempotencyKey, organizationId } from "@/lib/api/request";
 import { botLifecycleKeys } from "@/lib/bot-lifecycle/queries";
 import { settingsKeys } from "@/lib/settings/queries";
+import { createRecoveryScope, recoverableCreate } from "./create-recovery";
 import { noteBusyHere } from "./held-busy";
 import {
   type AgentChannel,
@@ -26,21 +27,46 @@ import {
 /** A key for one write, so a retry of it is recognised as the same write. */
 const once = () => ({ "Idempotency-Key": idempotencyKey() });
 
-/**
- * Start a new channel with one or more coworkers.
- *
- * Deliberately not idempotent: every call creates a channel with its own thread.
- */
-export function createChannelMutationOptions(queryClient: QueryClient) {
+/** Start a new channel. A recoverable draft keeps its original create key after an uncertain response. */
+export function createChannelMutationOptions(
+  queryClient: QueryClient,
+  recoveryDraft?: string,
+) {
+  const scope = recoveryDraft
+    ? createRecoveryScope(queryClient, recoveryDraft)
+    : undefined;
   return mutationOptions({
     mutationFn: async (agentIds: string[]): Promise<AgentChannel> => {
-      const made = await createConversation(
-        organizationId(),
-        { botIds: agentIds },
-        once(),
-        { fallback: "Couldn't start a conversation." },
-      );
-      return channelOf(made.conversation);
+      const organization = organizationId();
+      const create = async (key: string, botIds: string[]) => {
+        const made = await createConversation(
+          organization,
+          { botIds },
+          { "Idempotency-Key": key },
+          { fallback: "Couldn't start a conversation." },
+        );
+        // A malformed success is also uncertain. Do not forget the create key until we have an ID.
+        if (
+          recoveryDraft &&
+          (typeof made.conversation?.id !== "string" ||
+            !made.conversation.id.trim() ||
+            typeof made.conversation.threadId !== "string" ||
+            !made.conversation.threadId.trim() ||
+            JSON.stringify(made.conversation.botIds) !== JSON.stringify(botIds))
+        )
+          throw new Error("Couldn't confirm the conversation. Try again.");
+        return channelOf(made.conversation);
+      };
+      return recoveryDraft
+        ? recoverableCreate({
+            scope,
+            isCurrent: () =>
+              scope === createRecoveryScope(queryClient, recoveryDraft),
+            botIds: agentIds,
+            create,
+            deferCompletion: true,
+          })
+        : create(idempotencyKey(), agentIds);
     },
     onSuccess: () =>
       Promise.all([

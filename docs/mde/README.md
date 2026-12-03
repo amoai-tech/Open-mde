@@ -12,6 +12,7 @@ One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and
 | Native agents, tools and workflows | [Mastra implementation plan](mastra-plan.md) |
 | Database migration and Rentals inventory | [Data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
 | Developer tools and upgrade registration | [Developer tools](../mde-developer-tools.md), [upstream registration](../mde-upstream-registration.md) |
+| UI delivery order, readiness and corrections | [UI plan](plan/uiux/08-uiux-plan.md) — verified baseline, 37-issue tracker, component matrix, defects and parallel lanes |
 
 ## Product and engineering companions
 
@@ -22,6 +23,7 @@ The product guides and database documentation are organized here. Engineering co
 | [PR #20 — Product documentation](https://github.com/amoai-tech/Open-mde/pull/20) | [PRD](prd.md) — requirements; [User experience](user-experience.md) — journeys and wizards; [OpenBot features](openbot-features.md) — native reuse; [Implementation plan](plan.md) — engineering; [Roadmap](roadmap.md) — dependencies |
 | [PR #5 — Engineering guides](https://github.com/amoai-tech/Open-mde/pull/5) | `docs/mde/ARCHITECTURE.md`, `DEPLOYMENT.md`, `TESTING.md`, `TROUBLESHOOTING.md` — detailed engineering procedures |
 | [Database architecture and migration](data/README.md) | [Architecture and diagrams](data/database-architecture.md), [migration audit](data/supabase-migration.md), Rentals inventory and original JSON evidence |
+| [PR #44 — UI audit and delivery plan](https://github.com/amoai-tech/Open-mde/pull/44) | [UI plan](plan/uiux/08-uiux-plan.md) — what exists today, every UI-OPEN issue tracked, the A2UI component matrix, verified defects and the five parallel lanes |
 
 When PR #5 merges, update this index to relative links to its accepted files. Do not recreate its unmerged content here.
 

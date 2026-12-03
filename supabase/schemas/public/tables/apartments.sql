@@ -91,6 +91,8 @@ GRANT SELECT ("source_url") ON TABLE "public"."apartments" TO "mde_rental_reader
 
 GRANT SELECT ("title") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
+GRANT SELECT ("updated_at") ON TABLE "public"."apartments" TO "mde_rental_reader";
+
 COMMENT ON TABLE "public"."apartments" IS 'Canonical rental inventory with factual listing details.';
 
 REVOKE ALL ON TABLE "public"."apartments" FROM "anon", "authenticated", "service_role";
