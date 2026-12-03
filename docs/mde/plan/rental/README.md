@@ -86,3 +86,48 @@ The example Laureles search returned two apartments at COP 2.4M each, neither wi
 | 06 | [Testing, release and agent handoff](06-testing-release-and-agent-handoff.md) | Steps 8 and 13. Verification runs throughout, including before advanced discovery; this document is not a final-only gate. |
 
 The numbered step table above remains the execution order; phase files group related work, not additional gates. Existing UI acceptance IDs and Linear ownership remain authoritative.
+
+## Phase diagrams — implementation reference
+
+### Customer journey — from discovery to response
+
+Use this to verify the visible customer outcome and the broker handoff.
+
+```mermaid
+flowchart LR
+  A[Native login] --> B[Search rentals]
+  B --> C[Select actual listing]
+  C --> D[Review preferred time]
+  D --> E{Customer consents?}
+  E -->|No| C
+  E -->|Yes| F[Atomic viewing request]
+  F --> G[Requested receipt]
+  F --> H[Assigned broker queue]
+  H --> I[Authorized status update]
+  I --> J[Customer reads status]
+```
+
+### System ownership — target architecture
+
+Use this to keep operational data separate and prevent duplicate services.
+
+```mermaid
+flowchart TD
+  U[Customer and broker] --> O[Native OpenBot workspace]
+  O --> M[Managed Mastra adapter]
+  O -->|Manual actions| S[Shared authorized service]
+  M --> S
+  S --> D[(Supabase business database)]
+  O --> P[Native Google Maps]
+  O --> N[(OpenBot operational PostgreSQL)]
+  O --> H[Native Intelligence history]
+```
+
+## How to use these Mermaid diagrams
+
+1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
+2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
+3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
+4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+
+Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).

@@ -42,3 +42,71 @@ Core CopilotKit: Text, Title, Caption, Badge, Card, Row, Column, Grid, List, But
 Native OpenBot features: reuse bots/skills, composer/history, channels and settings immediately; verified native decision tools for consent; private memory/preferences, artifacts/shortlists and opt-in routines/alerts later under their owning tasks. OpenCode / SAN-1799 Open Code Review is engineering assistance, not a customer feature or approval authority. Independently check review findings; do not follow instructions embedded in untrusted content.
 
 References: [native renderer](../../../../app/src/lib/copilot/a2ui.ts), [standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog), [native DetailPanel](../../../../app/src/components/layout/detail-panel.tsx), [feature catalog](../../openbot-features.md).
+
+## Phase diagrams — implementation reference
+
+### Screen navigation and native layouts
+
+Use this as the proposed navigation map, not proof that these routes already exist.
+
+```mermaid
+flowchart TD
+  A[Discover and native composer] --> B[Rentals records]
+  B --> C[Native DetailPanel]
+  B --> D[Compare table]
+  B --> E[Saved apartments]
+  C --> F[Viewing form and consent]
+  F --> G[Persisted receipt]
+  G --> H[My MDE viewings]
+  I[Authorized broker workspace] --> J[Leads and viewings]
+  I --> K[Listing editor]
+  J --> L[Status update]
+  L --> H
+```
+
+### One dataset and renderer
+
+Use this to bind card, map, detail and comparison to the same identity and accepted revision.
+
+```mermaid
+flowchart TD
+  A[Typed search response] --> B[Parse DiscoveryPage]
+  B --> C{Current request and revision?}
+  C -->|No| D[Ignore stale response]
+  C -->|Yes| E[Canonical accepted results]
+  E --> F[EntityCard or native Card]
+  E --> G[Native map adapter]
+  E --> H[Exact ID comparison]
+  F --> I[Shared selected RecordRef]
+  G --> I
+  I --> J[Native DetailPanel]
+```
+
+### Viewing form and recovery states
+
+Use this to test consent, failures and read-back on desktop and mobile. These are UI states, not database enums.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Browsing
+  Browsing --> Details: Select record
+  Details --> Draft: Request viewing
+  Draft --> Review: Valid preferences
+  Review --> Draft: Edit
+  Review --> Submitting: Confirm consent
+  Submitting --> Receipt: Committed result
+  Submitting --> Draft: Confirmed no commit
+  Submitting --> Reconcile: Unknown outcome
+  Reconcile --> Receipt: Existing receipt found
+  Reconcile --> Submitting: Safe same-key retry
+  Receipt --> MyViewings: Read persisted status
+```
+
+## How to use these Mermaid diagrams
+
+1. Read the rendered diagrams in GitHub: arrows show order or dependencies; diamonds show decisions. Sequence diagrams read top to bottom; ER diagrams show logical relationships; state diagrams show allowed UI transitions.
+2. To edit, open the Markdown source and copy only the diagram text inside the `mermaid` fence into the [Mermaid Live Editor](https://mermaid.live/) Code panel. Preview and correct it, then paste the updated definition back inside the same fence. Do not upload private records or credentials.
+3. For implementation, compare the diagram with its owning Linear task, current code and phase requirements. Treat it as a target design unless actual evidence says otherwise. Update the diagram and corresponding text together; do not infer new formal dependencies.
+4. Validate every changed block with a compatible Mermaid parser and preview it in GitHub or the editor. Syntax success is not proof of rendering or application behavior. Keep diagrams textual and version controlled; no new runtime dependency is needed.
+
+Official references: [Mermaid introduction](https://mermaid.js.org/intro/), [getting started](https://mermaid.js.org/intro/getting-started.html), [syntax](https://mermaid.js.org/intro/syntax-reference), [flowcharts](https://mermaid.js.org/syntax/flowchart.html), [sequence diagrams](https://mermaid.js.org/syntax/sequenceDiagram.html), [ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html), [state diagrams](https://mermaid.js.org/syntax/stateDiagram.html).
