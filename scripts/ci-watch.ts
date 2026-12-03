@@ -12,7 +12,8 @@
  *
  * BUDGETS. Every job of a watched workflow has a budget in .github/ci-budgets.json, well under its
  * `timeout-minutes` (which fails the job), and every workflow has one for the whole run. A job or
- * a run over its budget opens or updates a `ci-budget` issue, and says so in this run's summary.
+ * a run over its budget opens or updates a `ci-budget` issue, and says so in this run's summary. Repositories with Issues disabled
+ * report findings in the Actions summary instead of attempting issue writes.
  * scripts/ci-budgets.test.ts holds every job to having both.
  *
  * Runs from forks are left alone: their logs are not ours to turn into issue titles.
@@ -336,6 +337,23 @@ function upsertIssue(
   return `${found.state === "closed" ? "reopened" : "commented on"} #${found.number}: ${title}`;
 }
 
+/** Preserve actionable findings when the repository intentionally disables Issues. */
+export function reportFinding(
+  hasIssues: boolean,
+  title: string,
+  comment: string,
+  publish: () => string,
+): string {
+  return hasIssues
+    ? publish()
+    : `GitHub Issues disabled; summary only: ${title} — ${comment}`;
+}
+
+/** Keep continuation blocks inside the summary's Markdown list item. */
+export function summaryItem(text: string): string {
+  return `- ${text.replace(/\n(?=[^\n])/g, "\n  ")}`;
+}
+
 const FLAKY_BODY =
   "A test that failed and then passed on the same commit, with no change to the code. Each comment below is one time it happened, with the run and the job. Fix the cause and close this; it reopens if the test fails that way again.";
 const FLAKY_JOB_BODY =
@@ -366,12 +384,24 @@ if (import.meta.main) {
   ];
   const say = (line: string) => {
     console.log(line);
-    summary.push(`- ${line}`);
+    summary.push(summaryItem(line));
   };
 
   if (run.head_repository && run.head_repository.full_name !== repository) {
     say("A run from a fork: left alone.");
   } else {
+    const repo = json<{ has_issues: boolean }>([`repos/${repository}`]);
+    if (typeof repo.has_issues !== "boolean")
+      throw new Error("Repository Issues setting could not be verified.");
+    const report = (
+      label: string,
+      title: string,
+      body: string,
+      comment: string,
+    ) =>
+      reportFinding(repo.has_issues, title, comment, () =>
+        upsertIssue(repository, label, title, body, comment, dryRun),
+      );
     const jobs = jobsOf(repository, run.id);
     const latest = run.run_attempt;
     const budgets = JSON.parse(
@@ -402,26 +432,22 @@ if (import.meta.main) {
         if (tests.length) {
           for (const test of tests) {
             say(
-              upsertIssue(
-                repository,
+              report(
                 "flaky-test",
                 `Flaky test: ${quiet(test, 180)}`,
                 FLAKY_BODY,
                 `Failed in [${quiet(job.name)}](${failedAt}), then passed: ${where}.`,
-                dryRun,
               ),
             );
           }
         } else {
           const errors = errorLines(log).map((e) => `    ${quiet(e, 300)}`);
           say(
-            upsertIssue(
-              repository,
+            report(
               "flaky-test",
               `Flaky job: ${run.name} / ${quiet(jobKey(job.name), 150)}`,
               FLAKY_JOB_BODY,
               `[Failed](${failedAt}), then passed: ${where}.\n\n${errors.join("\n") || "    (no error lines in the log)"}`,
-              dryRun,
             ),
           );
         }
@@ -431,13 +457,11 @@ if (import.meta.main) {
 
     for (const over of overBudget(run.name, jobs, latest, budgets)) {
       say(
-        upsertIssue(
-          repository,
+        report(
           "ci-budget",
           `CI over budget: ${run.name} / ${over.job}`,
           BUDGET_BODY,
           `${over.minutes.toFixed(1)} minutes against a budget of ${over.budget}: ${where}.`,
-          dryRun,
         ),
       );
     }
