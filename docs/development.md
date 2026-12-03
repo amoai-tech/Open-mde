@@ -194,3 +194,41 @@ Asked for without it, the run stops before the first test and names the variable
 - Put sensitive behavior on the server, not only in the browser.
 - Update [configuration](configuration.md), [architecture](architecture.md), or the root [README](../README.md) when behavior changes.
 - Run the quality checks above and include the results in the pull request.
+
+
+## MDE authenticated browser QA
+
+The opt-in local session-replay check uses the existing pinned Playwright Core
+dependency. It does not perform Google sign-in or require passwords. Use two
+dedicated QA browser contexts, complete native Google sign-in manually, and
+save the authenticated Playwright storage state locally using the
+[Playwright authentication guide](https://playwright.dev/docs/auth).
+Never record credentials, export state to chat/CI, or reuse a personal browser
+profile. Use a private directory outside the repository and state files owned
+by the current user with mode 0600 (set umask 077 before capture). Prefer state
+containing only the development application origin. Treat state as a live
+credential; remove it when no longer needed.
+
+The runner defaults to account1.json and account2.json under
+~/.local/state/mde-qa. Set QA_TEST_EMAIL and QA2_TEST_EMAIL to the two distinct
+expected QA identities in your local process environment. Optional
+QA_TEST_STORAGE_STATE and QA2_TEST_STORAGE_STATE select distinct files within
+that private directory. No password variables are needed for replay. The runner
+uses installed Google Chrome by default; set QA_CHROME_PATH only for a custom
+executable. Failures report the operation and a safe error category without
+printing session contents.
+
+```sh
+node scripts/mde-qa-browser.mjs --check-config
+node scripts/mde-qa-browser.mjs
+bun test tests/mde-qa-browser.test.ts
+```
+
+The first command checks configuration only. The second verifies native
+identity, Ask MDE visibility, identity after refresh and viewport width at
+1440px and 390px on the Railway development deployment. Expired or missing
+state fails closed; sign in manually again to renew it. The third command
+runs offline configuration regressions, not an authenticated journey.
+Two administrator sessions do not prove restricted customer authorization,
+conversation isolation, AI tool execution or business transactions.
+See [SAN-1766](https://linear.app/amo100/issue/SAN-1766).
