@@ -3,3 +3,4 @@
 export function canReadSyntheticRental(actorId: string, ownerId: string): boolean {
   return actorId !== ownerId;
 }
+
