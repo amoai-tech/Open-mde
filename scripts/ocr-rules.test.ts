@@ -14,6 +14,7 @@ const ruleFile = join(root, ".opencodereview/rule.json");
 type ReviewRule = { path: string; rule: string; merge_system_rule: boolean };
 const config = JSON.parse(readFileSync(ruleFile, "utf8")) as {
   include: string[];
+  exclude: string[];
   rules: ReviewRule[];
 };
 const version = "1.14.7";
@@ -53,12 +54,29 @@ const routes = [
   ["shared/model-lock.ts", "OPENBOT"],
   ["scripts/ci-watch.ts", "TYPESCRIPT"],
   ["docs/1password.md", "CREDENTIALS"],
-  [".env.example", "CREDENTIALS"],
+  ["tests/clean-checkout.test.ts", "TESTING"],
+  ["app/src/lib/api/generated/model/webhookTriggerConfig.ts", "REACT"],
+  ["app/src/lib/api/generated/model/webhookTriggerConfigKind.ts", "REACT"],
+  ["app/src/lib/payments/webhook.ts", "PAYMENTS"],
+  ["agent-mastra/src/stripe/checkout.ts", "PAYMENTS"],
   ["README.md", "GENERAL"],
 ] as const;
 
 test("specialist rules are ordered, retain system rules, and have a fallback", () => {
   expect(config.rules.at(-1)?.path).toBe("**/*");
+  expect(config.exclude).toContain("**/.env*");
+  expect(config.include.some((path) => path.includes(".env"))).toBe(false);
+  const dbRule = config.rules.find((rule) =>
+    rule.rule.startsWith("[MDE SUPABASE]"),
+  )?.rule;
+  for (const invariant of [
+    "1–200-character intent key",
+    "server-calculated lowercase 64-character SHA-256 request_hash",
+    "same key/same payload returns the committed receipt",
+    "changed payload conflicts without overwrite or duplicate",
+  ]) {
+    expect(dbRule).toContain(invariant);
+  }
   expect(new Set(config.rules.map((rule) => rule.path)).size).toBe(
     config.rules.length,
   );
@@ -72,6 +90,41 @@ test("specialist rules are ordered, retain system rules, and have a fallback", (
     );
     expect(match?.rule).toContain(`[MDE ${specialist}]`);
   }
+});
+
+test("normal CI runs the pinned native OCR tests before verify", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const workflow = Bun.YAML.parse(ci) as {
+    jobs: Record<
+      string,
+      {
+        needs?: string[];
+        steps?: { run?: string }[];
+        permissions?: Record<string, string>;
+      }
+    >;
+  };
+  expect(workflow.jobs.verify?.needs).toContain("ocr-rules");
+  const job = workflow.jobs["ocr-rules"];
+  expect(job?.permissions).toEqual({ contents: "read" });
+  const run = job?.steps?.map((step) => step.run ?? "").join("\n");
+  expect(run).toContain(".opencodereview/cli/package-lock.json");
+  expect(run).toContain("npm ci --prefix");
+  const manifest = JSON.parse(
+    readFileSync(join(root, ".opencodereview/cli/package.json"), "utf8"),
+  );
+  const lock = JSON.parse(
+    readFileSync(join(root, ".opencodereview/cli/package-lock.json"), "utf8"),
+  );
+  expect(manifest.dependencies["@alibaba-group/open-code-review"]).toBe(
+    version,
+  );
+  expect(
+    lock.packages["node_modules/@alibaba-group/open-code-review"].version,
+  ).toBe(version);
+  expect(run).toContain("test -x");
+  expect(run).toContain("OCR_BIN=");
+  expect(run).toContain("bun test scripts/ocr-rules.test.ts");
 });
 
 test("workflow pins deep review and preserves existing security boundaries", () => {
@@ -106,7 +159,7 @@ test("workflow pins deep review and preserves existing security boundaries", () 
   expect(workflow).not.toContain("contents: write");
 });
 
-// Opt-in real, pinned CLI tests: no API key, no LLM call, isolated HOME and
+// Native CLI tests run in the required CI aggregate; local runs opt in: no API key, no LLM call, isolated HOME and
 // synthetic git commits. Run with OCR_BIN pointing to the pinned executable.
 function cli(args: string[], cwd: string, home: string) {
   const result = Bun.spawnSync([ocrBin ?? "", ...args], {
@@ -192,14 +245,19 @@ test.skipIf(!ocrBin)(
         "examples/mde/data/Ingress.Dockerfile": "FROM scratch\n",
         "examples/mde/data/Caddyfile": ":8080\n",
         "docs/1password.md": "# Synthetic credential guidance\n",
-        ".env.example": "EXAMPLE=placeholder\n",
         "app/src/routes/_authed.tsx": "export const x = 1;\n",
       };
       const secrets = [".env", "app/.env.local", ".ssh/id_rsa"];
+      const templates = [
+        ".env.example",
+        "app/.env.sample",
+        "examples/mde/.env.template",
+        ".ENV.EXAMPLE",
+      ];
       const files = {
         ...selected,
         ...Object.fromEntries(
-          secrets.map((path) => [path, "synthetic only\n"]),
+          [...secrets, ...templates].map((path) => [path, "synthetic only\n"]),
         ),
       };
       for (const [path, content] of Object.entries(files)) {
@@ -246,6 +304,11 @@ test.skipIf(!ocrBin)(
         const file = report.files.find((entry) => entry.path === path);
         expect(file?.will_review).toBe(false);
         expect(file?.exclude_reason).toBe("secret_exclude");
+      }
+      for (const path of templates) {
+        const file = report.files.find((entry) => entry.path === path);
+        expect(file?.will_review).toBe(false);
+        expect(file?.exclude_reason).toBe("user_exclude");
       }
       expect(report.files.length).toBe(Object.keys(files).length);
     } finally {

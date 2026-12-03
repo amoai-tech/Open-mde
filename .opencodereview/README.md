@@ -32,10 +32,13 @@ rules. Domain-specific tests retain their specialist rules; other tests use
 testing guidance. The shared workflow background covers authorization,
 tenant isolation and failure/coverage honesty everywhere. A rule matching
 a path does not guarantee that path is selected for review. Native includes
-opt selected regression tests, SQL probes, Dockerfiles, ingress and
-nonsecret example templates into coverage. Built-in secret protections
-remain active; do not force broad secret or generated-output paths into
-review. Inspect actual preview/summary exclusions (including size limits).
+opt selected regression tests, SQL probes, Dockerfiles and ingress into
+coverage. All .env* files, including example/sample/template files, are
+explicitly excluded from file selection because templates can contain
+accidental real credentials. This is path filtering, not a value-level
+redaction guarantee; never commit secrets anywhere. Built-in secret
+protections remain active; do not force secret or generated-output paths
+into review. Inspect actual preview/summary exclusions (including size limits).
 
 ## Deep advisory settings
 
@@ -70,14 +73,18 @@ executable:
 
 ```sh
 prefix=$(mktemp -d)
-npm install --prefix "$prefix" --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.7
+cp .opencodereview/cli/package.json .opencodereview/cli/package-lock.json "$prefix/"
+npm ci --prefix "$prefix" --no-audit --no-fund
 OCR_BIN="$prefix/node_modules/.bin/ocr" bun test scripts/ocr-rules.test.ts
 ```
 
 The native tests run `ocr rules check` and `ocr review --preview` on
 synthetic Git commits in temporary directories, with an isolated HOME and
 no credentials. The ordinary tests check configuration/ordering; native
-tests are explicitly skipped without OCR_BIN. Preview proves file selection,
+tests are explicitly skipped in ordinary local runs without OCR_BIN. The
+normal CI workflow installs the lockfile-pinned CLI and runs both native tests in
+a credential-free snapshot; its result is included in existing verify.
+Preview proves file selection,
 not AI accuracy or complete analysis. Post-merge use a disposable
 never-merge canary with known defects and a clean control; compare actual
 findings, coverage, latency and token usage against the PR #50 baseline.
