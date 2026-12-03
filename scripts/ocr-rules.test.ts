@@ -128,35 +128,84 @@ test("normal CI runs the pinned native OCR tests before verify", () => {
 });
 
 test("workflow pins deep review and preserves existing security boundaries", () => {
-  const workflow = readFileSync(
-    join(root, ".github/workflows/opencode-review-nvidia.yml"),
-    "utf8",
+  const workflow = Bun.YAML.parse(
+    readFileSync(
+      join(root, ".github/workflows/opencode-review-nvidia.yml"),
+      "utf8",
+    ),
+  ) as {
+    on: Record<string, unknown>;
+    permissions: Record<string, string>;
+    concurrency: Record<string, unknown>;
+    jobs: Record<
+      string,
+      {
+        if: string;
+        permissions: Record<string, string>;
+        "timeout-minutes": number;
+        steps: {
+          id?: string;
+          if?: string;
+          uses?: string;
+          with?: Record<string, string | number>;
+        }[];
+      }
+    >;
+  };
+  const expr = (value: string) => ["$", "{{ ", value, " }}"].join("");
+  expect(workflow.on).toEqual({
+    pull_request_target: {
+      branches: ["main"],
+      types: ["opened", "synchronize", "reopened", "ready_for_review"],
+    },
+  });
+  expect(workflow.permissions).toEqual({ contents: "read" });
+  expect(workflow.concurrency).toEqual({
+    group: `ocr-nvidia-${expr("github.repository")}-${expr("github.event.pull_request.number")}`,
+    queue: "max",
+    "cancel-in-progress": false,
+  });
+  const job = workflow.jobs.review;
+  expect(job?.if.trim().replace(/\s+/g, " ")).toBe(
+    "github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot' && github.actor != 'dependabot[bot]' && !github.event.pull_request.draft",
   );
-  for (const setting of [
-    "pull_request_target:",
-    "github.event.pull_request.head.repo.full_name == github.repository",
-    "!github.event.pull_request.draft",
-    "github.event.sender.type != 'Bot'",
-    "queue: max",
-    "cancel-in-progress: false",
-    "if: steps.freshness.outputs.current == 'true'",
-    "alibaba/open-code-review@c445fb4e377d7ece749468c0c80870deb60fe473",
-    "ocr_version: '1.14.7'",
-    "rule: .opencodereview/rule.json",
-    "effort: high",
-    "enable_thinking",
-    "max_tokens_budget: '500000'",
-    "review_task_timeout: '20'",
-    "timeout-minutes: 90",
-    "review_concurrency: '1'",
-    "checkpoint_range: 'true'",
-    "incremental: 'true'",
-    "upload_artifacts: 'false'",
+  expect(job?.permissions).toEqual({
+    contents: "read",
+    "pull-requests": "write",
+  });
+  expect(job?.["timeout-minutes"]).toBe(90);
+  const freshness = job?.steps.find((step) => step.id === "freshness");
+  expect(freshness?.with?.retries).toBe(2);
+  expect(freshness?.with?.script).toContain(
     "core.setFailed('GitHub freshness check unavailable",
-  ]) {
-    expect(workflow).toContain(setting);
-  }
-  expect(workflow).not.toContain("contents: write");
+  );
+  const review = job?.steps.find((step) =>
+    step.uses?.startsWith("alibaba/open-code-review@"),
+  );
+  expect(review?.uses).toBe(
+    "alibaba/open-code-review@c445fb4e377d7ece749468c0c80870deb60fe473",
+  );
+  expect(review?.if).toBe("steps.freshness.outputs.current == 'true'");
+  expect(review?.with).toMatchObject({
+    llm_url: "https://integrate.api.nvidia.com/v1",
+    llm_auth_token: expr("secrets.NVIDIA_API_KEY"),
+    llm_model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    llm_protocol: "openai",
+    llm_use_anthropic: "false",
+    ocr_version: version,
+    rule: ".opencodereview/rule.json",
+    effort: "high",
+    review_concurrency: "1",
+    review_task_timeout: "20",
+    max_tokens_budget: "500000",
+    sticky_summary: "true",
+    incremental: "true",
+    checkpoint_range: "true",
+    upload_artifacts: "false",
+  });
+  expect(JSON.parse(String(review?.with?.llm_extra_body))).toEqual({
+    chat_template_kwargs: { enable_thinking: true },
+  });
 });
 
 // Native CLI tests run in the required CI aggregate; local runs opt in: no API key, no LLM call, isolated HOME and
