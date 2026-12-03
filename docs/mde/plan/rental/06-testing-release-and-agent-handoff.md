@@ -43,7 +43,7 @@ Use `bash supabase/probes/run_rentals_local.sh "$QA_PAYLOAD_DIR"` only when the 
 
 Do not open a second tracking issue for the same proof. Keep the UI matrix canonical; the phase tables are checkpoints, not competing acceptance matrices.
 
-## 7. Execution lanes, files and PRs
+## Execution lanes, files and PRs
 
 | Lane | Source ownership | First deliverable |
 | --- | --- | --- |
@@ -52,9 +52,9 @@ Do not open a second tracking issue for the same proof. Keep the UI matrix canon
 | Data/release | supabase/import/, schemas/, migrations/, probes/; approved operator only for hosted | Evidence-backed enrichment and reviewed migration release |
 | QA | existing app/tests/, tests/, SAN-1766 browser harness | Exact record parity, authorized write/read-back, recovery and two-user proof |
 
-Use separate worktrees under /home/sk/mde-open-wt/ with one file/subsystem owner; check actual branch and dirty state before editing. Keep active PR #47 and QA PR #48 separate. Recommended coherent increments: restricted search/details + contract integration; cards/media/detail; atomic viewing + receipt; scoped read-back; discovery enhancements; listing/CRM. Group by ownership and review risk, not by artificially large PRs. Database generation/review/activation remains independently reviewed as required. No duplicate Linear issues; update existing tasks with actual evidence. Do not merge, deploy or launch from a documentation PR.
+Use the configured sibling mde-open-wt/ directory (new names san-NNNN-short-name), retaining the owner workstation layout and using the equivalent writable local layout on other machines. Keep one file/subsystem owner per worktree; check actual branch and dirty state before editing. Keep active PR #47 and QA PR #48 separate. Recommended coherent increments: restricted search/details + contract integration; cards/media/detail; atomic viewing + receipt; scoped read-back; discovery enhancements; listing/CRM. Group by ownership and review risk, not by artificially large PRs. Database generation/review/activation remains independently reviewed as required. No duplicate Linear issues; update existing tasks with actual evidence. Do not merge, deploy or launch from a documentation PR.
 
-## 8. Verification and release (steps 8 and 13)
+## Verification and release (steps 8 and 13)
 
 Use the existing [UI acceptance matrix](../uiux/08-uiux-plan.md#53-acceptance-matrix-single-source-of-truth-for-done) (15 rows including UI-08b), PRD traceability and SAN-1766. First slice evidence is a subset, never a replacement. Run relevant focused tests with pinned Bun 1.4.3 and frozen dependencies, format/lint/types, then applicable CI. Verify commands and owning files at execution; these are implementation commands, not claims this docs PR ran them.
 
@@ -88,7 +88,7 @@ Basic tracing from first tool call: sanitized request/parent/child status, durat
 
 References: [Playwright auth](https://playwright.dev/docs/auth), [Supabase advisors](https://supabase.com/docs/guides/database/database-advisors), [Railway deployments](https://docs.railway.com/deployments/deployment-actions), [CONTRIBUTING](../../../../CONTRIBUTING.md).
 
-## 9. Agent handoff and reporting
+## Agent handoff and reporting
 
 For each step: inspect exact task and source → reuse existing owner → minimal change → focused tests → independent high-risk verification → commit/push → update PR/Linear → exact-head CI → authorized release and actual read-back. Record what changed, files, actual tests and results, real-world example, evidence gaps, blockers and smallest next action. Never claim Done merely because a plan or PR exists.
 
@@ -164,6 +164,7 @@ sequenceDiagram
   S-->>B: Denied without payload
   C->>S: Read assigned viewing
   S->>D: Authorized scoped read
+  D-->>S: Assigned request
   S-->>C: Actual request
   C->>S: Confirm viewing
   S->>D: Authorized status update

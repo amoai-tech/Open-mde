@@ -29,7 +29,7 @@ Use an approved Maps project, Map ID and HTTP-referrer restricted browser key fo
 
 | Check | Expected |
 | --- | --- |
-| `bun test app/tests/discovery-contract.test.ts app/tests/detail-panel.test.tsx` | Existing coordinates/selection boundary regression; does not prove map tiles |
+| `bun test app/tests/discovery-contract.test.ts app/tests/detail-panel.test.tsx` | Discovery schema, coordinate validation and response ordering; native panel layout and interaction tests only. Actual map pin/card/detail sync and tiles require UI-07/08 browser proof |
 | Proposed SAN-1785 browser test (UI-08) | Actual tiles, count of grounded markers, selected pin matches card and detail; missing coordinate record stays in list |
 | Proposed UI-08b fallback test | Honest labelled list on provider failure; never counts as UI-08 |
 | Proposed SAN-1786–1789 tests | Explicit bounded search, stale-response rejection, attributed nearby results, actual route and fields; quota failure and no unsupported provider claims |
@@ -37,7 +37,7 @@ Use an approved Maps project, Map ID and HTTP-referrer restricted browser key fo
 
 Actual provider configuration and live map rendering remain missing proof.
 
-## 6. Core and advanced maps
+## Core and advanced maps
 
 Step 10: SAN-1785 core real tiles, grounded pins, price labels, fit bounds, card/pin/detail synchronization; SAN-1797 mobile. Keep list records with unknown coordinates, label approximate accuracy, do not show zero/zero or invented pins. Map unavailable: honest location list (UI-08b), never counted as real map (UI-08).
 Step 12: SAN-1786 explicit search visible bounds/selected area, SAN-1787 nearby supermarkets/gyms, SAN-1788 actual travel duration/routes, SAN-1789 Place Details, attribution, restricted keys and cost controls. Reuse legacy patterns after reading its AGENTS, adapt to native shell. Avoid separate map search state or auto-requery on every camera event. Verify authorized Maps project/Map ID/restricted browser key; no new paid resource without authorization.

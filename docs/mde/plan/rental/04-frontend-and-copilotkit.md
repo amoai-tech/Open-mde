@@ -71,12 +71,12 @@ Reuse native route ownership and semantic tokens. Existing declared TanStack rou
 | Requirement | Contract |
 | --- | --- |
 | Linear owner | SAN-1762/1727 |
-| Content | Selected property, preferred date/time, notes, review; native askForm/askApproval only if supported and granted. |
+| Content | Selected property, preferred date/time, notes, necessary contact prefill from verified profile (validated editable fallback if missing), review and consent; native askForm/askApproval only if supported and granted. |
 | Source, route and layout | Native detail/form or supported interrupt |
-| Native or CopilotKit surface | Form, DateTimeInput, TextArea, Button |
-| Data and action | Prepare read-only intent, then server-bound consent |
+| Native or CopilotKit surface | Form, DateTimeInput, TextField, TextArea, Button |
+| Data and action | Prepare read-only intent, validate contact needed for broker response, then server-bound consent; reuse authorized profile/contact service |
 | Loading / empty / failure | Draft retained on validation; submitting/unknown result handled separately |
-| Acceptance | No write until explicit consent; preferred time not availability |
+| Acceptance | No write until explicit consent; preferred time not availability; verified-profile prefill and missing-contact fallback both tested, contact visible only to authorized parties |
 
 #### Receipt and My MDE / proposed
 
@@ -152,11 +152,14 @@ Reuse native route ownership and semantic tokens. Existing declared TanStack rou
 
 For every screen: native responsive fit at 1440/768/390/320 px, both themes, keyboard focus restoration, accessible labels, safe area, no overflow. Preserve selection, camera, scroll and draft on mobile; DetailPanel owns sheet/side-panel behavior. Do not reveal private fields via raw storage paths, generated markup or tool output. Ensure the current accepted result revision governs selection, and explicitly reject superseded issued requests (the existing acceptPage helper only compares accepted responses). Deterministic actions call shared authorized service, not another AI turn. Treat the proposed route, component binding and test file as design until code exists.
 
+The [existing viewing wizard](../../user-experience.md#viewing-wizard) owns the contact step: prefill available verified-profile details, validate only necessary missing fields and show the actual values at review. Do not require a new phone verification, new login or business approval gate; never invent contact data or put it in public results. Confirm any missing persistence/authorization contract with SAN-1762 and SAN-1726.
+
 ### Phase acceptance and commands
 
 | Existing command / proposed proof | Expected |
 | --- | --- |
-| `bun test app/tests/home-no-answer.test.tsx app/tests/mde-discovery.test.tsx` | Existing starter/composer fixtures and channel routing regression |
+| `bun test app/tests/mde-discovery.test.tsx` | Starter/composer and navigation fixtures |
+| `OPENBOT_APP_BROWSER=1 bun test app/tests/home-no-answer.test.tsx` | Opt-in real-browser fixture for home/channel routing and recovery; install Chromium first, use OPENBOT_APP_ENGINES=chromium,webkit for both engines |
 | `bun test app/tests/a2ui.test.tsx app/tests/detail-panel.test.tsx` | Catalog and native panel behavior |
 | `bun test app/tests/discovery-contract.test.ts` | Actual typed data boundary |
 | Proposed SAN-1792/1778/1793/1794 browser tests | Native card + detail same ref; actual filters/compare without extra model call |
@@ -165,7 +168,7 @@ For every screen: native responsive fit at 1440/768/390/320 px, both themes, key
 
 Use pinned Bun and installed dependencies. Do not claim proposed screens exist or are deployed.
 
-## 5. Frontend screens, native features and content
+## Frontend screens, native features and content
 
 Steps 5, 7, 10, 11 use existing native shell and [UI plan §6 and §11](../uiux/08-uiux-plan.md#6-component-compatibility-matrix). Routes below are proposed states; verify TanStack route ownership before adding anything. No second chat, duplicate page for each model, or new design system.
 
@@ -246,7 +249,9 @@ stateDiagram-v2
   [*] --> Browsing
   Browsing --> Details: Select record
   Details --> Draft: Request viewing
-  Draft --> Review: Valid preferences
+  Draft --> Contact: Valid preferences
+  Contact --> Review: Necessary contact validated
+  Contact --> Draft: Edit preferences
   Review --> Draft: Edit
   Review --> Submitting: Confirm consent
   Submitting --> Receipt: Committed result

@@ -74,32 +74,6 @@ A signed-in customer asks for furnished apartments in Laureles with at least two
 First vertical slice: search → card → details → request → receipt → broker read-back.
 Then complete maps, filters, comparison, saves, mobile/recovery and listing management. Independent fixture/UI work can run concurrently; the full UI acceptance matrix remains mandatory for completion claims.
 
-### Delivery sequence — parallel lanes and integration
-
-**Diagram 1 — Target engineering sequence.** Owner: SAN-1727 / SAN-1762 / SAN-1766. Steps: 1–13. Source: [Numbered steps](#3-numbered-implementation-steps-and-task-ownership). Verify: Parallel fixture and DB preparation; hosted transaction join needs real authority and reviewed release.
-
-```mermaid
-flowchart TD
-  A[Inspect current source and tasks] --> B[Restricted identity and runtime]
-  A --> C[Rental contract and fixture UI]
-  A --> D[Migration reconciliation and release preparation]
-  B --> E[Real search and exact-ID detail]
-  C --> F[Cards and native DetailPanel]
-  E --> F
-  A --> G[Atomic viewing operation in disposable DB]
-  F --> H[Consent and viewing receipt]
-  G --> H
-  D --> I[Reviewed hosted activation]
-  G --> I
-  B --> J
-  H --> J[Customer and assigned broker read-back]
-  I --> J
-  J --> K[Signed-in transaction proof]
-  K --> L[Maps filters comparison and saves]
-  K --> M[Complete Rentals and CRM]
-  L --> M
-```
-
 These are engineering joins, not new formal Linear blockers. Do not wait on Maps keys, inventory enrichment, unrelated dashboard features or launch certification to develop the first transaction. Actual private reads/writes require verified server authority; hosted activation requires the existing release procedure.
 
 ## 2. Verified baseline and corrections
@@ -152,6 +126,32 @@ The example Laureles search returned two apartments at COP 2.4M each, neither wi
 The numbered step table above remains the execution order; phase files group related work, not additional gates. Existing UI acceptance IDs and Linear ownership remain authoritative.
 
 ## Phase diagrams — implementation reference
+
+### Delivery sequence — parallel lanes and integration
+
+**Diagram 1 — Target engineering sequence.** Owner: SAN-1727 / SAN-1762 / SAN-1766. Steps: 1–13. Source: [Numbered steps](#3-numbered-implementation-steps-and-task-ownership). Verify: Parallel fixture and DB preparation; hosted transaction join needs real authority and reviewed release.
+
+```mermaid
+flowchart TD
+  A[Inspect current source and tasks] --> B[Restricted identity and runtime]
+  A --> C[Rental contract and fixture UI]
+  A --> D[Migration reconciliation and release preparation]
+  B --> E[Real search and exact-ID detail]
+  C --> F[Cards and native DetailPanel]
+  E --> F
+  A --> G[Atomic viewing operation in disposable DB]
+  F --> H[Consent and viewing receipt]
+  G --> H
+  D --> I[Reviewed hosted activation]
+  G --> I
+  B --> J
+  H --> J[Customer and assigned broker read-back]
+  I --> J
+  J --> K[Signed-in transaction proof]
+  K --> L[Maps filters comparison and saves]
+  K --> M[Complete Rentals and CRM]
+  L --> M
+```
 
 ### Customer journey — from discovery to response
 

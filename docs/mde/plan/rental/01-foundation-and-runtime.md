@@ -80,10 +80,18 @@ sequenceDiagram
   participant P as Profile service
   participant M as Mastra
   participant D as Supabase
-  U->>O: Native session request
-  O->>P: Verified issuer and subject
-  P-->>O: Canonical profile
-  O->>M: Authenticated transport and trusted actor
+  U->>O: Native sign in
+  O-->>U: Secure session cookie
+  U->>P: Same-origin profile request with session cookie
+  P->>O: Verify session at configured organization people/me
+  O-->>P: Native person and non-revoked membership
+  P->>P: Derive configured issuer and native person subject
+  P->>D: Restricted ensure_profile call
+  D-->>P: Canonical profile UUID
+  P-->>U: Profile UUID (not authorization)
+  U->>O: Ask MDE request with native session
+  Note over O,M: Target actor handoff still requires proof
+  O->>M: Authenticated transport and server-verified actor
   M->>D: Restricted role and scoped context
   D-->>M: Authorized result
   M-->>O: Validated response

@@ -39,7 +39,7 @@ Existing `business_actor_id() returns uuid` reads transaction context; `ensure_p
 | Proposed server/RPC operation | Typed arguments / result (design, not deployed SQL) |
 | --- | --- |
 | get_rental_details | apartment_id uuid → one bounded detail DTO or not found; authorize exact ID |
-| request_viewing | apartment_id uuid, scheduled_at timestamptz, optional bounded renter_notes text, stable key text, server-verified consent binding → receipt with lead_id/showing_id/status/scheduled_at; trusted actor and normalized hash derived server-side |
+| request_viewing | apartment_id uuid, scheduled_at timestamptz, optional bounded renter_notes text, stable key text, server-verified consent binding (including necessary contact reference if used) → receipt with lead_id/showing_id/status/scheduled_at; trusted actor and normalized hash derived server-side |
 | get_viewing_receipt | operation text, key text → actor-scoped persisted receipt or absent; distinguish denied/unavailable |
 | get_my_viewings / get_broker_leads | bounded pagination/filter → authorized rows, no client actor argument |
 | update_viewing_status | showing_id uuid, expected version, target allowed transition, optional scheduled_at/notes → committed updated row; state conflict is not success |
@@ -337,7 +337,7 @@ Compare actual hosted statements, full catalog, grants, RLS and ledger with `sup
 
 Preserve historical SQL and original receipt evidence. Review a reconciliation procedure with the release owner; do not blindly repair metadata, drop/recreate search or mark the generated reconciliation applied. For new operations, edit declarations first; generate with pinned CLI 3.2.0 and pg-delta in existing disposable runner. Review forward SQL, fresh/reset and incremental replay, restricted-role probes, generated types and zero drift. Actual hosted release uses exact target/TLS, backup and separate restore, reviewed package, dry-run and one protected writer. No direct hosted DDL or migration repair through MCP. Read [activation procedure](../../../../supabase/activation.md), [declarative workflow](https://supabase.com/docs/guides/local-development/declarative-database-schemas) and [migration repair](https://supabase.com/docs/reference/cli/supabase-migration-repair).
 
-## 4. Supabase schema, data and storage work
+## Supabase schema, data and storage work
 
 Keep all existing tables. [Declarations](../../../../supabase/schemas/) and [probes](../../../../supabase/probes/) are authoritative.
 
@@ -383,6 +383,8 @@ erDiagram
   PROFILES ||--o{ IDEMPOTENCY_KEYS : owns
   IDEMPOTENCY_KEYS ||--o| LEADS : guards
 ```
+
+The lead edges are composite foreign keys, not independent single-column links: leads (apartment_id, landlord_id) → apartments (id, landlord_id); leads (landlord_id, assigned_agent_id) → landlord_profiles (id, user_id); leads (partner_id, landlord_id) → partners (id, landlord_profile_id); and leads (user_id, request_operation, idempotency_key) → idempotency_keys (actor_id, operation, key). Showings also reference leads by (lead_id, apartment_id). Mermaid shows cardinalities only; use [leads.sql](../../../../supabase/schemas/public/tables/leads.sql) and [showings.sql](../../../../supabase/schemas/public/tables/showings.sql) for exact constraints.
 
 ### Declarative migration and activation
 
