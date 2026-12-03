@@ -337,6 +337,18 @@ Compare actual hosted statements, full catalog, grants, RLS and ledger with `sup
 
 Preserve historical SQL and original receipt evidence. Review a reconciliation procedure with the release owner; do not blindly repair metadata, drop/recreate search or mark the generated reconciliation applied. For new operations, edit declarations first; generate with pinned CLI 3.2.0 and pg-delta in existing disposable runner. Review forward SQL, fresh/reset and incremental replay, restricted-role probes, generated types and zero drift. Actual hosted release uses exact target/TLS, backup and separate restore, reviewed package, dry-run and one protected writer. No direct hosted DDL or migration repair through MCP. Read [activation procedure](../../../../supabase/activation.md), [declarative workflow](https://supabase.com/docs/guides/local-development/declarative-database-schemas) and [migration repair](https://supabase.com/docs/reference/cli/supabase-migration-repair).
 
+### Step 2 — database references and migration workflow
+
+Follow the MDE declarative release workflow, not an upstream example command against hosted business data.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/api-and-migrations.md> | Preserve released API compatibility and nonbreaking migrations. Apply the principle to MDE; native OpenBot migration machinery is for its own operational database only. |
+| <https://supabase.com/docs/guides/local-development/declarative-database-schemas> | Read object declarations and generation guidance. Adapt to the pinned CLI 3.2.0/pg-delta runner; never run a remote pull/reset just because a new documentation example shows it. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/README.md> | Follow declarations-first generation, disposable replay and strict drift checks; inspect schema and probes rather than rewrite historical SQL. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/activation.md> | Compare ledger and exact SQL, prepare reviewed activation, required backup/restore evidence and dry run. No hosted DDL through MCP or blind migration repair. |
+| <https://supabase.com/docs/guides/database/postgres/row-level-security> | Verify role-by-role permissions and actual scoped access. Preserve RLS and column grants, not broad API access or service-role fallback. |
+
 ## Supabase schema, data and storage work
 
 Keep all existing tables. [Declarations](../../../../supabase/schemas/) and [probes](../../../../supabase/probes/) are authoritative.
@@ -352,6 +364,27 @@ Proposed additions only after checking reuse: private user-scoped saved places (
 Keep private listing-photos bucket. Verify listing-to-object association server-side, signed URLs with short TTL, trusted image hosts, expired-URL refresh and missing-media placeholder. Only add necessary storage policies; restrict uploads by record ownership, type and size, handle object/reference lifecycle. No public bucket, generic service-role bypass or arbitrary URL proxy. Validate source navigation/redirects and SSRF boundaries. Use [storage policies](https://supabase.com/docs/guides/storage/security/access-control), [signed URLs](https://supabase.com/docs/reference/javascript/storage-from-createsignedurl), [upload limits](https://supabase.com/docs/guides/storage/uploads/file-limits), [SSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 
 Recheck counts before source enrichment. Prior audit: 21 without photos, 20 unknown neighborhood, 17 unknown furnished, 14 without coordinates, 23 without original URL, one unknown bedroom count and one unknown price. Improve through reviewed existing import and lawful original media; never invent facts or change ownership to make a record complete. Preserve all valid records. A lack of photos, coordinates, commercial verification or publication flag is not a development search gate.
+
+### Step 5 — trusted media and native rendering
+
+Pair the media service with Phase 4 cards and detail UI.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://supabase.com/docs/guides/storage/security/access-control> | Use private storage access controls; validate authorized listing/object association and upload scope. |
+| <https://supabase.com/docs/reference/javascript/storage-from-createsignedurl> | Sign only associated objects through an authorized server resolver; refresh expiry, never sign arbitrary user/model paths. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/schemas/public/tables/rental_listing_images.sql> | Reuse listing_id, storage_path and sort_order. Prove missing/expired images and denied arbitrary object access; no public bucket. |
+| <https://docs.copilotkit.ai/generative-ui/components/standard-catalog> | Use the installed Image, EntityCard and Carousel contract with trusted media. Do not render raw storage paths or arbitrary external images. |
+
+### Step 9 — inventory and public research
+
+Keep missing fields unknown and do not block development discovery.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/amoai-tech/Open-mde/tree/main/supabase> | Inspect the existing reviewed import and source tables; use Supabase MCP for read-only inventory and schema evidence. Rehearse with private local payload, preserve source identity and report before/after coverage. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/web-research.md> | Reuse governed research search/fetch tools for original public listing facts; the skill's role is independent of provider. Enable only approved grants; no private records or proof of internal availability from public research. |
+| <https://github.com/CopilotKit/OpenBot/tree/v1.2.7/examples/fintech> | Adapt source-backed research guidance, not its financial knowledge or example data. Retain lawful source attribution and missing-photo placeholders. |
 
 ## Phase diagrams — implementation reference
 

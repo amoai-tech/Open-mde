@@ -195,6 +195,37 @@ Native OpenBot features: reuse bots/skills, composer/history, channels and setti
 
 References: [native renderer](../../../../app/src/lib/copilot/a2ui.ts), [standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog), [native DetailPanel](../../../../app/src/components/layout/detail-panel.tsx), [feature catalog](../../openbot-features.md).
 
+### Steps 5 and 7 — native cards, details and account screens
+
+Reuse the native shell and typed service results, not a copied standalone frontend.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/app-guidelines.md> | Read the web/desktop and phone scope; use native composer, sidebar, detail/sheet behavior and responsive layouts. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/design-system.md> | Reuse semantic tokens and primitives in both themes; no custom palette or another component system. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/app/src/lib/copilot/a2ui.ts> | Inspect actual enabled catalog and overrides before selecting component props. Keep native Map/Favicon/LinkCard/Citation exclusions; use a native Google map adapter instead. |
+| <https://docs.copilotkit.ai/generative-ui/components/standard-catalog> | Select supported EntityCard, ImageGrid, Carousel, Table and Form; match installed types and actual bound actions. Use one renderer per surface, do not expose arbitrary HTML. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/app/src/components/layout/detail-panel.tsx> | Reuse native selected-record panel/sheet. Card click, map selection and account record open use exact RecordRef; manual actions do not trigger another model call. |
+
+### Step 10 — filters, comparison and saved records
+
+Adapt native deterministic components and shared data rather than rerendering a new search for every interaction.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://docs.copilotkit.ai/generative-ui/components> | Read catalogs and surfaces; use native generated output only for model-authored results, and deterministic UI for permanent state and actions. Verify installed writable fields and event bindings. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/app/src/lib/mde/discovery-contract.ts> | Reuse exact accepted revision and selection refs. Bind filter apply to real search, compare actual IDs, save scoped canonical refs and read them back after refresh. Do not invent a native saved-rental persistence feature. |
+
+### Step 11 — listing editor, CRM and admin
+
+Build only the missing business pages on existing patterns.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/app-guidelines.md> | Use existing web layout, rows, forms and detail panels. Preserve native navigation and admin settings, add scoped MDE business actions where needed. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/app/src/components/layout/page-shell.tsx> | Reuse PageShell and related page primitives; inspect actual props. Apply Records, Overview, Management, Editor and Analytics compositions from the existing UI plan, not another template library. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/docs/mde/plan/uiux/08-uiux-plan.md> | Read template and acceptance sections. Prove authorized listing edits/uploads/development publish, correct broker records and server-derived metrics; no commercial approval gate or unrestricted admin tool. |
+
 ## Phase diagrams — implementation reference
 
 ### Screen navigation and native layouts

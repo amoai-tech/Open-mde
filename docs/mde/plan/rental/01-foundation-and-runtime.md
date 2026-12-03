@@ -42,10 +42,36 @@ Success: actual restricted native-to-tool call under each authorized user, not a
 
 Read [AGENTS](../../../../AGENTS.md), [skills index](../../../../.claude/skills/INDEX.md), [API/migration rules](../../../api-and-migrations.md), [app guidelines](../../../app-guidelines.md), [design system](../../../design-system.md), [tenant README](../../../../examples/mde/README.md). Check local status, worktrees, open PRs and current Linear relations. Use tasks as execution owner, with implement, supabase, mastra, copilotkit, testing, task-verifier, railway and 1password as relevant. Use Remote Desktop Commander for local checkout, GitHub/Linear for task ownership, Supabase MCP for read-only live evidence, Context7 for library contracts, Firecrawl for current public official docs only. Never send credentials, private listing data or customer records to public research providers. Use [upstream OpenBot](https://github.com/CopilotKit/OpenBot) pinned release and existing legacy MDE patterns, not a second runtime.
 
+### Step 1 — OpenBot reference and adaptation
+
+Read these in order before editing tenant configuration.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/tree/main/docs> | Start with the documentation index to locate capabilities. Treat main as discovery only; compare against the deployed release before adopting an example. |
+| <https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7> | Confirm the pinned release/image in the MDE Dockerfile and lockfiles; do not upgrade to latest to make an example work. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/how-openbot-works.md> | Map the eight native primitives to MDE: conversations for Ask MDE, skills for domain guidance, apps for governed tools, memory for preferences, routines for opt-in alerts, computers only if isolated, approvals for consent and the record for audit. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/configuration.md#tenant-package> | Use the tenant package schema and startup validation; retain MDE identity, settings and reseed behavior. |
+| <https://github.com/CopilotKit/OpenBot/tree/v1.2.7/examples/fintech> | Adapt the YAML structure, bot/skill mapping and native defaults, not financial bots, credentials, sample data or unrelated tools. Preserve upstream Fintech. |
+| <https://github.com/amoai-tech/Open-mde/tree/main/examples/mde> | Edit the existing agents.yaml, skills.yaml, brand.yaml and channels.yaml only as needed. Keep ask-mde and the ten skills; verify one bot, no duplicate channels/skills after reseed and restored conversation history. |
+| <https://github.com/amoai-tech/Open-mde/tree/main/.claude/skills> | Read AGENTS and relevant task, domain and testing skills; use Context7 for pinned library API lookup, GitHub/Linear for current ownership and Firecrawl for public documentation. No private context in public research calls. |
+
 ### Step 3 — runtime and trusted identity
 
 Native Google/Better Auth session → verified issuer and subject → canonical profile UUID → server-authenticated native agent transport → scoped DB operation. Validate organization/membership and roles from trusted sources. No email-only linking, model actor argument, client service key, second login or admin fallback. Reuse `examples/mde/data/` profile service and its reviewed runtime configuration; inspect actual readiness and existing ingress before deployment. Reuse existing Railway OpenBot and Mastra services, pinned native adapter, shared model gateway and stable Ask MDE. A service token is not a customer identity. Dedicated non-admin runtime connection with only necessary capability membership; verify real login, SET LOCAL ROLE and transaction-local actor context (where supported), pooled connections do not retain another actor. No secret values in docs, chat or logs; use approved 1Password locally. Verify revocation and outsider denial before private access.
 References: [native frameworks](../../../agent-frameworks.md), [profile runtime](../../../../examples/mde/data/runtime.md), [Postgres roles](https://supabase.com/docs/guides/database/postgres/roles), [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Mastra request context](https://mastra.ai/docs/server/request-context).
+
+### Step 3 — OpenBot runtime and trusted agent integration
+
+Reuse existing services and prove authority; configuration names do not prove connectivity.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/architecture.md> | Identify the server, Intelligence, operational PostgreSQL, agent transport, tool gateway and security boundaries. Keep Supabase business storage separate; do not replace native history. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/agent-frameworks.md#mastra> | Read the trusted-path and Mastra sections. Match the actual installed adapter/harness; the upstream @ag-ui/mastra 2.1.0 example is conditional, not a dependency upgrade instruction. Verify per-run role/tool guidance once, trusted ingress and capability negotiation when supported; do not treat guidance as customer identity. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/agent-mastra/package.json> | Inspect pinned dependencies and index.ts before implementing the handoff. The inspected harness uses Mastra core directly; prove its actual protocol rather than assume @ag-ui/mastra is installed. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/data/runtime.md> | Reuse the private profile runtime and approved secret configuration. Verify session against native people/me, resolve canonical actor, enforce restricted database roles and reject forged/revoked actors. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/deployment.md> | Reuse pinned container deployment and health checks. Adapt to existing Railway services and isolated development volumes, not a second runtime; prove authenticated tool call and exact deployed revision. |
 
 ## Phase diagrams — implementation reference
 

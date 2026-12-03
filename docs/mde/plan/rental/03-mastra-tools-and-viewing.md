@@ -61,6 +61,42 @@ Viewing transaction: reauthorize current customer and record; resolve current la
 
 References: [Mastra pinned source](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.86.0), [tools](https://mastra.ai/docs/agents/tools), [workflows](https://mastra.ai/docs/workflows/overview), [database functions](https://supabase.com/docs/guides/database/functions), [transactions](https://www.postgresql.org/docs/current/tutorial-transactions.html), [INSERT conflicts](https://www.postgresql.org/docs/current/sql-insert.html).
 
+### Step 4 — real rental search and skill binding
+
+Use a simple typed search tool and exact-ID detail; avoid a second search engine.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/architecture.md#which-tools-a-run-is-offered> | Read native skill matching and grant intersection. A skill can narrow offered tools but cannot grant access; verify actual authorized tool discovery and invocation. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/examples/fintech/skills.yaml> | Adapt the slug/instructions/tools convention to existing rentals/compare/viewing skills. Use actual registered tool refs; don't assume a Mastra method name is a native app tool grant. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/skills.yaml> | Existing rentals has public search/fetch refs; viewing has no declared tools in the inspected file. Add only supported integration bindings with SAN-1762/1742; do not confuse public search with canonical MDE inventory. |
+| <https://mastra.ai/docs/agents/tools> | Match createTool and actual installed context signature with Context7/types; define validated inputs/outputs and server-only authority. No workflow for a single search. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/schemas/mde_private/functions/search_rentals.sql> | Reuse parameterized existing RPC, hard filters, full precision version and real ordered IDs; compare restricted tool output with SQL. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/app/src/lib/mde/discovery-contract.ts> | Reuse row parsing/RecordRef/page validation through a compatible shared boundary. Verify exact-ID details, unknowns, safe media and stale results. |
+
+### Step 6 — consent, atomic viewing and recovery
+
+The viewing operation is a proposed backend capability, not a native booking engine.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/approvals.md> | Read native human-control cards and policy; use supported per-action consent where available. Do not disable native security controls or add commercial eligibility gates. A card alone is not a database commit. |
+| <https://mastra.ai/docs/workflows/overview> | Use a workflow only for multi-stage review/commit/recovery if pinned adapter supports it; validate suspend/resume and server-bound consent. Otherwise reuse deterministic prepare/commit operations. |
+| <https://supabase.com/docs/guides/database/functions> | Design a narrow authorized operation with explicit privileges. Use existing FK and idempotency constraints; no generic SQL exposure. |
+| <https://www.postgresql.org/docs/current/tutorial-transactions.html> | Keep reservation of idempotency key, lead, showing and receipt in one transaction. Test same-key concurrency, changed input, confirmed rollback and uncertain commit. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/schemas/public/tables/idempotency_keys.sql> | Reuse existing actor/operation/key and stored response. Reauthorize on replay and reconcile with the same key before retry; actual persisted requested status only. |
+
+### Step 7 — customer and broker read-back
+
+One backend owner for both AI and manual actions.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/architecture.md#security-boundaries> | Use native user and organization authority; do not treat a shared assistant or computer as user isolation. Scope read-back and tools to the verified actor. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/schemas/public/tables/leads.sql> | Use actual FK assignment and customer/broker policy; verify active role and membership where required. Do not invent delegated agents. |
+| <https://github.com/amoai-tech/Open-mde/blob/main/supabase/schemas/public/tables/showings.sql> | Reuse status constraints and expected version, keep private notes scoped. Reschedule updates the existing row; test actual customer and assigned broker read-back and outsider/revoked actor denial. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/app-guidelines.md> | Use native account/management layout for persisted status. A conversation summary is not the canonical receipt. |
+
 ## Phase diagrams — implementation reference
 
 ### Customer request and broker read-back

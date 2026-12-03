@@ -43,6 +43,29 @@ Step 10: SAN-1785 core real tiles, grounded pins, price labels, fit bounds, card
 Step 12: SAN-1786 explicit search visible bounds/selected area, SAN-1787 nearby supermarkets/gyms, SAN-1788 actual travel duration/routes, SAN-1789 Place Details, attribution, restricted keys and cost controls. Reuse legacy patterns after reading its AGENTS, adapt to native shell. Avoid separate map search state or auto-requery on every camera event. Verify authorized Maps project/Map ID/restricted browser key; no new paid resource without authorization.
 References: [Advanced Markers](https://developers.google.com/maps/documentation/javascript/advanced-markers/start), [Nearby Search](https://developers.google.com/maps/documentation/places/web-service/nearby-search), [Routes](https://developers.google.com/maps/documentation/routes), [PostGIS](https://supabase.com/docs/guides/database/extensions/postgis).
 
+### Step 10 — real native Google map
+
+Keep one discovery dataset and map adapter.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/design-system.md> | Adapt native layout and theme around the map; do not replace the shell or enable an unsupported A2UI Map. |
+| <https://developers.google.com/maps/documentation/javascript/advanced-markers/start> | Configure an approved restricted browser key and Map ID; use AdvancedMarkerElement with real valid coordinates. Verify actual tiles and synchronized RecordRef selection. |
+| <https://github.com/amoai-tech/mdeai> | Inspect the existing legacy map behavior and normalization after reading its AGENTS; adapt only compatible pure mapping and tested interaction behavior. No legacy route/provider transplant. |
+
+### Step 12 — advanced map tools, preferences and routines
+
+Expand after first proof; prepare independent local tests earlier.
+
+| Full reference URL | How to use / adapt it |
+| --- | --- |
+| <https://developers.google.com/maps/documentation/places/web-service/nearby-search> | Use verified property origin, bounded radius and minimal required fields. Preserve provider attribution; never infer internal listing availability. |
+| <https://developers.google.com/maps/documentation/routes> | Use real origins, destinations and requested travel mode; return provider route/duration or honest unavailable state. |
+| <https://developers.google.com/maps/api-security-best-practices> | Restrict keys/API scope, measure quota and request costs, avoid automatic requests on every camera event. Validate actual settings before prescribing limits. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/architecture.md#personal-memory> | Reuse native personal memory only for user-scoped preferences; verify consent, corrections, removal and isolation. Memory is not canonical availability or a booking record. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/routines.md> | Adapt native owner-scoped opt-in routines for saved search alerts after core search works; verify owner authority, actual scoped inventory and notification controls. No separate scheduler unless needed and reviewed. |
+| <https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/automatic-learning.md> | If learning is later needed, verify assigned container, scope, approved published skill and actual skill usage; keep private customer conversations protected. Not a first-transaction dependency. |
+
 ## Phase diagrams — implementation reference
 
 ### Core map and selection sync
