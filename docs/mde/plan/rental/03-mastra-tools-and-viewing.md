@@ -51,7 +51,7 @@ No local tool or transaction implementation is claimed by this document.
 
 ### Steps 4–7 — backend contract and transactions
 
-Use the managed `agent-mastra/src/mastra/index.ts` owner, its locked dependencies and native OpenBot adapter. Keep supervisor and one Rentals specialist rather than agents per screen. Proposed names below are interfaces, not confirmed implemented RPCs. First find equivalent code; share deterministic service operations between AI and manual UI. Do not import a browser-only module into an incompatible container; arrange a single supported shared contract with package/build verification, not copied DTOs.
+Use the managed `agent-mastra/src/mastra/index.ts` owner, its locked dependencies and native OpenBot adapter. Start with the existing managed openbot agent and scoped typed rental tools. A separate Rentals specialist/supervisor hop is optional and must be justified by the pinned native routing contract or measured evaluation; do not register agents per screen. Proposed names below are interfaces, not confirmed implemented RPCs. First find equivalent code; share deterministic service operations between AI and manual UI. Do not import a browser-only module into an incompatible container; arrange a single supported shared contract with package/build verification, not copied DTOs.
 
 Use the proposed adapter table above; keep source registration and runtime proof distinct.
 
@@ -140,7 +140,7 @@ sequenceDiagram
 
 ### Tool selection and search contract
 
-Use this to implement one specialist with typed tools rather than a new agent for every screen.
+This is a possible later delegation topology, not a requirement for the first slice. First expose the same typed tools through the existing authorized managed agent; introduce a specialist only when justified.
 
 **Diagram 2 — Target tool registration and shared deterministic service.** Owner: SAN-1742 / SAN-1762. Steps: 4–7. Source: [Discovery contract](../../../../app/src/lib/mde/discovery-contract.ts). Verify: Verify pinned adapter context and actual parsed results; no unsupported tools claimed.
 

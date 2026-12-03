@@ -10,7 +10,7 @@ Steps 1 and 3. Prepare local work and identity integration in parallel with Phas
 | --- | --- | --- |
 | Native Discover and channel | Existing (source) | `app/src/routes/_authed/_app/index.tsx`, `channel/$channelId.tsx`; signed-in restore still needs proof |
 | Profile sync | Existing (source), hosted integration unverified | `app/src/lib/mde/profile-sync.ts`, `app/src/components/mde/profile-sync.tsx`, `examples/mde/data/` |
-| Managed harness | Existing generic openbot agent | `agent-mastra/src/mastra/index.ts`; Rentals specialist registration proposed |
+| Managed harness | Existing generic openbot agent | `agent-mastra/src/mastra/index.ts`; typed rental tool registration proposed; specialist only if justified |
 | Runtime connection | Unverified / configuration gap | Names-only Railway recheck: no directly configured MANAGED_AGENT_TOKEN or dedicated rental DB connection on Mastra |
 | Restricted profile/rental/business roles | Existing capability roles | Live memberships: only postgres direct members in inspected roles; no dedicated non-admin direct login demonstrated |
 
@@ -25,7 +25,7 @@ The profile endpoint is `/mde/business/profile` (`examples/mde/data/profile-http
 | Mastra harness | BOT_PROVIDER, BOT_MODEL; MANAGED_AGENT_TOKEN required by source, absent from inspected service config | Header x-openbot-agent-token verified by harness except /health; prove native signed actor propagation separately |
 | Rental/business access | mde_rental_reader, mde_business_reader; proposed dedicated non-admin runtime connection | Transaction-local trusted `mde.business_actor_id` for scoped business reads, reset after transaction; real login and denial tests |
 
-Do not copy example connection strings, expose QA credentials, or use profile login to execute unrelated rental writes. The `mde_private.business_actor_id()` implementation reads `current_setting('mde.business_actor_id', true)`; it is not itself an authentication mechanism. Set the context only after verified server authorization. The exact trusted managed-adapter handoff remains a missing proof; do not document it as already wired. [Runtime procedure](../../../../examples/mde/data/runtime.md) is authoritative for values, TLS and ingress.
+Do not copy example connection strings, expose QA credentials, or use profile login to execute unrelated rental writes. The `mde_private.business_actor_id()` implementation reads `current_setting('mde.business_actor_id', true)`; it is not itself an authentication mechanism. Set the context only after verified server authorization. The exact trusted managed-adapter handoff remains a missing proof; verify the signed run assertion (signature, issuer/audience, expiry and organization/actor binding) using the actual pinned contract before deriving the actor, or use the existing verified session path for manual actions. Reject missing/invalid context and replay outside its authorized scope; never pass credentials or actor authority through model-visible tool arguments. Test transaction-local context with sequential different users on a reused pooled connection; do not document it as already wired. [Runtime procedure](../../../../examples/mde/data/runtime.md) is authoritative for values, TLS and ingress.
 
 ### Phase acceptance and commands
 

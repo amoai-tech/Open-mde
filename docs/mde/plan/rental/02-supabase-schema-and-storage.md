@@ -14,7 +14,7 @@ Steps 2, 5 and 9. Reconcile migrations and prepare scoped database capabilities;
 | Viewing writes | Missing in inspected private function catalog | 0 leads/showings/idempotency rows; no request function found |
 | Dedicated restricted login | Unverified | No direct non-admin member found in inspected capability roles |
 | Saved places / audit additions | Proposed only | Find existing equivalent first |
-| PostGIS / pgvector | Optional | Do not add until measured requirement |
+| PostGIS / pgvector | Optional; pgvector absent in read-only 2 Dec recheck | 45 apartments; structured SQL first. Do not add until measured requirement |
 
 ### Current migration receipts
 
@@ -44,7 +44,7 @@ Existing `business_actor_id() returns uuid` reads transaction context; `ensure_p
 | get_my_viewings / get_broker_leads | bounded pagination/filter → authorized rows, no client actor argument |
 | update_viewing_status | showing_id uuid, expected version, target allowed transition, optional scheduled_at/notes → committed updated row; state conflict is not success |
 
-Prefer narrowly authorized service/SQL operations, not speculative public REST endpoints. Decide final SQL signatures in existing owning tasks; no generic service-role fallback. For a viewing write, lock or serialize the actor/operation/key, compare hash, validate current authority even on replay, and commit lead, showing and receipt together. Rollback leaves none. Storage: keep private; validate object path ownership before signing; restrict upload/update/delete according to actual record ownership, MIME/size, and use a recoverable object/reference lifecycle (DB transaction alone cannot atomically delete a Storage object). Missing media remains a placeholder.
+Prefer narrowly authorized service/SQL operations, not speculative public REST endpoints. Decide final SQL signatures in existing owning tasks; no generic service-role fallback. For a viewing write, lock or serialize the actor/operation/key, compare hash, validate current authority even on replay, and commit lead, showing and receipt together. Confirmed rollback leaves none. A lost commit acknowledgement is an unknown outcome; recover using the same actor/operation/key, not a new write key. The existing key constraint requires a lowercase 64-character hex hash: use SHA-256 of a canonical, versioned normalized request (including consented contact reference where applicable), calculated server-side. Preserve the original committed receipt on replay; current status is a separate scoped read. Do not expose private request hashes or contact in generic payloads. Storage: keep private; validate object path ownership before signing; restrict upload/update/delete according to actual record ownership, MIME/size, and use a recoverable object/reference lifecycle (DB transaction alone cannot atomically delete a Storage object). Missing media remains a placeholder.
 
 ### Hosted catalog reference — exact public fields and key constraints
 

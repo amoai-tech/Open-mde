@@ -31,6 +31,20 @@ Run with repository-pinned Bun 1.4.3 and frozen dependencies, in the owning clea
 
 Use `bash supabase/probes/run_rentals_local.sh "$QA_PAYLOAD_DIR"` only when the private reviewed input directory is available. For a documentation-only change use links, Markdown diff and Mermaid render checks; do not run hosted SQL writes, deploy or reset to prove documentation. For runtime changes use the actual required CI, independent review for security/transaction changes, then approved target activation and real browser/API/DB read-back. Never report skipped tests as passes. If a required test does not exist yet, name the owning task and write the test there, not here.
 
+### First-slice test cases (subset of the canonical acceptance matrix)
+
+| Case | Required outcome |
+| --- | --- |
+| Laureles furnished 2+ bedrooms, COP 3M ceiling | Compare exact ordered IDs with fresh restricted SQL; distinguish empty success from unavailable |
+| Click second result, reload, retry | Same exact ID, no extra model call for selection, no fabricated photo or price |
+| Cancel before commit | No new lead/showing/receipt |
+| Concurrent same-key submit and lost response | One lead, one showing, one receipt; same payload replay returns original receipt, changed payload conflicts |
+| New viewing intent for same property | New stable intent/key only after explicit new consent; not an accidental retry |
+| Assigned broker confirms and customer refreshes | Persisted showing status; other renter, unrelated or revoked broker denied; stale version rejected |
+| Pool reuse and expired/forged context | Actor B cannot inherit actor A's scope; reject untrusted context before private queries |
+
+Use actual test results as a numerator/denominator by environment (pass/fail/not run); report runtime success rate as unknown until repeatable signed-in executions exist. Documentation link/diagram checks and CI do not count as transaction successes.
+
 ### Evidence record template
 
 | Field | Record |

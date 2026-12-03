@@ -65,6 +65,10 @@ Linear relations rechecked on 2 December; this is a snapshot, not a new dependen
 3. Develop atomic viewing locally with scoped customer/broker read-back. At the hosted join, require the approved database release and real trusted actor. No privileged fallback.
 4. Prove signed-in search-to-viewing, one receipt and correct broker response. Then expand maps, filters, comparison, saved records, full CRM and listing management. Mobile/recovery/basic tracing and QA run from the beginning.
 
+### Smallest working integration (implementation recommendation)
+
+Keep all 13 steps and existing Linear acceptance criteria. For the first real transaction, use the existing Ask MDE bot and generic managed Mastra agent with a small authorized rental tool set; introduce a separate specialist/delegation only if the pinned native tool registration requires it or measured evaluations justify it. Native tenant skill instructions do not register backend tools. Use deterministic shared search, exact detail, prepare/commit and scoped read-back for both chat and manual controls; do not block on a second agent, a general workflow engine, Maps, pgvector, OpenMuse or OpenDots. OpenMuse and OpenDots are optional reference projects, not dependencies of this web rental slice. Verify actual protocol/version compatibility before any later adoption.
+
 For every phase use the same evidence pattern: problem → dated evidence → reuse → missing change → execution → focused tests → actual success criteria. Record the exact SHA, target, test command/result, missing proof and next action in the existing task. No Done claim based on diagrams or CI alone.
 
 ## 1. Outcome and delivery sequence
@@ -96,7 +100,7 @@ The example Laureles search returned two apartments at COP 2.4M each, neither wi
 
 ## 3. Numbered implementation steps and task ownership
 
-Use the official OpenBot documentation at <https://github.com/CopilotKit/OpenBot/tree/main/docs> to discover available native capabilities, then verify the exact deployed release: <https://github.com/CopilotKit/OpenBot/tree/v1.2.7/docs>. The phase-specific links in the numbered steps below contain full URLs, instructions for what to read, what to reuse or adapt, and what to test. Prefer the installed source and local AGENTS.md when current upstream documentation differs. Reuse native OpenBot before adding custom code; do not copy upstream examples, install new dependencies or change runtime policy solely because a reference shows another configuration.
+Use the official OpenBot documentation at <https://github.com/CopilotKit/OpenBot/tree/main/docs> to discover available native capabilities, then compare against the pinned source reference: <https://github.com/CopilotKit/OpenBot/tree/v1.2.7/docs>. Verify the actual Railway image digest, revision and installed runtime/adapter versions separately; a source tag is not a deployed version receipt. The phase-specific links in the numbered steps below contain full URLs, instructions for what to read, what to reuse or adapt, and what to test. Prefer the installed source and local AGENTS.md when current upstream documentation differs. Reuse native OpenBot before adding custom code; do not copy upstream examples, install new dependencies or change runtime policy solely because a reference shows another configuration.
 
 | Step | Existing task(s) | Execute and prove |
 | --- | --- | --- |

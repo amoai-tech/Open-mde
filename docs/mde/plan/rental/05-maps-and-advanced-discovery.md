@@ -37,6 +37,8 @@ Use an approved Maps project, Map ID and HTTP-referrer restricted browser key fo
 
 Actual provider configuration and live map rendering remain missing proof.
 
+For SAN-1765, the new database did not have the vector extension in the 2 December read-only recheck. With 45 listings, retain the existing structured search as the baseline; do not add embeddings or HNSW to the first transaction. Later evaluate hard-filter correctness and retrieval recall against labelled rental queries; verify embedding model/dimensions and missing/stale embeddings. Begin with exact filtered similarity if needed, compare latency and recall before approximate indexing, and always retain the structured fallback. The [pgvector filtering guide](https://github.com/pgvector/pgvector#filtering) explains why approximate index post-filtering can return too few matches.
+
 ## Core and advanced maps
 
 Step 10: SAN-1785 core real tiles, grounded pins, price labels, fit bounds, card/pin/detail synchronization; SAN-1797 mobile. Keep list records with unknown coordinates, label approximate accuracy, do not show zero/zero or invented pins. Map unavailable: honest location list (UI-08b), never counted as real map (UI-08).
