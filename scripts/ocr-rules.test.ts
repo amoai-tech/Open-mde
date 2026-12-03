@@ -62,7 +62,7 @@ const routes = [
   ["README.md", "GENERAL"],
 ] as const;
 
-test("specialist rules are ordered, retain system rules, and have a fallback", () => {
+test("specialist rule configuration retains system rules and a fallback (structure only)", () => {
   expect(config.rules.at(-1)?.path).toBe("**/*");
   expect(config.exclude).toContain("**/.env*");
   expect(config.include.some((path) => path.includes(".env"))).toBe(false);
@@ -84,12 +84,8 @@ test("specialist rules are ordered, retain system rules, and have a fallback", (
     expect(rule.merge_system_rule).toBe(true);
     expect(rule.rule).toMatch(/^\[MDE [A-Z]+\]/);
   }
-  for (const [path, specialist] of routes) {
-    const match = config.rules.find((rule) =>
-      new Bun.Glob(rule.path).match(path),
-    );
-    expect(match?.rule).toContain(`[MDE ${specialist}]`);
-  }
+  // Routing is intentionally tested only by the pinned native OCR binary.
+  // A passing structural test alone says nothing about OCR glob semantics.
 });
 
 test("normal CI runs the pinned native OCR tests before verify", () => {
@@ -243,6 +239,28 @@ test.skipIf(!ocrBin)(
         expect(resolved).toContain("System-Specific Rules");
         expect(resolved).toContain(`[MDE ${specialist}]`);
       }
+      const paymentRoutes = [
+        [
+          "agent-mastra/src/tools/stripe-payment.ts",
+          "**/*{stripe,payment,ticketing}*.{ts,tsx,js}",
+        ],
+        [
+          "app/src/lib/payments/webhook.ts",
+          "**/{stripe,payments,ticketing}/**/*.{ts,tsx,js}",
+        ],
+        [
+          "agent-mastra/src/stripe/checkout.ts",
+          "**/{stripe,payments,ticketing}/**/*.{ts,tsx,js}",
+        ],
+      ] as const;
+      for (const [path, pattern] of paymentRoutes) {
+        const resolved = cli(
+          ["rules", "check", "--rule", ruleFile, "--color", "never", path],
+          root,
+          home,
+        );
+        expect(resolved.split("\n")).toContain(`Pattern: ${pattern}`);
+      }
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
@@ -296,12 +314,18 @@ test.skipIf(!ocrBin)(
         "docs/1password.md": "# Synthetic credential guidance\n",
         "app/src/routes/_authed.tsx": "export const x = 1;\n",
       };
-      const secrets = [".env", "app/.env.local", ".ssh/id_rsa"];
+      const secrets = [
+        ".env",
+        "app/.env.local",
+        "app/.ENV.LOCAL",
+        ".ssh/id_rsa",
+      ];
       const templates = [
         ".env.example",
         "app/.env.sample",
         "examples/mde/.env.template",
         ".ENV.EXAMPLE",
+        "app/.EnV.SaMpLe",
       ];
       const files = {
         ...selected,

@@ -61,7 +61,11 @@ quota, coverage or runtime regresses.
 
 ## Proof without API credentials
 
-Run the ordinary static tests after installing repo dependencies:
+**Local static tests are not routing proof.** Run the following after
+installing repository dependencies to check configuration structure,
+idempotency guidance and effective workflow settings. Without OCR_BIN,
+native routing and preview tests are skipped; do not treat that result
+as production-matcher coverage:
 
 ```sh
 bun test scripts/ocr-rules.test.ts
@@ -80,8 +84,10 @@ OCR_BIN="$prefix/node_modules/.bin/ocr" bun test scripts/ocr-rules.test.ts
 
 The native tests run `ocr rules check` and `ocr review --preview` on
 synthetic Git commits in temporary directories, with an isolated HOME and
-no credentials. The ordinary tests check configuration/ordering; native
-tests are explicitly skipped in ordinary local runs without OCR_BIN. The
+no credentials. The ordinary tests check configuration structure, not routing. Native
+tests are explicitly skipped in ordinary local runs without OCR_BIN.
+The native checks assert exact matched payment filename/directory patterns
+and case-insensitive environment exclusions on synthetic paths. The
 normal CI workflow installs the lockfile-pinned CLI and runs both native tests in
 a credential-free snapshot; its result is included in existing verify.
 Preview proves file selection,
