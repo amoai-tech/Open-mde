@@ -3,10 +3,46 @@ import { realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const base = "https://mde-openbot-development.up.railway.app";
+const defaultBase = "https://mde-openbot-development.up.railway.app";
 const require = createRequire(import.meta.url);
 let step = "configuration";
+
+export function qaBase(env) {
+  let url;
+  try {
+    url = new URL(env.QA_BASE_URL ?? defaultBase);
+  } catch {
+    assert.fail("QA_BASE_URL must be an HTTPS origin");
+  }
+  assert(
+    url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash,
+    "QA_BASE_URL must be an HTTPS origin",
+  );
+  return url.origin;
+}
+
+export function nativeSubject(data, email, label) {
+  const person = data?.person;
+  assert(
+    person &&
+      typeof person.id === "string" &&
+      person.id.trim() &&
+      person.revoked === false,
+    `${label}: invalid native identity`,
+  );
+  assert(
+    typeof person.email === "string" && person.email.toLowerCase() === email,
+    `${label}: wrong QA account`,
+  );
+  return person.id;
+}
 
 function config(env) {
   const required = ["QA_TEST_EMAIL", "QA2_TEST_EMAIL"];
@@ -47,7 +83,7 @@ function privateState(file) {
   return [info.dev, info.ino].join(":");
 }
 
-async function verify(browser, account, label) {
+async function verify(browser, account, label, base) {
   step = `${label}: open browser context`;
   const ctx = await browser.newContext({
     storageState: account.state,
@@ -69,17 +105,7 @@ async function verify(browser, account, label) {
         200,
         `${label}: native identity request denied`,
       );
-      const { person } = await response.json();
-      assert(
-        person && typeof person.id === "string" && person.revoked === false,
-        `${label}: invalid native identity`,
-      );
-      assert(
-        typeof person.email === "string" &&
-          person.email.toLowerCase() === account.email,
-        `${label}: wrong QA account`,
-      );
-      return person.id;
+      return nativeSubject(await response.json(), account.email, label);
     };
     const subject = await identity();
     step = `${label}: open page`;
@@ -130,6 +156,7 @@ async function verify(browser, account, label) {
 }
 
 async function main() {
+  const base = qaBase(process.env);
   const accounts = config(process.env);
   console.log(
     "QA configuration: two email variables present; distinct accounts",
@@ -167,8 +194,8 @@ async function main() {
     ),
   });
   try {
-    const first = await verify(browser, accounts[0], "QA account 1");
-    const second = await verify(browser, accounts[1], "QA account 2");
+    const first = await verify(browser, accounts[0], "QA account 1", base);
+    const second = await verify(browser, accounts[1], "QA account 2", base);
     step = "compare native subjects";
     assert.notEqual(first, second, "Native subjects must be different");
     console.log(
@@ -182,29 +209,33 @@ async function main() {
 // Session replay does not need passwords. Complete native Google sign-in
 // manually in dedicated QA browser contexts. Keep state files private and
 // outside the repository. Never inject passwords or log session state.
-main().catch((error) => {
-  // Avoid printing arbitrary Playwright/network error bodies or session values.
-  if (
-    error instanceof assert.AssertionError ||
-    /^Missing QA variables:/.test(error?.message ?? "")
-  ) {
-    console.error(`${step}: ${error.message}`);
-  } else if (step === "private browser state" && error?.code === "ENOENT") {
-    console.error(
-      "QA browser state missing: supply two existing private authenticated state files.",
-    );
-  } else {
-    const kind = ["TimeoutError", "SyntaxError", "TypeError", "Error"].includes(
-      error?.name,
-    )
-      ? error.name
-      : "UnknownError";
-    console.error(`QA browser verification failed at ${step} (${kind}).`);
-    if (step === "launch Chrome") {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  main().catch((error) => {
+    // Avoid printing arbitrary Playwright/network error bodies or session values.
+    if (
+      error instanceof assert.AssertionError ||
+      /^Missing QA variables:/.test(error?.message ?? "")
+    ) {
+      console.error(`${step}: ${error.message}`);
+    } else if (step === "private browser state" && error?.code === "ENOENT") {
       console.error(
-        "Install Google Chrome or set QA_CHROME_PATH to its executable.",
+        "QA browser state missing: supply two existing private authenticated state files.",
       );
+    } else {
+      const kind = [
+        "TimeoutError",
+        "SyntaxError",
+        "TypeError",
+        "Error",
+      ].includes(error?.name)
+        ? error.name
+        : "UnknownError";
+      console.error(`QA browser verification failed at ${step} (${kind}).`);
+      if (step === "launch Chrome") {
+        console.error(
+          "Install Google Chrome or set QA_CHROME_PATH to its executable.",
+        );
+      }
     }
-  }
-  process.exitCode = 1;
-});
+    process.exitCode = 1;
+  });
