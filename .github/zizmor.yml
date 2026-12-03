@@ -21,3 +21,7 @@ rules:
   dangerous-triggers:
     ignore:
       - ci-watch.yml
+      # OCR uses the pinned action to check out the trusted base and fetch PR
+      # head objects without executing head code. Only same-repo human non-draft
+      # PRs are eligible; no PR-head artifacts or custom rules are executed.
+      - opencode-review-nvidia.yml
