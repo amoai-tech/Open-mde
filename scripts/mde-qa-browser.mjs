@@ -6,6 +6,7 @@ import { isAbsolute, join, relative } from "node:path";
 
 const base = "https://mde-openbot-development.up.railway.app";
 const require = createRequire(import.meta.url);
+let step = "configuration";
 
 function config(env) {
   const required = ["QA_TEST_EMAIL", "QA2_TEST_EMAIL"];
@@ -47,12 +48,14 @@ function privateState(file) {
 }
 
 async function verify(browser, account, label) {
+  step = `${label}: open browser context`;
   const ctx = await browser.newContext({
     storageState: account.state,
     viewport: { width: 1440, height: 900 },
   });
   try {
     const identity = async () => {
+      step = `${label}: native identity`;
       const response = await ctx.request.get(
         `${base}/api/v2/organizations/default/people/me`,
         {
@@ -79,13 +82,18 @@ async function verify(browser, account, label) {
       return person.id;
     };
     const subject = await identity();
+    step = `${label}: open page`;
     const page = await ctx.newPage();
+    step = `${label}: navigation`;
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 20000 });
+    step = `${label}: Ask MDE visibility`;
     await page
       .getByText("Ask MDE", { exact: true })
       .first()
       .waitFor({ timeout: 20000 });
+    step = `${label}: refresh`;
     await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
+    step = `${label}: Ask MDE visibility after refresh`;
     await page
       .getByText("Ask MDE", { exact: true })
       .first()
@@ -96,10 +104,19 @@ async function verify(browser, account, label) {
       `${label}: identity changed after refresh`,
     );
     for (const width of [1440, 390]) {
+      step = `${label}: ${width}px layout`;
       await page.setViewportSize({ width, height: 900 });
-      const fit = await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth + 1,
-      );
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
+      await page
+        .getByText("Ask MDE", { exact: true })
+        .first()
+        .waitFor({ timeout: 20000 });
+      const fit = await page.evaluate(async () => {
+        await new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        return document.documentElement.scrollWidth <= window.innerWidth + 1;
+      });
       assert(fit, `${label}: horizontal overflow at ${width}`);
     }
     console.log(
@@ -118,14 +135,19 @@ async function main() {
     "QA configuration: two email variables present; distinct accounts",
   );
   if (process.argv.includes("--check-config")) return;
+  step = "private browser state";
   const fingerprints = accounts.map((account) => privateState(account.state));
   assert(
     fingerprints[0] !== fingerprints[1],
     "Browser state files must not refer to the same file",
   );
+  step = "load Playwright";
   const { chromium } = require("playwright-core");
+  step = "launch Chrome";
   const browser = await chromium.launch({
-    executablePath: process.env.QA_CHROME_PATH || "/usr/bin/google-chrome",
+    ...(process.env.QA_CHROME_PATH
+      ? { executablePath: process.env.QA_CHROME_PATH }
+      : { channel: "chrome" }),
     headless: true,
     env: Object.fromEntries(
       [
@@ -147,6 +169,7 @@ async function main() {
   try {
     const first = await verify(browser, accounts[0], "QA account 1");
     const second = await verify(browser, accounts[1], "QA account 2");
+    step = "compare native subjects";
     assert.notEqual(first, second, "Native subjects must be different");
     console.log(
       "Distinct native subjects verified. No business writes performed.",
@@ -165,15 +188,23 @@ main().catch((error) => {
     error instanceof assert.AssertionError ||
     /^Missing QA variables:/.test(error?.message ?? "")
   ) {
-    console.error(error.message);
-  } else if (error?.code === "ENOENT") {
+    console.error(`${step}: ${error.message}`);
+  } else if (step === "private browser state" && error?.code === "ENOENT") {
     console.error(
       "QA browser state missing: supply two existing private authenticated state files.",
     );
   } else {
-    console.error(
-      "QA browser verification failed; inspect redacted local diagnostics.",
-    );
+    const kind = ["TimeoutError", "SyntaxError", "TypeError", "Error"].includes(
+      error?.name,
+    )
+      ? error.name
+      : "UnknownError";
+    console.error(`QA browser verification failed at ${step} (${kind}).`);
+    if (step === "launch Chrome") {
+      console.error(
+        "Install Google Chrome or set QA_CHROME_PATH to its executable.",
+      );
+    }
   }
   process.exitCode = 1;
 });
