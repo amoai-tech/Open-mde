@@ -8,9 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const runner = new URL("../scripts/mde-qa-browser.mjs", import.meta.url)
-  .pathname;
+const runner = fileURLToPath(
+  new URL("../scripts/mde-qa-browser.mjs", import.meta.url),
+);
 const emails = {
   QA_TEST_EMAIL: "qa-one@example.invalid",
   QA2_TEST_EMAIL: "qa-two@example.invalid",
