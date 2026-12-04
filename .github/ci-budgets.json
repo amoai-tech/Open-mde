@@ -3,6 +3,7 @@
     "run": 15,
     "jobs": {
       "changes": 2,
+      "OCR specialist coverage": 2,
       "format, lint, types": 3,
       "API spec": 3,
       "native types": 3,

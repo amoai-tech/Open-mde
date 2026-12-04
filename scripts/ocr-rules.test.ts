@@ -317,15 +317,15 @@ test.skipIf(!ocrBin)(
       const secrets = [
         ".env",
         "app/.env.local",
-        "app/.ENV.LOCAL",
+        "uppercase/.ENV.LOCAL",
         ".ssh/id_rsa",
       ];
       const templates = [
-        ".env.example",
+        "templates/.env.example",
         "app/.env.sample",
         "examples/mde/.env.template",
         ".ENV.EXAMPLE",
-        "app/.EnV.SaMpLe",
+        "mixed-case/.EnV.SaMpLe",
       ];
       const files = {
         ...selected,
@@ -333,6 +333,10 @@ test.skipIf(!ocrBin)(
           [...secrets, ...templates].map((path) => [path, "synthetic only\n"]),
         ),
       };
+      // Case variants must remain distinct on case-insensitive filesystems.
+      expect(
+        new Set(Object.keys(files).map((path) => path.toLowerCase())).size,
+      ).toBe(Object.keys(files).length);
       for (const [path, content] of Object.entries(files)) {
         const target = join(repo, path);
         mkdirSync(dirname(target), { recursive: true });
