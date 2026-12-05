@@ -85,7 +85,7 @@ These are engineering joins, not new formal Linear blockers. Do not wait on Maps
 | Surface | Evidence from 2 Dec | Required next action |
 | --- | --- | --- |
 | Native shell | Ask MDE built-in; ten skills configured; native composer/history/DetailPanel | Preserve bot identity; connect actual managed adapter |
-| Mastra | Main manifest Core 1.86.0, CLI 1.40.2; existing generic agent | Verify installed/deployed version and native tool authority; no new service |
+| Mastra | Main manifest Core 1.87.0, CLI 1.41.0 (SAN-1803); existing generic agent | Verify installed/deployed version and native tool authority; no new service |
 | Railway development | OpenBot successful deployment at 10307334; Mastra at 76d547c3; both healthcheck /health | Names-only check found no managed-agent token on Mastra, no dedicated rental DB connection, no separate profile service; health is not private tool proof |
 | Contract | PR #45 merged; #47 open at inspection | Reuse actual parsed DTO; do not redo edge fixes in unrelated work |
 | Database | 12 public business tables, RLS enabled; 45 apartments, 14 neighborhood records, 500 image references | Extend only proven missing operations |
