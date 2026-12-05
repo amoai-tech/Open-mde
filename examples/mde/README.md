@@ -14,9 +14,37 @@ The base image is pinned to the official v1.2.7 release manifest. The model refe
 
 This package is for isolated development QA only: do not connect private business records or expose it to customers until SAN-1719 and SAN-1720 prove actor authorization and transaction idempotency. The viewing and bookings skills are instructions only, with no business tools granted by this package.
 
-No package channels are seeded: use supported per-user conversation creation and membership. No unconnected knowledge sources are declared. Skill tool declarations do not grant apps. Exa and Firecrawl are supplementary; MDE business tools and Mastra router integration remain SAN-1720. The built-in Bot is a development baseline until the supported remote adapter and actor context are proven.
+No package channels are seeded: use supported per-user conversation creation and membership. No unconnected knowledge sources are declared. Skill tool declarations do not grant apps. Exa and Firecrawl are supplementary; MDE business tools and Mastra router integration remain SAN-1720. The built-in Bot is the default development baseline. SAN-1720 can opt the same package Bot into the native Mastra adapter for isolated development; private business tools still require verified actor context.
 
 Do not apply this package blindly to the existing Fintech volume: the current manually created MDE Bot and private /rentals skill could collide or survive package seeding. Verify supported migration/retirement and preserve existing records. Shared browser/computer is not a tenant boundary. Keep the current reference deployment unchanged until boot, reseed, two-user isolation, grants and actual MDE journeys pass. See SAN-1719 for identity integration.
+
+## Native Mastra development activation (SAN-1720)
+
+The tenant uses native package interpolation, not a second bot or custom CopilotKit runtime.
+Keep `ask-mde` and its ten skill slugs unchanged. For an explicitly authorized development
+deployment, configure the OpenBot service with:
+
+```dotenv
+MDE_ASK_MDE_AGENT_TYPE=remote-mastra
+PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra
+PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213
+AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213
+```
+
+Set the endpoint and managed-harness settings together; a remote package Bot with a blank endpoint
+is retired by the upstream loader. The matching `MANAGED_AGENT_TOKEN` and `MODEL_GATEWAY_TOKEN`
+must already be configured securely; use Railway references for the Mastra model gateway keys.
+Do not put credential values in the tenant. The selected native Mastra agent is `openbot`. The
+remote standing role retains all of the built-in prompt, including truthful results, permission
+boundaries and native UI guidance.
+
+Before activating an existing database, prove the exact pinned image can load both modes,
+reseed twice without duplicates, preserve the existing bot/skills/history, authenticate the native
+bridge, and restore the built-in route using an isolated fixture. A real signed-in harmless
+chat and tool continuation are required after activation. Do not use a successful direct Mastra
+HTTP response as proof that Ask MDE itself is connected. Unset the opt-in and picked-harness settings
+to restore the built-in package configuration after verifying rollback behavior. No private
+business tools or shared computer permissions are granted by this switch.
 
 ## Ask MDE visual replies
 

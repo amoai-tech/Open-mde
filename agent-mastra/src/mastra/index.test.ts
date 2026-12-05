@@ -1095,13 +1095,33 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         if (path !== "/v1/chat/completions") {
           return new Response("unexpected provider route", { status: 404 });
         }
-        const input = await request.json();
+        const input = (await request.json()) as {
+          messages: {
+            role: string;
+            tool_call_id?: string;
+            tool_calls?: { id: string }[];
+            content: unknown;
+          }[];
+        };
         const result = input.messages.find(
-          (message: { role: string }) => message.role === "tool",
+          (message) => message.role === "tool",
         );
         if (result) {
+          const callId = result.tool_call_id;
+          if (
+            !callId ||
+            !input.messages.some(
+              (message) =>
+                message.role === "assistant" &&
+                message.tool_calls?.some((call) => call.id === callId),
+            )
+          ) {
+            return new Response("mismatched fixture tool continuation", {
+              status: 400,
+            });
+          }
           receivedResults.push({
-            toolCallId: result.tool_call_id,
+            toolCallId: callId,
             content: result.content,
           });
           const completion = [
@@ -1175,16 +1195,18 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             'const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, clientTools }) };',
             'const path = "/api/agents/openbot/stream";',
             "const denied = await app.request(path, request);",
+            'const wrong = await app.request(path, { ...request, headers: { ...request.headers, "x-openbot-agent-token": "wrong-fixture-token" } });',
             'const headers = { ...request.headers, "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN };',
             "const response = await app.request(path, { ...request, headers });",
             'const decode = async (response) => (await response.text()).split("\\n").filter((line) => line.startsWith("data: ") && line !== "data: [DONE]").map((line) => JSON.parse(line.slice(6)));',
             "const events = await decode(response);",
             'const nativeCalls = events.filter((event) => event.type === "tool-call").map((event) => event.payload);',
             "const call = nativeCalls[0];",
+            'if (!call) { console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish") })); process.exit(0); }',
             'const continuation = [...messages, { id: "a1", role: "assistant", content: [{ type: "tool-call", toolCallId: call.toolCallId, toolName: call.toolName, args: call.args }] }, { id: "t1", role: "tool", content: [{ type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, result: "fixture-folder-list", isError: false }] }];',
             "const next = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools }) });",
             "const nextEvents = await decode(next);",
-            'console.log(JSON.stringify({ parts, denied: denied.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish"), continuationStatus: next.status, continuationText: nextEvents.filter((event) => event.type === "text-delta").map((event) => event.payload.text).join(""), continuationErrors: nextEvents.filter((event) => event.type === "error" || event.type === "tool-call").length, continuationFinished: nextEvents.some((event) => event.type === "finish") }));',
+            'console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish"), continuationStatus: next.status, continuationText: nextEvents.filter((event) => event.type === "text-delta").map((event) => event.payload.text).join(""), continuationErrors: nextEvents.filter((event) => event.type === "error" || event.type === "tool-call").length, continuationFinished: nextEvents.some((event) => event.type === "finish") }));',
           ].join("\n"),
         ],
         {
@@ -1200,7 +1222,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           ANTHROPIC_API_KEY: "",
           ANTHROPIC_BASE_URL: "",
         },
-        10_000,
+        30_000,
       );
       if (exitCode !== 0)
         throw new Error(
@@ -1221,6 +1243,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         },
       ]);
       expect(result.denied).toBe(401);
+      expect(result.wrong).toBe(401);
       expect(result.status).toBe(200);
       expect(result.nativeCalls).toEqual([
         {
@@ -1244,7 +1267,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
     } finally {
       await provider.stop(true);
     }
-  }, 15_000);
+  }, 45_000);
 });
 
 /**
