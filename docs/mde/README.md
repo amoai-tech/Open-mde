@@ -2,6 +2,21 @@
 
 One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and engineering delivery. This index links to canonical guides rather than duplicating them. MDE is in prelaunch development; a specification or merged source is not runtime proof.
 
+## Documentation navigation
+
+| Area | Start here |
+| --- | --- |
+| Product | [PRD](prd.md), [user experience](user-experience.md), [roadmap](roadmap.md) |
+| Platform and engineering | [Platform index](platform/README.md) |
+| Data | [Database and evidence index](data/README.md) |
+| Feature implementation | [All feature plans](plan/README.md), [Rentals](plan/rental/README.md), [Events and Ticketing](plan/events/README.md) |
+| Shared capabilities | [Maps](plan/maps/README.md), [Ask MDE](plan/concierge/README.md), [UI/UX](plan/uiux/README.md) |
+| Business operations | [Role workspaces](plan/business/README.md), [Venues](plan/venues/README.md), [Trips](plan/trips/README.md) |
+| Later scope | [Automation](plan/automation/README.md), [Investment](plan/investment/README.md) |
+| Execution | [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9), [AGENTS](../../AGENTS.md) |
+
+Product requirements stay in the PRD, engineering order in the roadmap, live status in Linear, and actual versions in manifests/locks. Feature plans link shared contracts rather than duplicating them. Existing paths remain stable while concurrent engineering and audit PRs are open.
+
 ## Start here
 
 | Need | Read |
