@@ -13,6 +13,8 @@ Start with the authoritative [business database workflow](../../../supabase/READ
 | [Database architecture and diagrams](database-architecture.md) | Native PostgreSQL and independent MDE business Supabase; dated architecture evidence |
 | [Legacy Supabase audit and migration design](supabase-migration.md) | Historical catalog, migration candidates, risks and dependencies |
 
+For feature-specific data requirements, use the [feature index](../plan/README.md), [Rentals schema phase](../plan/rental/02-supabase-schema-and-storage.md) and [Events schema phase](../plan/events/02-supabase-schema-and-storage.md). The feature guides describe proposed changes; the schema source and reviewed migration workflow remain authoritative.
+
 The original JSON evidence is stored alongside these guides. Automated tests use the canonical paths. The previous folder contains only Markdown compatibility pointers; historical evidence versions remain accessible in Git history. The evidence itself is unchanged.
 
 **Boundaries:** use the separate fresh business Supabase, native identity mapping and actor-scoped RLS/RPC; native OpenBot PostgreSQL and the legacy business database are independent. Follow the declarative workflow (CLI 3.2.0, pg-delta, isolated staging, strict coverage, reviewed generated SQL and drift check). Do not run a hosted migration from documentation.
