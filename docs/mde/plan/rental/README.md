@@ -56,7 +56,7 @@ Selected direct `blockedBy` edges and status refreshed on 4 December after PR #4
 | SAN-1791 | In Progress | None |
 | SAN-1799 (separate tooling reference; outside saved MDE Open view) | In Review | None |
 
-**Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721 and SAN-1727 were returned to In Progress because current-target transaction acceptance remains unproven. SAN-1725/1726 are integration requirements, not direct formal blockers of SAN-1727; SAN-1723 is a reusable template owner, not a formal blocker of SAN-1726. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
+**Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721 and SAN-1727 were returned to In Progress because current-target transaction acceptance remains unproven. SAN-1725/1726 are integration requirements, not direct formal blockers of SAN-1727. Its sole direct predecessor SAN-1721 retains all five direct blockers listed above (transitive prerequisites of SAN-1727). SAN-1726 retains SAN-1761/1719 as its own direct blockers; SAN-1723 is a reusable template owner, not a formal blocker of SAN-1726. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
 
 ### Execution lanes and joins
 
@@ -85,7 +85,7 @@ These are engineering joins, not new formal Linear blockers. Do not wait on Maps
 | Surface | Evidence from 2 Dec | Required next action |
 | --- | --- | --- |
 | Native shell | Ask MDE built-in; ten skills configured; native composer/history/DetailPanel | Preserve bot identity; connect actual managed adapter |
-| Mastra | Main manifest Core 1.86.0, CLI 1.40.2; existing generic agent | Verify installed/deployed version and native tool authority; no new service |
+| Mastra | 2 Dec: Core 1.86.0, CLI 1.40.2; existing generic agent. 5 Dec update: Core 1.87.0, CLI 1.41.0 (SAN-1803 / PR #57); see [manifest](../../../../agent-mastra/package.json) and [lockfile](../../../../agent-mastra/bun.lock) for current pins. | Verify installed/deployed version and native tool authority; no new service |
 | Railway development | OpenBot successful deployment at 10307334; Mastra at 76d547c3; both healthcheck /health | Names-only check found no managed-agent token on Mastra, no dedicated rental DB connection, no separate profile service; health is not private tool proof |
 | Contract | PR #45 merged; #47 open at inspection | Reuse actual parsed DTO; do not redo edge fixes in unrelated work |
 | Database | 12 public business tables, RLS enabled; 45 apartments, 14 neighborhood records, 500 image references | Extend only proven missing operations |

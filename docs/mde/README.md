@@ -26,7 +26,7 @@ Product requirements stay in the PRD, engineering order in the roadmap, live sta
 | Product scope and execution | [MDE Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) — live task status and dependencies |
 | Native agents, tools and workflows | [Mastra implementation plan](mastra-plan.md) |
 | First working Rentals journey | [Rentals end-to-end delivery plan](plan/rental/README.md) — ordered tasks, data, tools, screens, maps and acceptance |
-| Database migration and Rentals inventory | [Data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
+| Database migration and Rentals inventory | [Supabase implementation plan](data/supabase-implementation-plan.md), [data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
 | Developer tools and upgrade registration | [Developer tools](../mde-developer-tools.md), [upstream registration](../mde-upstream-registration.md) |
 | UI delivery order, readiness and corrections | [UI plan](plan/uiux/08-uiux-plan.md) — verified baseline, 37-issue tracker, component matrix, defects and parallel lanes |
 
@@ -46,7 +46,7 @@ When PR #5 merges, update this index to relative links to its accepted files. Do
 ## Engineering quick start
 
 1. Read current AGENTS.md, exact Linear issue and relevant skill; inspect the existing checkout and worktree. Reuse native OpenBot configuration and supported renderer before adding code.
-2. Verify the pinned OpenBot source/image and native Mastra lockfile. Current main pins Core 1.86.0 / CLI 1.40.2; SAN-1741 package work is Done. Core 1.82.0 is a historical comparison only. Verify actual native bridge, actor and deployed runtime separately. Use the [December 4 dependency audit](roadmap.md) and live Linear for execution order.
+2. Verify the pinned OpenBot source/image and native Mastra lockfile. Current main pins Core 1.87.0 / CLI 1.41.0 (SAN-1803); SAN-1741 package work is Done. Core 1.82.0 is a historical comparison only. Verify actual native bridge, actor and deployed runtime separately. Use the [December 4 dependency audit](roadmap.md) and live Linear for execution order.
 3. Keep one native identity mapped to a stable business profile, one canonical business service per operation and distinct native operational PostgreSQL, Intelligence history and fresh business Supabase. Use the mandatory declarative schema process; keep legacy MDE independent.
 4. Build one real Rentals journey: search → compare → confirm viewing → atomic lead/showing → assigned broker → customer status. No commercial development gates; retain actual actor authorization, consent, RLS, provenance and idempotency.
 5. Run focused tests and applicable CI, then authenticated browser/API/DB evidence for real implementation. Preserve Fintech, legacy and hosted data. No public launch without explicit owner authorization.
