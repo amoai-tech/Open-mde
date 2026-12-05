@@ -195,6 +195,8 @@ Use native semantic tokens and PageShell/PageSection/PageRows/Item for applicabl
 
 ## 7. First complete vertical slice — Rentals and Broker CRM
 
+Use the [Rentals end-to-end delivery plan](plan/rental/README.md) for the ordered implementation steps, current database/runtime evidence, screen and tool contracts, and task ownership. The shared PRD and UI acceptance requirements remain authoritative.
+
 This is the first engineering integration milestone, not authorization for public launch. Domain owners: SAN-1727 (customer discovery/viewing UI), SAN-1728 (CRM), SAN-1769 (listing editor/media), SAN-1762 (canonical business service/atomic action), SAN-1721 (first proof, historical Done must be reconciled). SAN-1726 provides shared accounts/actions; SAN-1725/1768 shared discovery/maps.
 
 | Work package | Implementation and real outcome |
