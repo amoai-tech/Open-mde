@@ -12,7 +12,8 @@
  * translation belongs on OpenBot's side, in one place, where every remote Bot is governed the same
  * way — not in each harness.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
@@ -263,21 +264,55 @@ function managedAgent(id: string, tenantInstructions?: string) {
 // The dedicated MDE deployment may register its versioned tenant agent beside the generic harness.
 // Select it by the native remote agent ID, never by user text or caller-supplied context.
 // The tenant file is operator-controlled; instructions do not grant business tools.
+type MdePackageFailure =
+  | "missing_file"
+  | "unreadable_file"
+  | "invalid_yaml"
+  | "invalid_agents"
+  | "invalid_prompt";
+
+class MdePackageError extends Error {
+  constructor(readonly reason: MdePackageFailure) {
+    super(`Ask MDE registration failed: ${reason}`);
+  }
+}
+
 function mdeTenantPrompt(): string {
-  // Mastra CLI starts its bundle in /app/.mastra/output, not the Docker WORKDIR.
-  // Both paths are fixed deployment/source assets, never a path provided by the caller.
-  const packagedPath = "/app/examples/mde/agents.yaml";
-  const path = existsSync(packagedPath)
-    ? packagedPath
-    : "examples/mde/agents.yaml";
-  const data: unknown = Bun.YAML.parse(readFileSync(path, "utf8"));
+  // Resolve from the module, not the working directory. Mastra starts its built
+  // entry in .mastra/output; source checkout and packaged layout are relocatable.
+  const bundled =
+    basename(import.meta.dir) === "output" &&
+    basename(dirname(import.meta.dir)) === ".mastra";
+  const path = resolve(
+    import.meta.dir,
+    bundled
+      ? "../../examples/mde/agents.yaml"
+      : "../../../examples/mde/agents.yaml",
+  );
+  let contents: string;
+  try {
+    contents = readFileSync(path, "utf8");
+  } catch (error) {
+    const code =
+      error instanceof Error && "code" in error ? error.code : undefined;
+    throw new MdePackageError(
+      code === "ENOENT" ? "missing_file" : "unreadable_file",
+    );
+  }
+  let data: unknown;
+  try {
+    data = Bun.YAML.parse(contents);
+  } catch {
+    // YAML parser messages may quote the source. Never expose them.
+    throw new MdePackageError("invalid_yaml");
+  }
   if (
     !data ||
     typeof data !== "object" ||
     !("agents" in data) ||
     !Array.isArray(data.agents)
   ) {
-    throw new Error("MDE tenant package must declare agents");
+    throw new MdePackageError("invalid_agents");
   }
   const matches = data.agents.filter(
     (agent: unknown) =>
@@ -288,24 +323,18 @@ function mdeTenantPrompt(): string {
   );
   const prompt: unknown = matches[0]?.system_prompt;
   if (matches.length !== 1 || typeof prompt !== "string" || !prompt.trim()) {
-    throw new Error("MDE tenant must declare one Ask MDE system prompt");
+    throw new MdePackageError("invalid_prompt");
   }
   return prompt.trim();
 }
 
 const openbot = managedAgent("openbot");
-// The package is copied into the image; tests run from the repository root.
 const agents: Record<string, Agent> = { openbot };
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
-  try {
-    agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
-  } catch {
-    // Do not print parser errors or file contents. An invalid tenant is not registered;
-    // the generic harness stays available, and activation must verify the MDE roster.
-    console.error(
-      "Ask MDE package invalid or unavailable; native Ask MDE agent not registered",
-    );
-  }
+  // Mastra's own /health is registered ahead of custom routes and middleware.
+  // Refuse startup if an explicitly enabled tenant cannot register. Disabled
+  // mode does not load the tenant; the stock OpenBot agent stays available.
+  agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
 }
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */
