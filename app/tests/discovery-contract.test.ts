@@ -152,7 +152,11 @@ describe("media", () => {
   test("credentials in a URL are rejected", () => {
     const broken = result({
       media: [
-        { url: "https://user:pass@example.com/a.jpg", provenance: "imported" },
+        {
+          url: "https://user:pass@example.com/a.jpg",
+          provenance: "imported",
+          provider: "exa",
+        },
       ],
     });
     expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
@@ -490,5 +494,109 @@ describe("deployment and data tolerance", () => {
     // 600k characters of a two-byte character is ~1.2 MB, over the 1 MB cap.
     const heavy = page({ appliedFilters: { blob: "é".repeat(600_000) } });
     expect(() => parseDiscoveryPage(heavy)).toThrow(/too large/);
+  });
+});
+
+describe("edge cases from the final review", () => {
+  test("a long title is truncated, not fatal", () => {
+    const title = "Laureles ".repeat(45);
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, title }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.title).toBe(title.slice(0, 300).trim());
+  });
+
+  test("title and description limits do not split an emoji", () => {
+    const title = `${"a".repeat(299)}🏠tail`;
+    const description = `${"b".repeat(499)}🏠tail`;
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, title, description }),
+      {},
+    );
+    expect(mapped.title).toBe("a".repeat(299));
+    expect(mapped.facts.description?.value).toBe("b".repeat(499));
+  });
+
+  test("more than 50 photos are bounded", () => {
+    const paths = Array.from({ length: 80 }, (_, i) => `a/${i}.webp`);
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, image_paths: paths }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.imagePaths).toHaveLength(50);
+  });
+
+  test("amenities are bounded and blanks removed", () => {
+    const amenities = ["  ", ...Array.from({ length: 80 }, (_, i) => `a${i}`)];
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, amenities }),
+      { recordVersion: "v1" },
+    );
+    expect(mapped.amenities).toHaveLength(50);
+    expect(mapped.amenities).not.toContain("");
+  });
+
+  test("a source action without a destination is invalid", () => {
+    const broken = result({ actions: ["details", "source"] });
+    expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+  });
+
+  test("acceptPage rejects a forwarded result with no source destination", () => {
+    const valid = parseDiscoveryPage(page({ results: [result()] }));
+    const forwarded = {
+      ...valid,
+      results: valid.results.map((item) => ({
+        ...item,
+        actions: ["source" as const],
+      })),
+    };
+    expect(() => acceptPage(undefined, forwarded)).toThrow();
+    expect(() => acceptPage(valid, forwarded)).toThrow();
+  });
+
+  test("a zero fraction does not create a second version", () => {
+    const withFraction = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.000Z" },
+    });
+    const without = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00Z" },
+    });
+    const a = parseDiscoveryPage(page({ results: [withFraction] })).results[0]
+      .ref;
+    const b = parseDiscoveryPage(page({ results: [without] })).results[0].ref;
+    expect(a.recordVersion).toBe(b.recordVersion);
+  });
+});
+
+describe("fractional version normalization", () => {
+  test(".12Z and .120Z are the same version", () => {
+    const a = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.12Z" },
+    });
+    const b = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.120Z" },
+    });
+    const left = parseDiscoveryPage(page({ results: [a] })).results[0].ref
+      .recordVersion;
+    const right = parseDiscoveryPage(page({ results: [b] })).results[0].ref
+      .recordVersion;
+    expect(left).toBe(right);
+    expect(left).toBe("2026-12-02T17:00:00.12Z");
+  });
+
+  test("significant microseconds are preserved and still distinguish", () => {
+    const a = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.123456Z" },
+    });
+    const b = result({
+      ref: { ...result().ref, recordVersion: "2026-12-02T17:00:00.123457Z" },
+    });
+    const left = parseDiscoveryPage(page({ results: [a] })).results[0].ref
+      .recordVersion;
+    const right = parseDiscoveryPage(page({ results: [b] })).results[0].ref
+      .recordVersion;
+    expect(left).toBe("2026-12-02T17:00:00.123456Z");
+    expect(left).not.toBe(right);
   });
 });
