@@ -6,7 +6,7 @@ Owner: [SAN-1729](https://linear.app/amo100/issue/SAN-1729), [SAN-1731](https://
 
 ## Steps
 
-**7.1** Use [testing skill](../../../../.claude/skills/testing/SKILL.md), [task verifier](../../../../.claude/skills/task-verifier/SKILL.md), [1Password guidance](../../../1password.md) and [development guide](../../../development.md). Normal sign-in with distinct customer/organizer/staff/foreign actors; approved local credential references only. Stripe TEST and isolated database fixtures. Record exact SHA and environment.
+**7.1** Use [testing skill](../../../../.claude/skills/testing/SKILL.md), [task verifier](../../../../.claude/skills/task-verifier/SKILL.md), [1Password guidance](../../../1password.md) and [development guide](../../../development.md). Normal sign-in with distinct customer/organizer/staff/foreign actors; approved local credential references only. Stripe TEST and isolated database fixtures with actual owned development records; never production customer data or live payment credentials. Record exact SHA and environment.
 
 **7.2** Run focused tests, applicable Bun format/lint/types/tests, isolated database/RLS/transaction tests and build/CI. Use [Playwright authentication](https://playwright.dev/docs/auth) for separate contexts; browser/API/DB evidence and independent financial/security checks. Do not invent test filenames: resolve actual commands against package scripts and QA harness.
 
