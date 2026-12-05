@@ -213,7 +213,9 @@ The runner defaults to account1.json and account2.json under
 ~/.local/state/mde-qa. Set QA_TEST_EMAIL and QA2_TEST_EMAIL to the two distinct
 expected QA identities in your local process environment. Optional
 QA_TEST_STORAGE_STATE and QA2_TEST_STORAGE_STATE select distinct files within
-that private directory. No password variables are needed for replay. The runner
+that private directory. No password variables are needed for replay. QA_BASE_URL optionally selects
+an explicitly authorized HTTPS development origin; default is the MDE Railway
+development URL. Use session state from that same deployment only. The runner
 uses installed Google Chrome by default; set QA_CHROME_PATH only for a custom
 executable. Failures report the operation and a safe error category without
 printing session contents.
