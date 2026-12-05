@@ -105,6 +105,47 @@ do $$ begin
   if (select count(*) from public.idempotency_keys) <> 1 then raise exception 'expected one receipt'; end if;
 end $$;
 
+-- A retry after the requested appointment time has passed still returns the
+-- original receipt. Seed a completed receipt for a past instant, then replay it.
+insert into public.idempotency_keys(actor_id, operation, key, request_hash, response, completed_at)
+values (
+  '11111111-1111-4111-8111-111111111111', 'request_viewing', 'rv:expired-1',
+  encode(sha256(convert_to(
+    'v1|request_viewing|dddddddd-dddd-4ddd-8ddd-dddddddddddd|' ||
+    to_char('2026-01-01 10:00:00-05'::timestamptz at time zone 'UTC',
+            'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|Expired retry', 'UTF8')), 'hex'),
+  jsonb_build_object(
+    'lead_id', '12121212-1212-4212-8212-121212121212',
+    'showing_id', '13131313-1313-4313-8313-131313131313',
+    'apartment_id', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'scheduled_at', '2026-01-01 10:00:00-05'::timestamptz,
+    'status', 'requested'),
+  clock_timestamp()
+);
+
+set session authorization mde_business_login;
+select set_config('mde.business_actor_id', '11111111-1111-4111-8111-111111111111', false);
+do $$
+declare v_replay jsonb;
+begin
+  v_replay := mde_private.request_viewing(
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    '2026-01-01 10:00:00-05'::timestamptz, 'Expired retry', 'rv:expired-1');
+  if (v_replay->>'idempotent_replay') <> 'true' then
+    raise exception 'expired receipt was not replayed';
+  end if;
+  if (v_replay->>'lead_id') <> '12121212-1212-4212-8212-121212121212' then
+    raise exception 'expired replay returned a different receipt';
+  end if;
+end $$;
+reset session authorization;
+
+do $$ begin
+  if (select count(*) from public.leads) <> 1 then raise exception 'expired replay created a lead'; end if;
+  if (select count(*) from public.showings) <> 1 then raise exception 'expired replay created a showing'; end if;
+  if (select count(*) from public.idempotency_keys) <> 2 then raise exception 'expired replay created a receipt'; end if;
+end $$;
+
 -- Customer A reads exactly one viewing through the reader role; B reads zero.
 set session authorization mde_business_login;
 select set_config('mde.business_actor_id', '11111111-1111-4111-8111-111111111111', false);
@@ -303,7 +344,7 @@ reset session authorization;
 do $$ begin
   if (select count(*) from public.leads) <> 2 then raise exception 'unexpected final lead count'; end if;
   if (select count(*) from public.showings) <> 2 then raise exception 'unexpected final showing count'; end if;
-  if (select count(*) from public.idempotency_keys) <> 2 then raise exception 'unexpected final receipt count'; end if;
+  if (select count(*) from public.idempotency_keys) <> 3 then raise exception 'unexpected final receipt count'; end if;
 end $$;
 
 select 'RENTAL VIEWING PROBE: PASS' as result;

@@ -61,12 +61,14 @@ test "$(sql -At -c "select count(*) from public.showings s join public.leads l o
 test "$(sql -At -c "select count(*) from public.idempotency_keys where key = 'rv:concurrent-1';")" = 1
 test "$(sql -At -c 'select count(*) from public.leads;')" = 3
 test "$(sql -At -c 'select count(*) from public.showings;')" = 3
-test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 3
+test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 4
 
 # The runtime login is a real LOGIN with no table privileges and no writer membership.
 test "$(sql -At -c "select rolcanlogin and not rolinherit and not rolbypassrls from pg_roles where rolname = 'mde_business_login';")" = t
 test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname = 'mde_business_writer';")" = 0
 test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname in ('mde_rental_reader','mde_business_reader');")" = 2
+test "$(sql -At -c "select has_table_privilege('mde_business_writer','public.apartments','UPDATE');")" = f
+test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.apartments','id','SELECT');")" = t
 
 # Complete revocation: NOLOGIN blocks new sessions, termination ends existing ones.
 docker exec -i "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select pg_sleep(30)' \

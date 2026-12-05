@@ -122,8 +122,7 @@ begin
   if v_key is null or length(v_key) not between 1 and 200 then
     raise exception 'Invalid request key' using errcode = '22023';
   end if;
-  if p_scheduled_at is null or not isfinite(p_scheduled_at)
-     or p_scheduled_at <= clock_timestamp() then
+  if p_scheduled_at is null or not isfinite(p_scheduled_at) then
     raise exception 'Invalid viewing time' using errcode = '22023';
   end if;
   if p_renter_notes is not null and length(p_renter_notes) > 2000 then
@@ -174,6 +173,12 @@ begin
   if v_completed is not null then
     return coalesce(v_stored_response, '{}'::jsonb)
       || jsonb_build_object('idempotent_replay', true);
+  end if;
+
+  -- Only a new write needs a future time. A retry after the requested time
+  -- has passed still returns the original receipt above.
+  if p_scheduled_at <= clock_timestamp() then
+    raise exception 'Invalid viewing time' using errcode = '22023';
   end if;
 
   insert into public.leads(
