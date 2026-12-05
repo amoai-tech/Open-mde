@@ -129,9 +129,12 @@ business tables with RLS and three private support tables with RLS, expected
 constraints/indexes/ACLs, restricted function owner and no lingering CREATE
 permission, no runtime login, no imported records. Compare catalog
 fingerprints against disposable rehearsal and run hosted security/performance
-advisors. Confirm legacy ledger unchanged. On failure, record exact applied
-versions, error and ACL state; stop further deployment, retain the backup
-and use a reviewed forward repair or approved recovery. Never blindly
+advisors. Confirm legacy ledger unchanged. For isolated hosted development
+activation, a verifier independent of the release operator must check and
+record the authorized target, exact revision, ledger, catalog/ACL readback,
+and advisor evidence before activation is declared complete. On failure,
+record exact applied versions, error and ACL state; stop further deployment,
+retain the backup and use a reviewed forward repair or approved recovery. Never blindly
 rerun, delete ledger receipts, drop business objects or restore live without
 a verified recovery plan.
 
