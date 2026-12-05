@@ -34,30 +34,22 @@ AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213
 Set the endpoint and managed-harness settings together; a remote package Bot with a blank endpoint
 is retired by the upstream loader. The matching `MANAGED_AGENT_TOKEN` and `MODEL_GATEWAY_TOKEN`
 must already be configured securely; use Railway references for the Mastra model gateway keys.
-Do not put credential values in the tenant. The selected native Mastra agent is `openbot`. The
-built-in mode keeps its short public description and separate full `system_prompt`. The pinned
-OpenBot package uses `role_description` as the remote Bot's standing instructions and also displays
-it on the Bot profile. Before enabling remote mode, set `MDE_ASK_MDE_ROLE_DESCRIPTION` on the OpenBot
-service to the complete, single-line parsed `system_prompt` from this exact tenant revision. Obtain
-that nonsecret text from the repository root with:
-
-```sh
-bun --no-env-file -e 'import { parse } from "yaml"; console.log(parse(await Bun.file("examples/mde/agents.yaml").text()).agents[0].system_prompt)'
-```
-
-Use the resulting text as the variable value (not a secret or a shell command). Keep it synchronized
-with the versioned prompt. For this pinned native configuration, remote mode intentionally shows
-the longer role on Bot cards/profiles; the default built-in mode keeps the original short subtitle.
-Do not activate remote mode without the full role override: it would otherwise receive only the
-short description. Verify effective instructions as part of the isolated activation test.
+Do not put credential values in the tenant. The selected native Mastra agent is `ask-mde`.
+Set `MDE_ASK_MDE_PACKAGE_PATH=/app/examples/mde/agents.yaml` on the existing Mastra service
+before enabling the OpenBot opt-in. The image includes that exact versioned tenant file; the
+native Agent reads its `system_prompt` at startup and combines it with OpenBot's per-run standing
+role, tool guidance and learned skills. The generic `openbot` agent remains unchanged and no
+second customer-facing Bot or service is created. Deploy both images from the same reviewed tenant
+revision. The short `role_description` is identical in both modes; no manual prompt override is
+needed. Remove the obsolete `MDE_ASK_MDE_ROLE_DESCRIPTION` setting if present.
 
 Before activating an existing database, prove the exact pinned image can load both modes,
 reseed twice without duplicates, preserve the existing bot/skills/history, authenticate the native
 bridge, and restore the built-in route using an isolated fixture. A real signed-in harmless
 chat and tool continuation are required after activation. Do not use a successful direct Mastra
-HTTP response as proof that Ask MDE itself is connected. Unset the opt-in, role override
-(`MDE_ASK_MDE_ROLE_DESCRIPTION`) and picked-harness settings to restore the built-in package
-configuration and short subtitle after verifying rollback behavior. No private
+HTTP response as proof that Ask MDE itself is connected. Unset the OpenBot opt-in and picked-harness settings to restore the built-in package
+configuration; remove the optional Mastra package path after restoring the built-in route. The
+short subtitle is unchanged in either mode. Verify rollback behavior on an isolated fixture. No private
 business tools or shared computer permissions are granted by this switch.
 
 ## Ask MDE visual replies

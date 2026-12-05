@@ -12,6 +12,7 @@
  * translation belongs on OpenBot's side, in one place, where every remote Bot is governed the same
  * way — not in each harness.
  */
+import { readFileSync } from "node:fs";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
@@ -237,22 +238,63 @@ export function runKeyFrom(
 // Built at start, so a provider this Bot cannot drive is refused before it serves anything.
 const deploymentModel = await buildModel();
 
-const openbot = new Agent({
-  id: "openbot",
-  name: "openbot",
-  instructions: buildOpenBotInstructions,
-  // A run that brought its own gateway token answers on a model that calls with it.
-  model: async ({ requestContext }) => {
-    const key = runKeyFrom(requestContext);
-    return key ? buildModel(key) : deploymentModel;
-  },
-  // A line now and then on a long job (progress-reminder.ts). An error processor, so the hook that
-  // adds the reminder to a model call also sees that call refused; Mastra keeps its own stability
-  // error processors alongside it.
-  errorProcessors: [progressReminder],
-  // Mastra's own cap once error processors are configured, said here so it is not a warning.
-  maxProcessorRetries: 3,
-});
+function managedAgent(id: string, tenantInstructions?: string) {
+  return new Agent({
+    id,
+    name: id,
+    instructions: tenantInstructions
+      ? (args) =>
+          [tenantInstructions, buildOpenBotInstructions(args)].join("\n\n")
+      : buildOpenBotInstructions,
+    // A run that brought its own gateway token answers on a model that calls with it.
+    model: async ({ requestContext }) => {
+      const key = runKeyFrom(requestContext);
+      return key ? buildModel(key) : deploymentModel;
+    },
+    // A line now and then on a long job (progress-reminder.ts). An error processor, so the hook that
+    // adds the reminder to a model call also sees that call refused; Mastra keeps its own stability
+    // error processors alongside it.
+    errorProcessors: [progressReminder],
+    // Mastra's own cap once error processors are configured, said here so it is not a warning.
+    maxProcessorRetries: 3,
+  });
+}
+
+// The dedicated MDE deployment may register its versioned tenant agent beside the generic harness.
+// Select it by the native remote agent ID, never by user text or caller-supplied context.
+// The tenant file is operator-controlled; instructions do not grant business tools.
+function mdeTenantPrompt(path: string): string {
+  const data: unknown = Bun.YAML.parse(readFileSync(path, "utf8"));
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("agents" in data) ||
+    !Array.isArray(data.agents)
+  ) {
+    throw new Error("MDE tenant package must declare agents");
+  }
+  const matches = data.agents.filter(
+    (agent: unknown) =>
+      !!agent &&
+      typeof agent === "object" &&
+      "id" in agent &&
+      agent.id === "ask-mde",
+  );
+  const prompt: unknown = matches[0]?.system_prompt;
+  if (matches.length !== 1 || typeof prompt !== "string" || !prompt.trim()) {
+    throw new Error("MDE tenant must declare one Ask MDE system prompt");
+  }
+  return prompt.trim();
+}
+
+const openbot = managedAgent("openbot");
+const mdePackagePath = process.env.MDE_ASK_MDE_PACKAGE_PATH?.trim();
+const agents = mdePackagePath
+  ? {
+      openbot,
+      "ask-mde": managedAgent("ask-mde", mdeTenantPrompt(mdePackagePath)),
+    }
+  : { openbot };
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */
 function carriesTheServerToken(request: Request): boolean {
@@ -268,7 +310,7 @@ function carriesTheServerToken(request: Request): boolean {
 }
 
 export const mastra = new Mastra({
-  agents: { openbot },
+  agents,
   server: {
     port: port.port,
     host: "0.0.0.0",
@@ -289,11 +331,13 @@ export const mastra = new Mastra({
           context.json({ ok: true, harness: "mastra" }),
       }),
       // Native Mastra discovery uses a per-agent route outside the built-in `/api` namespace.
-      registerApiRoute(`/${encodeURIComponent(openbot.id)}/capabilities`, {
-        method: "GET",
-        requiresAuth: true,
-        handler: async (context) => context.json(RUN_GUIDANCE_CAPABILITIES),
-      }),
+      ...Object.values(agents).map((agent) =>
+        registerApiRoute(`/${encodeURIComponent(agent.id)}/capabilities`, {
+          method: "GET",
+          requiresAuth: true,
+          handler: async (context) => context.json(RUN_GUIDANCE_CAPABILITIES),
+        }),
+      ),
     ],
   },
 });

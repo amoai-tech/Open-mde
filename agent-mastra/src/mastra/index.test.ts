@@ -297,6 +297,118 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
   }
 }, 15_000);
 
+test("MDE native agent receives the versioned full prompt with a short public role", async () => {
+  const packagePath = join(process.cwd(), "examples/mde/agents.yaml");
+  const tenant = Bun.YAML.parse(readFileSync(packagePath, "utf8")) as {
+    agents: { id: string; system_prompt: string; role_description: string }[];
+  };
+  const definition = tenant.agents.find((agent) => agent.id === "ask-mde");
+  if (!definition) throw new Error("Ask MDE package fixture is missing");
+  const prompts: string[] = [];
+  const provider = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const body = (await request.json()) as {
+        model: string;
+        messages: { role: string; content: string }[];
+      };
+      prompts.push(
+        body.messages
+          .filter((message) => message.role === "system")
+          .map((message) => message.content)
+          .join("\n\n"),
+      );
+      return Response.json({
+        id: "chat",
+        object: "chat.completion",
+        created: 0,
+        model: body.model,
+        choices: [
+          {
+            index: 0,
+            finish_reason: "stop",
+            message: { role: "assistant", content: "hello" },
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      });
+    },
+  });
+  const context = [
+    {
+      description: "OpenBot standing role",
+      value: definition.role_description,
+    },
+    {
+      description: "OpenBot granted tools guidance",
+      value: "Use only granted tools",
+    },
+    {
+      description: "OpenBot learned skills",
+      value: "Use the selected customer skill",
+    },
+    {
+      description: "OpenBot signed run assertion",
+      value: "fixture-not-model-visible",
+    },
+  ];
+  try {
+    const { stdout, stderr, exitCode } = await runProbe(
+      [
+        Bun.argv[0],
+        "--no-env-file",
+        "-e",
+        [
+          'import assert from "node:assert/strict";',
+          'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", process.cwd() + "/agent-mastra/src/mastra"));',
+          'const { mastra } = await import("./agent-mastra/src/mastra/index.ts");',
+          "const app = await createHonoServer(mastra, { browserStream: false });",
+          'const headers = { "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN, "content-type": "application/json" };',
+          'const path = "/ask-mde/capabilities";',
+          "assert.equal((await app.request(path)).status, 401);",
+          'assert.equal((await app.request(path, { headers: { "x-openbot-agent-token": "wrong-fixture-token" } })).status, 401);',
+          "const capabilities = await app.request(path, { headers });",
+          "assert.equal(capabilities.status, 200);",
+          'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
+          `const context = ${JSON.stringify(context)};`,
+          'for (const id of ["ask-mde", "openbot"]) {',
+          '  const response = await app.request("/api/agents/" + id + "/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
+          "  assert.equal(response.status, 200);",
+          '  assert.equal((await response.json()).text, "hello");',
+          "}",
+        ].join("\n"),
+      ],
+      {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        MASTRA_TELEMETRY_DISABLED: "true",
+        DO_NOT_TRACK: "1",
+        NODE_ENV: "test",
+        MDE_ASK_MDE_PACKAGE_PATH: packagePath,
+        MANAGED_AGENT_TOKEN: "test-managed-token",
+        OPENAI_API_KEY: "test-openai-key",
+        OPENAI_BASE_URL: new URL("/v1", provider.url).toString(),
+      },
+      15_000,
+    );
+    if (exitCode !== 0)
+      throw new Error(`MDE native probe failed: ${stdout}${stderr}`);
+    expect(prompts).toHaveLength(2);
+    const expected = [
+      openbotBaseInstructions,
+      definition.role_description,
+      "Use only granted tools",
+      "Use the selected customer skill",
+    ].join("\n\n");
+    expect(prompts[0]).toBe(
+      [definition.system_prompt.trim(), expected].join("\n\n"),
+    );
+    expect(prompts[1]).toBe(expected);
+  } finally {
+    await provider.stop(true);
+  }
+}, 20_000);
+
 describe("OpenBot Mastra receiver instructions", () => {
   test("delivers the learned catalog after the standing role and tool guidance", () => {
     expect(

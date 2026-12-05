@@ -54,7 +54,6 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
   const remote = agentsFor({
     MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
     PICKED_HARNESS_URL: endpoint,
-    MDE_ASK_MDE_ROLE_DESCRIPTION: baseline.system_prompt,
   });
   expect(remote).toHaveLength(1);
   expect(remote[0]).toMatchObject({
@@ -62,15 +61,13 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
     name: baseline.name,
     type: "remote-mastra",
     endpoint,
-    remote_agent_id: "openbot",
+    remote_agent_id: "ask-mde",
     skills: baseline.skills,
-    role_description: baseline.system_prompt,
+    role_description: baseline.role_description,
     system_prompt: baseline.system_prompt,
   });
-  expect(remote[0].role_description).toContain(
-    "Use native render_ui by default",
-  );
-  expect(remote[0].role_description).toContain("Never invent listings");
+  expect(remote[0].system_prompt).toContain("Use native render_ui by default");
+  expect(remote[0].system_prompt).toContain("Never invent listings");
   // Removing the opt-in settings restores the original public profile.
   expect(agentsFor()[0]).toEqual(baseline);
 });
