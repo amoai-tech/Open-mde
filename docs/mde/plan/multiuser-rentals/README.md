@@ -259,14 +259,15 @@ belongs in SQL as well as in the tool.
 | --- | --- | --- | --- | --- | --- |
 | D1 | No deployed component can reach the business DB | `mde-mastra` env has no DSN; `mde-openbot` env has none; no `mde_*` login role; only `postgres` connects | Search, details, viewings all impossible live | Add one restricted `NOINHERIT` login, held only by the Mastra service; DSN in 1Password → Railway | SAN-1761 + SAN-1762 |
 | D2 | No viewing write path | 7 functions, none for viewing; 14 policies are 12 SELECT + 1 INSERT + 1 UPDATE (profiles only); 0 rows | The core milestone cannot persist | Add `request_viewing` SECURITY DEFINER owned by a non-login role, `FORCE RLS`, explicit INSERT policies, EXECUTE only to a writer role | SAN-1761 |
-| D3 | Agency brokers cannot be assigned | `leads (landlord_id, assigned_agent_id)` → `landlord_profiles(id, user_id)`; `landlord_profiles.user_id` UNIQUE | "Assigned broker" only works for the owner, not agency staff | Add nullable `assigned_partner_member` FK to `partner_members(partner_id, profile_id)` with a CHECK, or a dedicated assignment table; keep owner fallback | SAN-1761 |
-| D4 | No customer read-back | No `list_my_viewings`; `mde_business_reader` can read own leads but nothing sets the actor | "Customer status" impossible | Add `list_my_viewings` beside the write RPC; predicate `user_id = business_actor_id()` explicitly | SAN-1781 |
+| D3 | Agency brokers cannot be assigned | `leads (landlord_id, assigned_agent_id)` → `landlord_profiles(id, user_id)`; `landlord_profiles.user_id` UNIQUE | "Assigned broker" only works for the owner, not agency staff | Add nullable `assigned_partner_id`/`assigned_member_profile_id` FK to `partner_members(partner_id, profile_id)` with a CHECK; keep owner fallback | SAN-1761 |
+| D4 | No customer read-back | No `list_my_viewings`; `mde_business_reader` can read own leads but nothing sets the actor | "Customer status" impossible | Add `list_my_viewings` beside the write RPC, `EXECUTE` to the reader role, predicate `user_id = business_actor_id()` explicitly; no `apartments` join | SAN-1781 |
 | D5 | Profile provisioning is not deployed | `POST /mde/business/profile → 404`; sync flag defaults off; DSN expects `mde_profile_login...` which is absent from `pg_roles` | New customers never get a profile row; only 3 exist | Decide a supported ingress (brand-new task decision, not a new auth system); then provision login + binding and enable the flag | SAN-1760 + SAN-1719 + SAN-1780 |
 | D6 | No verified actor reaches Mastra | Context entries: Bot id, tools, assertion, model route, guidance; no person; harness verifies none | Private tools would be unsafe or impossible | SAN-1780 decision; verify assertion first, then MCP OAuth, then short-lived token | SAN-1780 |
 | D7 | Agent has no business tools | Local Studio: `tools {}`, `agents {}`, `workflows {}`; no knowledge/MCP | No search, details, compare, view, read-back | Register 5 typed tools; keep Studio otherwise empty | SAN-1742 + SAN-1762 |
 | D8 | Role is global, not tenant-scoped | `user_roles` unique `(user_id, role)`; lead policy checks assignment + role, not membership in the lead's partner | A stale or misassigned role could cross a business boundary | Add membership/partner predicate to the tool/RPC; consider partner-scoped roles later | SAN-1761 |
 | D9 | No audit trail for viewing writes | No audit table for leads/showings; only role audit exists | Cannot answer "who created this request" beyond timestamps | Add append-only `mde_private.viewing_events` in the same transaction (or explicitly record the decision to use the receipt) | SAN-1761 |
 | D10 | Media bucket has no limits | `storage.buckets`: `file_size_limit null`, `allowed_mime_types null` | Abuse/cost risk once uploads open (SAN-1769) | Set limits and per-path policies before enabling upload | SAN-1769 (later) |
+| D11 | `partner_members` has no revocation column | Columns are `partner_id`, `profile_id`, `role`, `created_at`, `updated_at`; removing a member means deleting the row, which the planned lead FK then refuses | A revoked member cannot be represented without losing or reassigning leads | Add `revoked_at`; require `is null` in every membership and broker predicate; soft-revoke normally and reassign before any hard delete | SAN-1761 |
 
 ### 5.2 Potential risks
 
@@ -324,9 +325,10 @@ belongs in SQL as well as in the tool.
 **SAN-1761, S0:** add the following in `supabase/schemas/` and a reviewed draft, then prove it on a
 disposable PostgreSQL 17:
 
-1. `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) owning the two functions, and `mde_business_login` as the only runtime login.
-2. INSERT policies on `idempotency_keys`, `leads`, `showings` scoped to `mde_private.business_actor_id()`.
-3. `mde_private.request_viewing(...)` and `mde_private.list_my_viewings(...)`.
+1. `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) owning `request_viewing`, and `mde_business_login` as the only runtime login (`SET` on the reader roles, `EXECUTE` on the write function, no `SET` on the writer).
+2. INSERT **and SELECT** policies on `idempotency_keys`, `leads`, `showings` scoped to `mde_private.business_actor_id()`, plus writer lookup policies on `apartments` and `landlord_profiles`; without the SELECT policies the showing check, the replay read and `RETURNING` all fail.
+3. `mde_private.request_viewing(...)` (hash computed inside) and `mde_private.list_my_viewings(...)` (`EXECUTE` to the reader).
+4. `partner_members.revoked_at` and the membership predicate, so revocation does not require deleting a referenced row.
 4. Column-level grants + `EXECUTE` only where needed; no grant to `anon`, `authenticated`,
    `service_role` or `PUBLIC`.
 5. `supabase/probes/rental_viewing.sql` with the S0 assertions.
@@ -386,13 +388,15 @@ bun run format:check && bun run lint && bun run typecheck
 | --- | --- |
 | `request_viewing` first call | 1 receipt (completed), 1 lead, 1 showing, status `requested` |
 | Same key, same hash | Same receipt and IDs; still 1/1/1 |
-| Same key, different hash | Conflict; no new rows |
+| Same key, different `scheduled_at` | Conflict; no new rows (no caller hash) |
 | Concurrent same key | Exactly one commit; the loser returns the receipt or a retryable conflict |
 | Forced failure after lead insert | 0 receipts, 0 leads, 0 showings |
 | Actor B reads A's rows | 0 rows (not an error) |
 | Actor B calls with A's id in arguments | Argument rejected / ignored; no foreign row |
 | Connection reuse A → B | B sees only B; no actor leak |
 | Revoked broker role | Lead no longer visible to that actor |
+| Revoked partner membership | Membership row remains, access stops |
+| Login attempts `SET ROLE mde_business_writer` | `permission denied` |
 
 ### 8.3 Acceptance matrix
 
@@ -409,7 +413,7 @@ Status reflects this audit, not the target.
 | Multiple memberships | Correct workspace | **Not tested** | Schema supports; no resolver |
 | Super Admin | Authorized admin operations | **Not implemented** | No admin RPC/policy |
 | Forged identity | Request denied | **Not tested** | No actor verification exists to test |
-| Revoked membership | Access denied | **Not implemented** | Schema supports; no runtime check |
+| Revoked membership | Access denied | **Not implemented** | `user_roles` has `revoked_at`; `partner_members` does not (D11) |
 | Rental search | Actual matching records | **Partial** | `search_rentals` exists; 45 rows; restricted-role execution not proven |
 | Empty search | Honest empty result | **Not tested** | RPC returns an empty set by design |
 | Comparison | Correct selected references | **Not implemented** | No tool/page |

@@ -104,6 +104,8 @@ Consent must survive a lying model. A boolean in tool input is **not** consent. 
 | `prepareViewing` input | `rentalId`, `scheduledAt` (ISO with offset), `notes?` |
 | `prepareViewing` output | `intentId`, human summary, expiry; writes nothing |
 | `requestViewing` input | `intentId` only |
+| `requestViewing` key | Derived server-side as `rv:<intentId>`; never a model-supplied key |
+| `requestViewing` hash | Computed inside `request_viewing` from the apartment, UTC instant and notes; the tool sends no hash |
 | `requestViewing` output | `{ leadId, showingId, scheduledAt, status, replay }` from the database |
 | Errors | `FORBIDDEN` for a foreign/expired intent; `CONFLICT` for a changed payload; `OUTCOME_UNKNOWN` when the commit cannot be confirmed — never "booked" |
 
@@ -115,8 +117,8 @@ recorded. Do not ship a model-settable `confirmed: true`.
 | | |
 | --- | --- |
 | Input | `limit?: 1..50`, `before?: ISO timestamp` |
-| Output | The caller's rows only: viewing id, apartment id and title, scheduled time, status, requested time |
-| Data | `mde_private.list_my_viewings(...)` |
+| Output | The caller's rows only: viewing id, apartment id, scheduled time, status, requested time. Titles are enriched best-effort for up to ten rows through `getRentalDetails` (the read function has no `apartments` access) |
+| Data | `mde_private.list_my_viewings(...)` as `mde_business_reader` |
 | Errors | `UNAUTHENTICATED` with no actor; never an empty list in place of an error |
 
 ## 4. Actor and scope inside the tool
@@ -125,10 +127,24 @@ recorded. Do not ship a model-settable `confirmed: true`.
 // Shape only. The exact createTool/requestContext signature must match the installed 1.87.0 types.
 const actor = requestContext?.get("mde.actor"); // set by the verified bridge, never by input
 if (!actor) throw new ToolError("UNAUTHENTICATED");
+
+// Write: the login has EXECUTE only and cannot SET the writer, so the definer function is the only path.
 await sql.begin(async (tx) => {
-  await tx`set local role mde_business_writer`;
   await tx`select set_config('mde.business_actor_id', ${actor.profileId}, true)`;
-  return tx`select mde_private.request_viewing(${...})`;
+  return tx`select mde_private.request_viewing(${apartmentId}, ${scheduledAt}, ${notes}, ${key})`;
+});
+
+// Read own viewings: the login is a SET member of the reader role.
+await sql.begin(async (tx) => {
+  await tx`set local role mde_business_reader`;
+  await tx`select set_config('mde.business_actor_id', ${actor.profileId}, true)`;
+  return tx`select * from mde_private.list_my_viewings(${limit}, ${before})`;
+});
+
+// Search: the login is a SET member of the rental reader role.
+await sql.begin(async (tx) => {
+  await tx`set local role mde_rental_reader`;
+  return tx`select * from mde_private.search_rentals(${...})`;
 });
 ```
 
@@ -136,7 +152,8 @@ Rules:
 
 1. `requestContext` is server-owned. A tool must not read an actor from `input`, from the prompt, or from
    a model message.
-2. The role switch and the GUC are `SET LOCAL`, inside one transaction.
+2. Reads switch role and set the GUC with `SET LOCAL`, inside one transaction. The write does not switch
+   role: the login holds `EXECUTE` on a definer function and cannot `SET ROLE mde_business_writer`.
 3. After commit, the connection returns to the pool with no actor context.
 4. The same service operation backs chat and any future manual control. Do not duplicate the SQL in a
    second layer.

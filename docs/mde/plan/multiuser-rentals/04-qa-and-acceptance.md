@@ -79,7 +79,7 @@ exact revision, and evidence path. A blocked row names the missing prerequisite;
 | 9 | Duplicate request | same receipt, no new rows | Not implemented |
 | 10 | A reads own viewings | only A's rows | Not implemented |
 | 11 | B cannot read A's rows | 0 rows or denied | Not implemented |
-| 12 | Broker queue | assigned lead visible; unrelated broker denied | Not implemented |
+| 12 | Broker queue | assigned lead visible; unrelated broker denied; revoked membership denied | Not implemented |
 | 13 | Browser refresh | conversation and receipt restored | Blocked |
 | 14 | Mobile 390 px | sign-in, search, viewing, read-back usable | Blocked |
 | 15 | AI failure | clear recovery, no invented booking | Not run |
@@ -95,7 +95,7 @@ Run this once, on real sessions, against the chosen identity path. It is the sam
 | 3 | B reads own viewing | exact row, different id |
 | 4 | Broker assigned to A's lead | sees A's lead and showing |
 | 5 | Unrelated broker | 0 rows |
-| 6 | Broker with revoked role | 0 rows on the next request |
+| 6 | Broker with revoked `user_roles` row or revoked `partner_members` row | 0 rows on the next request; the membership row may remain |
 | 7 | Customer A switches organization | scope recomputed; no foreign business record |
 | 8 | Logout, then replay a read | 401/403 |
 | 9 | Consent removed (approval/intent) | commit refused |
