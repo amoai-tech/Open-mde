@@ -19,6 +19,8 @@ RUN bunx mastra build --dir src/mastra
 
 ENV PORT=4213
 EXPOSE 4213
+# The built harness only needs read access to its bundle and tenant package.
+USER bun
 # CLI imports its bundled provider clients before it loads the agent entry.
 # Preload the same normalization used by source-mode imports; call the pinned
 # installed CLI bin directly so startup never downloads another version.
