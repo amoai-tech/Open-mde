@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { buildOpenBotInstructions, openbotBaseInstructions } from "./index";
 import { normalizeChatCompletionChunk } from "./tool-call-index";
 
@@ -39,6 +39,7 @@ async function runProbe(
   command: string[],
   env: Record<string, string>,
   timeoutMs?: number,
+  cwd?: string,
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const directory = mkdtempSync(join(tmpdir(), "mastra-probe-"));
   const out = join(directory, "stdout");
@@ -46,6 +47,7 @@ async function runProbe(
   try {
     const child = Bun.spawn(command, {
       env,
+      cwd,
       stdout: Bun.file(out),
       stderr: Bun.file(err),
     });
@@ -298,7 +300,8 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
 }, 15_000);
 
 test("MDE native agent receives the versioned full prompt with a short public role", async () => {
-  const packagePath = join(process.cwd(), "examples/mde/agents.yaml");
+  const root = resolve(import.meta.dir, "../../..");
+  const packagePath = join(root, "examples/mde/agents.yaml");
   const tenant = Bun.YAML.parse(readFileSync(packagePath, "utf8")) as {
     agents: { id: string; system_prompt: string; role_description: string }[];
   };
@@ -384,12 +387,13 @@ test("MDE native agent receives the versioned full prompt with a short public ro
         MASTRA_TELEMETRY_DISABLED: "true",
         DO_NOT_TRACK: "1",
         NODE_ENV: "test",
-        MDE_ASK_MDE_PACKAGE_PATH: packagePath,
+        MDE_ASK_MDE_ENABLED: "true",
         MANAGED_AGENT_TOKEN: "test-managed-token",
         OPENAI_API_KEY: "test-openai-key",
         OPENAI_BASE_URL: new URL("/v1", provider.url).toString(),
       },
       15_000,
+      root,
     );
     if (exitCode !== 0)
       throw new Error(`MDE native probe failed: ${stdout}${stderr}`);
@@ -406,6 +410,52 @@ test("MDE native agent receives the versioned full prompt with a short public ro
     expect(prompts[1]).toBe(expected);
   } finally {
     await provider.stop(true);
+  }
+}, 20_000);
+
+test("invalid optional MDE package does not register Ask MDE or stop the generic harness", async () => {
+  const root = resolve(import.meta.dir, "../../..");
+  const directory = mkdtempSync(join(tmpdir(), "mde-invalid-package-"));
+  try {
+    const { stdout, stderr, exitCode } = await runProbe(
+      [
+        Bun.argv[0],
+        "--no-env-file",
+        "-e",
+        [
+          'import assert from "node:assert/strict";',
+          `const root = ${JSON.stringify(root)};`,
+          'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", root + "/agent-mastra/src/mastra"));',
+          'const { mastra } = await import(root + "/agent-mastra/src/mastra/index.ts");',
+          "const app = await createHonoServer(mastra, { browserStream: false });",
+          'const headers = { "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN };',
+          'assert.equal((await app.request("/health")).status, 200);',
+          'const roster = await app.request("/api/agents", { headers });',
+          "assert.equal(roster.status, 200);",
+          'assert.deepEqual(Object.keys(await roster.json()), ["openbot"]);',
+          'const capabilities = await app.request("/openbot/capabilities", { headers });',
+          "assert.equal(capabilities.status, 200);",
+          'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
+        ].join("\n"),
+      ],
+      {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        MASTRA_TELEMETRY_DISABLED: "true",
+        DO_NOT_TRACK: "1",
+        NODE_ENV: "test",
+        MDE_ASK_MDE_ENABLED: "true",
+        MANAGED_AGENT_TOKEN: "test-managed-token",
+      },
+      15_000,
+      directory,
+    );
+    if (exitCode !== 0)
+      throw new Error(`MDE invalid package probe failed: ${stdout}${stderr}`);
+    expect(stderr).toContain(
+      "Ask MDE package invalid or unavailable; native Ask MDE agent not registered",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 }, 20_000);
 

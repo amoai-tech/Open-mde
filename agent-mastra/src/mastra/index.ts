@@ -12,7 +12,7 @@
  * translation belongs on OpenBot's side, in one place, where every remote Bot is governed the same
  * way — not in each harness.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
@@ -263,7 +263,13 @@ function managedAgent(id: string, tenantInstructions?: string) {
 // The dedicated MDE deployment may register its versioned tenant agent beside the generic harness.
 // Select it by the native remote agent ID, never by user text or caller-supplied context.
 // The tenant file is operator-controlled; instructions do not grant business tools.
-function mdeTenantPrompt(path: string): string {
+function mdeTenantPrompt(): string {
+  // Mastra CLI starts its bundle in /app/.mastra/output, not the Docker WORKDIR.
+  // Both paths are fixed deployment/source assets, never a path provided by the caller.
+  const packagedPath = "/app/examples/mde/agents.yaml";
+  const path = existsSync(packagedPath)
+    ? packagedPath
+    : "examples/mde/agents.yaml";
   const data: unknown = Bun.YAML.parse(readFileSync(path, "utf8"));
   if (
     !data ||
@@ -288,13 +294,19 @@ function mdeTenantPrompt(path: string): string {
 }
 
 const openbot = managedAgent("openbot");
-const mdePackagePath = process.env.MDE_ASK_MDE_PACKAGE_PATH?.trim();
-const agents = mdePackagePath
-  ? {
-      openbot,
-      "ask-mde": managedAgent("ask-mde", mdeTenantPrompt(mdePackagePath)),
-    }
-  : { openbot };
+// The package is copied into the image; tests run from the repository root.
+const agents: Record<string, Agent> = { openbot };
+if (process.env.MDE_ASK_MDE_ENABLED === "true") {
+  try {
+    agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
+  } catch {
+    // Do not print parser errors or file contents. An invalid tenant is not registered;
+    // the generic harness stays available, and activation must verify the MDE roster.
+    console.error(
+      "Ask MDE package invalid or unavailable; native Ask MDE agent not registered",
+    );
+  }
+}
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */
 function carriesTheServerToken(request: Request): boolean {

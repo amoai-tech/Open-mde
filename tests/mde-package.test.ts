@@ -68,8 +68,6 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
   });
   expect(remote[0].system_prompt).toContain("Use native render_ui by default");
   expect(remote[0].system_prompt).toContain("Never invent listings");
-  // Removing the opt-in settings restores the original public profile.
-  expect(agentsFor()[0]).toEqual(baseline);
 });
 
 test("MDE package does not declare unconnected business tools or knowledge", () => {

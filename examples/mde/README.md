@@ -31,24 +31,30 @@ PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213
 AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213
 ```
 
+On Railway, the picked-harness image setting above identifies the native Mastra harness to
+the OpenBot server; it does not provision the remote service. The existing Mastra service must
+actually run this fork's reviewed Dockerfile from the same revision, NOT the upstream stock
+Mastra image (which has no Ask MDE agent). The exact native discovery and auth contract must be
+verified on the pinned OpenBot image before switching the tenant.
+
 Set the endpoint and managed-harness settings together; a remote package Bot with a blank endpoint
 is retired by the upstream loader. The matching `MANAGED_AGENT_TOKEN` and `MODEL_GATEWAY_TOKEN`
 must already be configured securely; use Railway references for the Mastra model gateway keys.
 Do not put credential values in the tenant. The selected native Mastra agent is `ask-mde`.
-Set `MDE_ASK_MDE_PACKAGE_PATH=/app/examples/mde/agents.yaml` on the existing Mastra service
-before enabling the OpenBot opt-in. The image includes that exact versioned tenant file; the
+Set `MDE_ASK_MDE_ENABLED=true` on the existing Mastra service
+before enabling the OpenBot opt-in. The image includes the fixed versioned tenant file at /app/examples/mde/agents.yaml; the
 native Agent reads its `system_prompt` at startup and combines it with OpenBot's per-run standing
 role, tool guidance and learned skills. The generic `openbot` agent remains unchanged and no
 second customer-facing Bot or service is created. Deploy both images from the same reviewed tenant
 revision. The short `role_description` is identical in both modes; no manual prompt override is
-needed. Remove the obsolete `MDE_ASK_MDE_ROLE_DESCRIPTION` setting if present.
+needed. A missing or invalid tenant file leaves only the generic agent registered; verify the Ask MDE roster and authenticated capabilities before switching OpenBot. Remove the obsolete `MDE_ASK_MDE_ROLE_DESCRIPTION` setting if present.
 
 Before activating an existing database, prove the exact pinned image can load both modes,
 reseed twice without duplicates, preserve the existing bot/skills/history, authenticate the native
 bridge, and restore the built-in route using an isolated fixture. A real signed-in harmless
 chat and tool continuation are required after activation. Do not use a successful direct Mastra
 HTTP response as proof that Ask MDE itself is connected. Unset the OpenBot opt-in and picked-harness settings to restore the built-in package
-configuration; remove the optional Mastra package path after restoring the built-in route. The
+configuration; disable the optional Mastra agent after restoring the built-in route. The
 short subtitle is unchanged in either mode. Verify rollback behavior on an isolated fixture. No private
 business tools or shared computer permissions are granted by this switch.
 
