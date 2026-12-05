@@ -849,6 +849,8 @@ Use `bash scripts/start.sh` for the whole stack and `bash scripts/stop.sh` to ta
 
 ## Documentation
 
+For MDE development, see the [MDE engineering guides](docs/README.md#mde-engineering-guides).
+
 - [open.bot](https://open.bot)
 - [docs/how-openbot-works.md](docs/how-openbot-works.md): a Bot's eight things, and where you set each one
 - [docs/README.md](docs/README.md)
