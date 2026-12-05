@@ -43,8 +43,9 @@ into review. Inspect actual preview/summary exclusions (including size limits).
 ## Proactive plan review
 
 Markdown is not selected by default. Explicitly include the top-level MDE
-architecture/PRD/roadmap Markdown and `docs/mde/plan/**/*.md`, including
-nested implementation plans (PR #59 was skipped without these patterns).
+architecture/PRD/roadmap Markdown, `docs/mde/plan/**/*.md` and
+`docs/mde/platform/**/*.md`, including nested implementation plans and the
+platform architecture hub (PR #59 was skipped without explicit includes).
 The PLAN specialist reviews feasibility, current code and dependency
 evidence, cross-user security, transaction integrity, grounded AI workflows,
 failure paths, sequencing and measurable acceptance tests before coding.
@@ -52,6 +53,24 @@ This is ordinary high-effort review of plans as untrusted changed content;
 it is not proof of implementation or independent execution of the plan.
 Keep unrelated Markdown, data/evidence directories and secret paths outside
 the new include scope; never commit confidential data or credentials.
+
+Budget safeguard: the legacy consolidated `docs/mde/plan/uiux/08-uiux-plan.md`
+(133,477 bytes on Dec 5) is intentionally excluded from automatic OCR; use
+targeted human review of changed sections or split it into focused plans
+before restoring automatic coverage. The UI/UX index and future focused plans
+remain included. No generic Markdown exclusion or global token-budget change.
+Pinned v1.14.7 credential-free preview of full-file additions selected the
+four existing large plans (294,142 source bytes combined) and the code control,
+but skipped the platform hub before this fix. Preview reports selection, not
+actual token cost; the upstream estimator uses diff tokens repeated across
+rounds, so a monolithic addition can crowd out code. As an illustrative
+planning estimate (four diff bytes per token, upstream eight input passes
+plus overhead/output), the four full additions total ~681k tokens versus
+the 500k soft budget; the UI/UX audit alone accounts for ~293k. This is not
+the model tokenizer or measured usage, and small edits cost less. Inspect real summaries
+for partial coverage; keep mixed code/large-plan changes small. The exclusion
+is deliberately visible as `user_exclude`, not a claim of review.
+
 
 The pinned CLI also has a separate optional `--analysis` behavior/impact
 pass. The GitHub composite action does not expose that flag; do not invent
