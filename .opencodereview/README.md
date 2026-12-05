@@ -59,18 +59,25 @@ Budget safeguard: the legacy consolidated `docs/mde/plan/uiux/08-uiux-plan.md`
 targeted human review of changed sections or split it into focused plans
 before restoring automatic coverage. The UI/UX index and future focused plans
 remain included. No generic Markdown exclusion or global token-budget change.
-Pinned v1.14.7 credential-free preview of full-file additions selected the
-four existing large plans (294,142 source bytes combined) and the code control,
-but skipped the platform hub before this fix. Preview reports selection, not
-actual token cost; the upstream estimator uses diff tokens repeated across
-rounds, so a monolithic addition can crowd out code. As an illustrative
-planning estimate (four diff bytes per token, upstream eight input passes
-plus overhead/output), the four full additions total ~681k tokens versus
-the 500k soft budget; the UI/UX audit alone accounts for ~293k. This is not
-the model tokenizer or measured usage, and small edits cost less. Inspect real summaries
-for partial coverage; keep mixed code/large-plan changes small. The exclusion
-is deliberately visible as `user_exclude`, not a claim of review.
+Historical measurement (Dec 5, before PR #55, base `13e9f640`): the
+four large plans totaled 294,142 source bytes (~681k illustrative tokens).
+Repeat measurement after PR #55 (base `cf78f2d7`): 326,233 source bytes.
+Pinned v1.14.7 credential-free preview of those full-file additions, the
+platform hub and a code control selects five of six files with the current
+rules; only the consolidated UI/UX audit is `user_exclude`.
 
+The upstream estimator repeats diff tokens across eight input passes and
+adds 21,300 overhead/output tokens per file. Using four diff bytes per token
+as an illustrative approximation (not the model tokenizer), the four full
+additions at this snapshot cost ~746k tokens versus the 500k soft budget;
+the UI/UX audit accounts for ~293k, leaving ~453k for the other three plans
+alone. The roadmap (75,338 source bytes) is now the largest included plan
+at ~173k illustrative tokens. This leaves little headroom for code and
+agent tool-use; keep mixed code/large-plan changes small or split plans.
+These figures describe the named snapshots, not a live budget guarantee.
+Preview reports selection, not actual cost or complete review; inspect real
+summaries for partial coverage and measure actual provider usage after merge.
+The audit exclusion is deliberate, not a claim of review.
 
 The pinned CLI also has a separate optional `--analysis` behavior/impact
 pass. The GitHub composite action does not expose that flag; do not invent

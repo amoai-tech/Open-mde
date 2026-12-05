@@ -72,6 +72,8 @@ const routes = [
 
 test("specialist rule configuration retains system rules and a fallback (structure only)", () => {
   expect(config.rules.at(-1)?.path).toBe("**/*");
+  // Intentional exact allowlist of exclusions: new blind spots require explicit
+  // policy review and a corresponding update to this assertion.
   expect(config.exclude).toEqual([
     "**/.env*",
     "docs/mde/plan/uiux/08-uiux-plan.md",
@@ -439,6 +441,41 @@ test.skipIf(!ocrBin)(
       expect(audit?.will_review).toBe(false);
       expect(audit?.exclude_reason).toBe("user_exclude");
       expect(report.files.length).toBe(Object.keys(files).length);
+      // Probe a wide native cap range rather than assume an exact bytes/token
+      // conversion. Both boundaries must hold on the pinned CLI; a tokenizer
+      // change at a future upgrade requires revalidating this regression.
+      const generous = JSON.parse(
+        cli(
+          [
+            "review",
+            "--repo",
+            repo,
+            "--from",
+            "HEAD~1",
+            "--to",
+            "HEAD",
+            "--preview",
+            "--format",
+            "json",
+            "--rule",
+            ruleFile,
+            "--max-tokens",
+            "200000",
+            "--color",
+            "never",
+          ],
+          repo,
+          home,
+        ),
+      ) as typeof report;
+      expect(
+        generous.files.find((entry) => entry.path === largePlanPath)
+          ?.will_review,
+      ).toBe(true);
+      expect(
+        generous.files.find((entry) => entry.path === excludedAudit)
+          ?.exclude_reason,
+      ).toBe("user_exclude");
       // Explicitly exercise the native per-diff ceiling separately from the pilot default.
       const capped = JSON.parse(
         cli(
