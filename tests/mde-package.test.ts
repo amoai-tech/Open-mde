@@ -5,7 +5,7 @@ import { parse } from "yaml";
 
 const directory = join(import.meta.dir, "..", "examples", "mde");
 const read = (file: string) => readFileSync(join(directory, file), "utf8");
-// Mirror the documented native package interpolation for these two settings.
+// Mirror the documented native package interpolation for these settings.
 const agentsFor = (env: Record<string, string> = {}) =>
   parse(
     read("agents.yaml").replace(
@@ -38,7 +38,10 @@ test("MDE seeds exactly one branded Bot and ten linked unique skills", () => {
     id: "ask-mde",
     name: "Ask MDE",
     type: "built-in",
+    role_description:
+      "Discover and manage apartments, events, restaurants, local experiences and bookings.",
   });
+  expect(agents[0].system_prompt).not.toBe(agents[0].role_description);
   expect([...agents[0].skills].sort()).toEqual([...slugs].sort());
   expect(skills.map((skill: { slug: string }) => skill.slug).sort()).toEqual(
     [...slugs].sort(),
@@ -51,6 +54,7 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
   const remote = agentsFor({
     MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
     PICKED_HARNESS_URL: endpoint,
+    MDE_ASK_MDE_ROLE_DESCRIPTION: baseline.system_prompt,
   });
   expect(remote).toHaveLength(1);
   expect(remote[0]).toMatchObject({
@@ -67,6 +71,8 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
     "Use native render_ui by default",
   );
   expect(remote[0].role_description).toContain("Never invent listings");
+  // Removing the opt-in settings restores the original public profile.
+  expect(agentsFor()[0]).toEqual(baseline);
 });
 
 test("MDE package does not declare unconnected business tools or knowledge", () => {

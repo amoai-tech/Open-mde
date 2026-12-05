@@ -35,15 +35,29 @@ Set the endpoint and managed-harness settings together; a remote package Bot wit
 is retired by the upstream loader. The matching `MANAGED_AGENT_TOKEN` and `MODEL_GATEWAY_TOKEN`
 must already be configured securely; use Railway references for the Mastra model gateway keys.
 Do not put credential values in the tenant. The selected native Mastra agent is `openbot`. The
-remote standing role retains all of the built-in prompt, including truthful results, permission
-boundaries and native UI guidance.
+built-in mode keeps its short public description and separate full `system_prompt`. The pinned
+OpenBot package uses `role_description` as the remote Bot's standing instructions and also displays
+it on the Bot profile. Before enabling remote mode, set `MDE_ASK_MDE_ROLE_DESCRIPTION` on the OpenBot
+service to the complete, single-line parsed `system_prompt` from this exact tenant revision. Obtain
+that nonsecret text from the repository root with:
+
+```sh
+bun --no-env-file -e 'import { parse } from "yaml"; console.log(parse(await Bun.file("examples/mde/agents.yaml").text()).agents[0].system_prompt)'
+```
+
+Use the resulting text as the variable value (not a secret or a shell command). Keep it synchronized
+with the versioned prompt. For this pinned native configuration, remote mode intentionally shows
+the longer role on Bot cards/profiles; the default built-in mode keeps the original short subtitle.
+Do not activate remote mode without the full role override: it would otherwise receive only the
+short description. Verify effective instructions as part of the isolated activation test.
 
 Before activating an existing database, prove the exact pinned image can load both modes,
 reseed twice without duplicates, preserve the existing bot/skills/history, authenticate the native
 bridge, and restore the built-in route using an isolated fixture. A real signed-in harmless
 chat and tool continuation are required after activation. Do not use a successful direct Mastra
-HTTP response as proof that Ask MDE itself is connected. Unset the opt-in and picked-harness settings
-to restore the built-in package configuration after verifying rollback behavior. No private
+HTTP response as proof that Ask MDE itself is connected. Unset the opt-in, role override
+(`MDE_ASK_MDE_ROLE_DESCRIPTION`) and picked-harness settings to restore the built-in package
+configuration and short subtitle after verifying rollback behavior. No private
 business tools or shared computer permissions are granted by this switch.
 
 ## Ask MDE visual replies
