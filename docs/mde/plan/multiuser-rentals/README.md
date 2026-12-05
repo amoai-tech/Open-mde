@@ -322,25 +322,36 @@ belongs in SQL as well as in the tool.
 
 ### 6.3 S0 status and the remaining first task
 
-**Source-only, not accepted:** S0 is implemented in PR #61 (head `a6d45cb7`, unmerged, not hosted) and
-`bash supabase/probes/run_viewing_local.sh` passes locally. The deployed app still has no writing path.
-The implemented shape in `supabase/schemas/` is:
+**Source-only, not accepted:** PR #61 (head `a6d45cb7`, unmerged, not hosted).
+`bash supabase/probes/run_viewing_local.sh` passes locally; the deployed app still has no writing path.
 
-1. `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) owning `request_viewing`, and `mde_business_login` as the only runtime login (`SET` on the reader roles, `EXECUTE` on the write function, no `SET` on the writer).
-2. INSERT **and SELECT** policies on `idempotency_keys`, `leads`, `showings` scoped to `mde_private.business_actor_id()`, plus writer lookup policies on `apartments` and `landlord_profiles`; without the SELECT policies the showing check, the replay read and `RETURNING` all fail.
-3. `mde_private.request_viewing(...)` (hash inside; future check only for a new write),
-   `mde_private.list_my_viewings(...)`, `mde_private.get_rental_details(...)` and
-   `mde_private.list_broker_leads(...)`; `EXECUTE` to the reader where the read runs.
-4. `partner_members.revoked_at` and the membership predicate, so revocation does not require deleting a
-   referenced row; `assigned_partner_id = partner_id` and a live broker/owner role before assignment.
-5. Column-level grants + `EXECUTE` only where needed; no grant to `anon`, `authenticated`,
-   `service_role` or `PUBLIC`; no `apartments` `UPDATE`.
-6. `supabase/probes/rental_viewing.sql` with the S0 assertions, including expired replay, tied-time
-   pagination, roleless owner refusal and the two-step login revocation.
+**In #61 at `a6d45cb7`:**
 
-Still missing before merge: the `user_roles` writer grant/policy for the live-role check, the tuple
-cursor, `assigned_partner_id = partner_id`, and `list_broker_leads`. Do not mark DB acceptance as passed
-until #61 merges and SAN-1763 releases it. No hosted DDL, no UI, no OAuth.
+1. `mde_business_writer` (NOLOGIN/NOINHERIT/NOBYPASSRLS) owning `request_viewing`, and
+   `mde_business_login` as the only runtime login (`SET` on the two reader roles, `EXECUTE` on the write
+   function, **no** `SET` on the writer).
+2. INSERT **and SELECT** policies on `idempotency_keys`, `leads`, `showings`, plus writer lookup policies
+   on `apartments` and `landlord_profiles`. Not yet on `user_roles`.
+3. `request_viewing` (hash inside; future check only for a new write), `list_my_viewings` (timestamp-only
+   cursor), and `get_rental_details`. `list_broker_leads` is not implemented yet.
+4. `partner_members.revoked_at`, the membership predicate, assignment columns and the pair CHECK. The
+   `assigned_partner_id = partner_id` check and the live-role check are not implemented yet.
+5. Column-level grants and no `apartments` `UPDATE`.
+6. Probe: transaction, replay (including expired), changed payload, rollback, concurrency, A/B reads,
+   owner/agency/outsider reads, soft revocation, hard-delete refusal, `NOLOGIN` + terminate. It does not
+   yet cover a roleless owner or tied-time pagination.
+
+**Still required for S0 before merge:**
+
+1. Writer `SELECT` on `user_roles` (live `broker`/`owner` rows only) plus column grants, and the `MDE05`
+   check in `request_viewing`.
+2. `assigned_partner_id = partner_id` in the constraint and predicate.
+3. Keyset `(created_at, id)` cursors for both read functions.
+4. `mde_private.list_broker_leads` and its positive/negative probe.
+5. Probe 17 (roleless owner) and probe 18 (tied timestamps).
+
+Do not mark DB acceptance as passed until #61 merges and SAN-1763 releases it. No hosted DDL, no UI,
+no OAuth.
 
 ## 7. Parallel execution roadmap
 
