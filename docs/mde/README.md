@@ -11,7 +11,7 @@ One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and
 | Product scope and execution | [MDE Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) — live task status and dependencies |
 | Native agents, tools and workflows | [Mastra implementation plan](mastra-plan.md) |
 | First working Rentals journey | [Rentals end-to-end delivery plan](plan/rental/README.md) — ordered tasks, data, tools, screens, maps and acceptance |
-| Database migration and Rentals inventory | [Data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
+| Database migration and Rentals inventory | [Supabase implementation plan](data/supabase-implementation-plan.md), [data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
 | Developer tools and upgrade registration | [Developer tools](../mde-developer-tools.md), [upstream registration](../mde-upstream-registration.md) |
 | UI delivery order, readiness and corrections | [UI plan](plan/uiux/08-uiux-plan.md) — verified baseline, 37-issue tracker, component matrix, defects and parallel lanes |
 
