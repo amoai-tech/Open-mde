@@ -44,6 +44,52 @@ export function nativeSubject(data, email, label) {
   return person.id;
 }
 
+// Select the caller-visible package identity, not a name collision or home-page
+// card. The discovery home deliberately displays a default-recipient sentence
+// instead of a standalone Ask MDE label.
+export function nativeAskMdeId(bots, label) {
+  assert(Array.isArray(bots), `${label}: invalid bot roster`);
+  const matches = bots.filter((bot) => bot?.packageBotId === "ask-mde");
+  assert(matches.length === 1, `${label}: expected one package Ask MDE bot`);
+  const bot = matches[0];
+  assert(
+    typeof bot.id === "string" &&
+      bot.id.trim() &&
+      bot.name === "Ask MDE" &&
+      bot.systemOwned === true,
+    `${label}: invalid package Ask MDE bot`,
+  );
+  return bot.id;
+}
+
+async function callerAskMde(ctx, base, label) {
+  const bots = [];
+  const seen = new Set();
+  let cursor;
+  do {
+    const url = new URL(`${base}/api/v2/organizations/default/bots`);
+    url.searchParams.set("limit", "100");
+    if (cursor) url.searchParams.set("cursor", cursor);
+    const response = await ctx.request.get(url.toString(), {
+      failOnStatusCode: false,
+      maxRedirects: 0,
+      timeout: 15000,
+    });
+    assert.equal(response.status(), 200, `${label}: bot roster denied`);
+    const data = await response.json();
+    assert(Array.isArray(data?.bots), `${label}: invalid bot roster`);
+    bots.push(...data.bots);
+    cursor = data.nextCursor;
+    assert(
+      cursor == null ||
+        (typeof cursor === "string" && cursor.length > 0 && !seen.has(cursor)),
+      `${label}: invalid bot roster cursor`,
+    );
+    if (cursor) seen.add(cursor);
+  } while (cursor);
+  return nativeAskMdeId(bots, label);
+}
+
 function config(env) {
   const required = ["QA_TEST_EMAIL", "QA2_TEST_EMAIL"];
   const missing = required.filter((name) => !env[name]?.trim());
@@ -108,34 +154,37 @@ async function verify(browser, account, label, base) {
       return nativeSubject(await response.json(), account.email, label);
     };
     const subject = await identity();
+    step = `${label}: caller-visible Ask MDE roster`;
+    const botId = await callerAskMde(ctx, base, label);
     step = `${label}: open page`;
     const page = await ctx.newPage();
     step = `${label}: navigation`;
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 20000 });
     step = `${label}: Ask MDE visibility`;
     await page
-      .getByText("Ask MDE", { exact: true })
-      .first()
+      .getByText("Questions go to Ask MDE by default.", { exact: false })
       .waitFor({ timeout: 20000 });
     step = `${label}: refresh`;
     await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
     step = `${label}: Ask MDE visibility after refresh`;
     await page
-      .getByText("Ask MDE", { exact: true })
-      .first()
+      .getByText("Questions go to Ask MDE by default.", { exact: false })
       .waitFor({ timeout: 20000 });
-    assert.equal(
-      await identity(),
-      subject,
+    assert(
+      (await identity()) === subject,
       `${label}: identity changed after refresh`,
+    );
+    step = `${label}: bot identity after refresh`;
+    assert(
+      (await callerAskMde(ctx, base, label)) === botId,
+      `${label}: package bot changed after refresh`,
     );
     for (const width of [1440, 390]) {
       step = `${label}: ${width}px layout`;
       await page.setViewportSize({ width, height: 900 });
       await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
       await page
-        .getByText("Ask MDE", { exact: true })
-        .first()
+        .getByText("Questions go to Ask MDE by default.", { exact: false })
         .waitFor({ timeout: 20000 });
       const fit = await page.evaluate(async () => {
         await new Promise((resolve) =>
@@ -197,7 +246,7 @@ async function main() {
     const first = await verify(browser, accounts[0], "QA account 1", base);
     const second = await verify(browser, accounts[1], "QA account 2", base);
     step = "compare native subjects";
-    assert.notEqual(first, second, "Native subjects must be different");
+    assert(first !== second, "Native subjects must be different");
     console.log(
       "Distinct native subjects verified. No business writes performed.",
     );

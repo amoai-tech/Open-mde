@@ -9,7 +9,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { nativeSubject, qaBase } from "../scripts/mde-qa-browser.mjs";
+import {
+  nativeAskMdeId,
+  nativeSubject,
+  qaBase,
+} from "../scripts/mde-qa-browser.mjs";
 
 const runner = fileURLToPath(
   new URL("../scripts/mde-qa-browser.mjs", import.meta.url),
@@ -198,5 +202,33 @@ describe("QA target and identity response validation", () => {
     expect(() =>
       nativeSubject({ person }, emails.QA2_TEST_EMAIL, "QA account 2"),
     ).toThrow("wrong QA account");
+  });
+});
+
+describe("QA package Ask MDE identity", () => {
+  const bot = {
+    id: "fixture-package",
+    packageBotId: "ask-mde",
+    name: "Ask MDE",
+    systemOwned: true,
+  };
+  test("uses the unique package identity rather than the display name", () => {
+    expect(
+      nativeAskMdeId(
+        [{ id: "other", name: "Ask MDE", packageBotId: null }, bot],
+        "QA",
+      ),
+    ).toBe("fixture-package");
+  });
+  test("rejects missing, duplicate, malformed or non-system package bots", () => {
+    for (const roster of [
+      null,
+      [{ id: "other", name: "Ask MDE" }],
+      [bot, { ...bot, id: "duplicate" }],
+      [{ ...bot, id: "" }],
+      [{ ...bot, systemOwned: false }],
+    ]) {
+      expect(() => nativeAskMdeId(roster, "QA")).toThrow();
+    }
   });
 });
