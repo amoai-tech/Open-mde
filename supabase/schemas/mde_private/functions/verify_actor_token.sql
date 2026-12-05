@@ -77,6 +77,7 @@ begin
   -- Every token must state its issue time, live no longer than 60 seconds and
   -- still be unexpired. A far-future exp is not a valid long-lived token.
   if v_iat is null or v_exp is null
+     or v_iat > extract(epoch from now()) + 5
      or v_exp <= v_iat
      or v_exp - v_iat > 60
      or v_exp < extract(epoch from now()) then

@@ -17,18 +17,11 @@ CREATE TABLE "public"."landlord_profiles" (
 ALTER TABLE "public"."landlord_profiles"
   ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "landlord_profiles_writer_lookup" ON "public"."landlord_profiles"
-  FOR SELECT
-  TO "mde_business_writer"
-  USING (true);
-
 CREATE TRIGGER landlord_profiles_updated_at
   BEFORE UPDATE ON public.landlord_profiles
   FOR EACH ROW
   EXECUTE FUNCTION public.mde_neighborhood_updated_at();
 
 COMMENT ON TABLE "public"."landlord_profiles" IS 'Property owners and rental brokers.';
-
-GRANT SELECT ("id", "user_id") ON TABLE "public"."landlord_profiles" TO "mde_business_writer";
 
 REVOKE ALL ON TABLE "public"."landlord_profiles" FROM "anon", "authenticated", "service_role";

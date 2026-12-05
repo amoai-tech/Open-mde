@@ -114,6 +114,28 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION mde_private.resolve_listing_broker(p_apartment_id uuid)
+  RETURNS TABLE (
+    landlord_id uuid,
+    agent_id    uuid
+  )
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+  select a.landlord_id, lp.user_id
+  from public.apartments a
+  join public.landlord_profiles lp on lp.id = a.landlord_id
+  where a.id = p_apartment_id;
+$function$;
+
+REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "mde_business_writer";
+
+COMMENT ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) IS 'Returns the landlord and assigned broker user for one apartment. SECURITY DEFINER so the writer needs no broad apartments/landlord_profiles lookup policy.';
+
 CREATE OR REPLACE FUNCTION mde_private.request_viewing (
   p_actor_token  text,
   p_apartment_id uuid,
@@ -196,19 +218,14 @@ begin
     raise exception 'Invalid viewing time' using errcode = '22023';
   end if;
 
-  -- A plain read: the composite FK on (apartment_id, landlord_id) rejects the
-  -- insert if the pair changed. Do not grant apartments UPDATE just to lock.
-  select a.landlord_id into v_landlord
-  from public.apartments a
-  where a.id = p_apartment_id;
+  -- A single definer lookup returns the landlord and broker without granting
+  -- the writer broad read policies on apartments or landlord_profiles.
+  select r.landlord_id, r.agent_id into v_landlord, v_agent
+  from mde_private.resolve_listing_broker(p_apartment_id) r;
 
   if v_landlord is null then
     raise exception 'Apartment not found' using errcode = 'P0002';
   end if;
-
-  select lp.user_id into v_agent
-  from public.landlord_profiles lp
-  where lp.id = v_landlord;
 
   if v_agent is null then
     raise exception 'Listing has no assigned broker' using errcode = 'P0001';
@@ -336,6 +353,7 @@ begin
   -- Every token must state its issue time, live no longer than 60 seconds and
   -- still be unexpired. A far-future exp is not a valid long-lived token.
   if v_iat is null or v_exp is null
+     or v_iat > extract(epoch from now()) + 5
      or v_exp <= v_iat
      or v_exp - v_iat > 60
      or v_exp < extract(epoch from now()) then
@@ -379,14 +397,7 @@ ALTER TABLE "public"."leads"
 ALTER TABLE "public"."leads"
   VALIDATE CONSTRAINT "leads_assigned_partner_matches_lead";
 
-CREATE INDEX leads_assigned_member ON public.leads USING btree (assigned_partner_id, assigned_member_profile_id);
-
 CREATE POLICY "actor_token_keys_writer" ON "mde_private"."actor_token_keys"
-  FOR SELECT
-  TO "mde_business_writer"
-  USING (true);
-
-CREATE POLICY "apartments_writer_lookup" ON "public"."apartments"
   FOR SELECT
   TO "mde_business_writer"
   USING (true);
@@ -406,11 +417,6 @@ CREATE POLICY "idempotency_writer_update" ON "public"."idempotency_keys"
   TO "mde_business_writer"
   USING ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)))
   WITH CHECK ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
-
-CREATE POLICY "landlord_profiles_writer_lookup" ON "public"."landlord_profiles"
-  FOR SELECT
-  TO "mde_business_writer"
-  USING (true);
 
 CREATE POLICY "leads_business_self" ON "public"."leads"
   FOR SELECT
@@ -525,14 +531,6 @@ GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_writer";
 
 GRANT SELECT ("created_at", "secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_business_writer";
 
-REVOKE ALL ("id") ON TABLE "public"."apartments" FROM "mde_business_writer";
-
-GRANT SELECT ("id") ON TABLE "public"."apartments" TO "mde_business_writer";
-
-REVOKE ALL ("landlord_id") ON TABLE "public"."apartments" FROM "mde_business_writer";
-
-GRANT SELECT ("landlord_id") ON TABLE "public"."apartments" TO "mde_business_writer";
-
 REVOKE ALL ("actor_id") ON TABLE "public"."idempotency_keys" FROM "mde_business_writer";
 
 GRANT INSERT ("actor_id"), SELECT ("actor_id") ON TABLE "public"."idempotency_keys" TO "mde_business_writer";
@@ -557,14 +555,6 @@ REVOKE ALL ("response") ON TABLE "public"."idempotency_keys" FROM "mde_business_
 
 GRANT SELECT ("response"), UPDATE ("response") ON TABLE "public"."idempotency_keys" TO "mde_business_writer";
 
-REVOKE ALL ("id") ON TABLE "public"."landlord_profiles" FROM "mde_business_writer";
-
-GRANT SELECT ("id") ON TABLE "public"."landlord_profiles" TO "mde_business_writer";
-
-REVOKE ALL ("user_id") ON TABLE "public"."landlord_profiles" FROM "mde_business_writer";
-
-GRANT SELECT ("user_id") ON TABLE "public"."landlord_profiles" TO "mde_business_writer";
-
 REVOKE ALL ("assigned_member_profile_id") ON TABLE "public"."leads" FROM "mde_business_reader";
 
 GRANT SELECT ("assigned_member_profile_id") ON TABLE "public"."leads" TO "mde_business_reader";
@@ -580,6 +570,14 @@ GRANT INSERT ("apartment_id"), SELECT ("apartment_id") ON TABLE "public"."leads"
 REVOKE ALL ("assigned_agent_id") ON TABLE "public"."leads" FROM "mde_business_writer";
 
 GRANT INSERT ("assigned_agent_id"), SELECT ("assigned_agent_id") ON TABLE "public"."leads" TO "mde_business_writer";
+
+REVOKE ALL ("assigned_member_profile_id") ON TABLE "public"."leads" FROM "mde_business_writer";
+
+GRANT INSERT ("assigned_member_profile_id") ON TABLE "public"."leads" TO "mde_business_writer";
+
+REVOKE ALL ("assigned_partner_id") ON TABLE "public"."leads" FROM "mde_business_writer";
+
+GRANT INSERT ("assigned_partner_id") ON TABLE "public"."leads" TO "mde_business_writer";
 
 REVOKE ALL ("created_at") ON TABLE "public"."leads" FROM "mde_business_writer";
 

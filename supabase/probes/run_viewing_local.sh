@@ -80,7 +80,9 @@ test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.
 test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname = 'mde_rental_reader' and not m.admin_option and m.set_option and not m.inherit_option;")" = 1
 test "$(sql -At -c "select count(*) from information_schema.role_table_grants where grantee = 'mde_business_login';")" = 0
 test "$(sql -At -c "select has_table_privilege('mde_business_writer','public.apartments','UPDATE');")" = f
-test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.apartments','id','SELECT');")" = t
+test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.apartments','id','SELECT');")" = f
+test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.landlord_profiles','user_id','SELECT');")" = f
+test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_private.resolve_listing_broker(uuid)','EXECUTE');")" = t
 
 # The login cannot read the actor token key.
 if docker exec -i "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select secret from mde_private.actor_token_keys' >/dev/null 2>&1; then

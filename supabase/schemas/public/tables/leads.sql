@@ -39,8 +39,6 @@ ALTER TABLE "public"."leads"
 
 CREATE INDEX leads_apartment ON public.leads USING btree (apartment_id, landlord_id);
 
-CREATE INDEX leads_assigned_member ON public.leads USING btree (assigned_partner_id, assigned_member_profile_id);
-
 CREATE INDEX leads_broker ON public.leads USING btree (assigned_agent_id, created_at DESC);
 
 CREATE INDEX leads_customer ON public.leads USING btree (user_id, created_at DESC);
@@ -101,7 +99,7 @@ GRANT SELECT ("user_id") ON TABLE "public"."leads" TO "mde_business_reader";
 
 GRANT SELECT ("assigned_agent_id", "apartment_id", "created_at", "id", "landlord_id", "status", "user_id") ON TABLE "public"."leads" TO "mde_business_writer";
 
-GRANT INSERT ("apartment_id", "assigned_agent_id", "idempotency_key", "landlord_id", "partner_id", "request_operation", "source", "status", "user_id") ON TABLE "public"."leads" TO "mde_business_writer";
+GRANT INSERT ("apartment_id", "assigned_agent_id", "assigned_member_profile_id", "assigned_partner_id", "idempotency_key", "landlord_id", "partner_id", "request_operation", "source", "status", "user_id") ON TABLE "public"."leads" TO "mde_business_writer";
 
 COMMENT ON TABLE "public"."leads" IS 'Customer viewing inquiries assigned to the listing broker.';
 

@@ -167,6 +167,13 @@ export type Database = {
         };
         Returns: Json;
       };
+      resolve_listing_broker: {
+        Args: { p_apartment_id: string };
+        Returns: {
+          agent_id: string;
+          landlord_id: string;
+        }[];
+      };
       search_rentals: {
         Args: {
           p_currency?: string;

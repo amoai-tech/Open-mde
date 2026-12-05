@@ -80,19 +80,14 @@ begin
     raise exception 'Invalid viewing time' using errcode = '22023';
   end if;
 
-  -- A plain read: the composite FK on (apartment_id, landlord_id) rejects the
-  -- insert if the pair changed. Do not grant apartments UPDATE just to lock.
-  select a.landlord_id into v_landlord
-  from public.apartments a
-  where a.id = p_apartment_id;
+  -- A single definer lookup returns the landlord and broker without granting
+  -- the writer broad read policies on apartments or landlord_profiles.
+  select r.landlord_id, r.agent_id into v_landlord, v_agent
+  from mde_private.resolve_listing_broker(p_apartment_id) r;
 
   if v_landlord is null then
     raise exception 'Apartment not found' using errcode = 'P0002';
   end if;
-
-  select lp.user_id into v_agent
-  from public.landlord_profiles lp
-  where lp.id = v_landlord;
 
   if v_agent is null then
     raise exception 'Listing has no assigned broker' using errcode = 'P0001';

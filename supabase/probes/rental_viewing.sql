@@ -87,10 +87,38 @@ $$;
 
 grant execute on function public.qa_actor_token(uuid, timestamp with time zone) to mde_business_login;
 
+create or replace function public.qa_actor_token_at(p_sub uuid, p_iat timestamp with time zone, p_exp timestamp with time zone)
+returns text
+language sql
+stable
+security definer
+as $$
+with p as (
+  select json_build_object(
+    'sub', p_sub,
+    'aud', 'mde-mastra',
+    'iss', 'mde-profile',
+    'iat', floor(extract(epoch from p_iat))::bigint,
+    'exp', floor(extract(epoch from p_exp))::bigint
+  )::text as payload
+), e as (
+  select encode(convert_to(payload, 'UTF8'), 'hex') as encoded from p
+)
+select encoded || '.' ||
+       encode(extensions.hmac(
+         convert_to(encoded, 'UTF8'),
+         convert_to('qa-actor-token-secret-0123456789abcdef', 'UTF8'),
+         'sha256'), 'hex')
+from e;
+$$;
+
 select public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') as a_token,
        public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds') as b_token,
        public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() - interval '10 seconds') as expired_token,
-       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x' as forged_token
+       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x' as forged_token,
+       public.qa_actor_token_at('11111111-1111-4111-8111-111111111111',
+                                clock_timestamp() + interval '1 hour',
+                                clock_timestamp() + interval '1 hour 30 seconds') as future_iat_token
 \gset
 
 do $$ begin
@@ -105,7 +133,8 @@ insert into qa_tokens values
   ('a', :'a_token'),
   ('b', :'b_token'),
   ('expired', :'expired_token'),
-  ('forged', :'forged_token');
+  ('forged', :'forged_token'),
+  ('future_iat', :'future_iat_token');
 
 do $$
 declare v_failed boolean := false;
@@ -139,6 +168,18 @@ begin
       (select future_at from public.qa_params), 'Forged token', 'rv:forged-token');
   exception when sqlstate '28000' then v_failed := true; end;
   if not v_failed then raise exception 'forged token accepted'; end if;
+end $$;
+
+do $$
+declare v_failed boolean := false;
+begin
+  begin
+    perform mde_private.request_viewing(
+      (select token from qa_tokens where id = 'future_iat'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      (select future_at from public.qa_params), 'Future iat', 'rv:future-iat');
+  exception when sqlstate '28000' then v_failed := true; end;
+  if not v_failed then raise exception 'future-issued token accepted'; end if;
 end $$;
 
 insert into qa_receipt
