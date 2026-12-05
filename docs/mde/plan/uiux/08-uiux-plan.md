@@ -8,6 +8,7 @@
 > **Owner of this document:** the three UI epics — SAN-1798 (Customer discovery), SAN-1801
 > (Business workspaces) and SAN-1802 (Mobile, recovery and accessibility). Read-only audit performed at the
 > request of the repository owner.
+> **December 4 status correction:** SAN-1798, SAN-1727 and SAN-1721 are In Progress after the planning PRs merged; actual 15-row UI acceptance remains outstanding. Use the [current dependency register](../../roadmap.md) and live Linear for scheduling; the 37-issue table and 36/100 score below remain dated December 2 evidence, not a refreshed readiness score.
 > **Supersedes nothing.** It is the missing consolidated layer above the existing per-task plans and
 > above `docs/mde/user-experience.md`; it does not replace either.
 
