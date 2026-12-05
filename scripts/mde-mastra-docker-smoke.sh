@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Disposable managed Mastra image QA. No network, real credentials or persistent storage.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image="${1:?Pass the already-built managed Mastra image tag}"
+fixture="$(mktemp)"
+name="mde-mastra-smoke-$(id -u)-$$"
+cleanup() {
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  rm -f "$fixture"
+}
+trap cleanup EXIT
+printf 'agents: [ QA_FIXTURE_PRIVATE_MARKER\n' > "$fixture"
+chmod 644 "$fixture"
+common=(--network none -e MANAGED_AGENT_TOKEN=qa-fixture-only -e DO_NOT_TRACK=1 -e MASTRA_TELEMETRY_DISABLED=true)
+for mode in enabled disabled invalid; do
+  flags=()
+  case "$mode" in
+    enabled)
+      flag=true
+      provider=(-e BOT_PROVIDER=anthropic -e BOT_MODEL=claude-sonnet-5-5 -e OPENAI_BASE_URL= -e ANTHROPIC_BASE_URL=http://127.0.0.1:9 -e ANTHROPIC_API_KEY=fixture-only)
+      ;;
+    disabled)
+      flag=false
+      provider=(-e BOT_PROVIDER=openai -e BOT_MODEL=gpt-4o-mini -e ANTHROPIC_BASE_URL= -e OPENAI_BASE_URL=http://127.0.0.1:9/v1 -e OPENAI_API_KEY=fixture-only)
+      ;;
+    invalid)
+      flag=true
+      flags=(-v "$fixture:/app/examples/mde/agents.yaml:ro")
+      ;;
+  esac
+  docker run -d --name "$name" "${common[@]}" "${provider[@]}" "${flags[@]}" -e MDE_ASK_MDE_ENABLED="$flag" "$image" >/dev/null
+  if [[ "$mode" == invalid ]]; then
+    for _ in $(seq 1 25); do
+      if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" == false ]]; then break; fi
+      sleep 1
+    done
+    test "$(docker inspect -f '{{.State.Running}}' "$name")" = false
+    test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" != 0
+    logs="$(docker logs "$name" 2>&1)"
+    [[ "$logs" == *'Ask MDE registration failed: invalid_yaml'* ]]
+    [[ "$logs" != *QA_FIXTURE_PRIVATE_MARKER* ]]
+    echo 'Invalid enabled package: refused startup, sanitized error'
+  else
+    ready=false
+    for _ in $(seq 1 30); do
+      if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" == false ]]; then
+        docker inspect -f 'Container exited {{.State.ExitCode}} OOM={{.State.OOMKilled}}' "$name"
+        exit 1
+      fi
+      if docker exec "$name" bun -e 'const r=await fetch("http://127.0.0.1:4213/health",{signal:AbortSignal.timeout(1000)});if(!r.ok)process.exit(1)' >/dev/null 2>&1; then ready=true; break; fi
+      sleep 1
+    done
+    test "$ready" = true
+    docker exec "$name" bun -e '
+      const base="http://127.0.0.1:4213";
+      const enabled=process.env.MDE_ASK_MDE_ENABLED==="true";
+      const token=process.env.MANAGED_AGENT_TOKEN;
+      const headers={"x-openbot-agent-token":token};
+      const response=await fetch(base+"/api/agents",{headers,signal:AbortSignal.timeout(5000)});
+      if(!response.ok)throw Error("Agent roster unavailable");
+      const agents=await response.json();
+      if(!Object.hasOwn(agents,"openbot")||Object.hasOwn(agents,"ask-mde")!==enabled)throw Error("Unexpected roster");
+      for(const id of enabled?["openbot","ask-mde"]:["openbot"]){
+        for(const [credential,status] of [[null,401],["wrong-fixture",401],[token,200]]){
+          const result=await fetch(base+"/"+id+"/capabilities",{headers:credential?{"x-openbot-agent-token":credential}:{},signal:AbortSignal.timeout(5000)});
+          if(result.status!==status)throw Error("Unexpected capability authorization");
+          if(result.ok&&(await result.json()).custom?.["openbot.runGuidance"]?.version!==1)throw Error("Missing guidance contract");
+        }
+      }
+      const expected=await Bun.file("/app/package.json").json();
+      const installed=await Bun.file("/app/.mastra/output/node_modules/@mastra/core/package.json").json();
+      if(installed.version!==expected.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
+      console.log("Core "+installed.version+" "+(enabled?"enabled":"disabled")+": health, roster, authentication and guidance PASS");
+    '
+  fi
+  docker rm -f "$name" >/dev/null
+done

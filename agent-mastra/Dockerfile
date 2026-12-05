@@ -19,4 +19,7 @@ RUN bunx mastra build --dir src/mastra
 
 ENV PORT=4213
 EXPOSE 4213
-CMD ["bunx", "mastra", "start"]
+# CLI imports its bundled provider clients before it loads the agent entry.
+# Preload the same normalization used by source-mode imports; call the pinned
+# installed CLI bin directly so startup never downloads another version.
+CMD ["bun", "--preload", "/app/src/mastra/provider-env.ts", "/app/node_modules/mastra/dist/index.js", "start"]
