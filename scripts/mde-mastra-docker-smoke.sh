@@ -15,6 +15,7 @@ chmod 644 "$fixture"
 common=(--network none -e MANAGED_AGENT_TOKEN=qa-fixture-only -e DO_NOT_TRACK=1 -e MASTRA_TELEMETRY_DISABLED=true)
 for mode in enabled disabled invalid; do
   flags=()
+  provider=()
   case "$mode" in
     enabled)
       flag=true
@@ -29,7 +30,7 @@ for mode in enabled disabled invalid; do
       flags=(-v "$fixture:/app/examples/mde/agents.yaml:ro")
       ;;
   esac
-  docker run -d --name "$name" "${common[@]}" "${provider[@]}" "${flags[@]}" -e MDE_ASK_MDE_ENABLED="$flag" "$image" >/dev/null
+  docker run -d --pull=never --name "$name" "${common[@]}" "${provider[@]}" "${flags[@]}" -e MDE_ASK_MDE_ENABLED="$flag" "$image" >/dev/null
   if [[ "$mode" == invalid ]]; then
     for _ in $(seq 1 25); do
       if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" == false ]]; then break; fi
@@ -38,10 +39,14 @@ for mode in enabled disabled invalid; do
     test "$(docker inspect -f '{{.State.Running}}' "$name")" = false
     test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" != 0
     logs="$(docker logs "$name" 2>&1)"
+    # Match the registration diagnostic tested by index.test.ts, not an
+    # arbitrary occurrence of the parser category in unrelated output.
     [[ "$logs" == *'Ask MDE registration failed: invalid_yaml'* ]]
     [[ "$logs" != *QA_FIXTURE_PRIVATE_MARKER* ]]
     echo 'Invalid enabled package: refused startup, sanitized error'
   else
+    # Probe the image's advertised default port and native Mastra routes.
+    # Do not inherit the host PORT: a changed image contract must fail here.
     ready=false
     for _ in $(seq 1 30); do
       if [[ "$(docker inspect -f '{{.State.Running}}' "$name")" == false ]]; then
@@ -51,7 +56,10 @@ for mode in enabled disabled invalid; do
       if docker exec "$name" bun -e 'const r=await fetch("http://127.0.0.1:4213/health",{signal:AbortSignal.timeout(1000)});if(!r.ok)process.exit(1)' >/dev/null 2>&1; then ready=true; break; fi
       sleep 1
     done
-    test "$ready" = true
+    if [[ "$ready" != true ]]; then
+      echo "$mode: native Mastra health at port 4213 did not become ready" >&2
+      exit 1
+    fi
     docker exec "$name" bun -e '
       const base="http://127.0.0.1:4213";
       const enabled=process.env.MDE_ASK_MDE_ENABLED==="true";
