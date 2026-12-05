@@ -499,11 +499,23 @@ describe("deployment and data tolerance", () => {
 
 describe("edge cases from the final review", () => {
   test("a long title is truncated, not fatal", () => {
+    const title = "Laureles ".repeat(45);
     const mapped = searchRentalToResult(
-      SearchRentalRowSchema.parse({ ...row, title: "T".repeat(400) }),
+      SearchRentalRowSchema.parse({ ...row, title }),
       { recordVersion: "v1" },
     );
-    expect(mapped.title).toHaveLength(300);
+    expect(mapped.title).toBe(title.slice(0, 300).trim());
+  });
+
+  test("title and description limits do not split an emoji", () => {
+    const title = `${"a".repeat(299)}🏠tail`;
+    const description = `${"b".repeat(499)}🏠tail`;
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, title, description }),
+      {},
+    );
+    expect(mapped.title).toBe("a".repeat(299));
+    expect(mapped.facts.description?.value).toBe("b".repeat(499));
   });
 
   test("more than 50 photos are bounded", () => {
@@ -528,6 +540,19 @@ describe("edge cases from the final review", () => {
   test("a source action without a destination is invalid", () => {
     const broken = result({ actions: ["details", "source"] });
     expect(() => parseDiscoveryPage(page({ results: [broken] }))).toThrow();
+  });
+
+  test("acceptPage rejects a forwarded result with no source destination", () => {
+    const valid = parseDiscoveryPage(page({ results: [result()] }));
+    const forwarded = {
+      ...valid,
+      results: valid.results.map((item) => ({
+        ...item,
+        actions: ["source" as const],
+      })),
+    };
+    expect(() => acceptPage(undefined, forwarded)).toThrow();
+    expect(() => acceptPage(valid, forwarded)).toThrow();
   });
 
   test("a zero fraction does not create a second version", () => {
