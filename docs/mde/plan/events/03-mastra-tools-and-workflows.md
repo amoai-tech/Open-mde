@@ -6,7 +6,7 @@ Owner: [SAN-1729](https://linear.app/amo100/issue/SAN-1729). Proposed implementa
 
 ## Steps
 
-**3.1** Inspect the [native Mastra entry](../../../../agent-mastra/src/mastra/index.ts), [tenant skills](../../../../examples/mde/skills.yaml) and [Mastra plan](../../mastra-plan.md). Legacy reference paths (verify implementation before porting): `src/mastra/tools/search-events.ts`, `src/mastra/agents/event-agent.ts`, `src/mastra/agents/host-event.ts`, `src/mastra/workflows/event-discovery-workflow.ts`.
+**3.1** Inspect the [native Mastra entry](../../../../agent-mastra/src/mastra/index.ts), [tenant skills](../../../../examples/mde/skills.yaml) and [Mastra plan](../../mastra-plan.md). Reference files in the [legacy amoai-tech/mdeai repository](https://github.com/amoai-tech/mdeai), not Open-mde (verify implementation before porting): [`src/mastra/tools/search-events.ts`](https://github.com/amoai-tech/mdeai/blob/75419a3e6b88176dbc7dd1d32a14e87ad43f431f/src/mastra/tools/search-events.ts), [`src/mastra/agents/event-agent.ts`](https://github.com/amoai-tech/mdeai/blob/75419a3e6b88176dbc7dd1d32a14e87ad43f431f/src/mastra/agents/event-agent.ts), [`src/mastra/agents/host-event.ts`](https://github.com/amoai-tech/mdeai/blob/75419a3e6b88176dbc7dd1d32a14e87ad43f431f/src/mastra/agents/host-event.ts), [`src/mastra/workflows/event-discovery-workflow.ts`](https://github.com/amoai-tech/mdeai/blob/75419a3e6b88176dbc7dd1d32a14e87ad43f431f/src/mastra/workflows/event-discovery-workflow.ts).
 
 **3.2** Adapt canonical event search and details with real date window, timezone, neighborhood, category, price/currency, venue and tier IDs. Search MDE inventory first; external sources have attribution and original links, never invented MDE capacity or tickets.
 
