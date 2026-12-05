@@ -1086,6 +1086,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
     const sse = `${chunks
       .map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
       .join("")}data: [DONE]\n\n`;
+    const receivedResults: { toolCallId: string; content: unknown }[] = [];
     const provider = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -1093,6 +1094,41 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         const path = new URL(request.url).pathname;
         if (path !== "/v1/chat/completions") {
           return new Response("unexpected provider route", { status: 404 });
+        }
+        const input = await request.json();
+        const result = input.messages.find(
+          (message: { role: string }) => message.role === "tool",
+        );
+        if (result) {
+          receivedResults.push({
+            toolCallId: result.tool_call_id,
+            content: result.content,
+          });
+          const completion = [
+            {
+              ...chunks[0],
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    role: "assistant",
+                    content: "Fixture result accepted.",
+                  },
+                  finish_reason: null,
+                },
+              ],
+            },
+            {
+              ...chunks[1],
+              choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+            },
+          ];
+          return new Response(
+            `${completion.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("")}data: [DONE]\n\n`,
+            {
+              headers: { "content-type": "text/event-stream" },
+            },
+          );
         }
         // Dribble the stream out a few bytes at a time, the way a live endpoint does: a
         // normaliser that only copes with whole lines would miss a chunk split mid-line.
@@ -1131,7 +1167,24 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             "for await (const part of output.fullStream)",
             "  if (part.type === 'tool-call' || part.type === 'error')",
             "    parts.push({ type: part.type, toolName: part.payload?.toolName, args: part.payload?.args, error: part.payload?.error ? String(part.payload.error) : undefined });",
-            "console.log(JSON.stringify({ parts }));",
+            // Exercise the authenticated native HTTP stream, not just Agent.stream in-process.
+            'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", process.cwd() + "/agent-mastra/src/mastra"));',
+            "const app = await createHonoServer(mastra, { browserStream: false });",
+            'const clientTools = { host_list_folders: { id: "host_list_folders", description: "List the folders", inputSchema: { type: "object", properties: {} } } };',
+            'const messages = [{ id: "u1", role: "user", content: "List the folders" }];',
+            'const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, clientTools }) };',
+            'const path = "/api/agents/openbot/stream";',
+            "const denied = await app.request(path, request);",
+            'const headers = { ...request.headers, "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN };',
+            "const response = await app.request(path, { ...request, headers });",
+            'const decode = async (response) => (await response.text()).split("\\n").filter((line) => line.startsWith("data: ") && line !== "data: [DONE]").map((line) => JSON.parse(line.slice(6)));',
+            "const events = await decode(response);",
+            'const nativeCalls = events.filter((event) => event.type === "tool-call").map((event) => event.payload);',
+            "const call = nativeCalls[0];",
+            'const continuation = [...messages, { id: "a1", role: "assistant", content: [{ type: "tool-call", toolCallId: call.toolCallId, toolName: call.toolName, args: call.args }] }, { id: "t1", role: "tool", content: [{ type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, result: "fixture-folder-list", isError: false }] }];',
+            "const next = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools }) });",
+            "const nextEvents = await decode(next);",
+            'console.log(JSON.stringify({ parts, denied: denied.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish"), continuationStatus: next.status, continuationText: nextEvents.filter((event) => event.type === "text-delta").map((event) => event.payload.text).join(""), continuationErrors: nextEvents.filter((event) => event.type === "error" || event.type === "tool-call").length, continuationFinished: nextEvents.some((event) => event.type === "finish") }));',
           ].join("\n"),
         ],
         {
@@ -1139,6 +1192,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           MASTRA_TELEMETRY_DISABLED: "true",
           DO_NOT_TRACK: "1",
           NODE_ENV: "test",
+          MANAGED_AGENT_TOKEN: "test-managed-token",
           BOT_PROVIDER: "openai",
           BOT_MODEL: "gemini-2.5-flash",
           OPENAI_BASE_URL: `${provider.url.toString().replace(/\/+$/, "")}/v1`,
@@ -1158,11 +1212,33 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         .reverse()
         .find((line: string) => line.startsWith("{"));
       if (!line) throw new Error(`provider probe produced no JSON:\n${stdout}`);
-      expect(JSON.parse(line).parts).toEqual([
+      const result = JSON.parse(line);
+      expect(result.parts).toEqual([
         {
           type: "tool-call",
           toolName: "host_list_folders",
           args: {},
+        },
+      ]);
+      expect(result.denied).toBe(401);
+      expect(result.status).toBe(200);
+      expect(result.nativeCalls).toEqual([
+        {
+          toolCallId: "call_host_list_folders",
+          toolName: "host_list_folders",
+          args: {},
+        },
+      ]);
+      expect(result.nativeErrors).toBe(0);
+      expect(result.finished).toBe(true);
+      expect(result.continuationStatus).toBe(200);
+      expect(result.continuationText).toBe("Fixture result accepted.");
+      expect(result.continuationErrors).toBe(0);
+      expect(result.continuationFinished).toBe(true);
+      expect(receivedResults).toEqual([
+        {
+          toolCallId: "call_host_list_folders",
+          content: "fixture-folder-list",
         },
       ]);
     } finally {
