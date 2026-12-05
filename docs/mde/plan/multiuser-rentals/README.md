@@ -55,8 +55,9 @@ Evidence labels used everywhere:
 - **Nothing deployed can read or write the business database.** `mde-mastra` has no business DSN and
   `mde-openbot` has none. No `mde_*` login role exists; the only working connection is the migration
   owner `postgres`. So the model has no path to the 45 apartments.
-- **There is no writing path for a viewing.** Zero viewing functions, zero INSERT/UPDATE policies on
-  `leads`/`showings`/`idempotency_keys`, zero rows in all three tables.
+- **The deployed app has no writing path for a viewing.** Zero viewing functions, zero INSERT/UPDATE
+  policies on `leads`/`showings`/`idempotency_keys`, zero rows in all three tables. PR #61 adds the
+  writer and the function, but it is **unmerged and not hosted**.
 - **The agent has no business tools at all.** The local Studio at the deployed code revision reports two
   agents with `tools: {}`, `agents: {}`, `workflows: {}`; there are no knowledge bases, no MCP clients and
   no input/output processors.
@@ -88,7 +89,7 @@ What a real customer would experience on the development URL right now:
 | Apartment search | The model can answer, but only from public web research or general knowledge. It cannot see MDE's 45 apartments | No tool, no DSN, no login role |
 | Property details | No deterministic detail read; a web page could be cited, an MDE row cannot be fetched by ID | No detail tool/RPC |
 | Comparison | Model text only; no selected real records | No comparison tool; SAN-1794 Todo |
-| Viewing request | Cannot be persisted; the model must refuse or risk inventing success | 0 leads, 0 showings, 0 receipts; no function |
+| Viewing request | Deployed: cannot persist. PR #61 adds `request_viewing` (unmerged, not hosted) | 0 leads, 0 showings, 0 receipts; function source-only |
 | Saved transaction | Nothing to save | Same |
 | Assigned broker | No assignment path from a viewing, and agency staff cannot be assigned at all (see D3) | Leads FK + unique landlord user |
 | Customer status | No read-back tool or page | No `list_my_viewings`; SAN-1781 Todo (parent SAN-1779) |
@@ -108,12 +109,12 @@ actually verified in this audit.
 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) native OpenBot ↔ Mastra | In Progress / **runtime deployed** | `mde-mastra` at `d874dada`, private, token-gated; `ask-mde` registered when enabled (local Studio shows it); `/health` 200 | Authenticated tool round trip; actor transport; deployed-version read-back in task | SAN-1741 (Done), SAN-1717 (Done) | P0 | Add one harmless typed tool and prove streamed result + continuation |
 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) shared login | In Progress / **login works, profile does not** | Google sign-in; native person endpoint exists (401 without session); `MdeProfileSync` behind build flag | Profile sync activation; workspace switch; expiry/revocation proof; two users | SAN-1760, SAN-1717 | P0 | Decide the same-origin profile route (with SAN-1780) |
 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) trusted customer identity in Mastra | In Progress / **A and B closed** | Assertion is HMAC with the server vault key and no verifier; MCP OAuth mints no OpenBot claim | Candidate C (session-bound token + same-origin ingress) | none | P0 | Implement Candidate C; do not reopen A/B |
-| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) rental database and transactions | In Progress / **S0 implemented** | PR #61: writer/login, `request_viewing`, detail, revocation, probe PASS; 45/500 rows | Hosted release (SAN-1763); roleless-owner check; tuple cursor; partner-match check | SAN-1759 (Done), SAN-1760 | P0 | Review/merge #61, then release via SAN-1763 |
+| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) rental database and transactions | In Progress / **S0 source-only** (PR #61, unmerged) | PR #61 head `a6d45cb7`: writer/login, `request_viewing`, detail, revocation; `run_viewing_local.sh` PASS locally | Hosted release (SAN-1763); roleless-owner check; tuple cursor; partner-match check | SAN-1759 (Done), SAN-1760 | P0 | Review/merge #61, then release via SAN-1763 |
 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) supervisor + Rentals specialist | Todo / **nothing built** | 2 agents, 0 sub-agents, 0 tools | Specialist registration; typed fixture; delegation denial; UI fixture | SAN-1780, SAN-1720, SAN-1719 | P0 | Prepare fixture DTO + delegation test; do not gate first tool on it |
 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) real rental tools + viewing | In Progress / **nothing built** | No tools in repo; no DSN | Six operations; actor binding; client-minted consent; idempotent write; parity tests | SAN-1742, SAN-1720, SAN-1760, SAN-1761 | P0 | Implement search + details against local DB now |
 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) multi-user QA | In Progress / **harness absent** | No MDE e2e spec; PR #48 merged session reuse; PR #51 open | Two-account harness; 15-row ledger; mobile; restart | none | P0 | Build deterministic fixtures + two contexts |
 | [SAN-1721](https://linear.app/amo100/issue/SAN-1721) complete live journey | In Progress / **not demonstrated** | 0 leads/showings; QA session dead | Signed-in search→viewing→receipt→broker→status | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 | P1 | Prepare fixtures now; prove after the transaction + actor land |
-| [SAN-1781](https://linear.app/amo100/issue/SAN-1781) customer-scoped viewings read | Todo / **implemented in #61** | `list_my_viewings` with explicit predicate; A=1/B=0 probe | Broker queue read (`list_broker_leads`) and tool wiring | none | P1 | Add broker read + wire after Candidate C |
+| [SAN-1781](https://linear.app/amo100/issue/SAN-1781) customer-scoped viewings read | Todo / **source-only** (PR #61, unmerged) | `list_my_viewings` with explicit predicate; A=1/B=0 local probe | Broker queue read (`list_broker_leads`) and tool wiring | none | P1 | Add broker read + wire after Candidate C |
 | [SAN-1782](https://linear.app/amo100/issue/SAN-1782) connect viewings to Ask MDE | Todo / **nothing built** | No tool; no MCP connection | One `getMyViewings` tool on the chosen identity path | SAN-1760, SAN-1761, SAN-1781, SAN-1780 | P1 | Reassess after SAN-1780; may be subsumed by native tools |
 | [SAN-1783](https://linear.app/amo100/issue/SAN-1783) cross-customer isolation | Todo / **nothing built** | No records to isolate; no harness | 13-row matrix on two real sessions | SAN-1782 | P1 | Reuse SAN-1766 harness, not a second one |
 | [SAN-1784](https://linear.app/amo100/issue/SAN-1784) final integration decision | Todo / **nothing built** | Depends on 1783's evidence | Confirm decision, exact-head CI, release, hand-off | SAN-1783 | P1 | Close after 1783; do not repeat the investigation |
@@ -319,10 +320,11 @@ belongs in SQL as well as in the tool.
 | S4 | Two-user browser proof | Search → viewing → receipt; B cannot see A's rows; 390 px works | SAN-1766, SAN-1721 |
 | S5 | Decision close-out and hand-off | Matrix complete; exact SHA; rollback; Linear updated | SAN-1783, SAN-1784 |
 
-### 6.3 The exact first task
+### 6.3 S0 status and the remaining first task
 
-**SAN-1761, S0:** add the following in `supabase/schemas/` and a reviewed draft, then prove it on a
-disposable PostgreSQL 17:
+**Source-only, not accepted:** S0 is implemented in PR #61 (head `a6d45cb7`, unmerged, not hosted) and
+`bash supabase/probes/run_viewing_local.sh` passes locally. The deployed app still has no writing path.
+The implemented shape in `supabase/schemas/` is:
 
 1. `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) owning `request_viewing`, and `mde_business_login` as the only runtime login (`SET` on the reader roles, `EXECUTE` on the write function, no `SET` on the writer).
 2. INSERT **and SELECT** policies on `idempotency_keys`, `leads`, `showings` scoped to `mde_private.business_actor_id()`, plus writer lookup policies on `apartments` and `landlord_profiles`; without the SELECT policies the showing check, the replay read and `RETURNING` all fail.
@@ -336,7 +338,9 @@ disposable PostgreSQL 17:
 6. `supabase/probes/rental_viewing.sql` with the S0 assertions, including expired replay, tied-time
    pagination, roleless owner refusal and the two-step login revocation.
 
-No hosted DDL. No UI. No OAuth. This is the smallest change that makes the milestone possible.
+Still missing before merge: the `user_roles` writer grant/policy for the live-role check, the tuple
+cursor, `assigned_partner_id = partner_id`, and `list_broker_leads`. Do not mark DB acceptance as passed
+until #61 merges and SAN-1763 releases it. No hosted DDL, no UI, no OAuth.
 
 ## 7. Parallel execution roadmap
 

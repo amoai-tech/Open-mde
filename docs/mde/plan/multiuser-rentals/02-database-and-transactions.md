@@ -134,6 +134,12 @@ create policy apartments_writer_lookup on public.apartments
 
 create policy landlord_profiles_writer_lookup on public.landlord_profiles
   for select to mde_business_writer using (true);
+
+create policy user_roles_writer_live_broker on public.user_roles
+  for select to mde_business_writer
+  using (role = any (array['broker', 'owner'])
+         and revoked_at is null
+         and (expires_at is null or expires_at > now()));
 ```
 
 Without the three read-back policies this design fails in three separate places, all of which are easy
@@ -153,9 +159,14 @@ Grant only the columns these policies and the function read:
 | `showings` | `SELECT (id, lead_id, apartment_id, scheduled_at, status)`, `INSERT` |
 | `apartments` | `SELECT (id, landlord_id, title)` |
 | `landlord_profiles` | `SELECT (id, user_id)` |
+| `user_roles` | `SELECT (user_id, role, revoked_at, expires_at)` |
 
 No `partners` or `partner_members` grant in the first slice: `partner_id` stays `null` and the agency path
 is added with the assignment migration in §3.5. Never grant whole tables.
+
+The writer's `user_roles` policy is deliberately limited to live `broker`/`owner` rows. It exists only so
+`request_viewing` can verify `v_agent`; the login cannot `SET` the writer, so this is not a broker
+directory. A self-scoped policy would not work: `v_agent` is the broker, not the customer actor.
 
 The writer also needs `EXECUTE` on `mde_private.business_actor_id()` and `USAGE` on schema
 `mde_private`; today the helper is granted only to `mde_business_reader` and `postgres`, and the schema
@@ -434,7 +445,7 @@ migration owner, so they cannot catch RLS regressions — this one must not.
 | 14 | Direct `SELECT` by the login (not via a function) | `permission denied`; no table privileges |
 | 15 | Writer's `apartments` privileges | column `SELECT` only; **no** table `UPDATE` |
 | 16 | Retry a completed request after its scheduled time | original receipt, `idempotent_replay: true` |
-| 17 | Owner-broker without a live broker/owner role | `MDE05`; no lead/showing written |
+| 17 | Owner-broker without a live broker/owner role | `MDE05`; no lead/showing written; the writer reads the role under its own policy |
 | 18 | Two viewings with the same `created_at`, paged with the tuple cursor | each row exactly once |
 | 19 | `NOLOGIN` then terminate the login | new session refused, existing session ended |
 
@@ -474,15 +485,15 @@ verified run context.
 
 | ID | Expected | Current |
 | --- | --- | --- |
-| DB-01 | One restricted login; no runtime use of `postgres` | Missing |
-| DB-02 | One receipt, one lead, one showing per request; replay safe | Missing |
-| DB-03 | Changed payload under the same key is refused (hash computed in SQL) | Missing |
-| DB-04 | Rollback leaves zero rows | Missing |
-| DB-05 | Customer B cannot read A's viewings | Missing |
-| DB-06 | Broker sees only assigned/authorized leads; a revoked membership loses access while the row remains | Missing (D3, D11) |
+| DB-01 | One restricted login; no runtime use of `postgres` | Source-only (PR #61, unmerged) |
+| DB-02 | One receipt, one lead, one showing per request; replay safe | Source-only (PR #61, unmerged) |
+| DB-03 | Changed payload under the same key is refused (hash computed in SQL) | Source-only (PR #61, unmerged) |
+| DB-04 | Rollback leaves zero rows | Source-only (PR #61, unmerged) |
+| DB-05 | Customer B cannot read A's viewings | Source-only (PR #61, unmerged) |
+| DB-06 | Broker sees only assigned/authorized leads; a revoked membership loses access while the row remains | Partial source-only: membership probe passes; broker read function not yet implemented |
 | DB-07 | No grant to `anon`, `authenticated`, `service_role`, `PUBLIC` | Existing, preserve |
 | DB-08 | Declarative rebuild is clean; ledger reconciled | Missing (`20261202202718`) |
-| DB-09 | Assigned user holds a live broker/owner role, or the request is refused | Missing |
+| DB-09 | Assigned user holds a live broker/owner role, or the request is refused | Missing (writer role-read grant/policy and function check not in #61) |
 | DB-10 | Keyset pagination returns each viewing once under tied timestamps | Missing |
 | DB-11 | Broker queue read exists for the assigned broker, not only customer read | Missing |
 | DB-12 | Hosted release uses a two-step login revocation (`NOLOGIN` + terminate) | Documented, not hosted |
