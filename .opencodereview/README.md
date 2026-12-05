@@ -89,6 +89,82 @@ After merging these rules, a fresh eligible PR event is required for
 existing PRs to use the updated trusted base. Re-running an older run does
 not reliably apply the new base configuration.
 
+## Deep engineering audit — use the existing skills
+
+OCR is an advisory diff reviewer, not a live engineering agent. It can
+inspect code context, identify risks and suggest repairs. It cannot certify
+a real database, browser journey, external reference or deployed service
+from a PR comment. It does not automatically execute SKILL.md files or MCP
+tools. The PLAN specialist asks for evidence, the smallest correction,
+named acceptance tests and any missing verification/owning skill.
+
+Use the existing developer workflow for a substantial Linear task:
+
+1. [linear-task](../.claude/skills/linear-task/SKILL.md) verifies the issue,
+   dependencies, existing code and one numbered implementation plan.
+2. [tasks](../.claude/skills/tasks/SKILL.md) owns delivery and selects only
+   affected specialists. Use [errors](../.claude/skills/errors/SKILL.md)
+   for unknown failures or [implement](../.claude/skills/implement/SKILL.md)
+   for a focused known correction.
+3. Verify installed APIs and pinned upstream versions. Inspect frontend,
+   backend, agent tools/workflows and canonical data together where relevant.
+   Read official documentation through available research tools; use
+   authorized, read-only database/runtime evidence where needed. Never send
+   private data or credentials to a review or public research provider.
+4. Prefer reuse → configure → adapt → minimal build. Parallelize independent
+   tasks only with separate write ownership and a verified join point.
+   Run [testing](../.claude/skills/testing/SKILL.md) on Linux with existing
+   fixtures: success, empty/error, denied, retry, persisted read-back and
+   refresh/restart as applicable. Use browser/API/database proof for
+   consequential workflows. Do not test irrelevant platforms or services.
+5. OCR reviews the actual PR; [review](../.claude/skills/review/SKILL.md)
+   validates its findings before applying fixes.
+   [praudit](../.claude/skills/praudit/SKILL.md) checks exact-head merge
+   readiness, and [task-verifier](../.claude/skills/task-verifier/SKILL.md)
+   independently checks high-risk outcomes and deployed evidence where
+   applicable.
+
+Relevant official reference starting points (verify the pinned version
+rather than assuming the latest API matches):
+
+- [OpenBot architecture](https://github.com/CopilotKit/OpenBot/blob/main/docs/architecture.md):
+  native workspace, governed tools, operational database and AG-UI.
+- [OpenMuse](https://github.com/CopilotKit/openmuse) and
+  [OpenDots](https://github.com/CopilotKit/OpenDots): reference patterns for
+  personal-agent and proactive workflows only when the task requires them;
+  do not install new runtimes or assume integration compatibility.
+- [Mastra agents](https://mastra.ai/docs/agents/overview) and
+  [observability](https://mastra.ai/docs/observability/overview):
+  tool contracts, identity context, traces, evaluations and failures.
+- [CopilotKit standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog)
+  and [AG-UI](https://github.com/ag-ui-protocol/ag-ui):
+  typed components, actual event order, state, actions and native renderer
+  compatibility; inspect A2UI catalog/schema only when used.
+- [Supabase RLS testing](https://supabase.com/docs/guides/database/postgres/testing-row-level-security)
+  and [pgvector](https://supabase.com/docs/guides/database/extensions/pgvector):
+  policy denial, actor scope, exact search predicates, index/recall and
+  structured fallback evidence.
+
+For an engineering audit, report requirement → file/line or live evidence
+→ root cause → real-world impact → proposed correction → test and outcome.
+List verified defects, risks, blockers and unknowns separately; state the
+simpler approach and concrete next step in the existing task. Use one
+acceptance matrix. Report pass/fail/not run/blocked with counts. If a score
+out of 100 is requested, state its explicit denominator and evidence
+coverage, include untested criteria, and never equate a subjective score
+or sampled review with correctness probability or launch certification.
+Security, payment, identity and transaction failures cannot be offset by
+a high aggregate score. Actual public launch certification requires owner
+authorization; do not add commercial gates during development.
+
+The pinned OCR CLI supports task-specific requirements through
+[`--background-file`](https://github.com/alibaba/open-code-review/blob/c445fb4e377d7ece749468c0c80870deb60fe473/pages/src/content/docs/en/reviewing-requirements.md).
+For a separately authorized local review, use a concise sanitized export of
+the exact Linear acceptance criteria (not merely a remote link).
+Optional Behavior/Impact analysis needs its own explicit token budget and
+execution-status check; do not enable unlimited analysis on every PR.
+Neither feature replaces actual engineering execution.
+
 ## Deep advisory settings
 
 Initial pilot: high effort, NVIDIA thinking enabled, 500,000 total soft

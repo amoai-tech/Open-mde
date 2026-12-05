@@ -90,6 +90,18 @@ test("specialist rule configuration retains system rules and a fallback (structu
   ]) {
     expect(dbRule).toContain(invariant);
   }
+  const planRule = config.rules.find((rule) =>
+    rule.rule.startsWith("[MDE PLAN]"),
+  )?.rule;
+  for (const invariant of [
+    "real user-journey failure, smallest correction and named acceptance test",
+    "Compare reuse/configure/adapt before new code",
+    "name the missing verification and owning developer skill",
+    "do not claim OCR executed them",
+    "do not invent scores, success rates or production-ready verdicts",
+  ]) {
+    expect(planRule).toContain(invariant);
+  }
   expect(new Set(config.rules.map((rule) => rule.path)).size).toBe(
     config.rules.length,
   );
