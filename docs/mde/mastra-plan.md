@@ -1,7 +1,7 @@
 # MDE — Native Mastra agents, workflows and AI execution plan
 
 > Status: proposed implementation architecture · 2026-12-01 · prelaunch development.
-> Owner: [SAN-1720 — New Mastra backend for Ask MDE](https://linear.app/amo100/issue/SAN-1720).
+> Owner: [SAN-1720 — Mastra 01 — Deploy the official Mastra 1.86.0 supervisor on Railway](https://linear.app/amo100/issue/SAN-1720).
 > This is the shared technical design and capability map, not a second execution backlog. Existing Linear issues own implementation, acceptance evidence and sequencing.
 
 ## 1. Product goal and decisions
@@ -34,7 +34,7 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Harness | Upstream agent-mastra is native Mastra HTTP; default port 4213, health and capability discovery; no AG-UI route | Reuse maintained harness |
 | Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Historical comparison and rollback only |
 | Run guidance | Framework guide describes @ag-ui/mastra 2.1.0+ receiver support; actual bridge version/runtime must be verified | Use native managed bridge, not second runtime |
-| Selected runtime | Core 1.86.0; CLI 1.40.2 from the saved official release snapshot | SAN-1741 verifies compatible packages and native behavior before SAN-1720 deployment |
+| Selected runtime | Main manifest and lockfile: Core 1.86.0 / CLI 1.40.2; SAN-1741 package milestone Done | Verify actual hosted managed runtime in SAN-1720; SAN-1742 follows SAN-1720/1780/1719. Source pin is not runtime evidence |
 | Legacy main | mdeai package declares Core 1.84.0, CLI 1.40.0, @ag-ui/mastra 2.0.2 | Reference only, no in-place upgrade |
 
 Upstream v1.2.3–1.2.7 adds progress reminders after five silent tool steps, compatible streamed tool-call index repair, Gemini thought-signature handling on supported compatible routes, native Artifacts and platform recovery fixes. Reuse those exact implementations and regression tests. The harness loads OpenAI and Anthropic SDKs, not a native Gemini SDK. Test Gemini only when configured through a supported compatible route; retain embeddings as an independent choice. A ChatGPT-connected account is not a public commercial API entitlement; validate supported per-person connection, provider policy and isolation before offering it.

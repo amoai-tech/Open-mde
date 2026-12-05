@@ -1,6 +1,6 @@
 # MDE AI — Dependency-Ordered Development Roadmap
 
-> Dependency graph: December 1, 2026, Medellín time (original 93-edge audit). Status table retains its December 1 refresh; PR queue and selected blockers refreshed after PR #20 merged on December 2, 2026 (Medellín time). Recheck live relations before execution. Source: [MDE Open Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9), direct issue relations and [Open-mde PRs](https://github.com/amoai-tech/Open-mde/pulls).
+> Dependency and status audit: December 4, 2026 (Medellín), against the live MDE Open Linear view and merged main at `f6f2fa8e`. Direct `blockedBy` relations were retrieved individually for all 77 issues. Status snapshot is after the four evidence-based status corrections. Linear remains authoritative; recheck current relations and actual runtime proof before assigning or completing work.
 > Companion to [PRD](prd.md), [User Experience](user-experience.md), [OpenBot Features](openbot-features.md) and [Implementation Plan](plan.md). This is a dated execution guide, not a second backlog or a live dashboard. Refresh status and relations before assigning a task.
 
 ## 1. Executive decision
@@ -11,107 +11,110 @@ Build a real Rentals walking skeleton first, then reuse the native platform and 
 
 ### Verified tracker snapshot
 
-50 issues in the refreshed view (including coordinating epics, reference task and canceled work); 93 direct blocking relations in the original dependency snapshot. All direct dependency references resolve inside that snapshot; the graph has no directed cycle. Relations were originally retrieved individually, not inferred from titles or related-to links. Refreshed all statuses and rechecked selected critical-path relations (SAN-1716/1758/1759/1760/1762/1734); the full 93-edge graph is dated, not a newly queried graph. No status or relation was modified.
+77 issues in the live view; 90 direct blocking relationships; zero directed cycles or references outside this snapshot. 53 issues had no assigned owner (including reference/canceled/coordination rows). Counts are bookkeeping, not a readiness percentage.
 
 | Tracker status | Count |
 | --- | ---: |
-| Backlog | 31 |
+| Backlog | 28 |
 | Canceled | 2 |
-| Done | 4 |
-| In Progress | 9 |
-| Todo | 4 |
-| Total | 50 |
+| Done | 9 |
+| In Progress | 16 |
+| In Review | 1 |
+| Todo | 21 |
+| Total | 77 |
 
-The 50-row graph and counts above are the dated snapshot, not today's backlog. The earlier December 2 tracker snapshot contains 52 issues (30 Backlog, 2 Canceled, 5 Done, 9 In Progress, 6 Todo). SAN-1720 is now marked Done; actual managed-agent and authorized business journeys still require proof. SAN-1763 is In Progress. [SAN-1775](https://linear.app/amo100/issue/SAN-1775) (external rental websites, Todo) and [SAN-1776](https://linear.app/amo100/issue/SAN-1776) (interactive CopilotKit results, In Progress) are outside the original 93-edge graph. PR #25 merged native visual-response instructions and fixture tests; #28 is the existing follow-up for automatic component selection. Live grounded rendering and authorized Apply-action proof remain pending. SAN-1771 is marked Done; that is not evidence all discovery journeys work. Verify live dependencies and statuses in Linear before scheduling. Status counts are tracker bookkeeping, not a readiness percentage. SAN-1717 and SAN-1721 are recorded Done but have unfinished newer prerequisites; preserve their historical evidence and repeat relevant proof on the accepted architecture. Three coordination epics (SAN-1757/1771/1772) do not block all children or have independent implementation writers.
+**Correction:** PR #49 merged documentation, not the Rentals or database workflows. SAN-1727 and SAN-1721 are In Progress; SAN-1757 and SAN-1798 are In Progress as delivery epics. Historical completion evidence remains in each issue. SAN-1741 (Mastra package compatibility), SAN-1758 (isolated storage foundation), SAN-1759 (inventory), SAN-1760 (identity implementation), SAN-1777 (inventory import), and other implementation-only Done records must not be interpreted as current end-to-end certification. SAN-1717's older Done evidence remains valid for its branded-tenant scope; verify it on the accepted SAN-1716 target.
 
 ## 2. Current blockers and highest-value actions
 
-| Priority | Evidence / blocker | Owner and smallest action |
+| Priority | Evidence / failure point | Existing owner and smallest action |
 | --- | --- | --- |
-| 1 | PR #18 merged; main Dockerfile verified v1.2.7. Prior isolated upgrade/restore reported; Railway development service reports the exact merged #20 revision and /health returns status ok; hosted authenticated journeys remain unproven | SAN-1716: reuse merged upgrade, finish remaining fresh boot/reseed, actual isolation and runtime proof; do not repeat raw upstream reconciliation |
-| 2 | SAN-1758 marked Done; native operational DB is a prerequisite for identity | Reuse recorded proof; verify persistence/recovery on accepted v1.2.7 target where required. Never use Fintech or business DB for native migrations |
-| 3 | PR #16 merged; SAN-1759 Done. Historical PR body records remaining dependency-closure/caller/ACL/import work | Reuse inventory; reconcile outstanding evidence under owning migration packages SAN-1761/1763, account for all 260 historical versions incrementally; no duplicate inventory task |
-| 4 | PR #13 merged, SAN-1760 In Progress. Native session API/disposable DB proof reported; same-origin trusted integration and second genuine QA account unproven. Read-only hosted check confirms the schema exists but profiles are empty; PR #27 owns private runtime profile integration | SAN-1760: establish supported authenticated actor binding and two real sessions; verify current role, stable UUID, repeat and denial. No generic privileged proxy or public draft provisioning |
-| 5 | PRs #17 and #23 merged: declarative 12-table Rentals foundation and generated pair in active migrations; four historical drafts frozen. Read-only hosted check confirms all three expected migration versions, 12 public tables with RLS enabled, and zero profiles/apartments/leads/showings | SAN-1761/1763: reuse [declarations](../../supabase/schemas/), [workflow](../../supabase/README.md) and [activation runbook](../../supabase/activation.md). Do not replay applied versions; backup/restore and authorized actor/import/transaction evidence remain separate |
-| 6 | SAN-1741/1740/1742 Todo; SAN-1720 marked Done, merged [Mastra plan](mastra-plan.md) is technical design only | Test native frozen harness (reported Core 1.82) and isolated compatible 1.86 candidate; actual trusted per-run actor/bridge and private storage decision |
-| 7 | SAN-1762 In Progress; prior Rentals Done does not prove real target workflow | Start contract/fixture work now; connect real structured reads and one atomic lead/showing after schema/identity/runtime join; repeat SAN-1721 proof |
-| 8 | SAN-1766 QA is Backlog with no hard prerequisite, SAN-1722 shell has historically Done tenant dependency | Prepare existing Bun/Playwright fixtures, shared shell and responsive UI now; use real actors for final proof, no mocked success claims |
+| P0 | Current main locks Mastra Core 1.86.0 / CLI 1.40.2; SAN-1741 Done. A source pin or healthy service cannot prove actual authenticated agent transport. | SAN-1720 + SAN-1780 + SAN-1719: verify native runtime, trusted actor binding, one session/profile and cross-user denial. SAN-1742 follows runtime/identity proof; independent fixture work may begin now. |
+| P0 | Fresh business database recheck: 45 apartments; zero leads, showings and receipts; no private viewing RPC. | SAN-1761 + SAN-1762: extend canonical schema/operations, prove authorized search/detail, atomic viewing, idempotency and rollback locally; integrate real hosted authority. |
+| P0 | Six hosted migration receipts versus seven source files; historical version mismatches require exact SQL reconciliation, not a blind push. | SAN-1763 coordinates reviewed module-level reconciliation/activation with SAN-1761. Preparation and approved development activation may proceed before final marketplace acceptance. No hosted DDL from MCP. |
+| P0 | PR #45 shared discovery contract merged; the main mapper still copies unbounded photo paths. PR #47 contains focused bounded-array/timestamp normalization corrections. | SAN-1725: finish existing PR #47 and verify actual result parsing, stable versions and ordering; do not create another DTO or parallel patch. SAN-1768 owns authorized media resolution. |
+| P0 | SAN-1721/1727 actual signed-in search-to-viewing, one receipt, assigned broker and customer read-back not yet demonstrated. | SAN-1766 owns shared authenticated QA; SAN-1721 owns first independent vertical proof; SAN-1727 integrates the full rental feature. Keep their acceptance and fixture work distinct. |
+| P1 | UI cards/map/details, scoped accounts and recovery still need actual supported component and real data proof. | SAN-1792/1778/1785/1726/1796/1797: native fixtures in parallel, integrate returned identities/records without duplicating the shell or renderer. |
+| P1 | Open PR #3 is the superseded combined/legacy business-data direction; its Linear owner SAN-1718 is canceled. | Do not merge it as current architecture. Preserve historical commits; close separately after checking useful work was retained. |
 
-Runtime observations are attributed to the corresponding PR descriptions unless stated otherwise. Earlier read-only SQL confirmed zero public tables. Post-merge December 2 read-only catalog now confirms 12 public tables, RLS enabled on all 12, three expected migration versions and zero profiles/apartments/leads/showings. Railway development exact #20 merge revision reports SUCCESS; home and /health return HTTP 200 and health status ok. Production Railway project is empty. No authenticated business journey was executed. Source pin, PR state and selected Linear dependencies were directly queried. [Official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permits v1.2.2 direct upgrade with 13 intervening native migrations and backup-restore recovery; rollbackCompatible=false. Do not downgrade a migrated DB.
+Read-only live database metadata was checked; no hosted write, migration, signed-in browser acceptance, deployment or backup was run in this audit. Earlier Railway/CI/source evidence is dated and must be revalidated on the actual implementation target. The owner workstation was unavailable; documentation corrections are through a reviewable GitHub branch. Do not make the review of this documentation a development gate.
 
 ## 3. Parallel workstreams and technical join points
 
 ```mermaid
 flowchart TD
-  A["1716: reconcile v1.2.7"] --> N["1764: isolated MDE runtime"]
-  B["1758: native DB proof"] --> D["1760: trusted actor"]
-  C["1759: inventory"] --> D
-  C --> E["1761: business schema"]
-  D --> E
-  D --> F["1719: real login"]
-  H["1741: harness candidate"] --> I["1740: storage decision"]
-  B --> I
-  I --> J["1742: native adapter"]
-  H --> J
-  F --> J
-  J --> K["1720: native Mastra"]
-  F --> K
-  E --> L["1762: shared real services"]
-  D --> L
-  K --> L
-  T["1717: historical tenant; reseed on target"] --> F
-  T --> U["1722: shell"]
-  U --> V["1723: templates"]
-  V --> W["1768: maps"]
-  W --> X["1725: discovery"]
-  L --> X
-  V --> Y["1726: accounts/actions"]
-  E --> Y
-  F --> Y
-  L --> R["1721: first Rentals proof again"]
-  V --> R
-  W --> R
-  R --> S["1727: customer Rentals"]
-  X --> S
-  Y --> S
-  X --> Z["1769: listing editor"]
-  Y --> Z
-  Z --> CRM["1728: broker CRM"]
-  X --> CRM
-  Y --> CRM
-  X --> EV["1729/1731/1770: events"]
-  Y --> EV
-  X --> LOC["1730/1732/1773: local"]
-  Y --> LOC
-  A --> ART["1774: optional Artifact storage"]
-  E --> EMB["1765: embeddings"]
-  N --> MON["1767: monitoring"]
-  QA["1766: QA fixtures and evaluations"] --> PROOF["1734: hosted integrated proof"]
-  S --> PROOF
-  CRM --> PROOF
-  EV --> PROOF
-  LOC --> PROOF
-  EMB --> PROOF
-  MON --> PROOF
-  N --> PROOF
-  L --> HOME["1743: discovery home"]
-  HOME --> PROOF
-  PROOF --> CUT["1763: separately authorized cutover"]
+  N1716["SAN-1716: Native version and isolation"]
+  N1717["SAN-1717: MDE tenant"]
+  N1719["SAN-1719: One native login"]
+  N1720["SAN-1720: Managed runtime"]
+  N1721["SAN-1721: First Rentals proof"]
+  N1722["SAN-1722: Native shell"]
+  N1723["SAN-1723: Templates"]
+  N1725["SAN-1725: Shared contract"]
+  N1726["SAN-1726: Accounts and actions"]
+  N1727["SAN-1727: Full Rentals"]
+  N1734["SAN-1734: Marketplace proof"]
+  N1741["SAN-1741: Pinned Mastra"]
+  N1742["SAN-1742: Specialist and native UI"]
+  N1758["SAN-1758: Native storage"]
+  N1759["SAN-1759: Legacy inventory"]
+  N1760["SAN-1760: Identity mapping"]
+  N1761["SAN-1761: Business schema"]
+  N1762["SAN-1762: Rental tools and atomic viewing"]
+  N1763["SAN-1763: Final release and reconciliation"]
+  N1764["SAN-1764: Isolated deployment"]
+  N1766["SAN-1766: QA"]
+  N1768["SAN-1768: Trusted media"]
+  N1780["SAN-1780: Trusted actor"]
+  N1716 --> N1717
+  N1760 --> N1719
+  N1717 --> N1719
+  N1741 --> N1720
+  N1717 --> N1720
+  N1768 --> N1721
+  N1723 --> N1721
+  N1762 --> N1721
+  N1719 --> N1721
+  N1720 --> N1721
+  N1717 --> N1722
+  N1722 --> N1723
+  N1761 --> N1726
+  N1719 --> N1726
+  N1721 --> N1727
+  N1766 --> N1734
+  N1764 --> N1734
+  N1727 --> N1734
+  N1780 --> N1742
+  N1720 --> N1742
+  N1719 --> N1742
+  N1758 --> N1760
+  N1759 --> N1760
+  N1759 --> N1761
+  N1760 --> N1761
+  N1742 --> N1762
+  N1720 --> N1762
+  N1760 --> N1762
+  N1761 --> N1762
+  N1734 --> N1763
+  N1762 --> N1763
+  N1761 --> N1763
+  N1716 --> N1764
+  N1717 --> N1764
 ```
 
-Diagram is a readable subset of the verified graph with grouped domain chains; the full direct relations are in section 5. Native deployment must also honor tenant regression and actual isolated database prerequisites even when tracker links are related-only. Artifacts are optional and not on the first Rentals path. SAN-1765 is required for full hosted integration by the current relation to SAN-1734, not for initial structured search or SAN-1721.
+Diagram shows only direct current blocking edges between the displayed issues, not every edge in the full register (§5). Independent preparation of contracts, fixtures, maps, monitoring, optional workflow storage and domain modules can start earlier. SAN-1720 precedes SAN-1742; SAN-1780 and SAN-1719 also join SAN-1742. SAN-1725/1726 are integration dependencies for complete customer behavior, not formal start blockers of SAN-1727. SAN-1765 remains a formal prerequisite of the full SAN-1734 milestone, not the first Rentals slice; use measured structured-first retrieval and the existing deferral criteria rather than require embeddings for development.
 
 | Lane | Start/preparation now | Join before claiming completion |
 | --- | --- | --- |
 | Platform | SAN-1716 / #18, SAN-1758; review #5; SAN-1746 tooling | Accepted image/source, migration and tenant restore; isolated SAN-1764 |
 | Business data | SAN-1759 / #16; independent reference draft #17 | SAN-1760 actor, SAN-1761 Rentals schema; actual grants/RLS/RPC tests |
-| Agents | SAN-1741 version experiment; #19 review; SAN-1740 storage prep | SAN-1742 trusted adapter and SAN-1720 real managed run |
+| Agents | Reuse SAN-1741 pinned package result; SAN-1720 runtime, SAN-1780 trusted actor, optional SAN-1740 recovery work | SAN-1742 specialist integration after SAN-1720/1780/1719, then SAN-1762 real domain tools |
 | Frontend | SAN-1722 shell, SAN-1723 fixtures, SAN-1768 adapter research | Native templates and exact catalog; shared SAN-1725/1726 real queries/actions |
 | QA | SAN-1766 fixtures, prompts and evaluation matrix; SAN-1767 monitoring design | Actual authenticated target, two unrelated users, runtime receipts and scoped logs |
 | Reports | SAN-1774 provider/storage research; dashboard templates | Accepted upgrade; canonical metrics before report; separate origin and ACL proof |
 | Domains | Events/local/trip schema and fixture preparation, design review | Shared service and template contracts; no parallel duplicate writers |
 
-Use distinct worktree ownership for native upgrade, database, harness and frontend. Do not edit the same generated API files or SQL ledger in independent branches without coordination. Use accepted prerequisites, reconcile changes before integration, retain upstream examples and existing Fintech/legacy deployment. The plan's proposed Core 1.86 evaluation is not an instruction to upgrade all packages or introduce a second runtime.
+Use distinct worktree ownership for native upgrade, database, harness and frontend. Do not edit the same generated API files or SQL ledger in independent branches without coordination. Use accepted prerequisites, reconcile changes before integration, retain upstream examples and existing Fintech/legacy deployment. Core 1.86.0 / CLI 1.40.2 are now pinned in main. Verify the actual deployed family and native bridge, not another upgrade or runtime.
 
 ## 4. Milestones and measurable completion criteria
 
@@ -133,133 +136,124 @@ M5 optional reports and M7 do not block SAN-1734 by inferred product preference.
 
 ## 5. Complete Linear execution register
 
-The following 50 rows preserve issue titles and refreshed statuses with direct blocked-by relations from the original dependency snapshot. Groups are practical workstreams, not strict serial dependency waves. Direct dependencies govern integration/completion, independent preparation may start earlier. Related-to edges are deliberately excluded. None means no direct blocking relation returned, not zero technical prerequisites.
-
-### A — Immediate foundation and support
+December 4 snapshot of all 77 issues in the MDE Open view, after the four status corrections. Exact titles and status from Linear. Only direct `blockedBy` relationships are shown. None means no direct blocker returned, not permission to skip technical prerequisites. Coordination epics are not extra implementation tasks; canceled/reference rows retain history.
 
 | Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
 | --- | --- | --- | --- |
 | [SAN-1716](https://linear.app/amo100/issue/SAN-1716) · MDE Open 01 — Set Up and Run the New MDE AI Workspace Using OpenBot | In Progress | None | Upgrade, pin and restore v1.2.7 |
-| [SAN-1758](https://linear.app/amo100/issue/SAN-1758) · New Supabase 01 — Run OpenBot on isolated native PostgreSQL | Done | None | Dedicated native PostgreSQL and recovery |
-| [SAN-1759](https://linear.app/amo100/issue/SAN-1759) · New Supabase 02 — Inventory MDE dependencies and design a clean business schema | Done | None | 260-version coverage and dependency manifest |
-| [SAN-1741](https://linear.app/amo100/issue/SAN-1741) · MDE OpenBot Mastra — Install a Clean Mastra 1.86 Runtime Using the Native Harness | Todo | None | Native baseline versus compatible 1.86 candidate |
-| [SAN-1746](https://linear.app/amo100/issue/SAN-1746) · MDE OpenBot — Share one lean developer skill library across Claude Code and Codex | In Progress | None | Shared developer skills and CI |
-| [SAN-1766](https://linear.app/amo100/issue/SAN-1766) · MDE Open — Build reusable authenticated QA and real AI agent evaluations | Backlog | None | Shared authenticated QA/evals |
-| [SAN-1757](https://linear.app/amo100/issue/SAN-1757) · EPIC · New Supabase — Build OpenBot Native PostgreSQL and Migrate Essential MDE Features | In Progress | None | Coordination: clean incremental business migration |
-
-### B — Identity, native runtime and parallel shared UI
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
 | [SAN-1717](https://linear.app/amo100/issue/SAN-1717) · MDE Open 02 — Create the Branded MDE Workspace with One Ask MDE Assistant | Done | SAN-1716 | Historical tenant regression; one Ask MDE, ten skills |
-| [SAN-1760](https://linear.app/amo100/issue/SAN-1760) · New Supabase 03 — Unify customer identity, roles and database security | In Progress | SAN-1758, SAN-1759 | Verified issuer+subject mapping and isolation |
-| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) · New Supabase 04 — Migrate essential MDE business modules, data and integrations | In Progress | SAN-1759, SAN-1760 | Reference, identity and Rentals business schema |
+| [SAN-1718](https://linear.app/amo100/issue/SAN-1718) · MDE Open 03 — Connect Existing MDE Supabase Data Without Changing the Database | Canceled | None | Canceled: old existing-database approach |
 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) · MDE Open 04 — Let Customers and Businesses Use One MDE Login Securely | In Progress | SAN-1760, SAN-1717 | Native real login and business profile scope |
-| [SAN-1740](https://linear.app/amo100/issue/SAN-1740) · MDE OpenBot Mastra — Connect New Storage Safely Without Losing Existing Chats | Todo | SAN-1758, SAN-1741 | Private checkpoint/storage decision |
-| [SAN-1742](https://linear.app/amo100/issue/SAN-1742) · MDE OpenBot Mastra — Adapt Existing Concierge Tools and Interactive UI to the New Runtime | Todo | SAN-1740, SAN-1741, SAN-1719 | Trusted native adapter and typed UI |
-| [SAN-1720](https://linear.app/amo100/issue/SAN-1720) · MDE Open 05 — Build the New Mastra Backend for Ask MDE in OpenBot | In Progress | SAN-1742, SAN-1719, SAN-1717 | Native managed Mastra integration |
-| [SAN-1722](https://linear.app/amo100/issue/SAN-1722) · MDE Open 07 — Adapt One Shared OpenBot Workspace Shell, Composer and Responsive Details Panel | Backlog | SAN-1717 | Native shell and responsive details |
+| [SAN-1720](https://linear.app/amo100/issue/SAN-1720) · Mastra 01 — Deploy the official Mastra 1.86.0 supervisor on Railway | In Progress | SAN-1741, SAN-1717 | Authenticated private native managed runtime |
+| [SAN-1721](https://linear.app/amo100/issue/SAN-1721) · MDE Open 06 — Prove the New OpenBot Application With a Complete Rentals Journey | In Progress | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 | Current-target independent Rentals proof |
+| [SAN-1722](https://linear.app/amo100/issue/SAN-1722) · MDE Open 07 — Verify and adapt the existing native workspace, composer and responsive panel | Done | SAN-1717 | Native shell and responsive details |
 | [SAN-1723](https://linear.app/amo100/issue/SAN-1723) · MDE Open 08 — Establish Five Reusable Official CopilotKit Workspace Templates and Typed Actions | Backlog | SAN-1722 | Five reusable templates and typed actions |
-| [SAN-1768](https://linear.app/amo100/issue/SAN-1768) · MDE Open — Reuse grounded maps, trusted media and navigation across discovery | Backlog | SAN-1723 | Grounded shared map/media adapter |
-| [SAN-1764](https://linear.app/amo100/issue/SAN-1764) · MDE Open — Deploy the actual MDE tenant on Railway for isolated development | Todo | SAN-1716, SAN-1717 | Isolated actual MDE Railway deployment |
-| [SAN-1767](https://linear.app/amo100/issue/SAN-1767) · MDE Open — Monitor agent runs, workflow failures, search health and provider costs | Backlog | SAN-1764 | Sanitized runtime monitoring |
-| [SAN-1765](https://linear.app/amo100/issue/SAN-1765) · MDE Open — Rebuild fresh embeddings and keep hybrid search accurate | Backlog | SAN-1761 | Fresh embeddings and fallback |
-| [SAN-1774](https://linear.app/amo100/issue/SAN-1774) · Enable Native OpenBot Artifacts, Reports and Sharing | Backlog | SAN-1716 | Optional native Artifacts, ACL and exports |
-
-### C — First real Rentals slice and shared discovery
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
-| [SAN-1762](https://linear.app/amo100/issue/SAN-1762) · New Supabase 05 — Connect Mastra and native OpenBot skills to real business workflows | In Progress | SAN-1720, SAN-1760, SAN-1761 | Shared real business services and metrics |
-| [SAN-1721](https://linear.app/amo100/issue/SAN-1721) · MDE Open 06 — Prove the New OpenBot Application With a Complete Rentals Journey | Done | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 | Historical first Rentals proof; revalidate |
-| [SAN-1725](https://linear.app/amo100/issue/SAN-1725) · MDE Open 10 — Shared AI Marketplace Discovery | Backlog | SAN-1768, SAN-1762, SAN-1723 | Shared filters and selected IDs |
-| [SAN-1726](https://linear.app/amo100/issue/SAN-1726) · MDE Open 11 — Unified Business Actions and Customer Accounts | Backlog | SAN-1761, SAN-1723, SAN-1719 | Account, shared actions and admin scope |
-| [SAN-1743](https://linear.app/amo100/issue/SAN-1743) · MDE Open 25 — Build the Main Ask MDE Chat and Discovery Home | Backlog | SAN-1762, SAN-1722, SAN-1720, SAN-1719, SAN-1717 | Ask MDE home and continuity |
-| [SAN-1727](https://linear.app/amo100/issue/SAN-1727) · MDE Open 12 — Rentals Discovery and Viewing System | Backlog | SAN-1721, SAN-1725, SAN-1726 | Full customer Rentals flow |
-| [SAN-1769](https://linear.app/amo100/issue/SAN-1769) · MDE Open — Create, edit, upload photos and publish real rental listings | Backlog | SAN-1726, SAN-1725 | Real listing editor and media |
+| [SAN-1724](https://linear.app/amo100/issue/SAN-1724) · MDE Open 09 — Deploy the OpenBot Fintech Example on Railway | Backlog | SAN-1716 | Fintech reference only, not new MDE |
+| [SAN-1725](https://linear.app/amo100/issue/SAN-1725) · MDE Open 10 — Shared discovery contract: validated records, ordering and selection | In Progress | None | Shared discovery contract; existing #47 edge fixes |
+| [SAN-1726](https://linear.app/amo100/issue/SAN-1726) · MDE Open 11 — Unified Business Actions and Customer Accounts | Backlog | SAN-1761, SAN-1719 | Account, shared actions and admin scope |
+| [SAN-1727](https://linear.app/amo100/issue/SAN-1727) · MDE Open 12 — Rentals Discovery and Viewing System | In Progress | SAN-1721 | Full Rentals delivery; plan merged, runtime pending |
 | [SAN-1728](https://linear.app/amo100/issue/SAN-1728) · MDE Open 13 — OpenBot Rental CRM | Backlog | SAN-1769, SAN-1726, SAN-1725 | Broker CRM and actual assigned requests |
-| [SAN-1771](https://linear.app/amo100/issue/SAN-1771) · EPIC · MDE OpenBot Discovery Pages — Find, compare, explore and book | In Progress | None | Coordination: discovery pages and journeys |
-
-### D — Events, local discovery and business dashboards
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
 | [SAN-1729](https://linear.app/amo100/issue/SAN-1729) · MDE Open 14 — Event Discovery and Organizer Workspace | Backlog | SAN-1726, SAN-1725 | Event discovery and editor |
-| [SAN-1731](https://linear.app/amo100/issue/SAN-1731) · MDE Open 15 — Stripe Payments and Ticketing | Backlog | SAN-1729 | Stripe TEST, wallet and fulfillment |
-| [SAN-1770](https://linear.app/amo100/issue/SAN-1770) · MDE Open — Build the native Organizer Command Center and real ticket analytics | Backlog | SAN-1729, SAN-1731 | Organizer operations and reconciled analytics |
 | [SAN-1730](https://linear.app/amo100/issue/SAN-1730) · MDE Open 16 — Restaurant, Café, Nightlife and Venue Discovery | Backlog | SAN-1725, SAN-1726 | Local place and venue discovery |
+| [SAN-1731](https://linear.app/amo100/issue/SAN-1731) · MDE Open 15 — Stripe Payments and Ticketing | Backlog | SAN-1729 | Stripe TEST, wallet and fulfillment |
 | [SAN-1732](https://linear.app/amo100/issue/SAN-1732) · MDE Open 17 — Restaurant and Private Venue Bookings | Backlog | SAN-1726, SAN-1730 | Canonical local requests and status |
-| [SAN-1773](https://linear.app/amo100/issue/SAN-1773) · MDE OpenBot Dashboard — Restaurant and venue partner workspace | Backlog | SAN-1730, SAN-1732, SAN-1726 | Partner workspace and requests |
-| [SAN-1772](https://linear.app/amo100/issue/SAN-1772) · EPIC · MDE OpenBot Dashboard Pages — Customer, broker, organizer, partner and admin | Backlog | None | Coordination: five operational dashboards |
-| [SAN-1744](https://linear.app/amo100/issue/SAN-1744) · MDE Open 26 — Discover Attractions, Landmarks and Things to Do in Medellín | Backlog | SAN-1725, SAN-1719 | Explore grounded places |
-
-### E — Hosted development verification and separate release
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
-| [SAN-1734](https://linear.app/amo100/issue/SAN-1734) · MDE Open 23 — Complete MDE Marketplace Integration and Railway Verification | Backlog | SAN-1773, SAN-1770, SAN-1767, SAN-1766, SAN-1765, SAN-1743, SAN-1732, SAN-1764, SAN-1727, SAN-1729, SAN-1731, SAN-1730, SAN-1728 | Hosted integrated marketplace proof |
-| [SAN-1763](https://linear.app/amo100/issue/SAN-1763) · New Supabase 06 — Release new Supabase safely and cut over Open-mde | Backlog | SAN-1734, SAN-1762, SAN-1761 | Authorized cutover and reconciliation |
-
-### F — Optional expansion and advanced capabilities
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
-| [SAN-1745](https://linear.app/amo100/issue/SAN-1745) · MDE Open 27 — Plan and Save Multi-Day Trips and Itineraries | Backlog | SAN-1725, SAN-1744 | Optional trip and ordered stops |
-| [SAN-1739](https://linear.app/amo100/issue/SAN-1739) · MDE Open 24 — Property Investment, Buyer Enquiries and Developer CRM | Backlog | SAN-1726, SAN-1728, SAN-1725 | Investment comparisons and enquiries |
 | [SAN-1733](https://linear.app/amo100/issue/SAN-1733) · MDE Open 18 — WhatsApp and Multichannel Concierge | Backlog | SAN-1727, SAN-1732, SAN-1731 | Optional authorized external messaging |
+| [SAN-1734](https://linear.app/amo100/issue/SAN-1734) · MDE Open 23 — Complete MDE Marketplace Integration and Railway Verification | Backlog | SAN-1773, SAN-1770, SAN-1767, SAN-1766, SAN-1765, SAN-1743, SAN-1732, SAN-1764, SAN-1727, SAN-1729, SAN-1731, SAN-1730, SAN-1728 | Hosted integrated marketplace proof |
 | [SAN-1735](https://linear.app/amo100/issue/SAN-1735) · MDE Open 19 — MDE Bots, Skills and Agent Collaboration | Backlog | SAN-1734 | Optional agent collaboration |
 | [SAN-1736](https://linear.app/amo100/issue/SAN-1736) · MDE Open 20 — Business Routines, Goals and Check-Ins | Backlog | SAN-1735 | Opt-in native routines |
 | [SAN-1737](https://linear.app/amo100/issue/SAN-1737) · MDE Open 21 — OpenBot Connections and Personalized Memory | Backlog | SAN-1735 | Scoped personalization/connections |
 | [SAN-1738](https://linear.app/amo100/issue/SAN-1738) · MDE Open 22 — LangGraph Research Assistant | Backlog | SAN-1735 | Optional LangGraph research experiment |
-
-### Reference or canceled — not execution dependencies
-
-| Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
-| --- | --- | --- | --- |
-| [SAN-1724](https://linear.app/amo100/issue/SAN-1724) · MDE Open 09 — Deploy the OpenBot Fintech Example on Railway | Backlog | SAN-1716 | Fintech reference only, not new MDE |
-| [SAN-1718](https://linear.app/amo100/issue/SAN-1718) · MDE Open 03 — Connect Existing MDE Supabase Data Without Changing the Database | Canceled | None | Canceled: old existing-database approach |
+| [SAN-1739](https://linear.app/amo100/issue/SAN-1739) · MDE Open 24 — Property Investment, Buyer Enquiries and Developer CRM | Backlog | SAN-1726, SAN-1728, SAN-1725 | Investment comparisons and enquiries |
+| [SAN-1740](https://linear.app/amo100/issue/SAN-1740) · Mastra 03 — Keep chats and interrupted AI workflows recoverable | Todo | SAN-1758 | Private checkpoint/storage decision |
+| [SAN-1741](https://linear.app/amo100/issue/SAN-1741) · Mastra 02 — Install and verify Mastra Core 1.86.0 | Done | None | Pinned Core 1.86.0 / CLI 1.40.2 compatibility |
+| [SAN-1742](https://linear.app/amo100/issue/SAN-1742) · Mastra 04 — Connect one Ask MDE supervisor to specialist agents and native UI | Todo | SAN-1780, SAN-1720, SAN-1719 | Supervisor and Rentals specialist after runtime/actor |
+| [SAN-1743](https://linear.app/amo100/issue/SAN-1743) · MDE Open 25 — Build the Main Ask MDE Chat and Discovery Home | In Progress | SAN-1762, SAN-1722, SAN-1720, SAN-1719, SAN-1717 | Ask MDE home and continuity |
+| [SAN-1744](https://linear.app/amo100/issue/SAN-1744) · MDE Open 26 — Discover Attractions, Landmarks and Things to Do in Medellín | Backlog | SAN-1725, SAN-1719 | Explore grounded places |
+| [SAN-1745](https://linear.app/amo100/issue/SAN-1745) · MDE Open 27 — Plan and Save Multi-Day Trips and Itineraries | Backlog | SAN-1725, SAN-1744 | Optional trip and ordered stops |
+| [SAN-1746](https://linear.app/amo100/issue/SAN-1746) · MDE OpenBot — Share one lean developer skill library across Claude Code and Codex | In Review | None | Shared developer skills and CI |
 | [SAN-1750](https://linear.app/amo100/issue/SAN-1750) · Open-mde Supabase 03 — Prove clean rebuild, RLS, RPCs, indexes and transactions | Canceled | None | Canceled: obsolete migration plan |
+| [SAN-1757](https://linear.app/amo100/issue/SAN-1757) · EPIC · New Supabase — Build OpenBot Native PostgreSQL and Migrate Essential MDE Features | In Progress | None | Incremental native/business database roadmap and 260-version coverage |
+| [SAN-1758](https://linear.app/amo100/issue/SAN-1758) · New Supabase 01 — Run OpenBot on isolated native PostgreSQL | Done | None | Dedicated native PostgreSQL and recovery |
+| [SAN-1759](https://linear.app/amo100/issue/SAN-1759) · New Supabase 02 — Inventory MDE dependencies and design a clean business schema | Done | None | 260-version coverage and dependency manifest |
+| [SAN-1760](https://linear.app/amo100/issue/SAN-1760) · New Supabase 03 — One MDE login for customers, brokers and businesses | Done | SAN-1758, SAN-1759 | Native profile mapping; hosted actor proof separate |
+| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) · New Supabase 04 — Build the database for rentals, photos, customers and viewings | In Progress | SAN-1759, SAN-1760 | Reference, identity and Rentals business schema |
+| [SAN-1762](https://linear.app/amo100/issue/SAN-1762) · Mastra 05 — Find real Supabase apartments and request viewings in Ask MDE | In Progress | SAN-1742, SAN-1720, SAN-1760, SAN-1761 | Canonical real rental search and atomic viewing |
+| [SAN-1763](https://linear.app/amo100/issue/SAN-1763) · New Supabase 06 — Test and safely release the new MDE database without disrupting the existing app | In Progress | SAN-1734, SAN-1762, SAN-1761 | Reviewed incremental development activation and final release |
+| [SAN-1764](https://linear.app/amo100/issue/SAN-1764) · MDE Open — Deploy the actual MDE tenant on Railway for isolated development | Todo | SAN-1716, SAN-1717 | Isolated actual MDE Railway deployment |
+| [SAN-1765](https://linear.app/amo100/issue/SAN-1765) · Mastra 06 — Find relevant rentals, events and places with accurate AI search | Backlog | SAN-1761 | Fresh embeddings and fallback |
+| [SAN-1766](https://linear.app/amo100/issue/SAN-1766) · Mastra 07 — Test real Ask MDE searches, viewings and customer privacy | In Progress | None | Shared authenticated real-world QA |
+| [SAN-1767](https://linear.app/amo100/issue/SAN-1767) · Mastra 08 — Detect AI errors, failed bookings and rising usage costs | Backlog | None | Sanitized runtime monitoring |
+| [SAN-1768](https://linear.app/amo100/issue/SAN-1768) · MDE Open — Show trusted search photos and safe links across discovery | Backlog | None | Trusted photo and source-link resolver |
+| [SAN-1769](https://linear.app/amo100/issue/SAN-1769) · MDE Open — Create, edit, upload photos and publish real rental listings | Backlog | SAN-1726, SAN-1725 | Real listing editor and media |
+| [SAN-1770](https://linear.app/amo100/issue/SAN-1770) · MDE Open — Build the native Organizer Command Center and real ticket analytics | Backlog | SAN-1729, SAN-1731 | Organizer operations and reconciled analytics |
+| [SAN-1771](https://linear.app/amo100/issue/SAN-1771) · EPIC · MDE OpenBot Discovery Pages — Find, compare, explore and book | Backlog | None | Coordination: discovery pages and journeys |
+| [SAN-1772](https://linear.app/amo100/issue/SAN-1772) · EPIC · MDE OpenBot Dashboard Pages — Customer, broker, organizer, partner and admin | Backlog | None | Coordination: five operational dashboards |
+| [SAN-1773](https://linear.app/amo100/issue/SAN-1773) · MDE OpenBot Dashboard — Restaurant and venue partner workspace | Backlog | SAN-1730, SAN-1732, SAN-1726 | Partner workspace and requests |
+| [SAN-1774](https://linear.app/amo100/issue/SAN-1774) · Enable Native OpenBot Artifacts, Reports and Sharing | Backlog | SAN-1716 | Optional native Artifacts, ACL and exports |
+| [SAN-1775](https://linear.app/amo100/issue/SAN-1775) · MDE Open — Search 16 Medellín rental websites and show real apartment listings in Ask MDE | Todo | None | External rental research, no internal availability inference |
+| [SAN-1776](https://linear.app/amo100/issue/SAN-1776) · MDE Open — Turn Ask MDE text replies into interactive CopilotKit cards, comparisons and itineraries | Done | None | Native interactive responses; live tool proof separate |
+| [SAN-1777](https://linear.app/amo100/issue/SAN-1777) · MDE Open — Bring existing apartments, neighborhoods and real photos into the new MDE | Done | None | Imported inventory; enrichment separate |
+| [SAN-1778](https://linear.app/amo100/issue/SAN-1778) · MDE Open — Show chat, map and property details side by side in one discovery workspace | Todo | None | Native selection and detail panel |
+| [SAN-1779](https://linear.app/amo100/issue/SAN-1779) · MDE Open — Let customers securely ask AI for their apartment viewings | Todo | None | Own read-only viewing contract/handoff |
+| [SAN-1780](https://linear.app/amo100/issue/SAN-1780) · MCP 01 — Verify Ask MDE knows which customer is signed in | In Progress | None | Prove trusted customer identity |
+| [SAN-1781](https://linear.app/amo100/issue/SAN-1781) · MCP 02 — Retrieve only the customer's own apartment viewings from Supabase | Todo | None | Scoped customer viewing query |
+| [SAN-1782](https://linear.app/amo100/issue/SAN-1782) · MCP 03 — Connect Ask MDE to real customer apartment viewing records | Todo | SAN-1760, SAN-1761, SAN-1781, SAN-1780 | Connect verified identity to viewing read |
+| [SAN-1783](https://linear.app/amo100/issue/SAN-1783) · MCP 04 — Prove two customers cannot see each other's viewing records | Todo | SAN-1782 | Two-user denial and isolation |
+| [SAN-1784](https://linear.app/amo100/issue/SAN-1784) · MCP 05 — Select the simplest verified approach and hand off to Rentals | Todo | SAN-1783 | Verify chosen integration and handoff |
+| [SAN-1785](https://linear.app/amo100/issue/SAN-1785) · MDE Open — Show real interactive maps for apartments, restaurants, events and trips in Ask MDE | Todo | None | Real interactive map adapter |
+| [SAN-1786](https://linear.app/amo100/issue/SAN-1786) · MDE Open Maps — Search the visible map area and answer questions about the selected place | Todo | None | Map-area and selected-place search |
+| [SAN-1787](https://linear.app/amo100/issue/SAN-1787) · MDE Open Maps — Find nearby cafés, gyms, supermarkets and restaurants around a real property | Todo | None | Nearby discovery |
+| [SAN-1788](https://linear.app/amo100/issue/SAN-1788) · MDE Open Maps — Show real travel times, directions and daily trip routes | Todo | None | Travel times and routes |
+| [SAN-1789](https://linear.app/amo100/issue/SAN-1789) · MDE Open Maps — Show reliable Google Place Details, source attribution and control API costs | Todo | None | Place Details and cost control |
+| [SAN-1790](https://linear.app/amo100/issue/SAN-1790) · MDE Open UI — Simplify customer navigation and keep business tools in the right workspace | Done | None | Navigation and role-scoped workspace |
+| [SAN-1791](https://linear.app/amo100/issue/SAN-1791) · MDE Open UI — Add a customer discovery homepage with useful Ask MDE starter questions | In Progress | None | Locale and native discovery entry |
+| [SAN-1792](https://linear.app/amo100/issue/SAN-1792) · MDE Open UI — Standardize native discovery cards for rentals, restaurants and events | Todo | None | Native discovery cards |
+| [SAN-1793](https://linear.app/amo100/issue/SAN-1793) · MDE Open UI — Refine discovery results using interactive filters and sorting | Todo | None | Filters and ordering |
+| [SAN-1794](https://linear.app/amo100/issue/SAN-1794) · MDE Open UI — Select multiple discovery results and compare them side by side | Todo | None | Exact-ID comparison |
+| [SAN-1795](https://linear.app/amo100/issue/SAN-1795) · MDE Open UI — Save favorite apartments and places in personal collections | Todo | None | Scoped favorites |
+| [SAN-1796](https://linear.app/amo100/issue/SAN-1796) · MDE Open UI — Show honest search progress and recover from failed AI requests | Todo | None | Progress and recovery |
+| [SAN-1797](https://linear.app/amo100/issue/SAN-1797) · MDE Open UI — Make map, card and detail browsing easy on mobile | Todo | None | Mobile/accessibility |
+| [SAN-1798](https://linear.app/amo100/issue/SAN-1798) · EPIC · MDE Open UI — Customer discovery (find, compare, book) | In Progress | None | Coordinate customer discovery and real acceptance |
+| [SAN-1800](https://linear.app/amo100/issue/SAN-1800) · EPIC · MDE OpenBot Mastra — Progress Tracker | In Progress | None | Mastra execution progress |
+| [SAN-1801](https://linear.app/amo100/issue/SAN-1801) · EPIC · MDE Open UI — Business workspaces (broker, organizer, partner, admin) | Backlog | None | Coordinate business workspaces |
+| [SAN-1802](https://linear.app/amo100/issue/SAN-1802) · EPIC · MDE Open UI — Mobile, recovery and accessibility | Backlog | None | Coordinate mobile, recovery and accessibility |
 
 ## 6. Dependency audit and topological order
 
-A topological sort of all 50 issues and 93 edges yields 13 waves without a cycle. Every direct predecessor appears in an earlier wave. These are graph layers, not calendar sprints, priorities, estimates or a promise to execute optional/canceled issues. Done issues remain in their graph position to reveal historical status inconsistencies. Epic rows coordinate work; do not schedule them as duplicate implementation tasks.
+All 77 issues and 90 direct blocking relationships were checked. Every referenced predecessor exists in the view; zero cycles. The 10 layers below are graph order, not sprints, priorities or estimates. Independent fixture/preparation work may begin before completion dependencies. Do not schedule canceled tasks or duplicate epic work.
 
 | Dependency layer | Tasks (SAN keys) |
 | ---: | --- |
-| 1 | SAN-1716, SAN-1718 (canceled), SAN-1741, SAN-1746, SAN-1750 (canceled), SAN-1757, SAN-1758, SAN-1759, SAN-1766, SAN-1771, SAN-1772 |
-| 2 | SAN-1717 (historical Done), SAN-1724, SAN-1740, SAN-1760, SAN-1774 |
-| 3 | SAN-1719, SAN-1722, SAN-1761, SAN-1764 |
-| 4 | SAN-1723, SAN-1742, SAN-1765, SAN-1767 |
-| 5 | SAN-1720, SAN-1726, SAN-1768 |
-| 6 | SAN-1762 |
-| 7 | SAN-1721 (historical Done), SAN-1725, SAN-1743 |
-| 8 | SAN-1727, SAN-1729, SAN-1730, SAN-1744, SAN-1769 |
-| 9 | SAN-1728, SAN-1731, SAN-1732, SAN-1745 |
-| 10 | SAN-1733, SAN-1739, SAN-1770, SAN-1773 |
-| 11 | SAN-1734 |
-| 12 | SAN-1735, SAN-1763 |
-| 13 | SAN-1736, SAN-1737, SAN-1738 |
+| 1 | SAN-1716, SAN-1718, SAN-1725, SAN-1741, SAN-1746, SAN-1750, SAN-1757, SAN-1758, SAN-1759, SAN-1766, SAN-1767, SAN-1768, SAN-1771, SAN-1772, SAN-1775, SAN-1776, SAN-1777, SAN-1778, SAN-1779, SAN-1780, SAN-1781, SAN-1785, SAN-1786, SAN-1787, SAN-1788, SAN-1789, SAN-1790, SAN-1791, SAN-1792, SAN-1793, SAN-1794, SAN-1795, SAN-1796, SAN-1797, SAN-1798, SAN-1800, SAN-1801, SAN-1802 |
+| 2 | SAN-1717, SAN-1724, SAN-1740, SAN-1760, SAN-1774 |
+| 3 | SAN-1719, SAN-1720, SAN-1722, SAN-1761, SAN-1764 |
+| 4 | SAN-1723, SAN-1726, SAN-1742, SAN-1744, SAN-1765, SAN-1782 |
+| 5 | SAN-1729, SAN-1730, SAN-1745, SAN-1762, SAN-1769, SAN-1783 |
+| 6 | SAN-1721, SAN-1728, SAN-1731, SAN-1732, SAN-1743, SAN-1784 |
+| 7 | SAN-1727, SAN-1739, SAN-1770, SAN-1773 |
+| 8 | SAN-1733, SAN-1734 |
+| 9 | SAN-1735, SAN-1763 |
+| 10 | SAN-1736, SAN-1737, SAN-1738 |
 
 ### Status versus actual readiness
 
-Using refreshed statuses and the original dependency snapshot, these 9 unfinished issues have no unfinished direct predecessor: SAN-1716, SAN-1741, SAN-1746, SAN-1766, SAN-1757, SAN-1760, SAN-1722, SAN-1771, SAN-1772. This mechanically includes coordinating epics and tasks relying on a historical Done item. It does not establish the runtime prerequisites or authorize a public launch. Prefer priority order in section 2 and actual join points in section 3.
-
-| Finding | Correction / recommendation (no tracker edits made) |
+| Finding | Correction / recommendation |
 | --- | --- |
-| SAN-1717 Done while SAN-1716 In Progress | Keep historical branded-tenant proof; rerun seed/reseed on upgraded target. Do not reopen automatically. |
-| SAN-1721 Done despite SAN-1768/1723/1762/1719/1720 unfinished | Preserve historic proof; repeat exact target walking skeleton before using it as prerequisite for full Rentals. SAN-1721 is independent proof of the shared service, not a dependency on completing SAN-1727 UI; avoid creating a cycle. |
-| SAN-1725 has no hard edge from SAN-1765 | Correct for structured fallback; keep embedding generation independent. Current full hosted SAN-1734 does require SAN-1765. |
-| SAN-1764 has no hard edge from SAN-1758 | Actual persistent native DB and backup are technical deployment requirements per plan. Verify in owning tasks; do not add relation without authorization. |
-| SAN-1774 blocked only by SAN-1716 | Correct for independent storage setup. Business reports still need scoped metric/read contract, not another mandatory Rentals dependency. |
-| SAN-1771/1772/1757 have no blocking relations | Coordination epics, not additional runtime services. Child ownership and existing acceptance are authoritative. |
-| SAN-1724 Fintech reference | Preserve reference; not the actual MDE deployment. SAN-1764 owns new tenant. |
-| SAN-1718 and SAN-1750 canceled | Superseded by fresh business architecture. Do not reopen or merge obsolete combined-database design to satisfy an old link. |
-| SAN-1735 blocks 1736/1737/1738 after 1734 | Respect current advanced ordering. Native core history/saves are not a reason to require the advanced collaboration/memory epic for first Rentals. |
-| PR #18 upgrade | Merged v1.2.7 source confirmed on main; historical v1.2.5 draft no longer actionable. Verify actual deployed image and remaining acceptance. |
+| SAN-1727 and SAN-1721 were Done without current accepted vertical proof | Both returned to In Progress; preserve PR #49 planning evidence and historical tests. Close only after actual scoped search/viewing, receipt, broker/customer read-back and denial/retry tests. |
+| SAN-1757 and SAN-1798 were Done although implementation children remain | Both returned to In Progress; reuse completed planning/foundation work. |
+| SAN-1717 Done while SAN-1716 remains In Progress | Historical branded-tenant implementation evidence is preserved. Recheck exact image and reseed on accepted target. |
+| SAN-1720 / SAN-1742 were reversed in the earlier roadmap diagram | Native runtime precedes specialist integration. SAN-1780 and SAN-1719 also join SAN-1742. |
+| SAN-1726 and SAN-1727 had stale hard dependencies in documentation | Actual formal edges: SAN-1726 ← SAN-1761/1719; SAN-1727 ← SAN-1721. Template/contract/account integration still matters for feature acceptance. No Linear edge was changed. |
+| SAN-1763 is formally downstream of full SAN-1734 | Final integrated release remains downstream; independently prepare and activate approved development packages under the existing runbook. Do not make all domains a prerequisite to local Rentals. |
+| SAN-1765 blocks full SAN-1734, not initial Rentals | Keep structured SQL first, benchmark semantic ranking, defer when no measurable benefit; any change to final milestone scope belongs to its owner. |
+| SAN-1718/SAN-1750 canceled; open PR #3 is historical | Do not revive obsolete combined-database implementation. Retain commits and inspect before closure. |
+| No-assignee records | Assign active technical owners to immediate runtime, identity, transaction, media/UI and QA lanes; do not count coordinating/canceled issues as required staffing. |
+
+Use live Linear before each integration. No dependency, assignment or priority was changed during this correction.
 
 ## 7. GitHub PR execution queue
 
-All 28 PRs accounted for in the December 2 post-merge inspection, before this documentation correction. Status is a dated observation, not approval; recheck current head, review threads, rules and CI before merging. Do not rely on earlier-head workflow results.
+**Historical December 2 snapshot below**, retained for evidence; not an actionable current PR list. December 4: #49 merged documentation; #27 merged profile-provisioning implementation; #47 remains the open discovery-contract edge-fix owner; #51 owns the QA identity response work; #3 remains open but superseded. Use the [live open PR list](https://github.com/amoai-tech/Open-mde/pulls) and current exact-head CI/reviews for decisions. Do not reopen or duplicate a merged PR.
 
 | PR | Actual state | Recommended action and dependency |
 | --- | --- | --- |
@@ -328,4 +322,4 @@ For each implementation task record:
 | [Main AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md), [task skill](../../.claude/skills/tasks/SKILL.md), [Linear skill](../../.claude/skills/linear-task/SKILL.md) | Native-first development, worktrees and evidence |
 | [OpenBot v1.2.7 release](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7), [release policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) | Pinned upgrade and recovery |
 
-This snapshot deliberately makes no estimated delivery dates or numerical readiness claims. The original dependency snapshot was checked via Linear issue relations; statuses, selected critical-path edges, PR states and native main source pin were refreshed. December 2 recheck: fresh business DB read-only catalog and development HTTP health verified; no authenticated application journey tested. No issues, relations, PR merges, database settings or deployments were changed. Keep the roadmap concise and update the existing execution owners when evidence changes; use Linear for live status rather than manually maintaining another backlog.
+This December 4 snapshot records a complete 77-issue/90-edge direct-dependency audit, four evidence-based Linear status corrections and targeted stale-description fixes. Original December 2 PR and runtime observations are retained only as dated history. No schema, credentials, business records, runtime deployment, dependency relations or assignments changed; no E2E claim. Refresh evidence when tasks actually execute rather than maintain a second live backlog.
