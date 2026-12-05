@@ -110,54 +110,70 @@ That ordering avoids deploying a route that the architecture may not need.
 
 ## 5. SAN-1780 — the actor decision
 
-This is the gate for every private tool. It is currently In Progress with no decision artefact.
+Evidence was collected on 5 December 2026 from the deployed pinned image
+`ghcr.io/copilotkit/openbot@sha256:4ce33fbb…` (v1.2.7, commit 45f46bcd1e90), the Railway variable
+**names only** and the API specs. The managed agent token remains service authentication only.
 
-### Candidate A — verify the existing signed run assertion (try first)
+### Candidate A — the signed run assertion: **NO-GO**
 
-Every run already receives `OpenBot signed run assertion` in `requestContext["ag-ui"].context`. It is
-described as signed by the deployment and carrying `depth` and the initiator. If it also carries the
-person and organization, and the harness can verify the signature with a deployment key, this is the
-smallest solution: no new service, no new login, no new token format.
+Every `remote_mastra` run receives `OpenBot signed run assertion` in `requestContext["ag-ui"].context`.
+It is **not a JWT**. It is two base64url segments signed with **HMAC-SHA256** using a key derived from the
+server's `KEY_ENCRYPTION_KEY` — the same key that protects the credential vault.
 
-**Investigation (read-only, one run):**
+| Fact | Consequence |
+| --- | --- |
+| Claims: `botId`, `actorId` (OpenBot user id), `runId`, optional `threadId`, `depth`, `initiator`, `exp` (10 min) | There is a person claim, but it is an OpenBot user id, not `profiles.id` |
+| No organization id, `iss`, `aud`, `jti`/nonce | No audience binding and only a 10-minute replay window |
+| No public key, JWKS, introspection route or documented harness key provisioning | A remote harness cannot verify it |
+| Sharing `KEY_ENCRYPTION_KEY` would hand over the credential vault; the deployed `mde-mastra` does not have it (names-only check) | Verification by the harness is unsafe and currently impossible |
 
-1. Run the harness locally with `MDE_ASK_MDE_ENABLED=true` against a stub provider.
-2. Provide a synthetic `requestContext` shaped like the server's.
-3. Log only the **claim names** and the signature algorithm — never the value or the key.
-4. Confirm: iss/aud/exp, person id or subject, organization id, run id, and whether the signature is
-   verifiable with a key the harness can hold.
+A synthetic `requestContext` cannot prove otherwise; it only tests a parser. Candidate A is closed. Do not
+infer identity from an unverified `actorId` string.
 
-If any of those is missing, Candidate A is **NO-GO** for private tools. Do not infer identity from an
-unverified string.
+### Candidate B — native MCP OAuth: **NO-GO for one login**
 
-### Candidate B — native MCP connection with per-user OAuth
+OpenBot can add an MCP server by address and act as an OAuth **client** (DCR, PKCE S256, RFC 8707). But the
+access token is minted by the **MCP server's own AS** (or Microsoft Entra); OpenBot sends no signed person
+claim. The tool call is JSON-RPC `tools/call` with only `Authorization: Bearer <AS token>` — no
+`x-openbot-person-id`, no assertion. `oba_` tokens are the reverse direction (apps calling OpenBot's API)
+and have no external audience; there is no verifier a third-party resource server can use.
 
-OpenBot's app API supports "servers added by their address" (`api/openapi/apps.yaml`), so an MDE MCP
-server could be added natively and receive a user-bound token. This is architecturally clean but adds a
-public service and depends on unproven pieces: dynamic client registration, consent, and whether the
-opaque `oba_` token is usable server-side. Test the contract before building the server.
+Making the MDE server its own AS and login would be a **second login**, which the milestone forbids.
+Candidate B is closed for this requirement.
 
-### Candidate C — short-lived actor token (fallback)
+### Candidate C — server-mediated actor token: **the only remaining path**
 
-A trusted server component mints a 60-second HMAC token `{profile_id, org, aud: mde-mastra, exp}` for
-the verified person; the harness verifies it on every run. It adds custom code and key management. Use
-only if A and B fail, and keep it to one token type, one audience, one secret.
+The trusted server verifies the native session and mints a short-lived token; Mastra verifies the token and
+never trusts model input. To satisfy immediate revocation it must be **bound to the native session**, not
+just to a profile id and a short expiry:
 
-### GO/NO-GO matrix (author it once, here)
+```
+{ profile_id, session_id, aud: "mde-mastra", iss: "mde-profile", iat, exp <= 60s, jti }
+signature: HMAC-SHA256 with a dedicated MDE_ACTOR_TOKEN_KEY (not the OpenBot vault key)
+```
 
-| Criterion | A: assertion | B: MCP OAuth | C: token |
+- Mint only behind the reviewed same-origin ingress (`examples/mde/data/profile-http.ts`, `Caddyfile`,
+  `Ingress.Dockerfile`); the browser's native cookie never leaves that origin.
+- Verify signature, `aud`, `iss`, `exp`, and that `session_id` is still active (short cache or
+  introspection call) **before every scoped operation**. A 60-second token alone does not enforce logout.
+- Bind the token to one run/one actor; reject replay across a different actor or audience.
+- Do not deploy a second login or share the OpenBot vault key.
+
+### GO/NO-GO matrix
+
+| Criterion | A: assertion | B: MCP OAuth | C: session-bound token |
 | --- | --- | --- | --- |
-| Existing identity reused | ? | ? | ? |
-| Native registration/consent | n/a | ? | n/a |
-| Resource binding (audience) | ? | ? | ? |
-| Canonical profile mapping | ? | ? | ? |
-| Credential lifecycle/revocation | ? | ? | ? |
-| Backend support at pinned version | ? | ? | ? |
-| No second auth server | yes | yes | yes, but custom |
-| Blast radius if forged | ? | ? | ? |
+| Existing identity reused | No — OpenBot user id only | No — token from another AS | Yes, via the native session |
+| Native registration/consent | n/a | Yes (PKCE/DCR) but no person claim | n/a |
+| Resource binding (audience) | No | Yes, to the MCP server | Yes, `aud: mde-mastra` |
+| Canonical profile mapping | Missing | Missing | Profile service maps issuer+subject → `profiles.id` |
+| Credential lifecycle/revocation | Expiry only | AS-controlled | Native session + short TTL + per-operation check |
+| Backend support at pinned version | No verifier | Yes as OAuth client; no OpenBot claim | Needs the same-origin ingress, not yet deployed |
+| No second auth server | Yes | No | Yes |
+| Verdict | **NO-GO** | **NO-GO** | **Candidate, not yet proven** |
 
-Rule: **NOT RUN ≠ PASS**. A GO needs one real signed-in run, one forged-actor denial, and one
-revoked-session denial.
+Rule: **NOT RUN ≠ PASS**. Candidate C needs one real signed-in run, one forged-token denial, one
+expired-token denial and one logged-out-session denial before it is a GO.
 
 ## 6. Rules the implementation must keep
 
@@ -165,7 +181,8 @@ revoked-session denial.
 2. The database login never accepts a caller-supplied actor; the service sets `mde.business_actor_id`
    with `SET LOCAL` after verifying the session.
 3. A tool with no verified actor returns `UNAUTHENTICATED`; it does not fall back to a shared account.
-4. Revocation is checked on every scoped operation, not cached for the life of a token.
+4. Revocation is checked on every scoped operation, not cached for the life of a token. Disabling the
+   database login is two steps: `ALTER ROLE ... NOLOGIN` and `pg_terminate_backend` for its sessions.
 5. Logs contain the refusal reason, never the cookie, token, email or profile id.
 
 ## 7. Files this workstream touches

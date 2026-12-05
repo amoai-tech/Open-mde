@@ -35,13 +35,18 @@ search and, later, one approved activation.
 | Apartment 1 | full data | photos, coordinates, price, neighbourhood |
 | Apartment 2 | sparse data | no photos, no coordinates — must still be searchable |
 | Apartment 3 | empty-result case | neighbourhood that the filter excludes |
-| Existing viewing | read-back | one seeded lead + showing for A only |
+| Customer A viewing | read-back + denial | one seeded lead + showing for A, distinct id |
+| Customer B viewing | authorized read | one seeded lead + showing for B, distinct id, so B's own read is proven alongside denial of A's |
 
 Seed rules:
 
 - Synthetic emails on `example.invalid`; no real customer data.
 - Two distinct identities for the same email in one test, to prove email is not the key.
-- One lead and one showing for A, none for B, so "0 rows" is distinguishable from "no data".
+- One lead and one showing for **each** of A and B, with different ids, so "B sees B's own row" and
+  "B cannot see A's row" are both provable. A matrix that only seeds A cannot validate B's authorized read.
+- Every hosted mutation runs on QA-owned records and an authorized QA actor only; never on unrelated
+  inventory or a real customer account. If a QA-owned record or actor is unavailable, the step is
+  **blocked**, not skipped against production data.
 
 ## 3. Harness shape
 
@@ -120,11 +125,15 @@ Desktop 1440 and mobile 390×844, in this order:
 7. Approve the request (native approval or intent, per the chosen design).
 8. Verify the receipt: lead id, showing id, status `requested`.
 9. Open "my viewings" (chat card or page) and see the same record.
-10. Sign in as the assigned broker in a separate context; see the lead.
+10. Sign in as the assigned broker in a separate context; call the broker queue read
+    (`list_broker_leads` / `getBrokerLeads`) and see the lead. An unrelated broker sees zero rows.
 11. Sign in as B; confirm no access to A's record.
 12. Refresh mid-conversation; confirm history and the receipt survive.
 13. Repeat at 390 px.
-14. Stop/retry during the request; confirm no duplicate.
+14. Stop/retry during the request; confirm no duplicate. Retry **after** the appointment time and confirm
+    the original receipt is returned, not a validation error.
+15. Expire the confirmation intent, then retry a committed request: the original receipt is reconciled;
+    a new request from an expired intent is refused.
 
 Evidence: screenshots at each step, the SQL rows after step 8, the network trace for the tool call, and the
 exact deployed revision. Do not claim a booking from a chat card alone.

@@ -37,11 +37,11 @@ publicly exposed. Verified contents:
 
 | Studio section | What is actually there | What is missing | MVP requirement | Advanced (later) | Priority |
 | --- | --- | --- | --- | --- | --- |
-| **Agents** | `openbot` (generic) and `ask-mde` (tenant prompt, ten skills in OpenBot) | No business tools; no specialist; no sub-agents | Add the five rental tools to `ask-mde`; keep `openbot` generic | One Rentals specialist with bounded delegation (SAN-1742) | P0 |
-| **Tools** | Empty | All five business tools | `searchRentals`, `getRentalDetails`, `compareRentals`, `prepareViewing`/`requestViewing`, `getMyViewings` | Broker status actions, saved listings, maps | P0 |
+| **Agents** | `openbot` (generic) and `ask-mde` (tenant prompt, ten skills in OpenBot) | No business tools; no specialist; no sub-agents | Add the six callable operations (five outcomes) to `ask-mde`; keep `openbot` generic | One Rentals specialist with bounded delegation (SAN-1742) | P0 |
+| **Tools** | Empty | All business tools | Six operations: `searchRentals`, `getRentalDetails`, `compareRentals`, `prepareViewing`, `requestViewing`, `getMyViewings`; broker surface adds `getBrokerLeads` | Broker status actions, saved listings, maps | P0 |
 | **Workflows** | Empty | Nothing needed for one search or one write | None — use a deterministic tool call | Use a workflow only for a real multi-stage flow with suspend/resume | P3 |
 | **Knowledge** | Empty | No vector store or embeddings in the new database | None — structured SQL is the source of truth | Semantic search only after measured need (SAN-1765) | P3 |
-| **MCPs** | Empty | No MCP server or client | None if the actor bridge works inside Mastra | MDE MCP server only if SAN-1780 selects Candidate B | P2 |
+| **MCPs** | Empty | No MCP server or client | None if the actor bridge works inside Mastra | Not planned: Candidate B is closed (no OpenBot person claim); revisit only if upstream adds one | P3 |
 | **Processors** | `progressReminder` (error processor) | No input/output validation processor | None — typed tool schemas already validate input | A guardrail processor if real failures appear | P3 |
 
 Do not add features to fill the other sections. An empty Tools page is a defect; an empty Workflows page
@@ -62,15 +62,17 @@ All tools share these rules:
 - Results use the shared discovery contract, not a copy. Move the pure parser to
   `shared/mde/discovery-contract.ts`, re-export it from `app/src/lib/mde/discovery-contract.ts`, and copy
   `shared/` into the Mastra image. One DTO, two consumers.
+- Map SQL snake_case to the documented camelCase DTO explicitly. Never return a raw `SELECT` row or the
+  function's JSON unchanged.
 
 ### 3.1 `searchRentals`
 
 | | |
 | --- | --- |
 | Input | `neighborhood?: string` (slug), `maxMonthly?: number`, `currency?: /^[A-Z]{3}$/`, `minBedrooms?: int ≥ 0`, `furnished?: boolean`, `limit?: 1..50` |
-| Output | `{ results, returned, filters, hasMore }` — no invented total |
+| Output | `{ results, returned, filters }` — no invented total and no `hasMore`: the RPC has no count or look-ahead |
 | Data | `mde_private.search_rentals(...)` as `mde_rental_reader` |
-| Notes | The RPC returns at most 50 rows and no count. Label the UI "showing N", or add a reviewed count later. Project at most 50 image paths; resolve at most 20 media entries. |
+| Notes | The RPC returns at most 50 rows and no count. Label the UI "showing N", or add a reviewed count/look-ahead later. Do not report `hasMore` from an exact-limit result. Project at most 50 image paths; resolve at most 20 media entries. |
 
 ### 3.2 `getRentalDetails`
 
@@ -91,23 +93,25 @@ All tools share these rules:
 
 ### 3.4 `prepareViewing` then `requestViewing`
 
-Consent must survive a lying model. A boolean in tool input is **not** consent. Two acceptable designs:
+Consent must survive a lying model. A boolean in tool input is **not** consent, and a model-callable
+function must not mint the credential it later redeems.
 
 1. **Native approval gate** (verify first): if OpenBot approvals apply to this remote tool call, the commit
    waits for the person's approval in the native UI. Verify at the pinned version before relying on it.
-2. **Server-minted intent**: `prepareViewing` returns an `intentId` signed by the trusted actor bridge
-   (bound to actor, rental, instant, notes hash, ≤10 min). The commit tool only accepts an `intentId` that
-   verifies and whose actor matches. The UI's confirm action is what mints the intent; a model cannot.
+2. **Client-minted intent**: `prepareViewing` is model-callable but returns only a **proposal** (no
+   credential). The person's confirm control calls a trusted, non-model action in the app bridge; that
+   action mints a short-lived `intentId` bound to `(actor, rental, instant, notes hash)`. `requestViewing`
+   accepts only that intent. A model can propose; it cannot mint or redeem without the person's action.
 
 | | |
 | --- | --- |
 | `prepareViewing` input | `rentalId`, `scheduledAt` (ISO with offset), `notes?` |
-| `prepareViewing` output | `intentId`, human summary, expiry; writes nothing |
-| `requestViewing` input | `intentId` only |
+| `prepareViewing` output | Proposal summary, rental and instant, expiry; **no `intentId`** and no write |
+| `requestViewing` input | `intentId` minted by the client-confirmation action only |
 | `requestViewing` key | Derived server-side as `rv:<intentId>`; never a model-supplied key |
 | `requestViewing` hash | Computed inside `request_viewing` from the apartment, UTC instant and notes; the tool sends no hash |
-| `requestViewing` output | `{ leadId, showingId, scheduledAt, status, replay }` from the database |
-| Errors | `FORBIDDEN` for a foreign/expired intent; `CONFLICT` for a changed payload; `OUTCOME_UNKNOWN` when the commit cannot be confirmed — never "booked" |
+| `requestViewing` output | `{ leadId, showingId, scheduledAt, status, replay }`, mapped from `lead_id`/`showing_id`/`idempotent_replay`; never raw row JSON |
+| Errors | `FORBIDDEN` for an expired intent with **no** matching receipt; a matching completed receipt is returned even after expiry (lost-response recovery); `CONFLICT` for a changed payload; `OUTCOME_UNKNOWN` when the commit cannot be confirmed — never "booked" |
 
 If neither design can be verified in the pinned runtime, the commit tool stays disabled and the gap is
 recorded. Do not ship a model-settable `confirmed: true`.
@@ -116,10 +120,23 @@ recorded. Do not ship a model-settable `confirmed: true`.
 
 | | |
 | --- | --- |
-| Input | `limit?: 1..50`, `before?: ISO timestamp` |
+| Input | `limit?: 1..50`, `beforeAt?: ISO timestamp`, `beforeId?: uuid` (keyset tuple) |
 | Output | The caller's rows only: viewing id, apartment id, scheduled time, status, requested time. Titles are enriched best-effort for up to ten rows through `getRentalDetails` (the read function has no `apartments` access) |
-| Data | `mde_private.list_my_viewings(...)` as `mde_business_reader` |
+| Data | `mde_private.list_my_viewings(limit, beforeAt, beforeId)` as `mde_business_reader`, ordered `created_at desc, id desc` |
 | Errors | `UNAUTHENTICATED` with no actor; never an empty list in place of an error |
+
+### 3.6 `getBrokerLeads` (broker surface, not the customer bot)
+
+| | |
+| --- | --- |
+| Input | `limit?: 1..50`, `beforeAt?: ISO timestamp`, `beforeId?: uuid` |
+| Output | The caller's authorized leads: lead id, apartment id, scheduled time, showing/lead status, requested time; no customer contact data |
+| Data | `mde_private.list_broker_leads(limit, beforeAt, beforeId)` as `mde_business_reader` |
+| Authorization | `assigned_agent_id = actor` with a live broker/owner role, or `assigned_member_profile_id = actor` with a live, non-revoked membership and `assigned_partner_id = partner_id` |
+| Errors | `UNAUTHENTICATED` / `FORBIDDEN`; an unrelated broker gets zero rows, not another business's lead |
+
+This is the minimal read that makes "the assigned broker receives the request" provable. The full CRM,
+status transitions and notifications stay in SAN-1728/1769. A customer-facing tool must never expose it.
 
 ## 4. Actor and scope inside the tool
 
@@ -138,7 +155,14 @@ await sql.begin(async (tx) => {
 await sql.begin(async (tx) => {
   await tx`set local role mde_business_reader`;
   await tx`select set_config('mde.business_actor_id', ${actor.profileId}, true)`;
-  return tx`select * from mde_private.list_my_viewings(${limit}, ${before})`;
+  return tx`select * from mde_private.list_my_viewings(${limit}, ${beforeAt}, ${beforeId})`;
+});
+
+// Broker queue: same reader role, different predicate and explicit actor scope.
+await sql.begin(async (tx) => {
+  await tx`set local role mde_business_reader`;
+  await tx`select set_config('mde.business_actor_id', ${actor.profileId}, true)`;
+  return tx`select * from mde_private.list_broker_leads(${limit}, ${beforeAt}, ${beforeId})`;
 });
 
 // Search: the login is a SET member of the rental reader role.

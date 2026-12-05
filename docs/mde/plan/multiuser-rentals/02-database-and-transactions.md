@@ -62,6 +62,11 @@ returns false even when column privileges exist.
 
 Provisioning rules:
 
+- **The actor GUC is request scope, not a credential.** Any holder of `mde_business_login` can set any
+  UUID; the database cannot tell a forged value from a real one. The service must verify the native
+  session/token before setting it. The pooled-reset probe proves isolation between transactions; forged
+  actor denial must be tested at the service boundary (SAN-1780), not inferred from SQL.
+
 - The login password is generated in 1Password and pasted into Railway; it never appears in a migration,
   a shell history, a log or this repository.
 - The login has no direct table privileges. Reads run after `SET LOCAL ROLE mde_rental_reader` or
@@ -70,8 +75,9 @@ Provisioning rules:
   to the validated function, not to arbitrary inserts. This is why the writer does not need a login.
 - `postgres` keeps `ADMIN` on the capability roles for maintenance, but **not** `SET` (already the case
   for `mde_rental_reader`).
-- Revocation: `ALTER ROLE mde_business_login NOLOGIN` stops all service access immediately; it does not
-  delete or corrupt business rows.
+- Revocation is **two steps**: `ALTER ROLE mde_business_login NOLOGIN` stops new connections, then
+  `select pg_terminate_backend(pid) from pg_stat_activity where usename = 'mde_business_login'` ends
+  existing ones. `NOLOGIN` alone leaves pooled sessions alive. Neither step deletes business rows.
 
 ### 3.2 Policies and grants
 
@@ -151,9 +157,11 @@ Grant only the columns these policies and the function read:
 No `partners` or `partner_members` grant in the first slice: `partner_id` stays `null` and the agency path
 is added with the assignment migration in §3.5. Never grant whole tables.
 
-The writer also needs `EXECUTE` on `mde_private.business_actor_id()`; today that function is granted only
-to `mde_business_reader` and `postgres`. Both the function and the writer's policies call it, so without
-the grant every write fails with `permission denied for function`.
+The writer also needs `EXECUTE` on `mde_private.business_actor_id()` and `USAGE` on schema
+`mde_private`; today the helper is granted only to `mde_business_reader` and `postgres`, and the schema
+grant covers only the existing roles. The login needs the same schema `USAGE` plus `EXECUTE` on
+`request_viewing`. Without these the function fails with `permission denied for schema` or
+`permission denied for function`.
 
 `list_my_viewings` runs as `mde_business_reader`, which already has self-scoped SELECT policies and
 column grants on `leads` and `showings`. It is **not** granted to the writer: that role has no read
@@ -193,15 +201,19 @@ apartment, instant or notes produces a different hash and a conflict.
 Algorithm, in this order — the order matters because of the FK:
 
 1. `v_actor := mde_private.business_actor_id()`. If null → `MDE02` (unauthenticated).
-2. Validate `p_key` (trimmed, 1–200), `scheduled_at` finite and in the future, notes ≤ 2000 chars.
-   Invalid → `22023`.
+2. Validate `p_key` (trimmed, 1–200), `scheduled_at` non-null and finite, notes ≤ 2000 chars.
+   Invalid → `22023`. **Do not apply the future-time rule yet.**
 3. Compute `v_hash` as above.
-4. Lock and read the apartment:
-   `select a.id, a.landlord_id, a.title from public.apartments a where a.id = p_apartment_id for share`.
-   Missing → `MDE03` (not found). No model-supplied landlord, partner or agent is accepted.
+4. Read the apartment **without locking**:
+   `select a.landlord_id from public.apartments a where a.id = p_apartment_id`.
+   `FOR SHARE` needs `UPDATE` privilege on `apartments`; do not grant it. The composite FK on
+   `(apartment_id, landlord_id)` takes the required `KEY SHARE` when the lead is inserted and rejects a
+   changed pair. Missing → `MDE03`. No model-supplied landlord, partner or agent is accepted.
 5. Resolve the assignment **from the record**, not from arguments:
    `v_agent := landlord_profiles.user_id where id = a.landlord_id` (owner-as-broker);
-   `v_partner := null` in the first slice.
+   require a live `broker` or `owner` `user_roles` row for `v_agent`, otherwise `MDE05` before any write —
+   a roleless owner would never see the lead under the read policy. `v_partner := null` in the first
+   slice. Verify `v_agent` is the assigned broker for the business, not merely a user id.
 6. Reserve the receipt **first**, because `leads` has an FK to it:
    ```sql
    insert into public.idempotency_keys(actor_id, operation, key, request_hash)
@@ -212,6 +224,9 @@ Algorithm, in this order — the order matters because of the FK:
    - differs → `MDE01` (conflict, changed payload);
    - `completed_at is null` → `MDE04` (in progress, retry);
    - otherwise return its stored `response` with `idempotent_replay: true`.
+6b. **Only for a new write**, require `p_scheduled_at > clock_timestamp()`. A retry after the requested
+    time has passed still returns the stored receipt above. If a lock is ever reintroduced, re-check the
+    clock after acquiring it.
 7. Insert the lead (unique `(user_id, request_operation, idempotency_key)` is the second guard):
    `user_id = v_actor`, `apartment_id`, `landlord_id`, `assigned_agent_id = v_agent`,
    `partner_id = v_partner`, `source = 'ask_mde'`, `request_operation = 'request_viewing'`,
@@ -220,6 +235,11 @@ Algorithm, in this order — the order matters because of the FK:
    bounded `renter_notes`. `UNIQUE (lead_id)` means one showing per lead; a new intent gets a new lead.
 9. Update the receipt: `response = receipt jsonb`, `completed_at = clock_timestamp()`.
 10. Return `{lead_id, showing_id, apartment_id, scheduled_at, status, idempotent_replay}`.
+
+**S0 audit decision:** the idempotency receipt is the audit record for this slice (actor, operation, key,
+request hash, response, timestamps). Record that decision in SAN-1761. Add an append-only
+`viewing_events` table only when broker status transitions need an event history (SAN-1728); do not
+claim an event row that the transaction does not write.
 
 Any exception rolls back all three inserts. The response is built from the rows just written, never from
 the input.
@@ -236,7 +256,11 @@ duplicate the request even though each individual call is idempotent.
 ### 3.4 The customer read function
 
 ```sql
-mde_private.list_my_viewings(p_limit integer default 20, p_before timestamptz default null)
+mde_private.list_my_viewings(
+  p_limit integer default 20,
+  p_before_at timestamptz default null,
+  p_before_id uuid default null
+)
 returns table (
   viewing_id uuid, apartment_id uuid,
   scheduled_at timestamptz, showing_status text, lead_status text, requested_at timestamptz
@@ -247,6 +271,9 @@ returns table (
 - `p_limit` 1..50, otherwise `22023`.
 - Explicit predicate `l.user_id = v_actor` **and** `s.lead_id = l.id`; do not rely on RLS alone
   (the same role is used for brokers, whose policy admits assigned leads).
+- Stable keyset order `s.created_at desc, s.id desc`; the cursor is the `(p_before_at, p_before_id)`
+  tuple, matched with `(s.created_at, s.id) < (p_before_at, p_before_id)`. A timestamp-only cursor can
+  skip or repeat rows when two viewings share a timestamp.
 - No broker notes, host notes, contact details or other customers' data in the result.
 - `security invoker`, `search_path = ''`, `EXECUTE` to `mde_business_reader`.
 - **No join to `apartments`.** The reader has no grant or policy there, so a join would return zero rows
@@ -271,6 +298,29 @@ Same shape as one `search_rentals` row, selected by exact id. `SECURITY INVOKER`
 reads on the same column grants as search and avoids a second, wider select list. `source_key` is not
 granted to the reader and is therefore not returned; `source_url` is the provenance shown to customers.
 
+### 3.4c Broker queue read
+
+```sql
+mde_private.list_broker_leads(
+  p_limit integer default 20,
+  p_before_at timestamptz default null,
+  p_before_id uuid default null
+)
+returns table (
+  lead_id uuid, apartment_id uuid, scheduled_at timestamptz,
+  showing_status text, lead_status text, requested_at timestamptz
+)
+```
+
+- `SECURITY INVOKER`, `search_path = ''`, `EXECUTE` to `mde_business_reader` only.
+- Predicate: `assigned_agent_id = actor` with a live `broker`/`owner` role, **or**
+  `assigned_member_profile_id = actor` with a live, non-revoked `partner_members` row. Never `user_id`.
+- Stable order `s.created_at desc, s.id desc` with the same tuple cursor.
+- No `apartments` or `profiles` join: the reader has no grant/policy there. Return ids; the broker
+  surface enriches titles through `get_rental_details` and must not invent contact details.
+- This is the minimal broker read needed to prove "the assigned broker receives the request". The full
+  CRM/status workflow stays in SAN-1728/1769.
+
 ### 3.5 Broker assignment and membership revocation (D3, D11)
 
 Ship the first journey with **owner-as-broker**: `assigned_agent_id = landlord_profiles.user_id`. That
@@ -287,7 +337,9 @@ alter table public.leads
     references public.partner_members(partner_id, profile_id)
     on delete restrict,
   add constraint leads_assigned_member_pair
-    check ((assigned_partner_id is null) = (assigned_member_profile_id is null));
+    check ((assigned_partner_id is null) = (assigned_member_profile_id is null)),
+  add constraint leads_assigned_partner_matches_lead
+    check (assigned_partner_id is null or assigned_partner_id = partner_id);
 ```
 
 `partner_members` has **no revocation column today** (only `partner_id`, `profile_id`, `role`,
@@ -321,6 +373,7 @@ Policy rule for broker visibility becomes:
 user_id = actor
 OR assigned_agent_id = actor and live broker/owner role          -- owner path
 OR assigned_member_profile_id = actor
+   and assigned_partner_id = partner_id                           -- same business
    and exists (partner_members m
                where m.partner_id = leads.assigned_partner_id
                  and m.profile_id = actor
@@ -332,10 +385,10 @@ revoked membership must fail the predicate even though the row still exists.
 
 ### 3.6 Audit (D9)
 
-Add `mde_private.viewing_events` (append-only: id, lead_id, showing_id, actor_id, action, previous_state,
-new_state, occurred_at, runtime_login) in the same transaction as the write, with no runtime grants.
-If the team decides the idempotency receipt is sufficient for the first slice, record that decision in
-SAN-1761 rather than leaving it implicit.
+For S0 the idempotency receipt is the audit record: who (actor), what (operation/key), the canonical
+request hash, the response and both timestamps. Record that decision in SAN-1761. Do **not** add or imply
+a `viewing_events` row in this slice. Introduce an append-only event table with the broker status
+workflow (SAN-1728), where transitions need previous/next state.
 
 ## 4. Isolation model per stakeholder
 
@@ -379,6 +432,11 @@ migration owner, so they cannot catch RLS regressions — this one must not.
 | 12 | Agency path: soft-revoke a `partner_members` row (`revoked_at`) | Broker read returns 0 while the row remains |
 | 13 | Hard-delete a member with an assigned lead | FK refuses; after reassigning the lead in the same transaction, the delete succeeds |
 | 14 | Direct `SELECT` by the login (not via a function) | `permission denied`; no table privileges |
+| 15 | Writer's `apartments` privileges | column `SELECT` only; **no** table `UPDATE` |
+| 16 | Retry a completed request after its scheduled time | original receipt, `idempotent_replay: true` |
+| 17 | Owner-broker without a live broker/owner role | `MDE05`; no lead/showing written |
+| 18 | Two viewings with the same `created_at`, paged with the tuple cursor | each row exactly once |
+| 19 | `NOLOGIN` then terminate the login | new session refused, existing session ended |
 
 ### 5.2 Commands
 
@@ -424,6 +482,10 @@ verified run context.
 | DB-06 | Broker sees only assigned/authorized leads; a revoked membership loses access while the row remains | Missing (D3, D11) |
 | DB-07 | No grant to `anon`, `authenticated`, `service_role`, `PUBLIC` | Existing, preserve |
 | DB-08 | Declarative rebuild is clean; ledger reconciled | Missing (`20261202202718`) |
+| DB-09 | Assigned user holds a live broker/owner role, or the request is refused | Missing |
+| DB-10 | Keyset pagination returns each viewing once under tied timestamps | Missing |
+| DB-11 | Broker queue read exists for the assigned broker, not only customer read | Missing |
+| DB-12 | Hosted release uses a two-step login revocation (`NOLOGIN` + terminate) | Documented, not hosted |
 
 The workstream is done when DB-01…DB-06 pass on a disposable database **and** the same SQL has a hosted
 release through SAN-1763.

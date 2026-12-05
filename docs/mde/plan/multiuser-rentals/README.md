@@ -91,7 +91,7 @@ What a real customer would experience on the development URL right now:
 | Viewing request | Cannot be persisted; the model must refuse or risk inventing success | 0 leads, 0 showings, 0 receipts; no function |
 | Saved transaction | Nothing to save | Same |
 | Assigned broker | No assignment path from a viewing, and agency staff cannot be assigned at all (see D3) | Leads FK + unique landlord user |
-| Customer status | No read-back tool or page | No `list_my_viewings`; SAN-1779/1781 Todo |
+| Customer status | No read-back tool or page | No `list_my_viewings`; SAN-1781 Todo (parent SAN-1779) |
 
 Plain-English version: **the shop window is built and the shelves are stocked, but the door is locked
 and the till is missing.** Chat, branding, login and inventory exist; the customer cannot yet buy,
@@ -107,15 +107,15 @@ actually verified in this audit.
 | [SAN-1760](https://linear.app/amo100/issue/SAN-1760) identity, roles, permissions | Done (Linear) / **partial hosted** | `examples/mde/data/{identity,provision,profile-http,server}.ts`; 114 tests pass; 3 profiles; unique issuer+subject | No deployed ingress; no `mde_profile_login`; second QA user; live provisioning | SAN-1758, SAN-1759 (both Done) | P0 | Keep implementation; prove one real session → one row through a supported route |
 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) native OpenBot ↔ Mastra | In Progress / **runtime deployed** | `mde-mastra` at `d874dada`, private, token-gated; `ask-mde` registered when enabled (local Studio shows it); `/health` 200 | Authenticated tool round trip; actor transport; deployed-version read-back in task | SAN-1741 (Done), SAN-1717 (Done) | P0 | Add one harmless typed tool and prove streamed result + continuation |
 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) shared login | In Progress / **login works, profile does not** | Google sign-in; native person endpoint exists (401 without session); `MdeProfileSync` behind build flag | Profile sync activation; workspace switch; expiry/revocation proof; two users | SAN-1760, SAN-1717 | P0 | Decide the same-origin profile route (with SAN-1780) |
-| [SAN-1780](https://linear.app/amo100/issue/SAN-1780) trusted customer identity in Mastra | In Progress / **no decision artefact** | Run context has no person claim; harness verifies nothing; OAuth/MCP unproven | Capture one real run's context; GO/NO-GO matrix | none | P0 | Inspect the signed run assertion first; only then MCP OAuth |
-| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) rental database and transactions | In Progress / **schema only, read-only** | 12 tables, RLS, column grants, `search_rentals`; 45/500 rows | Writer role; `request_viewing`; write policies; broker-assignment fix; audit; reconciliation | SAN-1759 (Done), SAN-1760 | P0 | Write the atomic function + grants + local probe |
+| [SAN-1780](https://linear.app/amo100/issue/SAN-1780) trusted customer identity in Mastra | In Progress / **A and B closed** | Assertion is HMAC with the server vault key and no verifier; MCP OAuth mints no OpenBot claim | Candidate C (session-bound token + same-origin ingress) | none | P0 | Implement Candidate C; do not reopen A/B |
+| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) rental database and transactions | In Progress / **S0 implemented** | PR #61: writer/login, `request_viewing`, detail, revocation, probe PASS; 45/500 rows | Hosted release (SAN-1763); roleless-owner check; tuple cursor; partner-match check | SAN-1759 (Done), SAN-1760 | P0 | Review/merge #61, then release via SAN-1763 |
 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) supervisor + Rentals specialist | Todo / **nothing built** | 2 agents, 0 sub-agents, 0 tools | Specialist registration; typed fixture; delegation denial; UI fixture | SAN-1780, SAN-1720, SAN-1719 | P0 | Prepare fixture DTO + delegation test; do not gate first tool on it |
-| [SAN-1762](https://linear.app/amo100/issue/SAN-1762) real rental tools + viewing | In Progress / **nothing built** | No `searchRentals`/`requestViewing` in repo; no DSN | 5 tools; actor binding; consent; idempotent write; parity tests | SAN-1742, SAN-1720, SAN-1760, SAN-1761 | P0 | Implement search + details against local DB now |
+| [SAN-1762](https://linear.app/amo100/issue/SAN-1762) real rental tools + viewing | In Progress / **nothing built** | No tools in repo; no DSN | Six operations; actor binding; client-minted consent; idempotent write; parity tests | SAN-1742, SAN-1720, SAN-1760, SAN-1761 | P0 | Implement search + details against local DB now |
 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) multi-user QA | In Progress / **harness absent** | No MDE e2e spec; PR #48 merged session reuse; PR #51 open | Two-account harness; 15-row ledger; mobile; restart | none | P0 | Build deterministic fixtures + two contexts |
 | [SAN-1721](https://linear.app/amo100/issue/SAN-1721) complete live journey | In Progress / **not demonstrated** | 0 leads/showings; QA session dead | Signed-in search→viewing→receipt→broker→status | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 | P1 | Prepare fixtures now; prove after the transaction + actor land |
-| [SAN-1781](https://linear.app/amo100/issue/SAN-1781) customer-scoped viewings read | Todo / **nothing built** | No read RPC; RLS alone also admits brokers | `list_my_viewings` + strict input + two-actor test | none | P1 | Add RPC beside `request_viewing` in the same migration |
+| [SAN-1781](https://linear.app/amo100/issue/SAN-1781) customer-scoped viewings read | Todo / **implemented in #61** | `list_my_viewings` with explicit predicate; A=1/B=0 probe | Broker queue read (`list_broker_leads`) and tool wiring | none | P1 | Add broker read + wire after Candidate C |
 | [SAN-1782](https://linear.app/amo100/issue/SAN-1782) connect viewings to Ask MDE | Todo / **nothing built** | No tool; no MCP connection | One `getMyViewings` tool on the chosen identity path | SAN-1760, SAN-1761, SAN-1781, SAN-1780 | P1 | Reassess after SAN-1780; may be subsumed by native tools |
-| [SAN-1783](https://linear.app/amo100/issue/SAN-1783) cross-customer isolation | Todo / **nothing built** | No records to isolate; no harness | 12-row matrix on two real sessions | SAN-1782 | P1 | Reuse SAN-1766 harness, not a second one |
+| [SAN-1783](https://linear.app/amo100/issue/SAN-1783) cross-customer isolation | Todo / **nothing built** | No records to isolate; no harness | 13-row matrix on two real sessions | SAN-1782 | P1 | Reuse SAN-1766 harness, not a second one |
 | [SAN-1784](https://linear.app/amo100/issue/SAN-1784) final integration decision | Todo / **nothing built** | Depends on 1783's evidence | Confirm decision, exact-head CI, release, hand-off | SAN-1783 | P1 | Close after 1783; do not repeat the investigation |
 
 Additional genuine dependencies not in the requested table:
@@ -202,23 +202,20 @@ sequenceDiagram
   O-->>C: Better Auth session cookie
   Note over O: Person verified server-side
   O->>M: run + context entries
-  Note over O,M: "OpenBot signed run assertion" exists<br/>claim set not inspected; the harness uses no identity from it
+  Note over O,M: A/B closed: no verifiable OpenBot person claim<br/>Candidate C session-bound token pending
   M->>D: tool call
   Note over M,D: No actor, no DSN, no login role yet
 ```
 
-The three candidate bridges, in order of preference:
+The bridge decision is now evidence-based (details in [01](01-identity-and-session.md)):
 
-1. **Verify the existing signed run assertion.** It is already sent on every run and signed by the
-   deployment. If it contains the person/organization and the harness can verify the signature with a
-   deployment key, this is the smallest path and adds no service. *Unverified: claim set and key
-   distribution are not documented in this repository.*
-2. **Native MCP connection with per-user OAuth.** OpenBot's app API supports "servers added by their
-   address", so an MDE MCP server could be added natively and receive a user-bound token. *Unverified:
-   dynamic client registration and whether `oba_` tokens are usable server-side.*
-3. **Server-mediated short-lived actor token.** Mint a 60-second HMAC token for the verified person in
-   a trusted server component, verify it in the harness, bind it to the run. This is the fallback and
-   the only option that needs new custom code; do not build it before 1 and 2 are ruled out.
+1. **Signed run assertion — NO-GO.** It is HMAC-SHA256 with the server's `KEY_ENCRYPTION_KEY` (also the
+   vault key), has no public key/JWKS/introspection route, and the deployed harness does not hold the key.
+   `actorId` is an OpenBot user id, not `profiles.id`.
+2. **Native MCP OAuth — NO-GO for one login.** OpenBot is an OAuth client; the token is minted by the MCP
+   server's own AS. No OpenBot person claim reaches the server, and `oba_` has no external audience.
+3. **Session-bound MDE actor token — the only remaining path.** Mint behind the reviewed same-origin
+   ingress, bind to the native session, verify signature/aud/iss/exp and session revocation per operation.
 
 Whichever wins, the rule is identical: **the model's arguments never grant authority**, and a tool call
 without a verified actor fails closed.
@@ -259,13 +256,13 @@ belongs in SQL as well as in the tool.
 | --- | --- | --- | --- | --- | --- |
 | D1 | No deployed component can reach the business DB | `mde-mastra` env has no DSN; `mde-openbot` env has none; no `mde_*` login role; only `postgres` connects | Search, details, viewings all impossible live | Add one restricted `NOINHERIT` login, held only by the Mastra service; DSN in 1Password → Railway | SAN-1761 + SAN-1762 |
 | D2 | No viewing write path | 7 functions, none for viewing; 14 policies are 12 SELECT + 1 INSERT + 1 UPDATE (profiles only); 0 rows | The core milestone cannot persist | Add `request_viewing` SECURITY DEFINER owned by a non-login role, `FORCE RLS`, explicit INSERT policies, EXECUTE only to a writer role | SAN-1761 |
-| D3 | Agency brokers cannot be assigned | `leads (landlord_id, assigned_agent_id)` → `landlord_profiles(id, user_id)`; `landlord_profiles.user_id` UNIQUE | "Assigned broker" only works for the owner, not agency staff | Add nullable `assigned_partner_id`/`assigned_member_profile_id` FK to `partner_members(partner_id, profile_id)` with a CHECK; keep owner fallback | SAN-1761 |
+| D3 | Agency brokers cannot be assigned | `leads (landlord_id, assigned_agent_id)` → `landlord_profiles(id, user_id)`; `landlord_profiles.user_id` UNIQUE | "Assigned broker" only works for the owner, not agency staff | Add nullable `assigned_partner_id`/`assigned_member_profile_id` FK to `partner_members(partner_id, profile_id)`, a pair CHECK, and `assigned_partner_id = partner_id`; keep owner fallback | SAN-1761 |
 | D4 | No customer read-back | No `list_my_viewings`; `mde_business_reader` can read own leads but nothing sets the actor | "Customer status" impossible | Add `list_my_viewings` beside the write RPC, `EXECUTE` to the reader role, predicate `user_id = business_actor_id()` explicitly; no `apartments` join | SAN-1781 |
 | D5 | Profile provisioning is not deployed | `POST /mde/business/profile → 404`; sync flag defaults off; DSN expects `mde_profile_login...` which is absent from `pg_roles` | New customers never get a profile row; only 3 exist | Decide a supported ingress (brand-new task decision, not a new auth system); then provision login + binding and enable the flag | SAN-1760 + SAN-1719 + SAN-1780 |
 | D6 | No verified actor reaches Mastra | Context entries: Bot id, tools, assertion, model route, guidance; no person; harness verifies none | Private tools would be unsafe or impossible | SAN-1780 decision; verify assertion first, then MCP OAuth, then short-lived token | SAN-1780 |
 | D7 | Agent has no business tools | Local Studio: `tools {}`, `agents {}`, `workflows {}`; no knowledge/MCP | No search, details, compare, view, read-back | Register 5 typed tools; keep Studio otherwise empty | SAN-1742 + SAN-1762 |
 | D8 | Role is global, not tenant-scoped | `user_roles` unique `(user_id, role)`; lead policy checks assignment + role, not membership in the lead's partner | A stale or misassigned role could cross a business boundary | Add membership/partner predicate to the tool/RPC; consider partner-scoped roles later | SAN-1761 |
-| D9 | No audit trail for viewing writes | No audit table for leads/showings; only role audit exists | Cannot answer "who created this request" beyond timestamps | Add append-only `mde_private.viewing_events` in the same transaction (or explicitly record the decision to use the receipt) | SAN-1761 |
+| D9 | No audit trail for viewing writes | No audit table for leads/showings; only role audit exists | Cannot answer "who created this request" beyond timestamps | Use the idempotency receipt as the S0 audit record (actor, operation, key, hash, response, timestamps); add events with the broker status workflow (SAN-1728) | SAN-1761 |
 | D10 | Media bucket has no limits | `storage.buckets`: `file_size_limit null`, `allowed_mime_types null` | Abuse/cost risk once uploads open (SAN-1769) | Set limits and per-path policies before enabling upload | SAN-1769 (later) |
 | D11 | `partner_members` has no revocation column | Columns are `partner_id`, `profile_id`, `role`, `created_at`, `updated_at`; removing a member means deleting the row, which the planned lead FK then refuses | A revoked member cannot be represented without losing or reassigning leads | Add `revoked_at`; require `is null` in every membership and broker predicate; soft-revoke normally and reassign before any hard delete | SAN-1761 |
 
@@ -273,7 +270,7 @@ belongs in SQL as well as in the tool.
 
 | Risk | Why it matters | Mitigation |
 | --- | --- | --- |
-| Business actor supplied through a settable GUC | Any login can `SET mde.business_actor_id`; it is not authentication | Only the trusted service holds the writer login; set it with `SET LOCAL`; never expose raw SQL to the model |
+| Business actor supplied through a settable GUC | Any login can `SET mde.business_actor_id`; it is not authentication | Only the trusted service holds the writer login; set it with `SET LOCAL`; never expose raw SQL to the model; add a forged-GUC denial test and never accept the actor from tool input |
 | Pooled connection retains actor context | A leaked GUC becomes cross-tenant read | Always `SET LOCAL` inside the transaction; use a `NOINHERIT` login; add a probe that reuses a connection across two actors |
 | Unique `(id, user_id)` pair on landlord profiles | One owner per profile; an agency principal cannot own several landlord profiles | Treat partner as the agency and members as staff; revisit only if a multi-owner agency is a real requirement |
 | Search RPC has no total | UI cannot honestly show "45 results" | Return "showing N" or add a reviewed count; do not invent a total |
@@ -282,8 +279,10 @@ belongs in SQL as well as in the tool.
 
 ### 5.3 Unknowns to resolve (not defects yet)
 
-1. Whether the signed run assertion carries a person id and can be verified by the harness.
-2. Whether native MCP OAuth supports dynamic client registration and a server-usable token.
+1. Can the reviewed Caddy ingress be deployed on Railway without breaking the native OAuth callbacks
+   and WebSocket routes? That is the remaining Candidate C prerequisite.
+2. Can the profile service check native session revocation cheaply enough per operation, or must the
+   token be re-minted per run?
 3. Why `auth.users` has 7 rows while only 3 profiles exist; confirm there is no second login path.
 4. Whether OpenBot exposes a supported same-origin extension point in the pinned backend image.
 5. Whether the 45 imported listings' provenance and media rights are truthful for every row.
@@ -293,7 +292,7 @@ belongs in SQL as well as in the tool.
 | Item | Finding | Recommendation |
 | --- | --- | --- |
 | SAN-1782 (MCP tool) vs native Mastra tools | If the actor bridge works inside Mastra, a separate MCP server duplicates the same tool | Decide after SAN-1780; keep one implementation |
-| SAN-1783 vs SAN-1766 isolation | Same two-user denial, restated as a 12-row matrix | Use SAN-1766 as the harness; SAN-1783 supplies the matrix rows |
+| SAN-1783 vs SAN-1766 isolation | Same two-user denial, restated as a 13-row matrix | Use SAN-1766 as the harness; SAN-1783 supplies the matrix rows |
 | SAN-1784 vs SAN-1780 decision | Both produce a decision artefact | Author the GO/NO-GO once in SAN-1780; 1784 confirms only |
 | docs saying Core 1.86.0 / CLI 1.40.2 | Actual is 1.87.0 / 1.41.0 after PR #57 | Fix when PR #55 lands; do not fork the doc |
 | Rental plan baseline `10307334` | Main is `d874dada` | Refresh the baseline in the owning doc |
@@ -304,18 +303,18 @@ belongs in SQL as well as in the tool.
 
 | Workstream | Goal | Tasks | Can start now? |
 | --- | --- | --- | --- |
-| A — Identity | One login, one profile, trusted actor | SAN-1760 (verify), SAN-1719, SAN-1780 | Yes: assertion inspection and profile-route decision |
+| A — Identity | One login, one profile, trusted actor | SAN-1760 (verify), SAN-1719, SAN-1780 | Yes: Candidate C ingress/token design; A/B are closed |
 | B — Database | Real reads, atomic writes, isolation | SAN-1761, SAN-1781 | **Yes, immediately** |
-| C — AI | Supervisor, specialist, five tools | SAN-1720 (verify), SAN-1742, SAN-1762 | Yes: tools against a local disposable DB |
+| C — AI | Supervisor, specialist, six operations (five outcomes) | SAN-1720 (verify), SAN-1742, SAN-1762 | Yes: tools against a local disposable DB |
 | D — QA | Proof of the journey and privacy | SAN-1766, SAN-1721, SAN-1783, SAN-1784 | Yes: fixtures and two contexts |
 
 ### 6.2 Ordered slices
 
 | Slice | Deliverable | Exit evidence | Tasks |
 | --- | --- | --- | --- |
-| S0 | Disposable DB with writer role, `request_viewing`, `list_my_viewings`, grants, owner-as-broker assignment (agency fix in a follow-up slice) | SQL probe: one lead + one showing + one receipt; replay returns same receipt; changed hash conflicts; rollback leaves none | SAN-1761, SAN-1781 |
+| S0 | Disposable DB with writer/login, `request_viewing`, `list_my_viewings`, `get_rental_details`, `list_broker_leads`, grants, owner-as-broker write + seeded agency membership read | Probe: one lead/showing/receipt; expired replay; changed payload; rollback; two customers; owner/agency/outsider reads; revocation; no apartment UPDATE | SAN-1761, SAN-1781 |
 | S1 | Typed tools on the local harness with a synthetic actor | Search returns real order; details by ID; request writes once; read-back returns own rows | SAN-1762, SAN-1742 (fixture) |
-| S2 | Chosen actor transport, proven with one real session | Forged actor denied; both candidates documented with GO/NO-GO | SAN-1780 |
+| S2 | Candidate C session-bound token behind the same-origin ingress | Forged/expired/logged-out denied; one real signed-in run | SAN-1780 |
 | S3 | Hosted release of the schema + restricted login | Applied via SAN-1763; agent reads 45 rows; receipts exist | SAN-1761, SAN-1762, SAN-1763 |
 | S4 | Two-user browser proof | Search → viewing → receipt; B cannot see A's rows; 390 px works | SAN-1766, SAN-1721 |
 | S5 | Decision close-out and hand-off | Matrix complete; exact SHA; rollback; Linear updated | SAN-1783, SAN-1784 |
@@ -327,11 +326,15 @@ disposable PostgreSQL 17:
 
 1. `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) owning `request_viewing`, and `mde_business_login` as the only runtime login (`SET` on the reader roles, `EXECUTE` on the write function, no `SET` on the writer).
 2. INSERT **and SELECT** policies on `idempotency_keys`, `leads`, `showings` scoped to `mde_private.business_actor_id()`, plus writer lookup policies on `apartments` and `landlord_profiles`; without the SELECT policies the showing check, the replay read and `RETURNING` all fail.
-3. `mde_private.request_viewing(...)` (hash computed inside) and `mde_private.list_my_viewings(...)` (`EXECUTE` to the reader).
-4. `partner_members.revoked_at` and the membership predicate, so revocation does not require deleting a referenced row.
-4. Column-level grants + `EXECUTE` only where needed; no grant to `anon`, `authenticated`,
-   `service_role` or `PUBLIC`.
-5. `supabase/probes/rental_viewing.sql` with the S0 assertions.
+3. `mde_private.request_viewing(...)` (hash inside; future check only for a new write),
+   `mde_private.list_my_viewings(...)`, `mde_private.get_rental_details(...)` and
+   `mde_private.list_broker_leads(...)`; `EXECUTE` to the reader where the read runs.
+4. `partner_members.revoked_at` and the membership predicate, so revocation does not require deleting a
+   referenced row; `assigned_partner_id = partner_id` and a live broker/owner role before assignment.
+5. Column-level grants + `EXECUTE` only where needed; no grant to `anon`, `authenticated`,
+   `service_role` or `PUBLIC`; no `apartments` `UPDATE`.
+6. `supabase/probes/rental_viewing.sql` with the S0 assertions, including expired replay, tied-time
+   pagination, roleless owner refusal and the two-step login revocation.
 
 No hosted DDL. No UI. No OAuth. This is the smallest change that makes the milestone possible.
 
@@ -342,7 +345,7 @@ flowchart TD
   subgraph Now
     B1["B: SAN-1761 transaction + grants<br/>disposable DB"]
     C1["C: SAN-1762 search/details tools<br/>synthetic actor"]
-    A1["A: SAN-1780 assertion inspection<br/>GO/NO-GO draft"]
+    A1["A: SAN-1780 Candidate C<br/>ingress + session token"]
     D1["D: SAN-1766 two-account harness<br/>fixtures + ledger"]
   end
   B1 --> J1["Join 1: local search → viewing → read-back<br/>real SQL, synthetic actor"]
@@ -430,7 +433,9 @@ Status reflects this audit, not the target.
 1. Build/push through the normal CI; no direct hosted DDL.
 2. Release the schema via SAN-1763: reviewed migration, ledger check, backup, restore proof on
    disposable infrastructure, then single-writer apply.
-3. Add the restricted login and DSN through 1Password → Railway variables; never print either.
+3. Add the restricted login and DSN through 1Password → Railway variables; never print either. Disable
+   it with `ALTER ROLE ... NOLOGIN` **and** `pg_terminate_backend` for its sessions; `NOLOGIN` alone
+   leaves pooled connections alive.
 4. Deploy `mde-mastra` with the tools and a feature flag (`MDE_RENTAL_TOOLS=1`); keep the previous
    image digest recorded for rollback.
 5. Verify `/health`, authenticated capabilities, one signed-in search, one viewing, then read-back.
@@ -439,17 +444,19 @@ Status reflects this audit, not the target.
 
 ## 9. Recommendations
 
-1. **Do not build an MCP viewing server yet.** The native Mastra integration is deployed and private;
-   the open question is identity, not transportation. Resolve SAN-1780 first, then decide whether
-   SAN-1782 is still a separate deliverable.
+1. **Do not build an MCP viewing server.** Candidate B is closed: it would add a second login and still
+   carry no OpenBot person claim. Build Candidate C (session-bound token behind the same-origin ingress);
+   SAN-1782 then reuses the native tools instead of a second server.
 2. **Keep the first journey chat-first.** Native A2UI cards plus tool results need no new backend
    route. The released backend image does not serve `/mde/business/profile` (404), and no documented
    tenant API hook was found in the inspected contracts. Manual account pages are a later problem, not a
    prerequisite.
 3. **Two roles and two functions beat a new service.** A restricted writer capability, one runtime login,
    `request_viewing` and `list_my_viewings` are the whole backend delta for the milestone.
-4. **Fix broker assignment in a second slice, not the first.** Owner-as-broker completes the first
-   journey; agency staff assignment (D3) is a schema change that should not delay S0.
+4. **Membership checks are in S0; agency staff assignment can follow.** S0 ships the assignment columns,
+   the `assigned_partner_id = partner_id` check, the live-membership predicate and a seeded agency lead
+   read. Assigning an agency agent from the write path is a capability increment, not a deferred
+   authorization check.
 5. **Do not populate Studio for its own sake.** Knowledge, MCPs, workflows and input/output processors
    should appear when a real feature needs them. One error processor already exists
    (`progress-reminder.ts`); that is enough for now.
