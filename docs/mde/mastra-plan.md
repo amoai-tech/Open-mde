@@ -295,6 +295,7 @@ All criteria are expected outcomes, **pending implementation proof**. Test exact
 Use existing [testing skill](../../.claude/skills/testing/SKILL.md), [task-verifier skill](../../.claude/skills/task-verifier/SKILL.md), [1Password skill](../../.claude/skills/1password/SKILL.md) and actual normal QA login; never expose secrets or bypass sign-in. Run upstream focused regression tests, frozen install, lint/types, Docker build and authenticated smoke. Example commands from reconciled repository root (not executed by writing this plan):
 
 ```sh
+bun install --frozen-lockfile &&
 (
   cd agent-mastra &&
   bun install --frozen-lockfile
