@@ -11,7 +11,7 @@ Build a real Rentals walking skeleton first, then reuse the native platform and 
 
 ### Verified tracker snapshot
 
-77 issues in the live view; 90 direct blocking relationships; zero directed cycles or references outside this snapshot. 53 issues had no assigned owner (including reference/canceled/coordination rows). Counts are bookkeeping, not a readiness percentage.
+77 issues in the live view; 90 direct blocking relationships; zero directed cycles or references outside this snapshot. 53 issues had no assigned owner (including reference/canceled/coordination rows). Counts are bookkeeping, not a readiness percentage. [SAN-1799 — Alibaba Open Code Review](https://linear.app/amo100/issue/SAN-1799) was separately queried on December 4: In Review, no direct blocking relations, and **outside the saved MDE Open view**. It is an engineering review reference, excluded from the 77-task counts, 90-edge graph and ten layers; it does not gate Rentals.
 
 | Tracker status | Count |
 | --- | ---: |
@@ -124,7 +124,7 @@ Milestones define technical evidence, not commercial approval gates or dates. Sc
 | --- | --- | --- |
 | M0 — Native foundation | 1716, 1758, 1717; 1764 for hosted target | v1.2.7 exact source/image; isolated fresh boot and v1.2.2 upgrade to native schema head, backup restored, exactly one Ask MDE and ten skills; Fintech and legacy unchanged (PRD-01/02/14) |
 | M1 — Secure actor and business data | 1759, 1760, 1761, 1719 | First module manifest and actual canonical fixture records; two native Google QA identities map to distinct stable profiles; authorized real reads/writes, current role, forged/expired/foreign denial and revoke; no second login (PRD-03) |
-| M2 — Native agent and shared UI | 1741, 1740, 1742, 1720; 1722, 1723, 1768 | Frozen harness or proven candidate, real supported multi-tool stream with verified actor; native history/Stop/Retry; reusable shell/templates and grounded map/list fallback; 1440/768/390px, both themes and keyboard (PRD-12/19) |
+| M2 — Native agent and shared UI | Reuse SAN-1741 (Done); SAN-1720, SAN-1780/1719 → SAN-1742; SAN-1722/1723/1768 in parallel; SAN-1740 optional | Pinned Core 1.86.0 / CLI 1.40.2, actual supported multi-tool stream with verified actor; native history/Stop/Retry; reusable shell/templates and grounded map/list fallback; 1440/768/390px, both themes and keyboard (PRD-12/19). Private workflow checkpoints only if needed; not a prerequisite. |
 | M3 — Rentals walking skeleton | 1762, 1721 (revalidate), 1725, 1726; then 1727, 1769, 1728 | Furnished 2BR Laureles under COP 3M query returns known matching IDs; same manual/AI results and card/map/detail; one viewing creates exactly one lead and showing, correct broker and renter status, duplicate/concurrent/outsider tests; editor publishes same canonical record with lawful media, admin CRUD actual (PRD-04/05/06/15/16) |
 | M4 — Events and local operations | 1729/1731/1770, 1730/1732/1773; shared 1726 | Stripe TEST signed webhook creates one paid order and exact purchased tickets; replay/capacity/check-in/refund reconciliation; actual venue request routes to correct partner and status; external-only sources do not fake availability (PRD-07/08) |
 | M5 — Discovery home, dashboards and supporting reports | 1743, 1771, 1772; role pages 1726/1728/1770/1773, metrics 1762; 1774 optional | Five live deterministic dashboards from authorized records before AI, scoped cache and exact counts; if Artifacts enabled, six kinds, real export/filter scope, versions and revocation. No second analytics DB (PRD-09/10/16/18/20) |
@@ -136,7 +136,7 @@ M5 optional reports and M7 do not block SAN-1734 by inferred product preference.
 
 ## 5. Complete Linear execution register
 
-December 4 snapshot of all 77 issues in the MDE Open view, after the four status corrections. Exact titles and status from Linear. Only direct `blockedBy` relationships are shown. None means no direct blocker returned, not permission to skip technical prerequisites. Coordination epics are not extra implementation tasks; canceled/reference rows retain history.
+December 4 snapshot of all 77 issues in the saved MDE Open view, after the four status corrections. The separately queried SAN-1799 tooling issue is outside this view (see §1). Exact titles and status from Linear. Only direct `blockedBy` relationships are shown. None means no direct blocker returned, not permission to skip technical prerequisites. Coordination epics are not extra implementation tasks; canceled/reference rows retain history.
 
 | Linear task (exact title at review) | Status | Direct blocked by | Deliverable / decision |
 | --- | --- | --- | --- |
@@ -220,7 +220,7 @@ December 4 snapshot of all 77 issues in the MDE Open view, after the four status
 
 ## 6. Dependency audit and topological order
 
-All 77 issues and 90 direct blocking relationships were checked. Every referenced predecessor exists in the view; zero cycles. The 10 layers below are graph order, not sprints, priorities or estimates. Independent fixture/preparation work may begin before completion dependencies. Do not schedule canceled tasks or duplicate epic work.
+All 77 in-view issues and 90 direct blocking relationships were checked. The out-of-view SAN-1799 review tooling reference is not a graph node. Every referenced predecessor exists in the view; zero cycles. The 10 layers below are graph order, not sprints, priorities or estimates. Independent fixture/preparation work may begin before completion dependencies. Do not schedule canceled tasks or duplicate epic work.
 
 | Dependency layer | Tasks (SAN keys) |
 | ---: | --- |

@@ -54,7 +54,7 @@ Selected direct `blockedBy` edges and status refreshed on 4 December after PR #4
 | SAN-1737 | Backlog | SAN-1735 |
 | SAN-1767 | Backlog | None |
 | SAN-1791 | In Progress | None |
-| SAN-1799 | In Review | None |
+| SAN-1799 (separate tooling reference; outside saved MDE Open view) | In Review | None |
 
 **Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721 and SAN-1727 were returned to In Progress because current-target transaction acceptance remains unproven. SAN-1725/1726 are integration requirements, not direct formal blockers of SAN-1727; SAN-1723 is a reusable template owner, not a formal blocker of SAN-1726. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
 

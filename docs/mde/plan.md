@@ -143,7 +143,7 @@ flowchart TD
 
 **Output:** clean business schema package, stable profile binding, authorized reference/rental records and DB proof. [SAN-1757](https://linear.app/amo100/issue/SAN-1757) · [SAN-1760](https://linear.app/amo100/issue/SAN-1760) · [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security). Do not execute an old historical migration ledger or bypass RLS to make tests pass.
 
-### E/F. Integrate the native Mastra harness — SAN-1741, SAN-1740, SAN-1742, SAN-1720
+### E/F. Integrate the native Mastra harness — SAN-1741 (Done), SAN-1720, SAN-1780/1719, SAN-1742; SAN-1740 optional
 
 Use the merged [Mastra plan](mastra-plan.md) and the current [roadmap](roadmap.md). Core 1.86.0 / CLI 1.40.2 are pinned in main and SAN-1741 is Done for package compatibility; do not repeat the version experiment or introduce a second runtime. SAN-1720 owns the actual private managed runtime and native fixture stream; SAN-1780/1719 establish trusted actor and login; SAN-1742 then integrates the supervisor, specialist and typed UI. Use frozen dependencies and prove exact deployed version, transport and authorization. Optional workflow checkpoints remain SAN-1740.
 
@@ -280,7 +280,7 @@ The implementation plan aligns with the existing issues. The table is not a new 
 | --- | --- | --- |
 | Native platform | SAN-1716/1717/1758/1764 | Pin and isolate; backup/reseed/restore proof |
 | Clean business DB/identity | SAN-1757/1759/1760/1761/1719 | Inventory alongside native work; real actor and schema before sensitive integration |
-| Native AI | SAN-1741/1740/1742/1720 | Baseline/candidate and fixtures early; verified actor/bridge before real tools |
+| Native AI | SAN-1741 (Done), SAN-1720, SAN-1780/1719, SAN-1742; SAN-1740 optional | Reuse pinned packages; native runtime and trusted actor before specialist integration; fixtures early, checkpoints only if justified |
 | Shared services/retrieval | SAN-1762/1765 | Contract/fixture prep early; actual schema/actor/runtime join; structured search independent of vector |
 | Shared UI | SAN-1722/1723/1768/1725/1726 | Shell/templates/maps preparation early; real query/action integration after relevant owners |
 | Rentals | SAN-1721/1727/1728/1769 | Editor and CRM preparation; prove shared real viewing before full integrated milestone |
