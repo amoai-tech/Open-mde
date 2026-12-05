@@ -5,6 +5,20 @@
 
 ## 1. Executive decision
 
+**Current execution checkpoint — December 4, 2026 (after PR #49 merge).** The [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) contains 77 issues: 9 Done, 16 In Progress, 1 In Review, 21 Todo, 28 Backlog, 2 Canceled. All 77 direct issue relations were inspected: 90 direct blocking edges, all endpoints inside the view, no directed cycle. 35 of 66 unfinished issues have no unfinished direct predecessor (including coordination epics); 31 have at least one unfinished predecessor. 53 issues are unassigned, including 12 unfinished Urgent issues. These are tracker observations, not readiness or scheduling guarantees. SAN-1799 is a separate engineering-review task outside this view. The original 50-row register, diagram and topology in sections 3–7 remain historical reference, not current execution order.
+
+| Current finding | Decision / owner |
+| --- | --- |
+| PR #49 merged documentation only; current read-only business DB: 45 apartments, zero leads/showings/receipts, five private functions including search_rentals but no viewing-commit RPC | SAN-1727 and SAN-1721 restored to In Progress; SAN-1762/1761 own actual operations and SAN-1766 acceptance. Do not reopen proven import SAN-1777. |
+| Supabase and customer-discovery epic closure was premature | SAN-1757 and SAN-1798 restored to In Progress; preserve prior source/fixture evidence and use actual child acceptance, not a readiness percentage. |
+| SAN-1727 now blocked only by SAN-1721; SAN-1725 and SAN-1726 are integration links; SAN-1726 no longer has SAN-1723 as a formal predecessor | Follow current [Rentals implementation plan](plan/rental/README.md) and exact Linear relations. Shared contract and account read-back are still required where applicable. |
+| SAN-1763 final release depends on full marketplace SAN-1734 (13 direct predecessors) | Prepare local migrations, ACL tests and reviewed development packages now. Safe target-specific activation under the existing release workflow does not wait for full marketplace completion or public-launch certification; final release acceptance retains its formal edges. |
+| Main pins Mastra Core 1.86.0 / CLI 1.40.2, SAN-1741 Done; actual rental adapter/runtime unproven | SAN-1720/1780/1742/1719 integrate trusted actor and native tools; do not repeat version selection or introduce a second runtime. |
+| Open PR #47 owns known contract edge fixes; PR #51 owns QA target/identity validation | Integrate these existing owners; do not duplicate their changes. PR #3 belongs to canceled SAN-1718 and is explicitly reference-only; do not merge it. PR #53 is an explicit do-not-merge review canary. |
+| 12 unfinished Urgent issues have no assignee | Assign database/identity, shared contract/UI and QA lanes through existing issues; no new task or artificial dependency. |
+
+**Use now:** [Rental execution guide](plan/rental/README.md), [Supabase implementation plan](data/supabase-implementation-plan.md), [Mastra implementation plan](mastra-plan.md), and current Linear. Keep the previous historical graph and PR queue only for provenance.
+
 Build a real Rentals walking skeleton first, then reuse the native platform and canonical services for Events, local discovery, dashboards and optional expansion. The technical critical path is the intersection of the supported OpenBot upgrade, isolated native database, clean business schema, secure actor mapping, native Mastra and shared discovery/UI. We cannot calculate a time-based critical path without estimates, team capacity or verified implementation durations; the ordering below is dependency-based.
 
 **Start now in parallel:** reuse merged PR #18, SAN-1758 operational DB and SAN-1759 inventory evidence; complete trusted identity and Rentals schema/service packages, evaluate the native Mastra harness, prepare authenticated QA and native workspace templates. Product and engineering docs may merge independently after review. No commercial development gates; security, actual actor/record authorization, consent, atomicity, idempotency, truthful provenance and lawful media remain mandatory. External-only listings open the source; real internal viewing requires a canonical listing and actual authorized broker assignment.
@@ -22,9 +36,9 @@ Build a real Rentals walking skeleton first, then reuse the native platform and 
 | Todo | 4 |
 | Total | 50 |
 
-The 50-row graph and counts above are the dated snapshot, not today's backlog. The earlier December 2 tracker snapshot contains 52 issues (30 Backlog, 2 Canceled, 5 Done, 9 In Progress, 6 Todo). SAN-1720 is now marked Done; actual managed-agent and authorized business journeys still require proof. SAN-1763 is In Progress. [SAN-1775](https://linear.app/amo100/issue/SAN-1775) (external rental websites, Todo) and [SAN-1776](https://linear.app/amo100/issue/SAN-1776) (interactive CopilotKit results, In Progress) are outside the original 93-edge graph. PR #25 merged native visual-response instructions and fixture tests; #28 is the existing follow-up for automatic component selection. Live grounded rendering and authorized Apply-action proof remain pending. SAN-1771 is marked Done; that is not evidence all discovery journeys work. Verify live dependencies and statuses in Linear before scheduling. Status counts are tracker bookkeeping, not a readiness percentage. SAN-1717 and SAN-1721 are recorded Done but have unfinished newer prerequisites; preserve their historical evidence and repeat relevant proof on the accepted architecture. Three coordination epics (SAN-1757/1771/1772) do not block all children or have independent implementation writers.
+The 50-row graph and counts above are the December 1 snapshot; a December 2 observation had 52 issues. The later December 4 checkpoint at the top of this section supersedes both. Preserve historical implementation evidence without treating historical status or dependencies as current. See the live Linear view for scheduling.
 
-## 2. Current blockers and highest-value actions
+## 2. Historical December 2 blockers and highest-value actions
 
 | Priority | Evidence / blocker | Owner and smallest action |
 | --- | --- | --- |
@@ -40,6 +54,8 @@ The 50-row graph and counts above are the dated snapshot, not today's backlog. T
 Runtime observations are attributed to the corresponding PR descriptions unless stated otherwise. Earlier read-only SQL confirmed zero public tables. Post-merge December 2 read-only catalog now confirms 12 public tables, RLS enabled on all 12, three expected migration versions and zero profiles/apartments/leads/showings. Railway development exact #20 merge revision reports SUCCESS; home and /health return HTTP 200 and health status ok. Production Railway project is empty. No authenticated business journey was executed. Source pin, PR state and selected Linear dependencies were directly queried. [Official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permits v1.2.2 direct upgrade with 13 intervening native migrations and backup-restore recovery; rollbackCompatible=false. Do not downgrade a migrated DB.
 
 ## 3. Parallel workstreams and technical join points
+
+Historical conceptual diagram from December 1–2; arrows are not the December 4 formal dependency graph. In particular, SAN-1720 precedes SAN-1742 in current Linear, and SAN-1725 is independent of SAN-1768. Execute the current Rental and Supabase guides linked in section 1.
 
 ```mermaid
 flowchart TD
@@ -133,6 +149,8 @@ M5 optional reports and M7 do not block SAN-1734 by inferred product preference.
 
 ## 5. Complete Linear execution register
 
+Historical 50-row register, not the current 77-issue view. The December 4 checkpoint and live Linear supersede this table.
+
 The following 50 rows preserve issue titles and refreshed statuses with direct blocked-by relations from the original dependency snapshot. Groups are practical workstreams, not strict serial dependency waves. Direct dependencies govern integration/completion, independent preparation may start earlier. Related-to edges are deliberately excluded. None means no direct blocking relation returned, not zero technical prerequisites.
 
 ### A — Immediate foundation and support
@@ -221,6 +239,8 @@ The following 50 rows preserve issue titles and refreshed statuses with direct b
 | [SAN-1750](https://linear.app/amo100/issue/SAN-1750) · Open-mde Supabase 03 — Prove clean rebuild, RLS, RPCs, indexes and transactions | Canceled | None | Canceled: obsolete migration plan |
 
 ## 6. Dependency audit and topological order
+
+Historical 93-edge graph analysis, retained for provenance. Do not schedule from these waves; use the December 4 90-edge audit and current direct Linear relations.
 
 A topological sort of all 50 issues and 93 edges yields 13 waves without a cycle. Every direct predecessor appears in an earlier wave. These are graph layers, not calendar sprints, priorities, estimates or a promise to execute optional/canceled issues. Done issues remain in their graph position to reveal historical status inconsistencies. Epic rows coordinate work; do not schedule them as duplicate implementation tasks.
 

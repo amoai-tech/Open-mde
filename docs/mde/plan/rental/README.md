@@ -23,12 +23,12 @@ Audit: 2 December 2026 (America/Bogota), GitHub main `10307334`, plan PR #49 bef
 
 ### Formal dependencies versus implementation order
 
-Linear relations rechecked on 2 December; this is a snapshot, not a new dependency graph. Selected direct `blockedBy` edges and status:
+Linear relations and statuses rechecked on 4 December after PR #49 merged; historical database/runtime observations below retain their original audit dates. Selected direct `blockedBy` edges and status:
 
 | Task | Status | Direct blockedBy |
 | --- | --- | --- |
-| SAN-1727 | In Progress | SAN-1721, SAN-1725, SAN-1726 |
-| SAN-1721 | Done | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 |
+| SAN-1727 | In Progress | SAN-1721 |
+| SAN-1721 | In Progress | SAN-1768, SAN-1723, SAN-1762, SAN-1719, SAN-1720 |
 | SAN-1725 | In Progress | None |
 | SAN-1720 | In Progress | SAN-1741, SAN-1717 |
 | SAN-1719 | In Progress | SAN-1760, SAN-1717 |
@@ -40,7 +40,7 @@ Linear relations rechecked on 2 December; this is a snapshot, not a new dependen
 | SAN-1763 | In Progress | SAN-1734, SAN-1762, SAN-1761 |
 | SAN-1792 / 1768 / 1778 | Todo / Backlog / Todo | None for each |
 | SAN-1723 | Backlog | SAN-1722 |
-| SAN-1726 | Backlog | SAN-1761, SAN-1723, SAN-1719 |
+| SAN-1726 | Backlog | SAN-1761, SAN-1719 |
 | SAN-1781 / 1779 | Todo / Todo | None for each |
 | SAN-1782 | Todo | SAN-1760, SAN-1761, SAN-1781, SAN-1780 |
 | SAN-1783 | Todo | SAN-1782 |
@@ -56,7 +56,7 @@ Linear relations rechecked on 2 December; this is a snapshot, not a new dependen
 | SAN-1791 | In Progress | None |
 | SAN-1799 | In Review | None |
 
-**Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721's historical Done is not current deployed acceptance. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
+**Important:** SAN-1725 is related to SAN-1762/1792/1778, not a direct blocker of those issues. SAN-1763 is formally downstream of SAN-1762; its reconciliation preparation can proceed independently now, but release proof is separate. SAN-1721 and SAN-1727 are In Progress after the December 4 forensic review; the merged documentation and historical proof do not establish current deployed acceptance. SAN-1725/1726 are integration links for SAN-1727, not formal blockedBy edges. SAN-1777 imported inventory; its optional enrichment is not a reason to reopen or block search. SAN-1728 full CRM is downstream of listing management; minimal assigned-broker read-back belongs to the first transaction integration. Keep formal edges unchanged; do not add commercial development gates. See the [live Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9).
 
 ### Execution lanes and joins
 
@@ -96,7 +96,7 @@ These are engineering joins, not new formal Linear blockers. Do not wait on Maps
 | Migration history | First four versions agree; two equivalent SQL statements have different hosted versions; generated reconcile has no hosted receipt | Review exact SQL/ledger and follow protected release; no blind replay or historical rewrite |
 | QA | PR #48 open at inspection; no signed-in end-to-end proof from this audit | Use existing QA harness and authorized separate identities |
 
-The example Laureles search returned two apartments at COP 2.4M each, neither with photo references. Counts are dated observations, not permanent test fixtures. Eight scenarios covered all inventory (45), Laureles furnished 2+ bedrooms (2), equivalent El Poblado (0), tiny budget (0), explicitly unfurnished Laureles (0), 3+ bedrooms (19), USD <=1000 (1), unknown area (0). No private listing contents are copied here. See evidence comments on [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1763](https://linear.app/amo100/issue/SAN-1763), [SAN-1720](https://linear.app/amo100/issue/SAN-1720). SAN-1721 is marked Done in Linear; do not mistake that for current signed-in acceptance.
+The example Laureles search returned two apartments at COP 2.4M each, neither with photo references. Counts are dated observations, not permanent test fixtures. Eight scenarios covered all inventory (45), Laureles furnished 2+ bedrooms (2), equivalent El Poblado (0), tiny budget (0), explicitly unfurnished Laureles (0), 3+ bedrooms (19), USD <=1000 (1), unknown area (0). No private listing contents are copied here. See evidence comments on [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1763](https://linear.app/amo100/issue/SAN-1763), [SAN-1720](https://linear.app/amo100/issue/SAN-1720). At the December 4 follow-up SAN-1721 was restored to In Progress for current signed-in acceptance. The original ordered-ID snapshot is historical.
 
 ## 3. Numbered implementation steps and task ownership
 

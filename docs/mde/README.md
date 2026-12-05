@@ -11,7 +11,7 @@ One starting point for the MDE marketplace, Ask MDE, native OpenBot platform and
 | Product scope and execution | [MDE Linear view](https://linear.app/amo100/view/mde-open-773f4550cec9) — live task status and dependencies |
 | Native agents, tools and workflows | [Mastra implementation plan](mastra-plan.md) |
 | First working Rentals journey | [Rentals end-to-end delivery plan](plan/rental/README.md) — ordered tasks, data, tools, screens, maps and acceptance |
-| Database migration and Rentals inventory | [Data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
+| Database migration and Rentals inventory | [Supabase implementation plan](data/supabase-implementation-plan.md), [data documentation](data/README.md), [business schema workflow](../../supabase/README.md) |
 | Developer tools and upgrade registration | [Developer tools](../mde-developer-tools.md), [upstream registration](../mde-upstream-registration.md) |
 | UI delivery order, readiness and corrections | [UI plan](plan/uiux/08-uiux-plan.md) — verified baseline, 37-issue tracker, component matrix, defects and parallel lanes |
 
@@ -31,7 +31,7 @@ When PR #5 merges, update this index to relative links to its accepted files. Do
 ## Engineering quick start
 
 1. Read current AGENTS.md, exact Linear issue and relevant skill; inspect the existing checkout and worktree. Reuse native OpenBot configuration and supported renderer before adding code.
-2. Verify the pinned OpenBot source/image and native Mastra lockfile. Core 1.82.0 is the frozen baseline; 1.86 is the target subject to SAN-1741 evaluation. Never infer the deployed version from source alone.
+2. Verify the pinned OpenBot source/image and native Mastra lockfile. Main pins Mastra Core 1.86.0 and CLI 1.40.2 in `agent-mastra/package.json`; SAN-1741 is Done. The old Core 1.82.0/CLI 1.38.0 upstream baseline is a historical comparison only. SAN-1720/1780/1742 own runtime and trusted actor verification. Never infer the deployed version from source alone.
 3. Keep one native identity mapped to a stable business profile, one canonical business service per operation and distinct native operational PostgreSQL, Intelligence history and fresh business Supabase. Use the mandatory declarative schema process; keep legacy MDE independent.
 4. Build one real Rentals journey: search → compare → confirm viewing → atomic lead/showing → assigned broker → customer status. No commercial development gates; retain actual actor authorization, consent, RLS, provenance and idempotency.
 5. Run focused tests and applicable CI, then authenticated browser/API/DB evidence for real implementation. Preserve Fintech, legacy and hosted data. No public launch without explicit owner authorization.

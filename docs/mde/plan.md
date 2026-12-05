@@ -30,9 +30,9 @@ Keep commercial approval, verification, title/broker paperwork, photo-rights app
 | OpenBot source | Main tenant Dockerfile now pins v1.2.7 after merged [PR #18](https://github.com/amoai-tech/Open-mde/pull/18); deployed version not independently verified | SAN-1716 verify accepted source/image, hosted runtime and remaining authenticated acceptance |
 | Identity | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) merged; current main AGENTS.md specifies native identity and fresh business Supabase | SAN-1760/1719; actual mapping and isolation pending; synchronize stale branches |
 | Native tenant | Existing examples/mde config and ten skills; SAN-1717 Done in Linear | Verify seed/reseed and real user context on upgraded target |
-| Mastra | PR #19 reports upstream Core 1.82.0 control, 1.86 candidate under SAN-1741; native harness is Mastra HTTP, not a second AG-UI server | Verify pinned lockfile, actual receiver/bridge and actor propagation before adopting candidate |
+| Mastra | Main `agent-mastra/package.json` pins Core 1.86.0 and CLI 1.40.2; SAN-1741 Done at December 4 audit. Core 1.82.0 is historical comparison. | SAN-1720/1780/1742 must verify actual runtime, receiver/bridge and trusted actor; no second AG-UI server |
 | Data migration | SAN-1757 requires accounting for 260 historical migration versions module by module, not replaying them blindly | SAN-1759 coverage manifest; SAN-1761 clean SQL packages; SAN-1763 final reconciliation |
-| First Rentals proof | SAN-1721 historical Done; SAN-1762 remains unfinished (In Progress at refresh) | Compare historical evidence to current architecture and repeat actual journey; no status change from this document |
+| First Rentals proof | December 4 audit: SAN-1721 and SAN-1727 In Progress; SAN-1762 unfinished; PR #49 merged documentation only. | Preserve historical proof and rerun actual signed-in search-to-viewing against the new target |
 | Engineering guides | PR #5 is docs-only and open at review date | Reuse guides and tests; no app deployment solely for docs |
 | Actual runtime | No live MDE, database, auth or Railway execution performed for this plan | SAN-1764 isolated deployment; SAN-1734 hosted proof |
 
@@ -145,7 +145,7 @@ flowchart TD
 
 ### E/F. Integrate the native Mastra harness — SAN-1741, SAN-1740, SAN-1742, SAN-1720
 
-Use the merged [Mastra plan](mastra-plan.md) as the detailed agent implementation design. Run the accepted upstream lockfile baseline first (reported Core 1.82.0); compare the SAN-1741 Core 1.86 candidate in isolation with compatible companion dependencies, same real fixtures, package/peer and provider tests. Adopt candidate only with compatibility, authorization and benefit evidence. Do not force all packages to the same version.
+Use the merged [Mastra plan](mastra-plan.md) as the detailed agent implementation design. Reuse current main's pinned Core 1.86.0 and CLI 1.40.2; SAN-1741 is Done. Retain upstream Core 1.82.0 only for historical comparison or an explicitly reviewed compatibility investigation. Verify the frozen dependency installation, actual receiver/bridge, authorization, provider regression and deployed revision under SAN-1720/1780/1742. Do not force all packages to the same version.
 
 Use native managed Mastra HTTP, supported OpenBot AG-UI bridge and existing run/thread lifecycle. Verify actual per-run trusted identity transport separately from machine authentication. If a supported actor hook is missing, test a narrowly authorized adapter; do not ship a generic privileged service or create a second AG-UI runtime. Configure only granted tools and supported provider routes. Test actual Gemini multi-tool continuation on supported route; release notes alone are not proof. Store private workflow checkpoints only for meaningful durable suspend/resume. Do not duplicate Intelligence history.
 
@@ -197,7 +197,7 @@ Use native semantic tokens and PageShell/PageSection/PageRows/Item for applicabl
 
 Use the [Rentals end-to-end delivery plan](plan/rental/README.md) for the ordered implementation steps, current database/runtime evidence, screen and tool contracts, and task ownership. The shared PRD and UI acceptance requirements remain authoritative.
 
-This is the first engineering integration milestone, not authorization for public launch. Domain owners: SAN-1727 (customer discovery/viewing UI), SAN-1728 (CRM), SAN-1769 (listing editor/media), SAN-1762 (canonical business service/atomic action), SAN-1721 (first proof, historical Done must be reconciled). SAN-1726 provides shared accounts/actions; SAN-1725/1768 shared discovery/maps.
+This is the first engineering integration milestone, not authorization for public launch. Domain owners: SAN-1727 (customer discovery/viewing UI), SAN-1728 (CRM), SAN-1769 (listing editor/media), SAN-1762 (canonical business service/atomic action), SAN-1721 (first proof, In Progress at December 4 audit). SAN-1726 provides shared accounts/actions; SAN-1725/1768 shared discovery/maps.
 
 | Work package | Implementation and real outcome |
 | --- | --- |
