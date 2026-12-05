@@ -59,6 +59,12 @@ const routes = [
   ["app/src/lib/api/generated/model/webhookTriggerConfigKind.ts", "REACT"],
   ["app/src/lib/payments/webhook.ts", "PAYMENTS"],
   ["agent-mastra/src/stripe/checkout.ts", "PAYMENTS"],
+  ["docs/mde/plan/multiuser-rentals/01-identity-and-session.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/02-database-and-transactions.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/03-mastra-and-tools.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/04-qa-and-acceptance.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/README.md", "PLAN"],
+  ["docs/mde/prd.md", "PLAN"],
   ["README.md", "GENERAL"],
 ] as const;
 
@@ -313,6 +319,16 @@ test.skipIf(!ocrBin)(
         "examples/mde/data/Caddyfile": ":8080\n",
         "docs/1password.md": "# Synthetic credential guidance\n",
         "app/src/routes/_authed.tsx": "export const x = 1;\n",
+        "docs/mde/plan/multiuser-rentals/01-identity-and-session.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/02-database-and-transactions.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/03-mastra-and-tools.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/04-qa-and-acceptance.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/README.md": "# Synthetic plan\n",
+        "docs/mde/prd.md": "# Synthetic plan\n",
       };
       const secrets = [
         ".env",
@@ -327,8 +343,16 @@ test.skipIf(!ocrBin)(
         ".ENV.EXAMPLE",
         "mixed-case/.EnV.SaMpLe",
       ];
+      // Keep review scope targeted: other Markdown and data are not opted in.
+      const outsidePlanScope = [
+        "docs/mde/data/qa-notes.md",
+        "docs/unrelated.md",
+      ];
       const files = {
         ...selected,
+        ...Object.fromEntries(
+          outsidePlanScope.map((path) => [path, "# Synthetic notes\n"]),
+        ),
         ...Object.fromEntries(
           [...secrets, ...templates].map((path) => [path, "synthetic only\n"]),
         ),
@@ -386,6 +410,11 @@ test.skipIf(!ocrBin)(
         const file = report.files.find((entry) => entry.path === path);
         expect(file?.will_review).toBe(false);
         expect(file?.exclude_reason).toBe("user_exclude");
+      }
+      for (const path of outsidePlanScope) {
+        const file = report.files.find((entry) => entry.path === path);
+        expect(file?.will_review).toBe(false);
+        expect(file?.exclude_reason).toBe("unsupported_ext");
       }
       expect(report.files.length).toBe(Object.keys(files).length);
     } finally {

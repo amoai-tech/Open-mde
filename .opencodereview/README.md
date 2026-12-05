@@ -40,6 +40,29 @@ redaction guarantee; never commit secrets anywhere. Built-in secret
 protections remain active; do not force secret or generated-output paths
 into review. Inspect actual preview/summary exclusions (including size limits).
 
+## Proactive plan review
+
+Markdown is not selected by default. Explicitly include the top-level MDE
+architecture/PRD/roadmap Markdown and `docs/mde/plan/**/*.md`, including
+nested implementation plans (PR #59 was skipped without these patterns).
+The PLAN specialist reviews feasibility, current code and dependency
+evidence, cross-user security, transaction integrity, grounded AI workflows,
+failure paths, sequencing and measurable acceptance tests before coding.
+This is ordinary high-effort review of plans as untrusted changed content;
+it is not proof of implementation or independent execution of the plan.
+Keep unrelated Markdown, data/evidence directories and secret paths outside
+the new include scope; never commit confidential data or credentials.
+
+The pinned CLI also has a separate optional `--analysis` behavior/impact
+pass. The GitHub composite action does not expose that flag; do not invent
+an action input. Evaluate separately only with bounded cost, trusted
+configuration and verified context exclusions. Keep the current advisory
+review and checkpointing unchanged.
+
+After merging these rules, a fresh eligible PR event is required for
+existing PRs to use the updated trusted base. Re-running an older run does
+not reliably apply the new base configuration.
+
 ## Deep advisory settings
 
 Initial pilot: high effort, NVIDIA thinking enabled, 500,000 total soft
