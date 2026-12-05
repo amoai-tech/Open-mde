@@ -135,6 +135,63 @@ and use a reviewed forward repair or approved recovery. Never blindly
 rerun, delete ledger receipts, drop business objects or restore live without
 a verified recovery plan.
 
+## SAN-1761 runtime login, profile separation and revocation
+
+The SAN-1761 package adds `20261205180000_mde_business_runtime_roles.sql` and
+`20261205232029_add_viewing_transaction.sql` after the existing ledger. It
+creates `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) and
+`mde_business_login` (LOGIN, NOINHERIT, NOBYPASSRLS) with **no password**. No
+runtime login is provisioned by a migration and no credential belongs in Git.
+
+### Two separate credentials
+
+| Credential | May do | Must not do |
+| --- | --- | --- |
+| `mde_profile_login` (existing profile runtime) | execute `mde_private.ensure_profile` only | touch business tables, call viewing functions |
+| `mde_business_login` (new business runtime) | `SET` the two reader roles; execute `mde_private.request_viewing` | `SET mde_business_writer`; read tables directly; execute profile functions |
+
+Never reuse one DSN for both services, never grant the writer role to a login,
+and never store either password in a migration, compose file, log or shell
+history. `run_viewing_local.sh` asserts the login attributes and that it holds
+exactly the two reader memberships.
+
+### Provisioning
+
+1. Set the password through an interactive `\password` prompt or an approved
+   secret-store step that does not write the literal into a logged statement.
+2. Store it in 1Password and inject it into the private Mastra service as
+   `MDE_BUSINESS_DATABASE_URL`; nothing else uses it.
+3. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
+   `not rolbypassrls`, exactly `mde_rental_reader` and `mde_business_reader`
+   memberships with `SET TRUE`, and **no** `mde_business_writer` membership.
+4. Verify the writer is owned by no login and can only be reached through the
+   definer function (`has_function_privilege` checks).
+
+### Revocation
+
+`ALTER ROLE ... NOLOGIN` prevents new connections but does **not** terminate
+sessions that already exist. The complete procedure is:
+
+```sql
+alter role mde_business_login nologin;
+select pg_terminate_backend(pid)
+from pg_stat_activity
+where usename = 'mde_business_login' and pid <> pg_backend_pid();
+-- rotate or clear the password, then remove the Railway variable and redeploy.
+```
+
+Verify afterwards: a new connection is refused, the terminated session's next
+query fails, `pg_stat_activity` has no row for the login, and committed
+business rows are unchanged. Re-enabling requires a new password, a reviewed
+change and the same attribute checks.
+
+`bash supabase/probes/run_viewing_local.sh` exercises NOLOGIN, termination and
+the zero-session assertion on the disposable database.
+
+This section supersedes the earlier "exactly two new ledger receipts" count
+for the SAN-1761 package: the hosted target must first reconcile the missing
+`20261202202718` receipt under SAN-1763, then add these two versions.
+
 References: [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations),
 [declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas),
 [database backups](https://supabase.com/docs/guides/platform/backups),

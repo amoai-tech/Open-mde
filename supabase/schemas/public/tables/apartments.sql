@@ -61,6 +61,11 @@ CREATE POLICY "apartments_rental_reader" ON "public"."apartments"
   TO "mde_rental_reader"
   USING (true);
 
+CREATE POLICY "apartments_writer_lookup" ON "public"."apartments"
+  FOR SELECT
+  TO "mde_business_writer"
+  USING (true);
+
 GRANT SELECT ("amenities") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
 GRANT SELECT ("bathrooms") ON TABLE "public"."apartments" TO "mde_rental_reader";
@@ -74,6 +79,8 @@ GRANT SELECT ("description") ON TABLE "public"."apartments" TO "mde_rental_reade
 GRANT SELECT ("furnished") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
 GRANT SELECT ("id") ON TABLE "public"."apartments" TO "mde_rental_reader";
+
+GRANT SELECT ("id", "landlord_id") ON TABLE "public"."apartments" TO "mde_business_writer";
 
 GRANT SELECT ("latitude") ON TABLE "public"."apartments" TO "mde_rental_reader";
 

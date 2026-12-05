@@ -99,6 +99,49 @@ export type Database = {
         };
         Returns: string;
       };
+      get_rental_details: {
+        Args: { p_id: string };
+        Returns: {
+          amenities: string[];
+          bathrooms: number;
+          bedrooms: number;
+          city: string;
+          currency: string;
+          description: string;
+          furnished: boolean;
+          id: string;
+          image_paths: string[];
+          latitude: number;
+          longitude: number;
+          neighborhood: string;
+          pet_friendly: boolean;
+          price_monthly: number;
+          size_sqm: number;
+          source_url: string;
+          title: string;
+          updated_at: string;
+        }[];
+      };
+      list_my_viewings: {
+        Args: { p_before?: string; p_limit?: number };
+        Returns: {
+          apartment_id: string;
+          lead_status: string;
+          requested_at: string;
+          scheduled_at: string;
+          showing_status: string;
+          viewing_id: string;
+        }[];
+      };
+      request_viewing: {
+        Args: {
+          p_apartment_id: string;
+          p_key: string;
+          p_renter_notes: string;
+          p_scheduled_at: string;
+        };
+        Returns: Json;
+      };
       search_rentals: {
         Args: {
           p_currency?: string;
@@ -320,6 +363,8 @@ export type Database = {
         Row: {
           apartment_id: string;
           assigned_agent_id: string;
+          assigned_member_profile_id: string | null;
+          assigned_partner_id: string | null;
           created_at: string;
           id: string;
           idempotency_key: string;
@@ -335,6 +380,8 @@ export type Database = {
         Insert: {
           apartment_id: string;
           assigned_agent_id: string;
+          assigned_member_profile_id?: string | null;
+          assigned_partner_id?: string | null;
           created_at?: string;
           id?: string;
           idempotency_key: string;
@@ -349,6 +396,8 @@ export type Database = {
         Update: {
           apartment_id?: string;
           assigned_agent_id?: string;
+          assigned_member_profile_id?: string | null;
+          assigned_partner_id?: string | null;
           created_at?: string;
           id?: string;
           idempotency_key?: string;
@@ -367,6 +416,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "apartments";
             referencedColumns: ["id", "landlord_id"];
+          },
+          {
+            foreignKeyName: "leads_assigned_member_fkey";
+            columns: ["assigned_partner_id", "assigned_member_profile_id"];
+            isOneToOne: false;
+            referencedRelation: "partner_members";
+            referencedColumns: ["partner_id", "profile_id"];
           },
           {
             foreignKeyName: "leads_landlord_id_assigned_agent_id_fkey";
@@ -443,6 +499,7 @@ export type Database = {
           created_at: string;
           partner_id: string;
           profile_id: string;
+          revoked_at: string | null;
           role: string;
           updated_at: string;
         };
@@ -451,6 +508,7 @@ export type Database = {
           created_at?: string;
           partner_id: string;
           profile_id: string;
+          revoked_at?: string | null;
           role: string;
           updated_at?: string;
         };
@@ -458,6 +516,7 @@ export type Database = {
           created_at?: string;
           partner_id?: string;
           profile_id?: string;
+          revoked_at?: string | null;
           role?: string;
           updated_at?: string;
         };
