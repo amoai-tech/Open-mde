@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { buildOpenBotInstructions, openbotBaseInstructions } from "./index";
 import { normalizeChatCompletionChunk } from "./tool-call-index";
 
@@ -39,6 +47,7 @@ async function runProbe(
   command: string[],
   env: Record<string, string>,
   timeoutMs?: number,
+  cwd?: string,
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
   const directory = mkdtempSync(join(tmpdir(), "mastra-probe-"));
   const out = join(directory, "stdout");
@@ -46,6 +55,7 @@ async function runProbe(
   try {
     const child = Bun.spawn(command, {
       env,
+      cwd,
       stdout: Bun.file(out),
       stderr: Bun.file(err),
     });
@@ -296,6 +306,220 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
     await provider.stop(true);
   }
 }, 15_000);
+
+test("MDE native agent receives the versioned full prompt with a short public role", async () => {
+  const root = resolve(import.meta.dir, "../../..");
+  const packagePath = join(root, "examples/mde/agents.yaml");
+  const tenant = Bun.YAML.parse(readFileSync(packagePath, "utf8")) as {
+    agents: { id: string; system_prompt: string; role_description: string }[];
+  };
+  const definition = tenant.agents.find((agent) => agent.id === "ask-mde");
+  if (!definition) throw new Error("Ask MDE package fixture is missing");
+  const prompts: string[] = [];
+  const provider = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const body = (await request.json()) as {
+        model: string;
+        messages: { role: string; content: string }[];
+      };
+      prompts.push(
+        body.messages
+          .filter((message) => message.role === "system")
+          .map((message) => message.content)
+          .join("\n\n"),
+      );
+      return Response.json({
+        id: "chat",
+        object: "chat.completion",
+        created: 0,
+        model: body.model,
+        choices: [
+          {
+            index: 0,
+            finish_reason: "stop",
+            message: { role: "assistant", content: "hello" },
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      });
+    },
+  });
+  const context = [
+    {
+      description: "OpenBot standing role",
+      value: definition.role_description,
+    },
+    {
+      description: "OpenBot granted tools guidance",
+      value: "Use only granted tools",
+    },
+    {
+      description: "OpenBot learned skills",
+      value: "Use the selected customer skill",
+    },
+    {
+      description: "OpenBot signed run assertion",
+      value: "fixture-not-model-visible",
+    },
+  ];
+  try {
+    const { stdout, stderr, exitCode } = await runProbe(
+      [
+        Bun.argv[0],
+        "--no-env-file",
+        "-e",
+        [
+          'import assert from "node:assert/strict";',
+          'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", process.cwd() + "/agent-mastra/src/mastra"));',
+          'const { mastra } = await import("./agent-mastra/src/mastra/index.ts");',
+          "const app = await createHonoServer(mastra, { browserStream: false });",
+          'const headers = { "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN, "content-type": "application/json" };',
+          'const path = "/ask-mde/capabilities";',
+          "assert.equal((await app.request(path)).status, 401);",
+          'assert.equal((await app.request(path, { headers: { "x-openbot-agent-token": "wrong-fixture-token" } })).status, 401);',
+          "const capabilities = await app.request(path, { headers });",
+          "assert.equal(capabilities.status, 200);",
+          'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
+          `const context = ${JSON.stringify(context)};`,
+          'for (const id of ["ask-mde", "openbot"]) {',
+          '  const response = await app.request("/api/agents/" + id + "/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
+          "  assert.equal(response.status, 200);",
+          '  assert.equal((await response.json()).text, "hello");',
+          "}",
+        ].join("\n"),
+      ],
+      {
+        PATH: process.env.PATH ?? "/usr/bin:/bin",
+        MASTRA_TELEMETRY_DISABLED: "true",
+        DO_NOT_TRACK: "1",
+        NODE_ENV: "test",
+        MDE_ASK_MDE_ENABLED: "true",
+        MANAGED_AGENT_TOKEN: "test-managed-token",
+        OPENAI_API_KEY: "test-openai-key",
+        OPENAI_BASE_URL: new URL("/v1", provider.url).toString(),
+      },
+      15_000,
+      root,
+    );
+    if (exitCode !== 0)
+      throw new Error(`MDE native probe failed: ${stdout}${stderr}`);
+    expect(prompts).toHaveLength(2);
+    const expected = [
+      openbotBaseInstructions,
+      definition.role_description,
+      "Use only granted tools",
+      "Use the selected customer skill",
+    ].join("\n\n");
+    expect(prompts[0]).toBe(
+      [definition.system_prompt.trim(), expected].join("\n\n"),
+    );
+    expect(prompts[1]).toBe(expected);
+  } finally {
+    await provider.stop(true);
+  }
+}, 20_000);
+
+test("enabled invalid MDE package refuses startup with sanitized diagnostics", async () => {
+  const root = resolve(import.meta.dir, "../../..");
+  const directory = mkdtempSync(join(tmpdir(), "mde-invalid-package-"));
+  try {
+    // Relocate the actual harness source, keeping its dependencies and shared
+    // files, so each fixture uses its own fixed tenant file without changing cwd
+    // in the loader or exposing an arbitrary operator-controlled file path.
+    mkdirSync(join(directory, "agent-mastra"), { recursive: true });
+    cpSync(
+      join(root, "agent-mastra/src"),
+      join(directory, "agent-mastra/src"),
+      { recursive: true },
+    );
+    symlinkSync(
+      join(root, "agent-mastra/node_modules"),
+      join(directory, "agent-mastra/node_modules"),
+      "dir",
+    );
+    symlinkSync(join(root, "shared"), join(directory, "shared"), "dir");
+    const packageDir = join(directory, "examples/mde");
+    mkdirSync(packageDir, { recursive: true });
+    const fixtures = [
+      { reason: "missing_file", contents: null, enabled: true },
+      { reason: "unreadable_file", contents: null, enabled: true },
+      {
+        reason: "invalid_yaml",
+        contents: "agents: [ PRIVATE_FIXTURE_MARKER",
+        enabled: true,
+      },
+      {
+        reason: "invalid_agents",
+        contents: "other: PRIVATE_FIXTURE_MARKER",
+        enabled: true,
+      },
+      {
+        reason: "invalid_prompt",
+        contents: "agents: [{id: ask-mde, system_prompt: ''}]",
+        enabled: true,
+      },
+      {
+        reason: null,
+        contents: "agents: [ PRIVATE_FIXTURE_MARKER",
+        enabled: false,
+      },
+    ];
+    for (const fixture of fixtures) {
+      const path = join(packageDir, "agents.yaml");
+      rmSync(path, { recursive: true, force: true });
+      if (fixture.reason === "unreadable_file") mkdirSync(path);
+      else if (fixture.contents !== null) writeFileSync(path, fixture.contents);
+      const { stdout, stderr, exitCode } = await runProbe(
+        [
+          Bun.argv[0],
+          "--no-env-file",
+          "-e",
+          [
+            'import assert from "node:assert/strict";',
+            `const root = ${JSON.stringify(directory)};`,
+            'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", root + "/agent-mastra/src/mastra"));',
+            'const { mastra } = await import(root + "/agent-mastra/src/mastra/index.ts");',
+            "const app = await createHonoServer(mastra, { browserStream: false });",
+            'const headers = { "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN };',
+            'const health = await app.request("/health");',
+            "assert.equal(health.status, 200);",
+            'const roster = await app.request("/api/agents", { headers });',
+            "assert.equal(roster.status, 200);",
+            'assert.deepEqual(Object.keys(await roster.json()), ["openbot"]);',
+            'const capabilities = await app.request("/openbot/capabilities", { headers });',
+            "assert.equal(capabilities.status, 200);",
+            'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
+          ].join("\n"),
+        ],
+        {
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          MASTRA_TELEMETRY_DISABLED: "true",
+          DO_NOT_TRACK: "1",
+          NODE_ENV: "test",
+          MDE_ASK_MDE_ENABLED: fixture.enabled ? "true" : "false",
+          MANAGED_AGENT_TOKEN: "test-managed-token",
+        },
+        15_000,
+        root,
+      );
+      if (fixture.reason) {
+        expect(exitCode).not.toBe(0);
+        expect(stderr).toContain(
+          `Ask MDE registration failed: ${fixture.reason}`,
+        );
+      } else {
+        if (exitCode !== 0)
+          throw new Error(`MDE disabled probe failed: ${stdout}${stderr}`);
+        expect(stderr).not.toContain("Ask MDE registration failed");
+      }
+      expect(stdout + stderr).not.toContain("PRIVATE_FIXTURE_MARKER");
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 80_000);
 
 describe("OpenBot Mastra receiver instructions", () => {
   test("delivers the learned catalog after the standing role and tool guidance", () => {
@@ -1086,6 +1310,24 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
     const sse = `${chunks
       .map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
       .join("")}data: [DONE]\n\n`;
+    const receivedResults: { toolCallId: string; content: unknown }[] = [];
+    const guidance = {
+      role: "fixture-standing-role-san1720",
+      tools: "fixture-granted-tools-san1720",
+    };
+    const providerGuidance: {
+      system: number[];
+      allMessages: number[];
+      continued: boolean;
+    }[] = [];
+    const markers = [
+      guidance.role,
+      guidance.tools,
+      "fixture-changed-role-san1720",
+      "fixture-changed-tools-san1720",
+    ];
+    const countGuidance = (text: string) =>
+      markers.map((marker) => text.split(marker).length - 1);
     const provider = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -1093,6 +1335,69 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         const path = new URL(request.url).pathname;
         if (path !== "/v1/chat/completions") {
           return new Response("unexpected provider route", { status: 404 });
+        }
+        const input = (await request.json()) as {
+          messages: {
+            role: string;
+            tool_call_id?: string;
+            tool_calls?: { id: string }[];
+            content: unknown;
+          }[];
+        };
+        const result = input.messages.find(
+          (message) => message.role === "tool",
+        );
+        const modelInstructions = JSON.stringify(
+          input.messages.filter((message) => message.role === "system"),
+        );
+        providerGuidance.push({
+          system: countGuidance(modelInstructions),
+          allMessages: countGuidance(JSON.stringify(input.messages)),
+          continued: !!result,
+        });
+        if (result) {
+          const callId = result.tool_call_id;
+          if (
+            !callId ||
+            !input.messages.some(
+              (message) =>
+                message.role === "assistant" &&
+                message.tool_calls?.some((call) => call.id === callId),
+            )
+          ) {
+            return new Response("mismatched fixture tool continuation", {
+              status: 400,
+            });
+          }
+          receivedResults.push({
+            toolCallId: callId,
+            content: result.content,
+          });
+          const completion = [
+            {
+              ...chunks[0],
+              choices: [
+                {
+                  index: 0,
+                  delta: {
+                    role: "assistant",
+                    content: "Fixture result accepted.",
+                  },
+                  finish_reason: null,
+                },
+              ],
+            },
+            {
+              ...chunks[1],
+              choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+            },
+          ];
+          return new Response(
+            `${completion.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("")}data: [DONE]\n\n`,
+            {
+              headers: { "content-type": "text/event-stream" },
+            },
+          );
         }
         // Dribble the stream out a few bytes at a time, the way a live endpoint does: a
         // normaliser that only copes with whole lines would miss a chunk split mid-line.
@@ -1131,7 +1436,33 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             "for await (const part of output.fullStream)",
             "  if (part.type === 'tool-call' || part.type === 'error')",
             "    parts.push({ type: part.type, toolName: part.payload?.toolName, args: part.payload?.args, error: part.payload?.error ? String(part.payload.error) : undefined });",
-            "console.log(JSON.stringify({ parts }));",
+            // Exercise the authenticated native HTTP stream, not just Agent.stream in-process.
+            'const { createHonoServer } = await import(Bun.resolveSync("@mastra/deployer/server", process.cwd() + "/agent-mastra/src/mastra"));',
+            "const app = await createHonoServer(mastra, { browserStream: false });",
+            'const clientTools = { host_list_folders: { id: "host_list_folders", description: "List the folders", inputSchema: { type: "object", properties: {} } } };',
+            'const messages = [{ id: "u1", role: "user", content: "List the folders" }];',
+            `const requestContext = { "ag-ui": { context: [{ description: "OpenBot standing role", value: ${JSON.stringify(guidance.role)} }, { description: "OpenBot granted tools guidance", value: ${JSON.stringify(guidance.tools)} }] } };`,
+            'const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, clientTools, requestContext }) };',
+            'const path = "/api/agents/ask-mde/stream";',
+            "const denied = await app.request(path, request);",
+            'const wrong = await app.request(path, { ...request, headers: { ...request.headers, "x-openbot-agent-token": "wrong-fixture-token" } });',
+            'const headers = { ...request.headers, "x-openbot-agent-token": process.env.MANAGED_AGENT_TOKEN };',
+            "const response = await app.request(path, { ...request, headers });",
+            'const decode = async (response) => (await response.text()).split("\\n").filter((line) => line.startsWith("data: ") && line !== "data: [DONE]").map((line) => JSON.parse(line.slice(6)));',
+            "const events = await decode(response);",
+            'const nativeCalls = events.filter((event) => event.type === "tool-call").map((event) => event.payload);',
+            "const call = nativeCalls[0];",
+            'if (!call) { console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish") })); process.exit(0); }',
+            'const continuation = [...messages, { id: "a1", role: "assistant", content: [{ type: "tool-call", toolCallId: call.toolCallId, toolName: call.toolName, args: call.args }] }, { id: "t1", role: "tool", content: [{ type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, result: "fixture-folder-list", isError: false }] }];',
+            "const next = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, requestContext }) });",
+            "const nextEvents = await decode(next);",
+            `const changedContext = { "ag-ui": { context: requestContext["ag-ui"].context.map((item, index) => ({ ...item, value: ${JSON.stringify(markers.slice(2))}[index] })) } };`,
+            "for (const requestContext of [changedContext, undefined]) {",
+            "  const replay = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, requestContext }) });",
+            "  const replayEvents = await decode(replay);",
+            '  if (replay.status !== 200 || replayEvents.some((event) => event.type === "error" || event.type === "tool-call") || !replayEvents.some((event) => event.type === "finish")) throw new Error("Ask MDE continuation did not finish cleanly");',
+            "}",
+            'console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish"), continuationStatus: next.status, continuationText: nextEvents.filter((event) => event.type === "text-delta").map((event) => event.payload.text).join(""), continuationErrors: nextEvents.filter((event) => event.type === "error" || event.type === "tool-call").length, continuationFinished: nextEvents.some((event) => event.type === "finish") }));',
           ].join("\n"),
         ],
         {
@@ -1139,6 +1470,8 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           MASTRA_TELEMETRY_DISABLED: "true",
           DO_NOT_TRACK: "1",
           NODE_ENV: "test",
+          MDE_ASK_MDE_ENABLED: "true",
+          MANAGED_AGENT_TOKEN: "test-managed-token",
           BOT_PROVIDER: "openai",
           BOT_MODEL: "gemini-2.5-flash",
           OPENAI_BASE_URL: `${provider.url.toString().replace(/\/+$/, "")}/v1`,
@@ -1146,7 +1479,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           ANTHROPIC_API_KEY: "",
           ANTHROPIC_BASE_URL: "",
         },
-        10_000,
+        30_000,
       );
       if (exitCode !== 0)
         throw new Error(
@@ -1158,17 +1491,52 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         .reverse()
         .find((line: string) => line.startsWith("{"));
       if (!line) throw new Error(`provider probe produced no JSON:\n${stdout}`);
-      expect(JSON.parse(line).parts).toEqual([
+      const result = JSON.parse(line);
+      expect(result.parts).toEqual([
         {
           type: "tool-call",
           toolName: "host_list_folders",
           args: {},
         },
       ]);
+      expect(result.denied).toBe(401);
+      expect(result.wrong).toBe(401);
+      expect(result.status).toBe(200);
+      expect(result.nativeCalls).toEqual([
+        {
+          toolCallId: "call_host_list_folders",
+          toolName: "host_list_folders",
+          args: {},
+        },
+      ]);
+      expect(result.nativeErrors).toBe(0);
+      expect(result.finished).toBe(true);
+      expect(result.continuationStatus).toBe(200);
+      expect(result.continuationText).toBe("Fixture result accepted.");
+      expect(result.continuationErrors).toBe(0);
+      expect(result.continuationFinished).toBe(true);
+      const expectedGuidance = (counts: number[], continued: boolean) => ({
+        system: counts,
+        allMessages: counts,
+        continued,
+      });
+      expect(providerGuidance).toEqual([
+        expectedGuidance([0, 0, 0, 0], false), // Generic in-process control.
+        expectedGuidance([1, 1, 0, 0], false), // Native Ask MDE request.
+        expectedGuidance([1, 1, 0, 0], true), // Same guidance on continuation.
+        expectedGuidance([0, 0, 1, 1], true), // Current guidance replaces old.
+        expectedGuidance([0, 0, 0, 0], true), // Omitted guidance stays cleared.
+      ]);
+      expect(receivedResults).toEqual(
+        Array.from({ length: 3 }, () => ({
+          toolCallId: "call_host_list_folders",
+          content: "fixture-folder-list",
+        })),
+      );
     } finally {
       await provider.stop(true);
     }
-  }, 15_000);
+  }, 45_000);
 });
 
 /**

@@ -37,6 +37,7 @@
       "component list": 1,
       "component dockerfile (*)": 10,
       "MDE identity PostgreSQL": 5,
+      "MDE Mastra Docker runtime": 5,
       "verify": 1
     }
   },

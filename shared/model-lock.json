@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-02",
+  "checkedAt": "2026-12-05",
   "engines": {
     "agent-adk": {
       "clients": {
@@ -833,7 +833,7 @@
       "clients": {
         "@ai-sdk/anthropic": "4.0.97",
         "@ai-sdk/openai": "4.0.109",
-        "@mastra/core": "1.86.0"
+        "@mastra/core": "1.87.0"
       },
       "providers": {
         "anthropic": {
@@ -884,8 +884,8 @@
             "gemini-omni-1.1-flash": "HTTP 500: Bad Request; logged: stack: \"AI_APICallError: Bad Request\\n at <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:4216:15)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:3618:30)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sd...",
             "gemini-omni-1.2-flash": "HTTP 500: Bad Request; logged: stack: \"AI_APICallError: Bad Request\\n at <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:4216:15)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:3618:30)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sd...",
             "gemini-omni-flash-preview": "HTTP 500: Bad Request; logged: stack: \"AI_APICallError: Bad Request\\n at <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:4216:15)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:3618:30)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sd...",
-            "gemma-4-26b-a4b-it": "answered with its reasoning in the reply text: <thought>The user wants me to reply with the single word \"OK\". Plan: 1. Identify the request: Reply with \"OK\". 2. Execute the request.</thought>OK",
-            "gemma-4-31b-it": "answered with its reasoning in the reply text: <thought>The user wants me to reply with the single word \"OK\". * Instruction: \"Reply with the single word OK.\" * Constraint: Single word. * Word: \"OK\". * The re...",
+            "gemma-4-26b-a4b-it": "answered with its reasoning in the reply text: <thought>The user wants a single word response: \"OK\". Constraint: \"Reply with the single word OK.\" Instruction: \"Answer the question you are asked, briefly and ...",
+            "gemma-4-31b-it": "answered with its reasoning in the reply text: <thought>The user wants a response consisting of a single word: \"OK\". The system instructions say to answer briefly and correctly. The request is straightforwar...",
             "genie-4": "HTTP 500: Bad Request; logged: stack: \"AI_APICallError: Bad Request\\n at <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:4216:15)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sdk/provider-utils/dist/index.js:3618:30)\\n at async <anonymous> (/app/.mastra/output/node_modules/@ai-sd..."
           }
         },

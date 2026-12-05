@@ -5,6 +5,14 @@ import { parse } from "yaml";
 
 const directory = join(import.meta.dir, "..", "examples", "mde");
 const read = (file: string) => readFileSync(join(directory, file), "utf8");
+// Mirror the documented native package interpolation for these settings.
+const agentsFor = (env: Record<string, string> = {}) =>
+  parse(
+    read("agents.yaml").replace(
+      /\$\{([A-Z_]+):-([^}]*)\}/g,
+      (_match, name: string, fallback: string) => env[name] || fallback,
+    ),
+  ).agents;
 const slugs = [
   "rentals",
   "compare",
@@ -23,18 +31,43 @@ test("MDE seeds exactly one branded Bot and ten linked unique skills", () => {
     id: "mde",
     product_name: "MDE AI",
   });
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   expect(agents).toHaveLength(1);
   expect(agents[0]).toMatchObject({
     id: "ask-mde",
     name: "Ask MDE",
     type: "built-in",
+    role_description:
+      "Discover and manage apartments, events, restaurants, local experiences and bookings.",
   });
+  expect(agents[0].system_prompt).not.toBe(agents[0].role_description);
   expect([...agents[0].skills].sort()).toEqual([...slugs].sort());
   expect(skills.map((skill: { slug: string }) => skill.slug).sort()).toEqual(
     [...slugs].sort(),
   );
+});
+
+test("native Mastra opt-in retains the same Ask MDE identity, guidance and skills", () => {
+  const [baseline] = agentsFor();
+  const endpoint = "http://mde-mastra.railway.internal:4213";
+  const remote = agentsFor({
+    MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
+    PICKED_HARNESS_URL: endpoint,
+  });
+  expect(remote).toHaveLength(1);
+  expect(remote[0]).toMatchObject({
+    id: baseline.id,
+    name: baseline.name,
+    type: "remote-mastra",
+    endpoint,
+    remote_agent_id: "ask-mde",
+    skills: baseline.skills,
+    role_description: baseline.role_description,
+    system_prompt: baseline.system_prompt,
+  });
+  expect(remote[0].system_prompt).toContain("Use native render_ui by default");
+  expect(remote[0].system_prompt).toContain("Never invent listings");
 });
 
 test("MDE package does not declare unconnected business tools or knowledge", () => {
@@ -59,7 +92,7 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
 });
 
 test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
   expect(prompt).toContain("Use native render_ui by default");
@@ -93,7 +126,7 @@ test("Ask MDE prefers native visual replies with a text fallback and all ten ski
 });
 
 test("Ask MDE avoids nonfunctional filters and untrusted inline media", () => {
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
   expect(prompt).toContain("Never embed arbitrary external image URLs");

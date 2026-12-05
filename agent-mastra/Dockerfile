@@ -10,6 +10,8 @@ COPY shared/listen-port.ts /shared/listen-port.ts
 COPY shared/model-providers.ts /shared/model-providers.ts
 COPY shared/model-providers.json /shared/model-providers.json
 COPY agent-mastra/src ./src
+# MDE reads the same versioned tenant prompt as the OpenBot package.
+COPY examples/mde/agents.yaml /app/examples/mde/agents.yaml
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.
@@ -17,4 +19,9 @@ RUN bunx mastra build --dir src/mastra
 
 ENV PORT=4213
 EXPOSE 4213
-CMD ["bunx", "mastra", "start"]
+# The built harness only needs read access to its bundle and tenant package.
+USER bun
+# CLI imports its bundled provider clients before it loads the agent entry.
+# Preload the same normalization used by source-mode imports; call the pinned
+# installed CLI bin directly so startup never downloads another version.
+CMD ["bun", "--preload", "/app/src/mastra/provider-env.ts", "/app/node_modules/mastra/dist/index.js", "start"]

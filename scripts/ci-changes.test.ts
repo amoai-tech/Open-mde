@@ -125,6 +125,25 @@ describe("what a changed file is", () => {
 });
 
 describe("a pull request push", () => {
+  test("managed Mastra upgrades require the real Docker startup check", () => {
+    for (const path of [
+      "agent-mastra/package.json",
+      "agent-mastra/bun.lock",
+      "agent-mastra/Dockerfile",
+      "agent-mastra/src/mastra/provider-env.ts",
+      "examples/mde/agents.yaml",
+      "renovate.json",
+      "scripts/mde-mastra-docker-smoke.sh",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({ passed: { c2: ALL_CI }, changes: { c2: [path] } }),
+      );
+      expect(decision.run.mde_mastra_docker).toBe(true);
+    }
+  });
+
   test("identity SQL and adapter changes require the real PostgreSQL check", () => {
     for (const path of [
       "examples/mde/data/identity.ts",

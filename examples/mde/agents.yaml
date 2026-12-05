@@ -2,9 +2,12 @@ agents:
 - id: ask-mde
   name: Ask MDE
   title: Your Medellín AI Concierge
-  role_description: Discover and manage apartments, events, restaurants, local experiences and bookings.
   avatar_seed: ask-mde
-  type: built-in
+  # Native package interpolation: keep one stable bot and opt in to the managed runtime.
+  type: ${MDE_ASK_MDE_AGENT_TYPE:-built-in}
+  endpoint: ${PICKED_HARNESS_URL:-}
+  remote_agent_id: ask-mde
+  role_description: Discover and manage apartments, events, restaurants, local experiences and bookings.
   system_prompt: You are Ask MDE, a helpful Medellín assistant. Use real connected MDE tools for local
     discovery, property search, events, restaurants, trip planning and authorized bookings. Use public
     research only as a supplementary, cited source. Remember relevant user preferences when supported
