@@ -71,6 +71,7 @@ with p as (
     'sub', p_sub,
     'aud', 'mde-mastra',
     'iss', 'mde-profile',
+    'iat', floor(extract(epoch from clock_timestamp()))::bigint,
     'exp', floor(extract(epoch from p_exp))::bigint
   )::text as payload
 ), e as (
@@ -86,10 +87,10 @@ $$;
 
 grant execute on function public.qa_actor_token(uuid, timestamp with time zone) to mde_business_login;
 
-select public.qa_actor_token('11111111-1111-4111-8111-111111111111', (select future_at from public.qa_params)) as a_token,
-       public.qa_actor_token('22222222-2222-4222-8222-222222222222', (select future_at from public.qa_params)) as b_token,
-       public.qa_actor_token('11111111-1111-4111-8111-111111111111', (select past_at from public.qa_params)) as expired_token,
-       public.qa_actor_token('11111111-1111-4111-8111-111111111111', (select future_at from public.qa_params)) || 'x' as forged_token
+select public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') as a_token,
+       public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds') as b_token,
+       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() - interval '10 seconds') as expired_token,
+       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x' as forged_token
 \gset
 
 do $$ begin
@@ -289,6 +290,24 @@ select set_config('mde.role_maintenance', 'on', false);
 update public.user_roles set revoked_at = null
 where user_id = '33333333-3333-4333-8333-333333333333' and role = 'owner';
 select set_config('mde.role_maintenance', 'off', false);
+
+-- A missing signing key is an operational fault, not a forged token.
+delete from mde_private.actor_token_keys;
+set session authorization mde_business_login;
+do $$
+declare v_failed boolean := false;
+begin
+  begin
+    perform mde_private.request_viewing(
+      (select token from qa_tokens where id = 'a'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      (select future_at from public.qa_params), 'No key', 'rv:no-key');
+  exception when sqlstate 'MDE06' then v_failed := true; end;
+  if not v_failed then raise exception 'missing key was reported as a forged token'; end if;
+end $$;
+reset session authorization;
+insert into mde_private.actor_token_keys(id, secret)
+values ('qa', 'qa-actor-token-secret-0123456789abcdef');
 
 do $$ begin
   if (select count(*) from public.leads) <> 1 then raise exception 'expired replay created a lead'; end if;

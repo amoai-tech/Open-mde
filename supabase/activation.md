@@ -173,19 +173,21 @@ native session, mints a short-lived token, and the database verifies it:
 
 ```
 token   = hex(payload_json) + "." + hex(hmac_sha256(secret, hex_payload_json))
-payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", exp: epoch}
+payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, exp: epoch}
 ```
 
-- `mde_private.verify_actor_token` checks the HMAC, `aud`, `iss` and `exp`, then
-  returns `sub`; it is executable only by `mde_business_writer`, not by the login.
+- `mde_private.verify_actor_token` checks the HMAC, `aud`, `iss`, `iat`/`exp` and
+  the 60-second maximum lifetime, then returns `sub`; it is executable only by
+  `mde_business_writer`, not by the login. A missing key raises `MDE06` (an
+  operational fault), not `28000`.
 - The HMAC key lives in `mde_private.actor_token_keys` (no login access) and in
   the trusted service as `MDE_ACTOR_TOKEN_KEY`. The same 32–256 character secret
   must be provisioned in both places; never commit it.
 - `request_viewing` and `list_my_viewings` take the token, verify it, and set
   the actor scope themselves. A forged, expired or missing token is `28000`;
   a caller-set `mde.business_actor_id` cannot grant access to a private table.
-- Keep `exp` at 60 seconds or less and mint per operation so a revoked native
-  session stops working at the next call.
+- Keep `exp - iat` at 60 seconds or less and mint per operation so a revoked
+  native session stops working at the next call; a far-future `exp` is rejected.
 
 ### Provisioning
 

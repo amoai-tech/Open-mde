@@ -12,6 +12,7 @@ declare
   v_given bytea;
   v_json jsonb;
   v_sub uuid;
+  v_iat numeric;
   v_exp numeric;
 begin
   if p_token is null or p_token = '' then
@@ -38,7 +39,8 @@ begin
   order by k.created_at desc
   limit 1;
   if v_secret is null then
-    return null;
+    -- A missing key is an operational fault, not a forged token.
+    raise exception 'Actor token key not configured' using errcode = 'MDE06';
   end if;
 
   v_expected := extensions.hmac(
@@ -65,15 +67,28 @@ begin
     return null;
   end if;
 
-  v_exp := (v_json->>'exp')::numeric;
-  if v_exp is null or v_exp < extract(epoch from now()) then
+  begin
+    v_iat := (v_json->>'iat')::numeric;
+    v_exp := (v_json->>'exp')::numeric;
+  exception when others then
+    return null;
+  end;
+
+  -- Every token must state its issue time, live no longer than 60 seconds and
+  -- still be unexpired. A far-future exp is not a valid long-lived token.
+  if v_iat is null or v_exp is null
+     or v_exp <= v_iat
+     or v_exp - v_iat > 60
+     or v_exp < extract(epoch from now()) then
     return null;
   end if;
 
-  v_sub := (v_json->>'sub')::uuid;
+  begin
+    v_sub := (v_json->>'sub')::uuid;
+  exception when others then
+    return null;
+  end;
   return v_sub;
-exception when others then
-  return null;
 end;
 $function$;
 
@@ -83,4 +98,4 @@ GRANT USAGE ON SCHEMA "extensions" TO "mde_business_writer";
 
 REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM PUBLIC;
 
-COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload, aud=mde-mastra, iss=mde-profile, unexpired) and returns the profile id. Not granted to any login.';
+COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload; aud=mde-mastra; iss=mde-profile; iat/exp with at most 60 seconds TTL; unexpired) and returns the profile id. MDE06 means the key is not configured. Not granted to any login.';

@@ -48,7 +48,7 @@ run_request() {
   docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d mde_viewing_qa -q <<'SQL'
 set session authorization mde_business_login;
 select public.qa_actor_token('11111111-1111-4111-8111-111111111111',
-                             (select future_at from public.qa_params)) as t \gset
+                             clock_timestamp() + interval '55 seconds') as t \gset
 select mde_private.request_viewing(
   :'t',
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
