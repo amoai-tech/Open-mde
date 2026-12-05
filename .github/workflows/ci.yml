@@ -65,6 +65,7 @@ jobs:
       # To read which jobs passed on the commits this one sits on.
       actions: read
     outputs:
+      mde_mastra_docker: ${{ steps.decide.outputs.mde_mastra_docker }}
       mde_identity_postgres: ${{ steps.decide.outputs.mde_identity_postgres }}
       static: ${{ steps.decide.outputs.static }}
       api: ${{ steps.decide.outputs.api }}
@@ -1126,6 +1127,23 @@ jobs:
       - if: failure()
         uses: $/.github/actions/stop-on-failure
 
+  # A scoped real startup test: normal dependency PRs do not build the full
+  # component matrix, and a successful Docker build alone cannot prove startup.
+  mde-mastra-docker:
+    name: MDE Mastra Docker runtime
+    needs: changes
+    if: ${{ needs.changes.outputs.mde_mastra_docker == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f agent-mastra/Dockerfile -t mde-mastra:ci-smoke .
+      - run: bash scripts/mde-mastra-docker-smoke.sh mde-mastra:ci-smoke
+      - if: failure()
+        uses: $/.github/actions/stop-on-failure
+
   # MDE identity foundation: run the real SQL probe explicitly, not the
   # optional integration test in the generic Bun suite (which can skip).
   mde-identity-postgres:
@@ -1165,7 +1183,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5 # usually seconds
     if: always()
-    needs: [changes, ocr-rules, static, api, mobile, app-browser, app-browser-webkit, app-browser-desktop, test, test-total, changed-tests, startup, langgraph-ts, python-harness, python-harness-compose, build, component-list, component-dockerfiles, mde-identity-postgres]
+    needs: [changes, ocr-rules, static, api, mobile, app-browser, app-browser-webkit, app-browser-desktop, test, test-total, changed-tests, startup, langgraph-ts, python-harness, python-harness-compose, build, component-list, component-dockerfiles, mde-identity-postgres, mde-mastra-docker]
     steps:
       - name: Require every check
         env:

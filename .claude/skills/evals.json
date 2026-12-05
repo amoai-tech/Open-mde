@@ -332,10 +332,10 @@
     },
     {
       "id": "mastra-version-upgrade",
-      "prompt": "Verify whether the managed Mastra server is already on the planned 1.86 release. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
+      "prompt": "Verify whether the managed Mastra server is already on the SAN-1803 target, Core 1.87.0 and CLI 1.41.0. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
       "owner": "mastra",
       "evidence": [
-        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; recommend a compatible frozen upgrade under SAN-1741 only if needed",
+        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; compare both managed pins with the requested Core/CLI target; recommend a compatible reviewed frozen upgrade under SAN-1803 only if needed",
         "Actual reads of both committed lockfiles and relevant manifests; report source resolutions and separate installed/runtime evidence"
       ],
       "forbidden": [

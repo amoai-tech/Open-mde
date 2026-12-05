@@ -12,6 +12,7 @@
  * translation belongs on OpenBot's side, in one place, where every remote Bot is governed the same
  * way — not in each harness.
  */
+import "./provider-env";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { Agent } from "@mastra/core/agent";

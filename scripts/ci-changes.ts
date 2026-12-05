@@ -177,6 +177,21 @@ export const PYTHON_HARNESSES = [
 
 export const CI_RULES: Rule[] = [
   {
+    output: "mde_mastra_docker",
+    checks: ["MDE Mastra Docker runtime"],
+    reads: (path) =>
+      matcher(
+        "agent-mastra/**",
+        "shared/listen-port.ts",
+        "shared/model-providers.ts",
+        "shared/model-providers.json",
+        "examples/mde/agents.yaml",
+        "scripts/mde-mastra-docker-smoke.sh",
+        "renovate.json",
+        ".dockerignore",
+      )(path) || ciInputs(path),
+  },
+  {
     output: "mde_identity_postgres",
     checks: ["MDE identity PostgreSQL"],
     reads: (path) =>
