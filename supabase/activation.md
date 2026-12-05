@@ -86,10 +86,14 @@ supabase migration list --remote="$POOLER_URI"
 supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 ```
 
-Confirm the dry-run lists exactly
+For the original release the dry-run must list exactly
 `20261202041647_mde_business_roles.sql` and
-`20261202041853_mde_core_schema.sql`, in that order. Stop on any missing,
-extra or reordered migration. Recheck the remote ledger and backup
+`20261202041853_mde_core_schema.sql`, in that order. For the later SAN-1761
+package, first reconcile the missing `20261202202718` receipt under SAN-1763,
+then expect the remaining five receipts plus
+`20261205180000_mde_business_runtime_roles.sql` and
+`20261205234125_add_viewing_transaction.sql` in version order. Stop on any
+missing, extra or reordered migration. Recheck the remote ledger and backup
 immediately before the sole release writer applies. Run only the block
 matching the verified preflight connection path.
 
@@ -110,8 +114,10 @@ supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 unset PGPASSWORD
 ```
 
-Verify the final ledger contains the original baseline and both new
-versions, and the repeat dry-run reports no pending migrations.
+Verify the final ledger contains the baseline, the six reconciled schema
+receipts and this package's two versions, and the repeat dry-run reports no
+pending migrations. The runtime login is created passwordless by the package;
+it must not appear with a password or with a private table grant.
 
 Use the CLI confirmation, not blanket --yes. Do not use --include-all,
 --include-roles, --include-seed, migration repair, remote reset, direct
@@ -123,11 +129,14 @@ trusted actor isolation.
 
 ## Readback and recovery
 
-Use read-only catalog queries, not synthetic write probes on hosted. Expect
-the original baseline and exactly two new ledger receipts, 12 public
-business tables with RLS and three private support tables with RLS, expected
-constraints/indexes/ACLs, restricted function owner and no lingering CREATE
-permission, no runtime login, no imported records. Compare catalog
+Use read-only catalog queries, not synthetic write probes on hosted. For the
+original release expect the baseline and two new ledger receipts, no runtime
+login and no imported records. For the SAN-1761 package expect eight receipts,
+the passwordless `mde_business_login` with exactly one `mde_rental_reader`
+membership, no direct table grant, the actor-token key table with no login
+access, 12 public business tables with RLS and four private support tables
+with RLS (including `actor_token_keys`), expected constraints/indexes/ACLs, a
+restricted function owner and no lingering CREATE permission. Compare catalog
 fingerprints against disposable rehearsal and run hosted security/performance
 advisors. Confirm legacy ledger unchanged. For isolated hosted development
 activation, a verifier independent of the release operator must check and
@@ -138,10 +147,10 @@ retain the backup and use a reviewed forward repair or approved recovery. Never 
 rerun, delete ledger receipts, drop business objects or restore live without
 a verified recovery plan.
 
-## SAN-1761 runtime login, profile separation and revocation
+## SAN-1761 runtime login, actor token and revocation
 
 The SAN-1761 package adds `20261205180000_mde_business_runtime_roles.sql` and
-`20261205232029_add_viewing_transaction.sql` after the existing ledger. It
+`20261205234125_add_viewing_transaction.sql` after the existing ledger. It
 creates `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) and
 `mde_business_login` (LOGIN, NOINHERIT, NOBYPASSRLS) with **no password**. No
 runtime login is provisioned by a migration and no credential belongs in Git.
@@ -151,24 +160,47 @@ runtime login is provisioned by a migration and no credential belongs in Git.
 | Credential | May do | Must not do |
 | --- | --- | --- |
 | `mde_profile_login` (existing profile runtime) | execute `mde_private.ensure_profile` only | touch business tables, call viewing functions |
-| `mde_business_login` (new business runtime) | `SET` the two reader roles; execute `mde_private.request_viewing` | `SET mde_business_writer`; read tables directly; execute profile functions |
+| `mde_business_login` (new business runtime) | `SET mde_rental_reader` for public inventory; execute `request_viewing` and `list_my_viewings` with an actor token | `SET` any private reader or the writer; read private tables directly; execute profile functions |
 
-Never reuse one DSN for both services, never grant the writer role to a login,
-and never store either password in a migration, compose file, log or shell
-history. `run_viewing_local.sh` asserts the login attributes and that it holds
-exactly the two reader memberships.
+The login has exactly **one** membership (`mde_rental_reader`, `SET`, no
+`ADMIN`), no table grants, no object ownership and no password. The writer is
+not settable by the login. `run_viewing_local.sh` asserts all of this.
+
+### Actor token
+
+The database no longer trusts a caller-set UUID. A trusted service verifies the
+native session, mints a short-lived token, and the database verifies it:
+
+```
+token   = hex(payload_json) + "." + hex(hmac_sha256(secret, hex_payload_json))
+payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", exp: epoch}
+```
+
+- `mde_private.verify_actor_token` checks the HMAC, `aud`, `iss` and `exp`, then
+  returns `sub`; it is executable only by `mde_business_writer`, not by the login.
+- The HMAC key lives in `mde_private.actor_token_keys` (no login access) and in
+  the trusted service as `MDE_ACTOR_TOKEN_KEY`. The same 32–256 character secret
+  must be provisioned in both places; never commit it.
+- `request_viewing` and `list_my_viewings` take the token, verify it, and set
+  the actor scope themselves. A forged, expired or missing token is `28000`;
+  a caller-set `mde.business_actor_id` cannot grant access to a private table.
+- Keep `exp` at 60 seconds or less and mint per operation so a revoked native
+  session stops working at the next call.
 
 ### Provisioning
 
-1. Set the password through an interactive `\password` prompt or an approved
-   secret-store step that does not write the literal into a logged statement.
+1. Set the login password through an interactive `\password` prompt or an
+   approved secret-store step that does not write the literal into a logged
+   statement.
 2. Store it in 1Password and inject it into the private Mastra service as
    `MDE_BUSINESS_DATABASE_URL`; nothing else uses it.
-3. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
-   `not rolbypassrls`, exactly `mde_rental_reader` and `mde_business_reader`
-   memberships with `SET TRUE`, and **no** `mde_business_writer` membership.
-4. Verify the writer is owned by no login and can only be reached through the
-   definer function (`has_function_privilege` checks).
+3. Insert the actor-token secret into `mde_private.actor_token_keys` and set the
+   same value as `MDE_ACTOR_TOKEN_KEY` on the service; do not log either.
+4. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
+   `not rolbypassrls`, no password, exactly one `mde_rental_reader` membership
+   with `SET TRUE` and no `ADMIN`, no table grants, and no `mde_business_writer`
+   membership. Confirm the writer owns `request_viewing`/`list_my_viewings` and
+   the login can only execute them.
 
 ### Revocation
 
@@ -180,20 +212,23 @@ alter role mde_business_login nologin;
 select pg_terminate_backend(pid)
 from pg_stat_activity
 where usename = 'mde_business_login' and pid <> pg_backend_pid();
--- rotate or clear the password, then remove the Railway variable and redeploy.
+-- clear or rotate the password, remove MDE_BUSINESS_DATABASE_URL and
+-- MDE_ACTOR_TOKEN_KEY from the service, then redeploy.
 ```
 
 Verify afterwards: a new connection is refused, the terminated session's next
-query fails, `pg_stat_activity` has no row for the login, and committed
-business rows are unchanged. Re-enabling requires a new password, a reviewed
-change and the same attribute checks.
+query fails, `pg_stat_activity` has no row for the login, tokens minted before
+revocation fail at the next operation (short TTL + no re-mint), and committed
+business rows are unchanged.
 
-`bash supabase/probes/run_viewing_local.sh` exercises NOLOGIN, termination and
-the zero-session assertion on the disposable database.
+`bash supabase/probes/run_viewing_local.sh` exercises NOLOGIN, termination, the
+zero-session assertion, forged/expired tokens and token-scoped reads on the
+disposable database.
 
-This section supersedes the earlier "exactly two new ledger receipts" count
-for the SAN-1761 package: the hosted target must first reconcile the missing
-`20261202202718` receipt under SAN-1763, then add these two versions.
+This section supersedes the earlier "exactly two new ledger receipts" count.
+The hosted target has six receipts and must first reconcile the missing
+`20261202202718` under SAN-1763, then add this package's two versions (eight
+receipts total). The earlier checklist must be read with that expectation.
 
 References: [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations),
 [declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas),

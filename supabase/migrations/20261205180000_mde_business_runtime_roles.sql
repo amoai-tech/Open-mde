@@ -28,23 +28,54 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'mde_business_login') then
     execute 'create role mde_business_login login noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls';
   end if;
+
+  -- A pre-existing NOLOGIN role is enabled for the runtime; with no password it
+  -- still cannot authenticate until the operator provisions one.
+  if exists (select 1 from pg_roles where rolname = 'mde_business_login' and not rolcanlogin) then
+    execute 'alter role mde_business_login login';
+  end if;
+
   if exists (
     select 1 from pg_roles where rolname = 'mde_business_login'
       and (rolinherit or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)
-  ) or exists (
+  ) then
+    raise exception 'Unsafe business runtime login attributes';
+  end if;
+
+  -- Clear any pre-existing credential; the operator sets a new one only after
+  -- this reviewed migration. A passwordless LOGIN cannot authenticate.
+  execute 'alter role mde_business_login password null';
+
+  -- The runtime contract has no object ownership and no direct table grants.
+  if exists (select 1 from pg_class c where c.relowner = 'mde_business_login'::regrole)
+     or exists (select 1 from pg_namespace n where n.nspowner = 'mde_business_login'::regrole) then
+    raise exception 'Business runtime login owns objects';
+  end if;
+
+  if exists (
+    select 1 from information_schema.role_table_grants where grantee = 'mde_business_login'
+  ) then
+    raise exception 'Business runtime login has direct table privileges';
+  end if;
+
+  -- Only the public rental reader membership is allowed, without ADMIN OPTION.
+  if exists (
     select 1 from pg_auth_members m
     join pg_roles member on member.oid = m.member
     join pg_roles granted on granted.oid = m.roleid
     where member.rolname = 'mde_business_login'
-      and granted.rolname not in ('mde_rental_reader', 'mde_business_reader')
-  ) or exists (
+      and (granted.rolname <> 'mde_rental_reader' or m.admin_option)
+  ) then
+    raise exception 'Business runtime login has an unsafe membership';
+  end if;
+
+  if exists (
     select 1 from pg_auth_members m
     join pg_roles granted on granted.oid = m.roleid
     join pg_roles member on member.oid = m.member
-    where granted.rolname = 'mde_business_login'
-      and member.rolname <> 'postgres'
+    where granted.rolname = 'mde_business_login' and member.rolname <> 'postgres'
   ) then
-    raise exception 'Unsafe business runtime login';
+    raise exception 'Business runtime login is granted to another role';
   end if;
 end $$;
 
@@ -52,6 +83,7 @@ do $$ begin execute 'grant mde_business_writer to postgres with inherit false, s
 
 do $$
 begin
+  execute 'revoke mde_business_reader from mde_business_login';
   execute 'revoke mde_business_writer from mde_business_login';
-  execute 'grant mde_rental_reader, mde_business_reader to mde_business_login with inherit false, set true';
+  execute 'grant mde_rental_reader to mde_business_login with inherit false, set true, admin false';
 end $$;

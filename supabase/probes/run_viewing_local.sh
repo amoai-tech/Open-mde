@@ -5,11 +5,16 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 name="mde-viewing-qa-$(id -u)-$$"
 qa_password="$(openssl rand -hex 24)"
+logs="$(mktemp -d /tmp/mde-viewing-logs.XXXXXX)"
 image='postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675'
+cleanup() {
+  docker stop "$name" >/dev/null 2>&1 || true
+  rm -rf -- "$logs"
+}
+trap cleanup EXIT
 docker run --rm -d --name "$name" \
   -e POSTGRES_PASSWORD="$qa_password" -e POSTGRES_DB=mde_viewing_qa \
   "$image" >/dev/null
-trap 'docker stop "$name" >/dev/null 2>&1 || true' EXIT
 ready=false
 for _ in $(seq 1 30); do
   if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres -d mde_viewing_qa; then
@@ -26,6 +31,8 @@ sql <<'SQL'
 create role anon;
 create role authenticated;
 create role service_role bypassrls;
+create schema if not exists extensions;
+create extension if not exists pgcrypto schema extensions;
 SQL
 sql -1 < supabase/probes/local_rls_bootstrap.sql
 sql -1 < supabase/migrations/20261130205557_harden_data_api_default_permissions.sql
@@ -40,18 +47,20 @@ sql -1 < supabase/probes/rental_viewing.sql
 run_request() {
   docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d mde_viewing_qa -q <<'SQL'
 set session authorization mde_business_login;
-select set_config('mde.business_actor_id', '11111111-1111-4111-8111-111111111111', false);
+select public.qa_actor_token('11111111-1111-4111-8111-111111111111',
+                             (select future_at from public.qa_params)) as t \gset
 select mde_private.request_viewing(
+  :'t',
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
-  '2026-12-14 16:00:00-05'::timestamptz,
+  (select future_at from public.qa_params),
   'Concurrent probe',
   'rv:concurrent-1'
 );
 SQL
 }
-run_request > /tmp/mde-viewing-concurrent-1.log 2>&1 &
+run_request > "$logs/concurrent-1.log" 2>&1 &
 first=$!
-run_request > /tmp/mde-viewing-concurrent-2.log 2>&1 &
+run_request > "$logs/concurrent-2.log" 2>&1 &
 second=$!
 wait "$first"
 wait "$second"
@@ -62,29 +71,46 @@ test "$(sql -At -c "select count(*) from public.idempotency_keys where key = 'rv
 test "$(sql -At -c 'select count(*) from public.leads;')" = 3
 test "$(sql -At -c 'select count(*) from public.showings;')" = 3
 test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 4
+sql -c 'revoke select on public.qa_params from mde_business_login;' >/dev/null
 
-# The runtime login is a real LOGIN with no table privileges and no writer membership.
+# The runtime login is a passwordless LOGIN with one public reader membership.
 test "$(sql -At -c "select rolcanlogin and not rolinherit and not rolbypassrls from pg_roles where rolname = 'mde_business_login';")" = t
-test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname = 'mde_business_writer';")" = 0
-test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname in ('mde_rental_reader','mde_business_reader');")" = 2
+test "$(sql -At -c "select pg_authid.rolpassword is null from pg_authid where rolname = 'mde_business_login';")" = t
+test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login';")" = 1
+test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where r.rolname = 'mde_business_login' and g.rolname = 'mde_rental_reader' and not m.admin_option and m.set_option and not m.inherit_option;")" = 1
+test "$(sql -At -c "select count(*) from information_schema.role_table_grants where grantee = 'mde_business_login';")" = 0
 test "$(sql -At -c "select has_table_privilege('mde_business_writer','public.apartments','UPDATE');")" = f
 test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.apartments','id','SELECT');")" = t
 
+# The login cannot read the actor token key.
+if docker exec -i "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select secret from mde_private.actor_token_keys' >/dev/null 2>&1; then
+  echo 'Runtime login can read the actor token key' >&2
+  exit 1
+fi
+
 # Complete revocation: NOLOGIN blocks new sessions, termination ends existing ones.
 docker exec -i "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select pg_sleep(30)' \
-  > /tmp/mde-viewing-session.log 2>&1 &
+  > "$logs/session.log" 2>&1 &
 session_pid=$!
-sleep 1
+session_seen=false
+for _ in $(seq 1 20); do
+  if [ "$(sql -At -c "select count(*) from pg_stat_activity where usename = 'mde_business_login';")" -ge 1 ]; then
+    session_seen=true
+    break
+  fi
+  sleep 0.5
+done
+test "$session_seen" = true
 sql -c 'alter role mde_business_login nologin;' >/dev/null
 if docker exec "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select 1' >/dev/null 2>&1; then
   echo 'NOLOGIN accepted a new runtime session' >&2
   exit 1
 fi
-sql -c "select pg_terminate_backend(pid) from pg_stat_activity where usename = 'mde_business_login' and pid <> pg_backend_pid();" >/dev/null
+test "$(sql -At -c "select count(*) from (select pg_terminate_backend(pid) from pg_stat_activity where usename = 'mde_business_login' and pid <> pg_backend_pid()) t where t.pg_terminate_backend;")" -ge 1
 wait "$session_pid" || true
-grep -qiE 'terminating connection|server closed the connection|FATAL' /tmp/mde-viewing-session.log
+grep -qiE 'terminating connection|server closed the connection' "$logs/session.log"
 test "$(sql -At -c "select count(*) from pg_stat_activity where usename = 'mde_business_login';")" = 0
 sql -c 'alter role mde_business_login login;' >/dev/null
 echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 
-echo 'RENTAL VIEWING PROBE: PASS (owner + agency read, revocation, rollback, concurrency).'
+echo 'RENTAL VIEWING PROBE: PASS (token identity, owner + agency read, revocation, rollback, concurrency).'

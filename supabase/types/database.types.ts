@@ -9,6 +9,25 @@ export type Json =
 export type Database = {
   mde_private: {
     Tables: {
+      actor_token_keys: {
+        Row: {
+          created_at: string;
+          id: string;
+          secret: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          secret: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          secret?: string;
+        };
+        Relationships: [];
+      };
       profile_issuers: {
         Row: {
           issuer: string;
@@ -123,7 +142,12 @@ export type Database = {
         }[];
       };
       list_my_viewings: {
-        Args: { p_before?: string; p_limit?: number };
+        Args: {
+          p_actor_token: string;
+          p_before_at?: string;
+          p_before_id?: string;
+          p_limit?: number;
+        };
         Returns: {
           apartment_id: string;
           lead_status: string;
@@ -135,6 +159,7 @@ export type Database = {
       };
       request_viewing: {
         Args: {
+          p_actor_token: string;
           p_apartment_id: string;
           p_key: string;
           p_renter_notes: string;
@@ -172,6 +197,7 @@ export type Database = {
           updated_at: string;
         }[];
       };
+      verify_actor_token: { Args: { p_token: string }; Returns: string };
     };
     Enums: {
       [_ in never]: never;
@@ -423,6 +449,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "partner_members";
             referencedColumns: ["partner_id", "profile_id"];
+          },
+          {
+            foreignKeyName: "leads_assigned_partner_landlord_fkey";
+            columns: ["assigned_partner_id", "landlord_id"];
+            isOneToOne: false;
+            referencedRelation: "partners";
+            referencedColumns: ["id", "landlord_profile_id"];
           },
           {
             foreignKeyName: "leads_landlord_id_assigned_agent_id_fkey";

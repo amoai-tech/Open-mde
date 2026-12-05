@@ -32,7 +32,7 @@ CREATE POLICY "partners_business_self" ON "public"."partners"
   TO "mde_business_reader"
   USING (((profile_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)) OR (EXISTS ( SELECT 1
    FROM public.partner_members m
-  WHERE ((m.partner_id = partners.id) AND (m.profile_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)))))));
+  WHERE ((m.partner_id = partners.id) AND (m.profile_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)) AND (m.revoked_at IS NULL))))));
 
 GRANT SELECT ("display_name") ON TABLE "public"."partners" TO "mde_business_reader";
 
