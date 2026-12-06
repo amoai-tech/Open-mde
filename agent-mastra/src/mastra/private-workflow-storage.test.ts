@@ -65,8 +65,7 @@ test("storage-enabled routes default to actor required outside the native contra
     "/api/agents/ask-mde/resume-stream",
     "/api/agents/ask-mde/send-tool-approval",
     "/api/agents/ask-mde/threads/subscribe",
-    "/api/%77orkflows/a/resume",
-    "/api/agents/ask-mde/%73tream",
+    "/api/workflows/a/resume",
     "/api/agents/ask-mde/stream/",
     "/api/agents/unknown/stream",
     "/api/unknown",
@@ -82,6 +81,8 @@ test("storage-enabled routes default to actor required outside the native contra
     "/openbot/capabilities",
   ]) {
     expect(isPrivateWorkflowRoute(path, "GET")).toBe(false);
+    // An authenticated POST still reaches the classifier; only GET /health
+    // bypasses the service token check in middleware.
     expect(isPrivateWorkflowRoute(path, "POST")).toBe(true);
   }
   for (const path of [
@@ -91,5 +92,31 @@ test("storage-enabled routes default to actor required outside the native contra
     expect(isPrivateWorkflowRoute(path, "POST")).toBe(false);
     expect(isPrivateWorkflowRoute(path, "GET")).toBe(true);
     expect(isPrivateWorkflowRoute(path, "DELETE")).toBe(true);
+  }
+});
+
+test("URL pathname preserves encoded aliases and rejects them", () => {
+  for (const path of [
+    "/api/%77orkflows/a/resume",
+    "/api/agents/ask-mde/%73tream",
+    "/api/agents/ask-mde/stream%2F",
+  ]) {
+    const pathname = new URL(path, "http://localhost").pathname;
+    expect(pathname).toBe(path);
+    expect(isPrivateWorkflowRoute(pathname, "GET")).toBe(true);
+    expect(isPrivateWorkflowRoute(pathname, "POST")).toBe(true);
+  }
+});
+
+test("private server-to-server contract denies other HTTP methods", () => {
+  for (const method of ["OPTIONS", "HEAD", "PUT", "DELETE", "PATCH"]) {
+    for (const path of [
+      "/health",
+      "/api/agents",
+      "/api/agents/ask-mde/stream",
+      "/api/workflows/a/resume",
+    ]) {
+      expect(isPrivateWorkflowRoute(path, method)).toBe(true);
+    }
   }
 });

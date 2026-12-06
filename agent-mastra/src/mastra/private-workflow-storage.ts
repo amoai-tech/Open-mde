@@ -53,7 +53,10 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
   });
   // pg emits error for disconnected idle clients; never log connection details.
   pool.on("error", () => {
-    console.warn("Private Mastra storage idle connection lost");
+    console.warn("Private Mastra storage idle connection lost", {
+      pool: mode,
+      at: new Date().toISOString(),
+    });
   });
   return pool;
 }
@@ -151,7 +154,10 @@ export async function verifyPrivateWorkflowOwner(pool: Pool) {
 
 // A shared service token is not a customer actor. Allow only the ordinary
 // native agent contract; new or encoded paths and all checkpoint/resume routes
-// fail closed until an actor-aware caller is available.
+// fail closed until an actor-aware caller is available. URL.pathname preserves
+// percent-encoded path characters; do not decode aliases into allowed routes.
+// This is a private server-to-server API, not a browser CORS endpoint.
+// Only GET and POST are needed by the native contract; all other methods deny.
 export function isPrivateWorkflowRoute(
   pathname: string,
   method: string,
