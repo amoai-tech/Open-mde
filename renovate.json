@@ -23,6 +23,18 @@
       "separateMajorMinor": false,
       "automerge": false,
       "schedule": ["at any time"]
+    },
+    {
+      "description": "Review all GitHub Actions updates before merging.",
+      "matchManagers": ["github-actions"],
+      "automerge": false,
+      "separateMajorMinor": true
+    },
+    {
+      "description": "Keep GitHub-hosted runner image migrations out of routine dependency updates; review separately.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["github-runner"],
+      "enabled": false
     }
   ]
 }
