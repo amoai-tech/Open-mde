@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-78113a97-8b90-46b5-a202-93287221831d",
+  "task_id": "san-1803-fix-and-verify-renovate-pr-70",
+  "event_type": "claimed",
+  "actor_id": "mde-renovate-pr70-1796536662-248684",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T05:58:02.985Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-11d4b8a0-0763-4e65-b29c-a33b435c1bf2",
+    "lease_expires_at": 1796623082985
+  }
+}
