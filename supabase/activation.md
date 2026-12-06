@@ -134,10 +134,10 @@ authorized hosted operator only after those prerequisites; do not use
 `--yes` to bypass hosted confirmation.
 
 ```bash
-supabase migration list --remote="$POOLER_URI"
-supabase migration repair 20261202194111 20261202194604 --status reverted --remote="$POOLER_URI"
-supabase migration repair 20261202144000 20261202144500 --status applied --remote="$POOLER_URI"
-supabase migration list --remote="$POOLER_URI"
+supabase migration list --remote="$POOLER_URI" &&
+supabase migration repair 20261202144000 20261202144500 --status applied --remote="$POOLER_URI" &&
+supabase migration repair 20261202194111 20261202194604 --status reverted --remote="$POOLER_URI" &&
+supabase migration list --remote="$POOLER_URI" &&
 supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 ```
 
@@ -151,10 +151,19 @@ in order, must be:
 
 Apply the first of these normally so the generated function definition and
 receipt agree with Git. Stop on any missing, extra or reordered migration.
-If a repair command fails after the previous command succeeded, stop and
-inspect the exact partial ledger; do not replay historical SQL, repeat the
-whole repair blindly or allow another writer. Use the preserved original
-receipts and independently reviewed recovery/forward-correction procedure.
+Record canonical receipts first. Removing aliases first would leave four
+receipts if interrupted, making previously executed SQL appear pending.
+Adding canonical receipts first leaves eight receipts if interrupted; CLI
+3.2.0 rejects an ordinary push dry run because the two alias receipts have
+no matching local files. The chained commands stop on a nonzero exit.
+If the first repair fails or is declined, do not attempt the second.
+If the second fails after the first succeeds, stop, retain both canonical
+receipts and inspect the exact ledger against the preserved original
+receipts. After independent verification of the eight-receipt state and
+the original alias statements, resume only the reviewed alias removal.
+For any other state, use an independently reviewed forward correction or
+recovery plan. Never replay historical SQL, bypass the mismatch with
+--include-all, blindly repeat the full sequence, or allow another writer.
 
 #### Actual restored-target rehearsal (2026-12-06 UTC)
 
@@ -167,8 +176,15 @@ PostgreSQL image and reconstructed managed role grants, event-trigger
 ownership and database owner/ACL locally; any temporary local superuser
 permission was removed before applying migrations. The CLI rehearsal used
 an isolated internal Docker network with no published ports and a disposable
-password. The exact sequence above, three-file dry run, normal apply, and
-repeat dry run all passed. No hosted database mutation was performed.
+password. The initial rehearsal used the reverse repair order; review
+identified its unsafe interruption window. A fresh restored-target rehearsal with CLI
+3.2.0 verified the corrected canonical-first order: a deliberately failed
+first repair skipped alias removal via shell chaining and preserved all six
+original receipts. With eight receipts after adding canonical versions,
+the ordinary push dry run failed on both unmatched aliases and left the
+ledger unchanged. Removing aliases then produced the exact three-file dry
+run; normal apply and repeat dry run passed. No hosted database mutation
+was performed.
 
 Readback: nine canonical receipts; 45 apartments, three profiles and 500
 Storage metadata rows preserved; 12 public and four private RLS tables;
@@ -190,12 +206,13 @@ ledger and exact three-file dry-run immediately before applying.
 Session pooler (reuse the same verified URI and protected environment):
 
 ```bash
-supabase db push --remote="$POOLER_URI" --skip-vault
-supabase migration list --remote="$POOLER_URI"
+supabase db push --remote="$POOLER_URI" --skip-vault &&
+supabase migration list --remote="$POOLER_URI" &&
 supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
-unset PGPASSWORD
 ```
 
+Capture the command-chain result before clearing `PGPASSWORD` from the
+operator environment. A nonzero result means stop and investigate.
 Verify the final ledger contains exactly nine canonical receipts: the six
 reconciled versions, the normally applied reconciliation migration and the
 two runtime package migrations. The repeat dry-run must report no pending
