@@ -46,8 +46,8 @@ Always, without exception:
 - **Reuse first.** Use native OpenBot features; configure `examples/mde/` before changing shared code. Preserve upstream compatibility; the released backend image is not editable server source.
 - **One of each.** One identity (native OpenBot auth, issuer + subject → one profile UUID), one Ask MDE bot with its ten skills, one CopilotKit runtime. No second login, email-only linking, generic privileged proxy or duplicate MCP server. Never run OpenBot migrations against a business database.
 - **Fresh MDE business Supabase schema only** changes via `supabase/schemas/`, reviewed in its own PR; no hosted DDL, Studio edits or unreviewed hosted push. Native OpenBot migrations are unchanged and use the native workflow.
-- **Truth only.** Never invent prices, pins, availability, verification, ownership, bookings or payment success. No private data to public research providers.
-- **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Never claim Done, merged or deployed without evidence. Keep Railway Fintech volumes and the existing MDE app intact.
+- **Truth only.** Use sourced prices, pins, availability, verification, ownership, bookings and payment outcomes. If evidence is missing, report unknown or unconfirmed, omit unsupported details and identify the next verification step; do not invent them. No private data to public research providers.
+- **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Claim Done, merged or deployed only with evidence. If checks are unavailable, incomplete or failing, report the actual status, missing proof and next action; leave completion unverified. Keep Railway Fintech volumes and the existing MDE app intact.
 - **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
 
 For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md).
