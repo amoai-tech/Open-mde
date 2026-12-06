@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-c983dc9f-e1a0-4ecf-9bef-4153684e5858",
+  "task_id": "san-1725-review",
+  "event_type": "completed",
+  "actor_id": "mde-pilot-codex",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:07:12.351Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
