@@ -1,11 +1,15 @@
-# Activate the first MDE business schema in development
+# Activate the MDE business schema in development
 
 Owner: SAN-1761 / SAN-1763. This is schema-only activation, not public launch,
 data import, a native OpenBot migration or a runtime credential grant.
 
+**Current release:** use the SAN-1763 reconciliation procedure below for the
+existing six-receipt hosted database. The original baseline activation notes
+are historical; do not rerun them on this populated target.
+
 ## Exact release package
 
-Use Supabase CLI 3.2.0, PostgreSQL 17, and the declarative files in
+Historical baseline (already applied): use Supabase CLI 3.2.0, PostgreSQL 17, and the declarative files in
 `supabase/schemas/`. The two reviewed migrations from PR #17 have been moved
 byte-for-byte into `supabase/migrations/`. The existing applied baseline must
 not be edited, renumbered or replayed. The role prerequisite creates four
@@ -13,8 +17,8 @@ NOLOGIN, NOINHERIT, NOBYPASSRLS roles and a restricted schema. The generated
 second migration creates 12 public and three private tables, functions,
 indexes and policies; transfers the profile function to its restricted
 owner; and revokes the temporary schema CREATE permission. No runtime login
-or issuer binding is provisioned. Release the two files together and in
-order; if the second fails, stop and investigate the actual ledger/ACL state.
+or issuer binding is provisioned. The original release applied those two files together and in order. Do not
+reapply them to the current target.
 
 ## Technical release checks
 
@@ -25,10 +29,11 @@ order; if the second fails, stop and investigate the actual ledger/ACL state.
    exact ledger, repeated dry-run with no pending files, clean reset, RLS/seed,
    generated types, advisors and declarative zero drift.
 2. Verify target through the authenticated Supabase management API: project
-   `gczueoawsjyockieqqqg` (mdeai open). Read-only catalog: zero public tables,
-   no preexisting mde capability roles, original security ledger only,
-   no existing private business schema. Compare Auth/Storage counts. Never
-   select the legacy project or OpenBot operational DATABASE_URL.
+   `gczueoawsjyockieqqqg` (mdeai open). For the historical initial release,
+   the target was empty. For the current SAN-1763 release, require the exact
+   six-receipt starting ledger below and check existing business tables,
+   roles, Auth/Storage counts and actual schema. Never select the legacy
+   project or OpenBot operational DATABASE_URL.
 3. Obtain a verified backup of this actual target and restore it on separate
    disposable infrastructure; compare the ledger, user schema/data, security
    defaults and relevant managed configuration. The local synthetic restore
@@ -54,13 +59,14 @@ order; if the second fails, stop and investigate the actual ledger/ACL state.
 
 ## CLI commands (approved release operator only)
 
-Use a clean checkout of the reviewed activation PR after merge. Choose one
-connection path below and use the same explicit target for preflight, apply
-and readback. CLI 3.2.0 accepts `--remote=<ref|branch|url>` on both
+Use a clean checkout of the reviewed activation PR after merge. For the
+current SAN-1763 release use the verified session-pooler URI throughout
+preflight, history correction, apply and readback. The direct-connection
+example is retained for historical reference only. CLI 3.2.0 accepts `--remote=<ref|branch|url>` on both
 `migration list` and `db push`; use `--remote="$POOLER_URI"` for a
 database URI, not `--db-url` or an implicit linked target.
 
-### Direct connection (IPv6)
+### Direct connection (IPv6; historical reference only)
 
 ```bash
 supabase --version
@@ -86,24 +92,100 @@ supabase migration list --remote="$POOLER_URI"
 supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 ```
 
-For the original release the dry-run must list exactly
-`20261202041647_mde_business_roles.sql` and
-`20261202041853_mde_core_schema.sql`, in that order. For the later SAN-1761
-package, first reconcile the missing `20261202202718` receipt under SAN-1763,
-then expect the remaining five receipts plus
-`20261205180000_mde_business_runtime_roles.sql` and
-`20261206003353_add_viewing_transaction.sql` in version order. Stop on any
-missing, extra or reordered migration. Recheck the remote ledger and backup
-immediately before the sole release writer applies. Run only the block
-matching the verified preflight connection path.
+### SAN-1763: reconcile the existing hosted ledger before applying SQL
 
-Direct connection:
+The initial activation required the two original business-role/core-schema
+files. That activation has already happened. Do not replay those files.
+
+Starting ledger verified on 2026-12-06 (UTC):
+
+- 20261130205557
+- 20261202041647
+- 20261202041853
+- 20261202071232
+- 20261202194111
+- 20261202194604
+
+Two historical receipts have different timestamps from their canonical files:
+
+| Hosted receipt | Canonical file version | Evidence |
+| --- | --- | --- |
+| 20261202194604 | 20261202144000 | Stored SQL matches repository SQL after removing comments/normalizing whitespace; updated_at grant present |
+| 20261202194111 | 20261202144500 | Stored SQL matches repository SQL after removing comments/normalizing whitespace |
+| absent | 20261202202718 | Function definition matches after normalization, owner/ACL/security unchanged; apply normally rather than mark applied without executing |
+
+This exception is limited to the two exact aliases, not blanket history
+repair. Keep applied migration files immutable. Before any hosted change,
+verify current main and exact file contents, check the six-receipt baseline and the two alias statements
+against the reviewed mapping, recheck the full catalog and take a fresh
+verified backup. Preserve original receipts (including statements), roles,
+data and recovery instructions in restricted storage outside Git. Compare
+Storage object recovery coverage separately: a SQL dump restores metadata,
+not image bytes. Confirm authorized release operator and independent
+verification; stop if any baseline, backup or permission differs. Do not
+run simultaneous release writers.
+
+Rehearse the following CLI 3.2.0 sequence on the isolated restored database
+first, with an explicitly verified clone URI and disposable credentials.
+After review and authorization, use the verified hosted session-pooler
+`POOLER_URI` and locally injected `PGPASSWORD` for the same sequence.
+Do not log secrets or enable shell tracing. The commands below are for the
+authorized hosted operator only after those prerequisites; do not use
+`--yes` to bypass hosted confirmation.
 
 ```bash
-supabase db push --remote=gczueoawsjyockieqqqg --skip-vault
-supabase migration list --remote=gczueoawsjyockieqqqg
-supabase db push --remote=gczueoawsjyockieqqqg --dry-run --skip-vault
+supabase migration list --remote="$POOLER_URI"
+supabase migration repair 20261202194111 20261202194604 --status reverted --remote="$POOLER_URI"
+supabase migration repair 20261202144000 20261202144500 --status applied --remote="$POOLER_URI"
+supabase migration list --remote="$POOLER_URI"
+supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 ```
+
+After history repair, require exactly six canonical receipts (the first
+four above, then 20261202144000 and 20261202144500). The only pending files,
+in order, must be:
+
+- `20261202202718_reconcile_rental_search_schema.sql`
+- `20261205180000_mde_business_runtime_roles.sql`
+- `20261206003353_add_viewing_transaction.sql`
+
+Apply the first of these normally so the generated function definition and
+receipt agree with Git. Stop on any missing, extra or reordered migration.
+If a repair command fails after the previous command succeeded, stop and
+inspect the exact partial ledger; do not replay historical SQL, repeat the
+whole repair blindly or allow another writer. Use the preserved original
+receipts and independently reviewed recovery/forward-correction procedure.
+
+#### Actual restored-target rehearsal (2026-12-06 UTC)
+
+At main revision `212332a759d6b487cbbdf75099e0f55587713aee`, a local
+PostgreSQL 17.12 restore of the actual development target was made from
+a custom-format dump (1,148,251 bytes, checksum verified) and global roles
+backup (passwords excluded). The backup and raw logs remain in restricted
+local operator storage, not Git. The restore used a disposable Supabase
+PostgreSQL image and reconstructed managed role grants, event-trigger
+ownership and database owner/ACL locally; any temporary local superuser
+permission was removed before applying migrations. The CLI rehearsal used
+an isolated internal Docker network with no published ports and a disposable
+password. The exact sequence above, three-file dry run, normal apply, and
+repeat dry run all passed. No hosted database mutation was performed.
+
+Readback: nine canonical receipts; 45 apartments, three profiles and 500
+Storage metadata rows preserved; 12 public and four private RLS tables;
+six required functions; exactly one non-inherited rental-reader membership
+for the business login; no direct profile or signing-key read; two matching
+furnished Laureles rentals and one detail result. Earlier restore-only
+probe denied an invalid actor token. This is rehearsal evidence, not hosted
+activation, Storage bytes backup, a full authenticated booking journey or
+independent acceptance. Refresh the evidence before hosted activation.
+
+Official versioned CLI reference:
+[Supabase CLI 3.2.0 migration repair](https://github.com/supabase/cli/blob/v3.2.0/apps/cli/docs/supabase/migration/repair.md).
+
+### Apply the exact reviewed pending files
+
+Do not switch connection paths. Recheck the backup, canonical six-receipt
+ledger and exact three-file dry-run immediately before applying.
 
 Session pooler (reuse the same verified URI and protected environment):
 
@@ -114,15 +196,16 @@ supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 unset PGPASSWORD
 ```
 
-Verify the final ledger contains the baseline, the six reconciled schema
-receipts and this package's two versions, and the repeat dry-run reports no
-pending migrations. The runtime login is created passwordless by the package;
+Verify the final ledger contains exactly nine canonical receipts: the six
+reconciled versions, the normally applied reconciliation migration and the
+two runtime package migrations. The repeat dry-run must report no pending
+migrations. The runtime login is created passwordless by the package;
 it must not appear with a password or with a private table grant.
 
 Use the CLI confirmation, not blanket --yes. Do not use --include-all,
---include-roles, --include-seed, migration repair, remote reset, direct
-SQL-editor DDL or a separate MCP migration writer. If connectivity or
-authorization is unavailable, stop; never skip the checks or create a
+--include-roles, --include-seed, any migration repair outside the reviewed
+SAN-1763 exception above, remote reset, direct SQL-editor DDL or a separate
+MCP migration writer. If connectivity or authorization is unavailable, stop; never skip the checks or create a
 replacement ledger timestamp. Keep legacy migrations and Railway volumes
 untouched. No direct access for application users until SAN-1760 verifies
 trusted actor isolation.
@@ -131,11 +214,11 @@ trusted actor isolation.
 
 Use read-only catalog queries, not synthetic write probes on hosted. For the
 original release expect the baseline and two new ledger receipts, no runtime
-login and no imported records. For the SAN-1761 package expect eight receipts,
-the passwordless `mde_business_login` with exactly one `mde_rental_reader`
+login and no imported records. For the current SAN-1763/SAN-1761 package
+expect nine canonical receipts, the passwordless `mde_business_login` with exactly one `mde_rental_reader`
 membership, no direct table grant, the actor-token key table with no login
 access, 12 public business tables with RLS and four private support tables
-with RLS (including `actor_token_keys`), expected constraints/indexes/ACLs, a
+with RLS (including `actor_token_keys`), expected constraints/indexes/ACLs,
 restricted function owners (writer, token verifier and listing resolver),
 resolver-only column grants and RLS policies, and no lingering CREATE
 permission. Use the resolver readback below. Compare catalog
@@ -315,10 +398,11 @@ check before every mint, not only a short TTL.
 zero-session assertion, forged/expired tokens and token-scoped reads on the
 disposable database.
 
-This section supersedes the earlier "exactly two new ledger receipts" count.
-The hosted target has six receipts and must first reconcile the missing
-`20261202202718` under SAN-1763, then add this package's two versions (eight
-receipts total). The earlier checklist must be read with that expectation.
+The current SAN-1763 release reconciles two historical timestamp aliases,
+then applies `20261202202718` normally followed by the two SAN-1761 runtime
+migrations, for nine canonical receipts total. Credential provisioning is
+a separate reviewed operator step. See the SAN-1763 reconciliation procedure
+above for the exact preflight, rehearsal, and recovery boundaries.
 
 References: [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations),
 [declarative schemas](https://supabase.com/docs/guides/local-development/declarative-database-schemas),
