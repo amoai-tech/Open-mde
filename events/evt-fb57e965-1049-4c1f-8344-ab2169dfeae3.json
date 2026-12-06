@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-fb57e965-1049-4c1f-8344-ab2169dfeae3",
+  "task_id": "san-1766-review",
+  "event_type": "created",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:02.639Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "Review existing QA harness PR #51",
+    "priority": "P0",
+    "tags": [
+      "qa",
+      "review"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1766 — Read only: inspect PR #51 and CI, record missing authenticated evidence."
+  }
+}
