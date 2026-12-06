@@ -59,12 +59,25 @@ const routes = [
   ["app/src/lib/api/generated/model/webhookTriggerConfigKind.ts", "REACT"],
   ["app/src/lib/payments/webhook.ts", "PAYMENTS"],
   ["agent-mastra/src/stripe/checkout.ts", "PAYMENTS"],
+  ["docs/mde/plan/multiuser-rentals/01-identity-and-session.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/02-database-and-transactions.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/03-mastra-and-tools.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/04-qa-and-acceptance.md", "PLAN"],
+  ["docs/mde/plan/multiuser-rentals/README.md", "PLAN"],
+  ["docs/mde/prd.md", "PLAN"],
+  ["docs/mde/platform/README.md", "PLAN"],
+  ["docs/mde/platform/runtime/architecture.md", "PLAN"],
   ["README.md", "GENERAL"],
 ] as const;
 
 test("specialist rule configuration retains system rules and a fallback (structure only)", () => {
   expect(config.rules.at(-1)?.path).toBe("**/*");
-  expect(config.exclude).toContain("**/.env*");
+  // Intentional exact allowlist of exclusions: new blind spots require explicit
+  // policy review and a corresponding update to this assertion.
+  expect(config.exclude).toEqual([
+    "**/.env*",
+    "docs/mde/plan/uiux/08-uiux-plan.md",
+  ]);
   expect(config.include.some((path) => path.includes(".env"))).toBe(false);
   const dbRule = config.rules.find((rule) =>
     rule.rule.startsWith("[MDE SUPABASE]"),
@@ -76,6 +89,18 @@ test("specialist rule configuration retains system rules and a fallback (structu
     "changed payload conflicts without overwrite or duplicate",
   ]) {
     expect(dbRule).toContain(invariant);
+  }
+  const planRule = config.rules.find((rule) =>
+    rule.rule.startsWith("[MDE PLAN]"),
+  )?.rule;
+  for (const invariant of [
+    "real user-journey failure, smallest correction and named acceptance test",
+    "Compare reuse/configure/adapt before new code",
+    "name the missing verification and owning developer skill",
+    "do not claim OCR executed them",
+    "do not invent scores, success rates or production-ready verdicts",
+  ]) {
+    expect(planRule).toContain(invariant);
   }
   expect(new Set(config.rules.map((rule) => rule.path)).size).toBe(
     config.rules.length,
@@ -302,6 +327,15 @@ test.skipIf(!ocrBin)(
       };
       git("init", "-q");
       git("commit", "--allow-empty", "-qm", "base");
+      // ~140 KB of distinct synthetic Markdown, comparable to the largest MDE plan.
+      const largePlan = Array.from(
+        { length: 1800 },
+        (_, i) =>
+          `## Step ${i}: Verify authorized actor, durable receipt, retry and persisted evidence.\n`,
+      ).join("");
+      expect(Buffer.byteLength(largePlan)).toBeGreaterThan(140_000);
+      const largePlanPath = "docs/mde/plan/events/large-plan.md";
+      const excludedAudit = "docs/mde/plan/uiux/08-uiux-plan.md";
       const selected = {
         "supabase/probes/business_rls.sql": "select 1;\n",
         "supabase/probes/run_identity_local.sh": "exit 0\n",
@@ -313,6 +347,20 @@ test.skipIf(!ocrBin)(
         "examples/mde/data/Caddyfile": ":8080\n",
         "docs/1password.md": "# Synthetic credential guidance\n",
         "app/src/routes/_authed.tsx": "export const x = 1;\n",
+        "docs/mde/plan/multiuser-rentals/01-identity-and-session.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/02-database-and-transactions.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/03-mastra-and-tools.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/04-qa-and-acceptance.md":
+          "# Synthetic plan\n",
+        "docs/mde/plan/multiuser-rentals/README.md": "# Synthetic plan\n",
+        "docs/mde/prd.md": "# Synthetic plan\n",
+        "docs/mde/platform/README.md": "# Synthetic platform\n",
+        "docs/mde/platform/runtime/architecture.md":
+          "# Synthetic architecture\n",
+        [largePlanPath]: largePlan,
       };
       const secrets = [
         ".env",
@@ -327,8 +375,17 @@ test.skipIf(!ocrBin)(
         ".ENV.EXAMPLE",
         "mixed-case/.EnV.SaMpLe",
       ];
+      // Keep review scope targeted: other Markdown and data are not opted in.
+      const outsidePlanScope = [
+        "docs/mde/data/qa-notes.md",
+        "docs/unrelated.md",
+      ];
       const files = {
         ...selected,
+        [excludedAudit]: largePlan,
+        ...Object.fromEntries(
+          outsidePlanScope.map((path) => [path, "# Synthetic notes\n"]),
+        ),
         ...Object.fromEntries(
           [...secrets, ...templates].map((path) => [path, "synthetic only\n"]),
         ),
@@ -387,7 +444,85 @@ test.skipIf(!ocrBin)(
         expect(file?.will_review).toBe(false);
         expect(file?.exclude_reason).toBe("user_exclude");
       }
+      for (const path of outsidePlanScope) {
+        const file = report.files.find((entry) => entry.path === path);
+        expect(file?.will_review).toBe(false);
+        expect(file?.exclude_reason).toBe("unsupported_ext");
+      }
+      const audit = report.files.find((entry) => entry.path === excludedAudit);
+      expect(audit?.will_review).toBe(false);
+      expect(audit?.exclude_reason).toBe("user_exclude");
       expect(report.files.length).toBe(Object.keys(files).length);
+      // Probe a wide native cap range rather than assume an exact bytes/token
+      // conversion. Both boundaries must hold on the pinned CLI; a tokenizer
+      // change at a future upgrade requires revalidating this regression.
+      const generous = JSON.parse(
+        cli(
+          [
+            "review",
+            "--repo",
+            repo,
+            "--from",
+            "HEAD~1",
+            "--to",
+            "HEAD",
+            "--preview",
+            "--format",
+            "json",
+            "--rule",
+            ruleFile,
+            "--max-tokens",
+            "200000",
+            "--color",
+            "never",
+          ],
+          repo,
+          home,
+        ),
+      ) as typeof report;
+      expect(
+        generous.files.find((entry) => entry.path === largePlanPath)
+          ?.will_review,
+      ).toBe(true);
+      expect(
+        generous.files.find((entry) => entry.path === excludedAudit)
+          ?.exclude_reason,
+      ).toBe("user_exclude");
+      // Explicitly exercise the native per-diff ceiling separately from the pilot default.
+      const capped = JSON.parse(
+        cli(
+          [
+            "review",
+            "--repo",
+            repo,
+            "--from",
+            "HEAD~1",
+            "--to",
+            "HEAD",
+            "--preview",
+            "--format",
+            "json",
+            "--rule",
+            ruleFile,
+            "--max-tokens",
+            "1000",
+            "--color",
+            "never",
+          ],
+          repo,
+          home,
+        ),
+      ) as typeof report;
+      const oversized = capped.files.find(
+        (entry) => entry.path === largePlanPath,
+      );
+      expect(oversized?.will_review).toBe(false);
+      expect(oversized?.exclude_reason).toBe("too_large");
+      expect(
+        capped.files.find(
+          (entry) => entry.path === "app/src/routes/_authed.tsx",
+        )?.will_review,
+      ).toBe(true);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

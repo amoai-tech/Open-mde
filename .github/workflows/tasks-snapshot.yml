@@ -1,0 +1,36 @@
+name: tasks-snapshot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Validate live queue without modifying GitHub
+        env:
+          DO_NOT_TRACK: '1'
+        run: |
+          git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
+          npx -y @tasks-md/cli@0.10.2 render > "$RUNNER_TEMP/TASKS.md"
+          npx -y @tasks-md/lint@0.10.2 "$RUNNER_TEMP/TASKS.md"
+          npx -y @tasks-md/cli@0.10.2 doctor
+      - name: Report committed snapshot drift
+        run: |
+          if diff -u TASKS.md "$RUNNER_TEMP/TASKS.md"; then
+            echo "Committed TASKS.md matches the rendered queue."
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+            echo "::warning::Committed TASKS.md is stale; coordinator must refresh the snapshot through a PR."
+          fi
