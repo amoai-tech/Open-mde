@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-32100458-12c5-4b6c-985d-8f98bfa444d2",
+  "task_id": "san-1761",
+  "event_type": "created",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:02.653Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "Secure rental viewing transaction",
+    "priority": "P0",
+    "tags": [
+      "supabase"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1761 — Reuse PR #61. Verify local transaction probes and separate hosted activation.",
+    "blocked": "Coordinator approval required; existing implementation owner and PR."
+  }
+}
