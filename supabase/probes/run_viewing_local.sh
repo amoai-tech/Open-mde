@@ -120,6 +120,21 @@ test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_pri
 test "$(sql -At -c "select has_function_privilege('mde_business_login','mde_private.verify_actor_token(text)','EXECUTE');")" = f
 test "$(sql -At -c "select proowner = 'mde_token_verifier'::regrole from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
 test "$(sql -At -c "select has_function_privilege('mde_token_verifier','extensions.hmac(bytea,bytea,text)','EXECUTE');")" = t
+
+test "$(sql -At -c "select has_schema_privilege('mde_business_writer','mde_private','CREATE');")" = f
+test "$(sql -At -c "select has_schema_privilege('mde_token_verifier','mde_private','CREATE');")" = f
+test "$(sql -At -c "select has_schema_privilege('mde_business_login','mde_private','CREATE');")" = f
+test "$(sql -At -c "select not rolcanlogin and not rolinherit and not rolbypassrls from pg_roles where rolname = 'mde_business_writer';")" = t
+test "$(sql -At -c "select not rolcanlogin and not rolinherit and not rolbypassrls from pg_roles where rolname = 'mde_token_verifier';")" = t
+test "$(sql -At -c "select proowner = 'mde_business_writer'::regrole from pg_proc where oid = 'mde_private.request_viewing(text,uuid,timestamp with time zone,text,text)'::regprocedure;")" = t
+test "$(sql -At -c "select proowner = 'mde_business_writer'::regrole from pg_proc where oid = 'mde_private.list_my_viewings(text,integer,timestamp with time zone,uuid)'::regprocedure;")" = t
+test "$(sql -At -c "select proowner = 'mde_token_verifier'::regrole from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
+test "$(sql -At -c "select coalesce(array_to_string(proconfig, ','), '') like '%search_path=%' from pg_proc where oid = 'mde_private.request_viewing(text,uuid,timestamp with time zone,text,text)'::regprocedure;")" = t
+test "$(sql -At -c "select coalesce(array_to_string(proconfig, ','), '') like '%search_path=%' from pg_proc where oid = 'mde_private.list_my_viewings(text,integer,timestamp with time zone,uuid)'::regprocedure;")" = t
+test "$(sql -At -c "select coalesce(array_to_string(proconfig, ','), '') like '%search_path=%' from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
+test "$(sql -At -c "select has_function_privilege('anon','mde_private.request_viewing(text,uuid,timestamp with time zone,text,text)','EXECUTE');")" = f
+test "$(sql -At -c "select has_function_privilege('anon','mde_private.list_my_viewings(text,integer,timestamp with time zone,uuid)','EXECUTE');")" = f
+test "$(sql -At -c "select has_function_privilege('anon','mde_private.verify_actor_token(text)','EXECUTE');")" = f
 test "$(sql -At -c "select not rolcanlogin from pg_roles where rolname = 'mde_token_verifier';")" = t
 test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where g.rolname = 'mde_token_verifier' and r.rolname <> 'postgres';")" = 0
 

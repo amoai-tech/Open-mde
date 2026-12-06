@@ -436,6 +436,18 @@ begin
   delete from public.idempotency_keys where key = 'bad-1';
 end $$;
 
+do $$
+declare v_failed boolean := false;
+begin
+  begin
+    update public.leads
+    set assigned_partner_id = 'abababab-abab-4bab-8bab-abababababab',
+        assigned_member_profile_id = '55555555-5555-4555-8555-555555555555'
+    where idempotency_key = 'agency-1';
+  exception when integrity_constraint_violation then v_failed := true; end;
+  if not v_failed then raise exception 'changed assignment accepted'; end if;
+end $$;
+
 create role mde_broker_probe login noinherit;
 grant mde_business_reader to mde_broker_probe with inherit false, set true;
 
@@ -606,6 +618,78 @@ reset session authorization;
 delete from public.showings where lead_id in (select id from public.leads where idempotency_key = 'rv:shared-key');
 delete from public.leads where idempotency_key = 'rv:shared-key';
 delete from public.idempotency_keys where key = 'rv:shared-key';
+
+-- The same instant under different session offsets replays the same receipt.
+set session authorization mde_business_login;
+do $$
+declare
+  v_utc jsonb;
+  v_bogota jsonb;
+begin
+  perform set_config('TimeZone', 'UTC', true);
+  v_utc := mde_private.request_viewing(
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    (select future_at from public.qa_params), 'Offset probe', 'rv:offset-1');
+  perform set_config('TimeZone', 'America/Bogota', true);
+  v_bogota := mde_private.request_viewing(
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    (select future_at from public.qa_params), 'Offset probe', 'rv:offset-1');
+  if (v_bogota ->> 'idempotent_replay') <> 'true'
+     or (v_bogota ->> 'lead_id') <> (v_utc ->> 'lead_id') then
+    raise exception 'offset-equivalent instant did not replay';
+  end if;
+  perform set_config('TimeZone', 'UTC', true);
+
+  -- Two distinct keys for one customer create two independent transactions.
+  v_utc := mde_private.request_viewing(
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    (select future_at from public.qa_params), 'Distinct probe', 'rv:distinct-1');
+  v_bogota := mde_private.request_viewing(
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    (select future_at from public.qa_params), 'Distinct probe', 'rv:distinct-2');
+  if (v_utc ->> 'lead_id') = (v_bogota ->> 'lead_id') then
+    raise exception 'distinct keys shared one lead';
+  end if;
+
+  -- Invalid key, past time, oversized notes and a missing apartment are rejected.
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      (select future_at from public.qa_params), 'Invalid', '   ');
+    raise exception 'blank key accepted';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      clock_timestamp() - interval '1 hour', 'Invalid', 'rv:invalid-time');
+    raise exception 'past time accepted';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      (select future_at from public.qa_params), repeat('x', 2001), 'rv:invalid-notes');
+    raise exception 'oversized notes accepted';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      '99999999-9999-4999-8999-999999999999'::uuid,
+      (select future_at from public.qa_params), 'Invalid', 'rv:invalid-apartment');
+    raise exception 'missing apartment accepted';
+  exception when sqlstate 'P0002' then null; end;
+end $$;
+reset session authorization;
+
+delete from public.showings where lead_id in (select id from public.leads where idempotency_key in ('rv:offset-1', 'rv:distinct-1', 'rv:distinct-2'));
+delete from public.leads where idempotency_key in ('rv:offset-1', 'rv:distinct-1', 'rv:distinct-2');
+delete from public.idempotency_keys where key in ('rv:offset-1', 'rv:distinct-1', 'rv:distinct-2');
 
 do $$
 declare v_failed boolean := false;
