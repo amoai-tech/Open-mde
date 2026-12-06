@@ -164,8 +164,8 @@ belongs in Git.
 | --- | --- | --- |
 | `mde_profile_login` (existing profile runtime) | execute `mde_private.ensure_profile` only | touch business tables, call viewing functions |
 | `mde_business_login` (new business runtime) | `SET mde_rental_reader` for public inventory; execute `request_viewing` and `list_my_viewings` with an actor token | `SET` any private reader or the writer; read private tables directly; execute profile functions |
-| `mde_business_writer` (transaction owner) | own and run viewing functions; execute the verifier and resolver | log in; read the signing secret; assume the resolver |
-| `mde_listing_resolver` (lookup owner) | own `resolve_listing_broker(uuid)`; read only apartment and landlord join columns | log in; write business data; read signing keys; retain schema CREATE |
+| `mde_business_writer` (transaction owner) | own and run viewing functions; execute the verifier and resolver | log in; read the signing secret, `user_roles` or other role assignments; assume the resolver |
+| `mde_listing_resolver` (lookup owner) | own `resolve_listing_broker(uuid)`; read the apartment/landlord join columns and the active-role columns needed for assignment | log in; write business data; read signing keys; retain schema CREATE |
 | `mde_token_verifier` (key owner) | own and run `verify_actor_token`; read only the signing secret | log in; be a member of a runtime login or the writer; own business tables |
 
 The login has exactly **one** membership (`mde_rental_reader`, `SET`, no
@@ -183,12 +183,14 @@ as the migration superuser. Its empty search path and apartment-ID predicate
 restrict the lookup to one listing and its assigned broker. The resolver has
 USAGE on `mde_private`, no lingering CREATE, no inherited role memberships,
 and only postgres may hold membership in it (SET TRUE, INHERIT FALSE).
-Its SELECT policies are `apartments_listing_resolver` on `public.apartments`
-and `landlord_profiles_listing_resolver` on `public.landlord_profiles`; both
-are FOR SELECT TO the resolver with USING (true). Column SELECT grants are
-limited to apartments(id, landlord_id) and landlord_profiles(id, user_id).
-The writer can execute the resolver, but neither PUBLIC nor the runtime
-login can execute it directly. The writer cannot assume the resolver role.
+Its SELECT policies are `apartments_listing_resolver` on `public.apartments`,
+`landlord_profiles_listing_resolver` on `public.landlord_profiles`, and
+`user_roles_listing_resolver` on `public.user_roles`; all are FOR SELECT TO
+the resolver with USING (true). Its column SELECT grants are exactly eight:
+apartments(id, landlord_id), landlord_profiles(id, user_id), and
+user_roles(expires_at, revoked_at, role, user_id). The writer can execute the
+resolver, but neither PUBLIC nor the runtime login can execute it directly.
+The writer cannot assume the resolver role and has no `user_roles` grant.
 
 For hosted readback, run these read-only queries and compare the results to
 the reviewed disposable rehearsal (no signing keys or passwords are read):
@@ -223,9 +225,11 @@ Expect one non-login, non-inheriting, non-privileged role; only postgres
 as its member; both login_member and writer_member false; schema_usage true
 and schema_create false. The resolver must own the definer function with
 an empty search path; writer_execute true, login_execute and public_execute
-false. Expect exactly the four SELECT column grants and the two SELECT
-policies listed above. Verify the resolver has no membership in other roles
-and no table-wide or write grants.
+false. Expect exactly eight SELECT column grants (apartments 2,
+landlord_profiles 2, user_roles 4) and three SELECT policies
+(apartments, landlord_profiles, user_roles) as listed above. Verify the
+resolver has no membership in other roles and no table-wide or write grants,
+and that the writer has no `user_roles` column SELECT.
 
 ### Actor token
 

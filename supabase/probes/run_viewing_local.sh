@@ -119,6 +119,8 @@ test "$(sql -At -c "select has_column_privilege('mde_business_writer','mde_priva
 test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.user_roles','user_id','SELECT');")" = f
 test "$(sql -At -c "select has_column_privilege('mde_listing_resolver','public.user_roles','user_id','SELECT');")" = t
 test "$(sql -At -c "select has_schema_privilege('mde_listing_resolver','mde_private','CREATE');")" = f
+test "$(sql -At -c "select count(*) from information_schema.column_privileges where grantee = 'mde_listing_resolver' and table_schema = 'public' and privilege_type = 'SELECT';")" = 8
+test "$(sql -At -c "select count(*) from pg_policies where schemaname = 'public' and 'mde_listing_resolver' = any(roles);")" = 3
 test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_private.verify_actor_token(text)','EXECUTE');")" = t
 test "$(sql -At -c "select has_function_privilege('mde_business_login','mde_private.verify_actor_token(text)','EXECUTE');")" = f
 test "$(sql -At -c "select proowner = 'mde_token_verifier'::regrole from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
