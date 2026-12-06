@@ -191,8 +191,9 @@ begin
 end $$;
 
 do $$
-declare r record;
-declare v_failed boolean;
+declare
+  r record;
+  v_failed boolean;
 begin
   for r in
     select id, token from qa_tokens

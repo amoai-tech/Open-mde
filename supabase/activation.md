@@ -181,13 +181,15 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
 - `mde_private.verify_actor_token` is `SECURITY DEFINER`, owned by the non-login
   `mde_token_verifier`, with an empty search path. It checks the HMAC,
   `aud`, `iss`, `iat`/`exp` and the 60-second maximum lifetime, then returns
-  `sub`; only `mde_business_writer` has EXECUTE. A missing key raises `MDE06`
+  `sub`; `mde_business_writer` is the only runtime caller with EXECUTE, and the
+  owning `mde_token_verifier` also has it. A missing key raises `MDE06`
   (an operational fault), not `28000`.
 - The HMAC key lives in `mde_private.actor_token_keys` and in the trusted service
   as `MDE_ACTOR_TOKEN_KEY`. Only `mde_token_verifier` has SELECT on the `secret`
-  column and a matching RLS policy; the writer and every login are denied. The
-  same 32–256 character secret must be provisioned in both places; never commit
-  it.
+  column and a matching RLS policy; the business writer and runtime logins are
+  denied. `postgres`, the migration owner, can `SET ROLE mde_token_verifier` by
+  design. The same 32–256 character secret must be provisioned in both places;
+  never commit it.
 - pgcrypto's argument order is `hmac(data, key, type)`; the verifier passes
   `data=hex_payload` and `key=secret`. The notation above is key/message, not
   SQL argument order. The verifier bounds the token at 4096 characters, requires a 64-character hex

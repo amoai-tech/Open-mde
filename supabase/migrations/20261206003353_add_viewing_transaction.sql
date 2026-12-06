@@ -5,9 +5,9 @@ SET local statement_timeout = '60s';
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
-DROP POLICY "leads_business_self" ON "public"."leads";
+DROP POLICY IF EXISTS "leads_business_self" ON "public"."leads";
 
-DROP POLICY "partners_business_self" ON "public"."partners";
+DROP POLICY IF EXISTS "partners_business_self" ON "public"."partners";
 
 CREATE TABLE "mde_private"."actor_token_keys" (
   "id"         text                     NOT NULL DEFAULT 'primary'::text,
