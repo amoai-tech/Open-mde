@@ -6,6 +6,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  attestations: read
 jobs:
   image:
     name: MDE branded image
@@ -15,6 +16,67 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release provenance and MDE version pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          # Never run PR scripts with the read token. Extract data from the checked-out commit,
+          # and use only the trusted base's verifier (main's own verifier on a main push).
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          mkdir -p "$tmp/pins/examples/mde"
+          for path in package.json .openbot-upstream.json backend-images.env examples/mde/Dockerfile; do
+            [[ "$(git ls-tree HEAD -- "$path" | cut -d' ' -f1)" == 100644 ]] || {
+              echo "::error::Missing regular pin file: $path"
+              exit 1
+            }
+            git show "HEAD:$path" > "$tmp/pins/$path"
+          done
+          tag="v$(jq -er .version "$tmp/pins/package.json")"
+          commit=$(jq -er .upstreamCommit "$tmp/pins/.openbot-upstream.json")
+          # A push to protected main is already reviewed. Other PR targets use
+          # protected main too, never the verifier from an untrusted base branch.
+          trusted=HEAD
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            [[ -n "$BASE_REF" && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+              echo "::error::Missing valid pull request base metadata."
+              exit 1
+            }
+            if [[ "$BASE_REF" == main ]]; then
+              trusted=$BASE_SHA
+            else
+              # Full-history checkout already fetches all origin branch refs.
+              trusted=refs/remotes/origin/main
+            fi
+            git cat-file -e "$trusted^{commit}" || {
+              echo "::error::Cannot resolve trusted main base commit in full checkout history."
+              exit 1
+            }
+          elif [[ "$EVENT_NAME" != push ]]; then
+            echo "::error::Unexpected event for pin verification."
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base_tag="v$(git show "$trusted:package.json" | jq -er .version)"
+            if [[ "$tag" == "$base_tag" ]] &&
+              git diff --quiet "$trusted" HEAD -- .openbot-upstream.json backend-images.env examples/mde/Dockerfile; then
+              echo "Release pins unchanged; no remote provenance request needed."
+              exit 0
+            fi
+          fi
+          for script in mde-upstream-release.sh mde-check-upgrade-pins.sh; do
+            git show "$trusted:scripts/$script" > "$tmp/$script" || {
+              echo "::error::Trusted release verifier is missing on main; merge verifier setup before upgrading pins."
+              exit 1
+            }
+          done
+          bash "$tmp/mde-upstream-release.sh" "$tag" "$commit" > "$tmp/manifest.json"
+          bash "$tmp/mde-check-upgrade-pins.sh" "$tmp/manifest.json" "$tmp/pins"
       - name: Build the MDE image without secrets
         run: docker build -f examples/mde/Dockerfile -t mde-openbot:ci .
       - name: Verify the actual packaged browser assets
