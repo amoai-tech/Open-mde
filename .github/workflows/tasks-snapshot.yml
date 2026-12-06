@@ -1,6 +1,11 @@
 name: tasks-snapshot
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 14 * * *'
+concurrency:
+  group: tasks-snapshot
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -15,14 +20,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Validate live queue without modifying GitHub
         env:
           DO_NOT_TRACK: '1'
         run: |
-          git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
-          npx -y @tasks-md/cli@0.10.2 render > "$RUNNER_TEMP/TASKS.md"
-          npx -y @tasks-md/lint@0.10.2 "$RUNNER_TEMP/TASKS.md"
-          npx -y @tasks-md/cli@0.10.2 doctor
+          bash scripts/mde-tasks-snapshot.sh
       - name: Report committed snapshot drift
         run: |
           if diff -u TASKS.md "$RUNNER_TEMP/TASKS.md"; then
@@ -33,4 +38,15 @@ jobs:
               exit "$status"
             fi
             echo "::warning::Committed TASKS.md is stale; coordinator must refresh the snapshot through a PR."
+          fi
+      - name: Report committed progress drift
+        run: |
+          if diff -q PROGRESS.md "$RUNNER_TEMP/PROGRESS.md"; then
+            echo "Committed progress matches the generated report."
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              exit "$status"
+            fi
+            echo "::warning::Progress snapshot is stale; refresh through a coordinator-reviewed PR."
           fi

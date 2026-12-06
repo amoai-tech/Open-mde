@@ -3,9 +3,18 @@ on:
   pull_request:
     paths:
       - TASKS.md
+      - PROGRESS.md
+      - docs/mde/roadmap.md
+      - scripts/mde-progress.py
+      - scripts/test_mde_progress.py
+      - scripts/mde-tasks-snapshot.sh
+      - scripts/test-mde-tasks-snapshot.sh
       - .tasksmd.json
       - .github/workflows/tasks-claim-check.yml
       - .github/workflows/tasks-snapshot.yml
+concurrency:
+  group: tasks-claim-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -19,7 +28,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Lint committed snapshot
         env:
           DO_NOT_TRACK: '1'
         run: npx -y @tasks-md/lint@0.10.2 TASKS.md
+      - name: Test progress projection
+        run: python3 -m unittest discover -s scripts -p 'test_mde_progress.py'
+      - name: Test snapshot retry and fail-closed behavior
+        run: bash scripts/test-mde-tasks-snapshot.sh
+      - name: Check committed roadmap evidence
+        run: python3 scripts/mde-progress.py --check-progress PROGRESS.md

@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Exercise the exact checked-in workflow script with local command stubs.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+git() {
+    case "$1" in
+        fetch)
+            echo fetch >> "$RUNNER_TEMP/calls"
+            if [[ "$MODE" == fetch-always ]]; then return 1; fi
+            if [[ "$MODE" == fetch-once ]] && [[ "$(grep -c '^fetch$' "$RUNNER_TEMP/calls")" == 1 ]]; then return 1; fi
+            ;;
+        rev-parse) echo stable ;;
+        ls-remote)
+            echo remote >> "$RUNNER_TEMP/calls"
+            if [[ "$MODE" == remote-always ]]; then return 1; fi
+            if [[ "$MODE" == remote-once ]] && [[ "$(grep -c '^remote$' "$RUNNER_TEMP/calls")" == 1 ]]; then return 1; fi
+            if [[ "$MODE" == moving ]]; then echo changed; else echo stable; fi
+            ;;
+        *) return 99 ;;
+    esac
+}
+npx() { if [[ "$MODE" == invalid ]]; then return 1; fi; }
+python3() { echo report; }
+
+check_case() (
+    mode=$1
+    expected=$2
+    attempts=$3
+    temp=$(mktemp -d)
+    trap 'rm -rf -- "$temp"' EXIT
+    export MODE="$mode" RUNNER_TEMP="$temp" GITHUB_STEP_SUMMARY="$temp/summary"
+    # A separate Bash invocation preserves errexit (unlike testing a sourced
+    # script directly inside an if condition). Only static local code is run.
+    export -f git npx python3
+    status=0
+    /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
+    if [[ "$expected" == success ]]; then
+        [[ "$status" == 0 && -f "$GITHUB_STEP_SUMMARY" ]]
+        grep -q report "$GITHUB_STEP_SUMMARY"
+    else
+        [[ "$status" != 0 && ! -e "$GITHUB_STEP_SUMMARY" ]]
+    fi
+    [[ "$(grep -c '^fetch$' "$temp/calls")" == "$attempts" ]]
+    printf 'PASS: %s\n' "$mode"
+)
+
+check_case fetch-once success 2
+check_case remote-once success 2
+check_case fetch-always failure 3
+check_case remote-always failure 3
+check_case moving failure 3
+check_case invalid failure 1
+
+check_missing_environment() (
+    temp=$(mktemp -d)
+    trap 'rm -rf -- "$temp"' EXIT
+    export -f git npx python3
+    unset RUNNER_TEMP GITHUB_STEP_SUMMARY
+    status=0
+    /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
+    [[ "$status" == 2 ]]
+    grep -q 'RUNNER_TEMP must point' "$temp/output"
+    status=0
+    RUNNER_TEMP="$temp" /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
+    [[ "$status" == 2 && ! -e "$temp/calls" ]]
+    grep -q 'GITHUB_STEP_SUMMARY must name' "$temp/output"
+    printf 'PASS: missing environment fails before fetching\n'
+)
+check_missing_environment
