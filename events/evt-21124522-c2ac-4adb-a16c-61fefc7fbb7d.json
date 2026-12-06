@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-21124522-c2ac-4adb-a16c-61fefc7fbb7d",
+  "task_id": "san-1782",
+  "event_type": "created",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:02.751Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "Connect customer viewing records",
+    "priority": "P0",
+    "tags": [
+      "mastra",
+      "integration"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1782 — Bind renter-only read to verified actor.",
+    "blocked": "Coordinator must verify current Linear dependencies and authorize implementation.",
+    "blocked_by": [
+      "san-1761",
+      "san-1781",
+      "san-1780"
+    ]
+  }
+}
