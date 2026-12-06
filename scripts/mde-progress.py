@@ -114,8 +114,6 @@ def report(roadmap, queue):
         raise ValueError("No scored roadmap records")
     mean = sum(v["score"] for v in scored.values()) / len(scored)
     complete = sum(v["score"] == 100 for v in scored.values())
-    states = Counter(row["state"] for row in queue)
-    claimed = sum(row["claimed"] for row in queue)
     lines = [
         "# MDE development progress",
         "",
@@ -131,6 +129,16 @@ def report(roadmap, queue):
         "This is an unweighted stage estimate, not hours, test coverage or production readiness.",
         "0 / 25 / 50 / 75 / 100% follow the roadmap rubric. Only coordinator-reviewed evidence changes scores.",
         "",
+    ]
+    lines.extend(queue_section(scored, queue))
+    lines.extend(delivery_sections(scored))
+    return "\n".join(lines) + "\n"
+
+
+def queue_section(scored, queue):
+    states = Counter(row["state"] for row in queue)
+    claimed = sum(row["claimed"] for row in queue)
+    lines = [
         "## Execution queue",
         "",
         f"Open packages: **{len(queue)}** · Available: **{states['Available']}** · "
@@ -147,7 +155,11 @@ def report(roadmap, queue):
         score = f'{record["score"]}%' if record and not row["review"] else "—"
         claim = "Yes" if row["claimed"] else "No"
         lines.append(f'| {cell(row["id"])} | {issue_link(row["issue"])} | {row["state"]} | {claim} | {score} |')
-    lines += [
+    return lines
+
+
+def delivery_sections(scored):
+    lines = [
         "",
         "## Delivery phases",
         "",
@@ -164,7 +176,7 @@ def report(roadmap, queue):
               "| --- | --- | --- | ---: |"]
     for key, record in scored.items():
         lines.append(f'| {issue_link(key)} | {cell(record["name"])} | {cell(record["status"])} | {record["score"]}% |')
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 def candidates(roadmap, queue, linear):

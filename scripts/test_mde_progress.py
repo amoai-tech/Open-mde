@@ -2,10 +2,11 @@
 
 import importlib.util
 import re
-import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from unittest.mock import patch
 import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
@@ -130,7 +131,6 @@ class ProgressTests(unittest.TestCase):
             root = Path(tmp)
             roadmap = root / "roadmap.md"
             queue = root / "queue.json"
-            script = Path(progress.__file__)
             for roadmap_text, queue_text, expected in (
                 (None, "[]", "No such file"),
                 ("bad", "[]", "Roadmap execution register missing"),
@@ -139,14 +139,15 @@ class ProgressTests(unittest.TestCase):
                 if roadmap_text is not None:
                     roadmap.write_text(roadmap_text, encoding="utf-8")
                 queue.write_text(queue_text, encoding="utf-8")
-                result = subprocess.run(
-                    [sys.executable, str(script), "--roadmap", str(roadmap),
-                     "--queue-json", str(queue)], capture_output=True, text=True,
-                )
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(expected, result.stderr)
-                self.assertNotIn("Traceback", result.stderr)
-                self.assertEqual(result.stdout, "")
+                argv = ["mde-progress.py", "--roadmap", str(roadmap), "--queue-json", str(queue)]
+                stdout, stderr = StringIO(), StringIO()
+                with patch.object(sys, "argv", argv), redirect_stdout(stdout), redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as failure:
+                        progress.main()
+                self.assertEqual(failure.exception.code, 2)
+                self.assertIn(expected, stderr.getvalue())
+                self.assertNotIn("Traceback", stderr.getvalue())
+                self.assertEqual(stdout.getvalue(), "")
 
     def test_malformed_records_and_markdown(self):
         for task in ({}, None, {"id": "[fake](https://evil.invalid)"}):
@@ -171,51 +172,6 @@ class ProgressTests(unittest.TestCase):
         changed["SAN-1"] = dict(changed["SAN-1"], score=75)
         with self.assertRaises(ValueError):
             progress.check_evidence(changed, snapshot)
-
-    def test_snapshot_retries_network_failures_and_fails_closed(self):
-        root = Path(__file__).resolve().parents[1]
-        workflow = (root / ".github/workflows/tasks-snapshot.yml").read_text()
-        step = workflow.split("      - name: Validate live queue without modifying GitHub", 1)[1]
-        shell = textwrap.dedent(step.split("        run: |\n", 1)[1].split("      - name:", 1)[0])
-        stub = """git() {
-            case "$1" in
-                fetch)
-                    echo fetch >> "$RUNNER_TEMP/calls"
-                    if [ "$MODE" = fetch-always ]; then return 1; fi
-                    if [ "$MODE" = fetch-once ] && [ "$(grep -c '^fetch$' "$RUNNER_TEMP/calls")" -eq 1 ]; then return 1; fi
-                    ;;
-                rev-parse) echo stable ;;
-                ls-remote)
-                    echo remote >> "$RUNNER_TEMP/calls"
-                    if [ "$MODE" = remote-always ]; then return 1; fi
-                    if [ "$MODE" = remote-once ] && [ "$(grep -c '^remote$' "$RUNNER_TEMP/calls")" -eq 1 ]; then return 1; fi
-                    if [ "$MODE" = moving ]; then echo changed; else echo stable; fi
-                    ;;
-                *) return 99 ;;
-            esac
-        }
-        npx() { if [ "$MODE" = invalid ]; then return 1; fi; }
-        python3() { echo report; }
-        """
-        for mode, success, attempts in (
-            ("fetch-once", True, 2), ("remote-once", True, 2),
-            ("fetch-always", False, 3), ("remote-always", False, 3),
-            ("moving", False, 3), ("invalid", False, 1),
-        ):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
-                temp = Path(tmp)
-                summary = temp / "summary"
-                result = subprocess.run(
-                    ["bash", "-c", stub + "\n" + shell],
-                    env={"PATH": "/usr/bin:/bin", "MODE": mode,
-                         "RUNNER_TEMP": tmp, "GITHUB_STEP_SUMMARY": str(summary)},
-                    capture_output=True, text=True,
-                )
-                self.assertEqual(result.returncode == 0, success, result.stderr)
-                self.assertEqual((temp / "calls").read_text().splitlines().count("fetch"), attempts)
-                self.assertEqual(summary.exists(), success)
-                if success:
-                    self.assertIn("report", summary.read_text())
 
     def test_actual_repository_register(self):
         root = Path(__file__).resolve().parents[1]

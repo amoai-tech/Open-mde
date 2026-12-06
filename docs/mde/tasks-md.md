@@ -82,7 +82,7 @@ npx -y @tasks-md/lint@0.10.2 "$tmp/TASKS.md"
 python3 scripts/mde-progress.py --queue-json "$tmp/queue.json" > "$tmp/PROGRESS.md"
 ```
 
-Compare both generated files with the committed snapshots, then copy the reviewed results to TASKS.md and PROGRESS.md on a feature branch and commit via PR. The report derives scores from roadmap rows, never guesses unknown scores, separates review packages, shows active claims independently of blockers (a blocked package can still have a live claim), and calculates an unweighted delivery average and separately reports the percentage of fully verified delivery tasks. Its checked-in status reflects the reviewed roadmap, not current Linear state. Run `python3 -m unittest discover -s scripts -p 'test_mde_progress.py'` before submitting a tracker change.
+Compare both generated files with the committed snapshots, then copy the reviewed results to TASKS.md and PROGRESS.md on a feature branch and commit via PR. The report derives scores from roadmap rows, never guesses unknown scores, separates review packages, shows active claims independently of blockers (a blocked package can still have a live claim), and calculates an unweighted delivery average and separately reports the percentage of fully verified delivery tasks. Its checked-in status reflects the reviewed roadmap, not current Linear state. Run `python3 -m unittest discover -s scripts -p 'test_mde_progress.py'` and `bash scripts/test-mde-tasks-snapshot.sh` before submitting a tracker change.
 
 ## Snapshot and CI
 
