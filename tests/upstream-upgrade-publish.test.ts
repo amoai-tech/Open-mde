@@ -203,8 +203,15 @@ describe("handing an integrated candidate to the publishing job", () => {
 
   test("refuses to overwrite an orphan with additional edits", async () => {
     const repo = fork();
-    const { bundle } = await integrate(repo);
-    git(repo.remote, "update-ref", `refs/heads/${branch}`, "refs/heads/main");
+    const { bundle, output } = await integrate(repo);
+    upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+    });
+    writeFileSync(join(output, "customer.txt"), "changed after publication");
+    commitAll(output, "unexpected proposal edit");
+    const changed = git(output, "rev-parse", "HEAD");
+    git(output, "push", repo.remote, branch);
     expect(() =>
       upstreamIntegration.publishCandidateBundle({
         ...verification(repo, freshClone(repo), bundle),
@@ -212,21 +219,26 @@ describe("handing an integrated candidate to the publishing job", () => {
         resumeBranch: true,
       }),
     ).toThrow("Existing proposal branch differs");
-    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(
-      git(repo.root, "rev-parse", "main"),
-    );
+    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(changed);
   });
 
-  test("rejects candidate based on a different main commit", async () => {
+  test("rejects candidate based on a stale main even when publisher has the reviewed main", async () => {
     const repo = fork();
     const { bundle } = await integrate(repo);
+    writeFileSync(join(repo.root, "new-main.txt"), "reviewed main change");
+    commitAll(repo.root, "new reviewed main");
+    git(repo.root, "push", repo.remote, "main");
+    const current = git(repo.root, "rev-parse", "main");
     expect(() =>
       upstreamIntegration.publishCandidateBundle({
         ...verification(repo, freshClone(repo), bundle),
         remote: repo.remote,
-        expectedStartCommit: repo.baseline,
+        expectedStartCommit: current,
       }),
     ).toThrow("exact reviewed main commit");
+    expect(() =>
+      git(repo.remote, "rev-parse", "--verify", `refs/heads/${branch}`),
+    ).toThrow();
   });
 
   test("rejects main advancing after the publishing checkout", async () => {

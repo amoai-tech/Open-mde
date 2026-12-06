@@ -105,8 +105,22 @@ test.each([
   expect(result.stderr).toContain(reason);
 });
 
-function discovery(tag: string, open: unknown[], override = "") {
+function discovery(
+  tag: string,
+  open: unknown[],
+  override = "",
+  opts: {
+    apiFail?: boolean;
+    missingOutput?: boolean;
+    packageVersion?: string;
+  } = {},
+) {
   const dir = fixture();
+  if (opts.packageVersion)
+    writeFileSync(
+      join(dir, "package.json"),
+      json({ version: opts.packageVersion }),
+    );
   const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd: dir,
@@ -135,7 +149,7 @@ function discovery(tag: string, open: unknown[], override = "") {
   mkdirSync(join(dir, "bin"));
   writeFileSync(
     join(dir, "bin/gh"),
-    '#!/bin/sh\ncase "$1" in api) echo "$FAKE_TAG";; pr) printf "%s\\n" "$FAKE_OPEN";; *) exit 99;; esac\n',
+    '#!/bin/sh\ncase "$1" in api) [ "$FAKE_API_FAIL" != 1 ] || exit 22; echo "$FAKE_TAG";; pr) printf "%s\\n" "$FAKE_OPEN";; *) exit 99;; esac\n',
     { mode: 0o755 },
   );
   const result = spawnSync(
@@ -148,7 +162,8 @@ function discovery(tag: string, open: unknown[], override = "") {
         ...process.env,
         PATH: `${join(dir, "bin")}:${process.env.PATH}`,
         GITHUB_REPOSITORY: "fixture/repo",
-        GITHUB_OUTPUT: join(dir, "out"),
+        GITHUB_OUTPUT: opts.missingOutput ? "" : join(dir, "out"),
+        FAKE_API_FAIL: opts.apiFail ? "1" : "0",
         GITHUB_STEP_SUMMARY: join(dir, "summary"),
         UPSTREAM_TAG: "",
         UPSTREAM_COMMIT: "",
@@ -201,6 +216,10 @@ test("deduplication requires actual upstream ancestry and recorded metadata, not
   const genuine = save("record integration");
   git("update-ref", "refs/pull/1/head", baseline);
   git("update-ref", "refs/pull/2/head", genuine);
+  rmSync(join(dir, "upstream.txt"));
+  const reverted = save("revert upstream content but retain record");
+  git("update-ref", "refs/pull/3/head", reverted);
+  git("switch", "--detach", baseline);
   git("config", `url.${dir}.insteadOf`, "https://github.com/fixture/repo.git");
   mkdirSync(join(dir, "bin"));
   writeFileSync(
@@ -241,6 +260,10 @@ test("deduplication requires actual upstream ancestry and recorded metadata, not
   expect(duplicate.stdout.trim()).toBe(
     "https://github.com/fixture/repo/pull/2",
   );
+  const rollback = run([[candidate(3, reverted)]]);
+  expect(rollback.status).toBe(1);
+  expect(rollback.stderr).toContain("contains no upstream delta");
+  expect(rollback.stdout).toBe("");
 });
 test("scheduled discovery refuses downgrade and prerelease", () => {
   expect(discovery("v1.2.7", []).result.stderr).toContain("Refusing downgrade");
@@ -254,33 +277,155 @@ test("stale baseline override is refused before network calls", () => {
   expect(result.stderr).toContain("Remove stale OPENBOT_UPSTREAM_COMMIT");
 });
 
-test("rejects conflicting duplicate version pins and a different final image", () => {
-  let dir = fixture();
-  writeFileSync(
-    join(dir, "backend-images.env"),
+test.each([
+  [
+    "backend-images.env",
     `OPENBOT_BACKEND_TAG=${version}\nOPENBOT_BACKEND_TAG=v1.2.7\n`,
-  );
-  expect(pins(dir).status).toBe(1);
-  dir = fixture();
+    "backend-images.env",
+  ],
+  [
+    "examples/mde/Dockerfile",
+    `ENV OPENBOT_BUILD_VERSION=${version}\nENV OPENBOT_BUILD_VERSION=v1.2.7\nFROM ${image}\n`,
+    "frontend version",
+  ],
+  [
+    "examples/mde/Dockerfile",
+    `ENV OPENBOT_BUILD_VERSION=${version}\nFROM ${image}\nFROM ghcr.io/copilotkit/openbot:latest\n`,
+    "backend FROM",
+  ],
+  [
+    "backend-images.env",
+    `export OPENBOT_BACKEND_TAG=${version}\n`,
+    "backend-images.env",
+  ],
+  [
+    "backend-images.env",
+    `OPENBOT_BACKEND_TAG=${version} # comment\n`,
+    "backend-images.env",
+  ],
+  [
+    "examples/mde/Dockerfile",
+    `env OPENBOT_BUILD_VERSION ${version}\nFROM ${image}\n`,
+    "frontend version",
+  ],
+  [
+    "examples/mde/Dockerfile",
+    `ENV OPENBOT_BUILD_VERSION=${version} # comment\nFROM ${image}\n`,
+    "frontend version",
+  ],
+  [
+    "package.json",
+    json({ version }),
+    "Expected canonical package.json version",
+  ],
+  ["package.json", "{}", "Missing package.json version"],
+  [
+    ".openbot-upstream.json",
+    json({ upstreamRepository: "CopilotKit/OpenBot" }),
+    "Missing recorded upstream commit",
+  ],
+  ["manifest.json", "{}", "Missing manifest backend image"],
+])(
+  "rejects invalid or noncanonical pins in %s (%s)",
+  (file, contents, reason) => {
+    const dir = fixture();
+    writeFileSync(join(dir, file), contents);
+    const result = pins(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(reason);
+  },
+);
+
+test("missing baseline fails with actionable message", () => {
+  const dir = fixture();
+  rmSync(join(dir, ".openbot-upstream.json"));
+  expect(pins(dir).stderr).toContain("Missing regular .openbot-upstream.json");
+});
+
+test.each([
+  ["bad-json", {}, "Expected a stable vX.Y.Z release tag"],
+  [version, { apiFail: true }, "Cannot discover official stable release"],
+  [
+    version,
+    { missingOutput: true },
+    "Missing required environment variable: GITHUB_OUTPUT",
+  ],
+  [
+    version,
+    { packageVersion: version },
+    "Expected canonical package.json version",
+  ],
+] as const)(
+  "discovery rejects invalid metadata/configuration (%s, %j)",
+  (tag, opts, reason) => {
+    const { result, dir } = discovery(tag, [], "", opts);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(reason);
+    expect(existsSync(join(dir, "out"))).toBe(false);
+  },
+);
+
+test.each([
+  ["valid", 0, ""],
+  ["bad-attestation", 1, "Official release attestation could not be verified"],
+  ["bad-manifest", 1, "Authenticated manifest has inconsistent"],
+  ["wrong-tag", 1, "Official tag commit differs"],
+  ["prerelease", 1, "Release is not the requested official stable tag"],
+] as const)("release manifest verification: %s", (mode, status, reason) => {
+  const dir = fixture();
+  mkdirSync(join(dir, "bin"));
+  const manifest = {
+    version,
+    source: { commit },
+    distribution: {
+      repository: "CopilotKit/OpenBot",
+      id: "CopilotKit/OpenBot",
+      channel: "stable",
+    },
+    artifacts: { images: { openbot: { reference: image } } },
+  };
   writeFileSync(
-    join(dir, "examples/mde/Dockerfile"),
-    "ENV OPENBOT_BUILD_VERSION=" +
-      version +
-      "\nENV OPENBOT_BUILD_VERSION=v1.2.7\nFROM " +
-      image +
-      "\n",
+    join(dir, "signed.json"),
+    json(
+      mode === "bad-manifest" ? { ...manifest, version: "v1.2.7" } : manifest,
+    ),
   );
-  expect(pins(dir).status).toBe(1);
-  dir = fixture();
   writeFileSync(
-    join(dir, "examples/mde/Dockerfile"),
-    "ENV OPENBOT_BUILD_VERSION=" +
-      version +
-      "\nFROM " +
-      image +
-      "\nFROM ghcr.io/copilotkit/openbot:latest\n",
+    join(dir, "bin/gh"),
+    '#!/bin/sh\ncase "$1" in\nrelease) case "$2" in\nview) printf "%s\\n" "$FAKE_RELEASE";;\ndownload) while [ "$#" -gt 0 ]; do if [ "$1" = -D ]; then shift; cp "$FAKE_MANIFEST" "$1/release-manifest.json"; touch "$1/release-provenance.sigstore.json"; exit 0; fi; shift; done; exit 98;;\nesac;;\nattestation) [ "$FAKE_MODE" != bad-attestation ] || exit 1; printf "verified\\n";;\n*) exit 99;;\nesac\n',
+    { mode: 0o755 },
   );
-  expect(pins(dir).status).toBe(1);
+  writeFileSync(
+    join(dir, "bin/git"),
+    '#!/bin/sh\nprintf "%s\\trefs/tags/v1.2.11\\n" "$FAKE_COMMIT"\n',
+    { mode: 0o755 },
+  );
+  const result = spawnSync(
+    "bash",
+    [join(root, "scripts/mde-upstream-release.sh"), version, commit],
+    {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: `${join(dir, "bin")}:${process.env.PATH}`,
+        FAKE_RELEASE: json({
+          tagName: version,
+          isDraft: false,
+          isPrerelease: mode === "prerelease",
+        }),
+        FAKE_MANIFEST: join(dir, "signed.json"),
+        FAKE_MODE: mode,
+        FAKE_COMMIT: mode === "wrong-tag" ? "c".repeat(40) : commit,
+      },
+    },
+  );
+  expect(result.status).toBe(status);
+  if (status === 0) expect(JSON.parse(result.stdout)).toEqual(manifest);
+  else {
+    expect(result.stderr).toContain(reason);
+    expect(result.stdout).toBe("");
+  }
 });
 
 type UpgradeWorkflow = {
@@ -369,11 +514,17 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
     (step) => step.name === "Verify release provenance and MDE version pins",
   )?.run;
   if (!step) throw new Error("Missing tenant verification");
-  const run = () =>
+  const run = (baseRef = "main") =>
     spawnSync("bash", ["-c", step], {
       cwd: dir,
       encoding: "utf8",
-      env: { ...process.env, BASE_SHA: base, GH_TOKEN: "synthetic-test-token" },
+      env: {
+        ...process.env,
+        BASE_SHA: base,
+        BASE_REF: baseRef,
+        EVENT_NAME: "pull_request",
+        GH_TOKEN: "synthetic-test-token",
+      },
     });
   // Both PR scripts would lie if invoked; even the read token must not reach them.
   for (const file of ["mde-upstream-release.sh", "mde-check-upgrade-pins.sh"])
@@ -382,6 +533,11 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
       "touch executed-untrusted-script\nexit 0\n",
     );
   save("untrusted verifier edit");
+  const wrongBase = run("untrusted-branch");
+  expect(wrongBase.status).toBe(1);
+  expect(wrongBase.stdout).toContain(
+    "Pin verification requires the reviewed main base",
+  );
   expect(run().stdout).toContain("Release pins unchanged");
   writeFileSync(
     join(dir, "examples/mde/Dockerfile"),

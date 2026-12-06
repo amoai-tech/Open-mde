@@ -333,17 +333,26 @@ jobs:
             exit 0
           fi
           # Check main again before creating the PR. An orphan is intentionally retained for safe retry.
-          [[ "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$VERIFIED_BASE" ]] || {
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$VERIFIED_BASE" ]] || {
             echo "::error::Main changed before proposal; review the new base and run again."
             exit 1
           }
           expected_head=$(jq -er .commit "$RUNNER_TEMP/verified.json")
-          [[ "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$UPGRADE_BRANCH" | cut -f1)" == "$expected_head" ]] || {
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$UPGRADE_BRANCH" --jq .object.sha)" == "$expected_head" ]] || {
             echo "::error::Proposal branch changed after verification; review manually."
             exit 1
           }
-          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$UPGRADE_BRANCH" \
-            --title "Integrate upstream $UPSTREAM_TAG" --body-file "$RUNNER_TEMP/upstream-pr.md"
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$UPGRADE_BRANCH" \
+            --title "Integrate upstream $UPSTREAM_TAG" --body-file "$RUNNER_TEMP/upstream-pr.md"; then
+            # GitHub enforces uniqueness of the same head/base. If another maintainer
+            # won the race, accept only a newly verified matching proposal.
+            existing=$(bash scripts/mde-find-upgrade-pr.sh "$UPSTREAM_COMMIT" "$UPSTREAM_BASELINE")
+            [[ -n "$existing" ]] || {
+              echo "::error::Could not create or find the verified proposal; retry safely."
+              exit 1
+            }
+            echo "Upgrade already proposed: $existing" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$TOKEN_KIND" != app ]; then
             {
               echo "### CI must be started by hand"

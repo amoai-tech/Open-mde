@@ -611,6 +611,8 @@ export function publishCandidateBundle(
         .slice(1);
     const tree = (revision: string) =>
       git(root, "rev-parse", `${revision}^{tree}`);
+    // Independent integrations may have different commit timestamps. Exact trees
+    // plus the ordered merge parents establish equivalence; do not move the existing ref.
     const [merge, ...extra] = parents(fetched);
     if (
       existing !== fetched ||
