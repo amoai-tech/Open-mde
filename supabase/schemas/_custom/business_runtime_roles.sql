@@ -35,6 +35,9 @@ begin
   -- still cannot authenticate until the operator provisions one.
   if exists (select 1 from pg_roles where rolname = 'mde_business_login' and not rolcanlogin) then
     execute 'alter role mde_business_login login';
+    -- Re-enabling a previously disabled login must not restore its old
+    -- credential. Clear it so the operator provisions a fresh password.
+    execute 'alter role mde_business_login password null';
   end if;
 
   if exists (
