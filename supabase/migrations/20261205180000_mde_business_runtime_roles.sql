@@ -4,6 +4,7 @@
 -- sets one from the secret store, so it cannot authenticate by default.
 do $$
 declare r text;
+  v_login_created boolean := false;
 begin
   foreach r in array array['mde_business_writer', 'mde_token_verifier'] loop
     if not exists (select 1 from pg_roles where rolname = r) then
@@ -27,6 +28,7 @@ begin
 
   if not exists (select 1 from pg_roles where rolname = 'mde_business_login') then
     execute 'create role mde_business_login login noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls';
+    v_login_created := true;
   end if;
 
   -- A pre-existing NOLOGIN role is enabled for the runtime; with no password it
@@ -42,9 +44,11 @@ begin
     raise exception 'Unsafe business runtime login attributes';
   end if;
 
-  -- Clear any pre-existing credential; the operator sets a new one only after
-  -- this reviewed migration. A passwordless LOGIN cannot authenticate.
-  execute 'alter role mde_business_login password null';
+  -- A freshly created LOGIN is passwordless. Never strip an operator-provisioned
+  -- password on a re-apply of this migration.
+  if v_login_created then
+    execute 'alter role mde_business_login password null';
+  end if;
 
   -- The runtime contract has no object ownership and no direct table grants.
   if exists (select 1 from pg_class c where c.relowner = 'mde_business_login'::regrole)

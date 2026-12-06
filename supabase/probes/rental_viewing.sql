@@ -112,12 +112,12 @@ select encoded || '.' ||
 from e;
 $$;
 
-select public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') as a_token,
-       public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds') as b_token,
+select public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds') as a_token,
+       public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '60 seconds') as b_token,
        public.qa_actor_token_at('11111111-1111-4111-8111-111111111111',
                                 clock_timestamp() - interval '20 seconds',
                                 clock_timestamp() - interval '10 seconds') as expired_token,
-       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x' as forged_token,
+       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds') || 'x' as forged_token,
        public.qa_actor_token_at('11111111-1111-4111-8111-111111111111',
                                 clock_timestamp() + interval '1 hour',
                                 clock_timestamp() + interval '1 hour 30 seconds') as future_iat_token
