@@ -3,6 +3,8 @@
 
 import argparse
 import json
+import math
+import time
 import re
 from collections import Counter
 from pathlib import Path
@@ -46,15 +48,18 @@ def roadmap_rows(source):
     return rows
 
 
-def queue_rows(tasks):
+def queue_rows(tasks, *, now_ms=None):
     if not isinstance(tasks, list):
         raise ValueError("Expected native tasks list --json array")
+    now_ms = time.time() * 1000 if now_ms is None else now_ms
     seen = set()
     implementation = set()
     rows = []
     for task in tasks:
-        key = task["id"]
-        if not isinstance(key, str) or not key or key in seen:
+        if not isinstance(task, dict):
+            raise ValueError("Expected queue record object")
+        key = task.get("id")
+        if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key) or key in seen:
             raise ValueError("Missing or duplicate queue ID")
         seen.add(key)
         body = task.get("body") or ""
@@ -70,24 +75,32 @@ def queue_rows(tasks):
             if issue in implementation:
                 raise ValueError(f"Duplicate implementation package: {issue}")
             implementation.add(issue)
+        lease = task.get("leaseExpiresAt")
+        if task.get("assignee") and (
+            type(lease) not in (int, float) or not math.isfinite(lease)
+        ):
+            raise ValueError(f"Assigned package lacks valid lease expiry: {key}")
         rows.append({
             "id": key,
             "issue": issue,
             "review": review,
-            "claimed": bool(task.get("assignee")),
+            "claimed": bool(task.get("assignee") and lease > now_ms),
             "blocked": bool(task.get("blocked")),
             "dependencies": task.get("blockedBy") or [],
             "priority": task.get("priority") or "Unknown",
         })
     for row in rows:
         row["blocked"] |= bool(set(row["dependencies"]) & seen)
-        row["state"] = "Claimed" if row["claimed"] else "Blocked" if row["blocked"] else "Available"
+        row["state"] = "Blocked" if row["blocked"] else "Claimed" if row["claimed"] else "Available"
     return rows
 
 
 def cell(value):
-    # Render data as text, not executable Markdown/HTML.
-    return str(value).replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;").replace("\n", " ").replace("\r", " ")
+    # Escape HTML entities first, then Markdown syntax; table delimiters
+    # must remain escaped even inside data that contains backslashes.
+    value = str(value).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    value = value.replace("\n", " ").replace("\r", " ")
+    return re.sub(r"([\\|`*_~\[\]()!#])", lambda m: "\\" + m[0], value)
 
 
 def issue_link(key):
@@ -158,15 +171,19 @@ def candidates(roadmap, queue, linear):
     seen = set()
     result = []
     for issue in linear:
-        key = issue["id"]
+        if not isinstance(issue, dict) or not {"id", "statusType", "assignee", "delegate"} <= issue.keys():
+            raise ValueError("Incomplete Linear issue record")
+        key = issue.get("id")
         if not isinstance(key, str) or not ID.fullmatch(key) or key.upper() in seen:
             raise ValueError("Missing, invalid or duplicate Linear issue ID")
         key = key.upper()
         seen.add(key)
         # Require explicit fields so a partial export cannot imply unassigned.
-        status = issue["statusType"]
-        owner = issue["assignee"]
-        delegate = issue["delegate"]
+        status = issue.get("statusType")
+        owner = issue.get("assignee")
+        delegate = issue.get("delegate")
+        if not isinstance(status, str) or not status:
+            raise ValueError(f"Missing Linear status: {key}")
         if status not in {"unstarted", "backlog"} or owner or delegate or key in existing:
             continue
         record = roadmap.get(key)
@@ -176,17 +193,40 @@ def candidates(roadmap, queue, linear):
     return sorted(result)
 
 
+def evidence_sections(markdown):
+    """Compare stable roadmap-derived content, ignoring volatile queue state."""
+    before, queue_marker, remainder = markdown.partition("\n## Execution queue\n")
+    _, phase_marker, after = remainder.partition("\n## Delivery phases\n")
+    if not queue_marker or not phase_marker or "\n## All scored delivery tasks\n" not in after:
+        raise ValueError("Progress report sections missing")
+    return before, after
+
+
+def check_evidence(roadmap, committed):
+    if evidence_sections(report(roadmap, [])) != evidence_sections(committed):
+        raise ValueError("PROGRESS.md roadmap evidence is stale; regenerate and review the snapshot")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--roadmap", type=Path, default=Path("docs/mde/roadmap.md"))
-    parser.add_argument("--queue-json", type=Path, required=True)
+    parser.add_argument("--queue-json", type=Path)
+    parser.add_argument("--check-progress", type=Path, help="Check committed roadmap-derived sections without live queue access")
     parser.add_argument("--linear-json", type=Path, help="Optional complete current saved-view export, review only")
     args = parser.parse_args()
-    roadmap = roadmap_rows(args.roadmap.read_text())
-    queue = queue_rows(json.loads(args.queue_json.read_text()))
+    roadmap = roadmap_rows(args.roadmap.read_text(encoding="utf-8"))
+    if args.check_progress:
+        if args.queue_json or args.linear_json:
+            parser.error("--check-progress does not use live queue or Linear input")
+        check_evidence(roadmap, args.check_progress.read_text(encoding="utf-8"))
+        print("Committed roadmap evidence matches PROGRESS.md.")
+        return
+    if not args.queue_json:
+        parser.error("--queue-json is required for report or candidate generation")
+    queue = queue_rows(json.loads(args.queue_json.read_text(encoding="utf-8")))
     if args.linear_json:
         print("Candidate issues (NOT authorized; verify current dependencies, ownership, PRs and queue history):")
-        for key in candidates(roadmap, queue, json.loads(args.linear_json.read_text())):
+        for key in candidates(roadmap, queue, json.loads(args.linear_json.read_text(encoding="utf-8"))):
             print(key)
     else:
         print(report(roadmap, queue), end="")

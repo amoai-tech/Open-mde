@@ -44,7 +44,7 @@ Available means queue-unblocked, not approval to start.
 | 3 — Integrate and prove the first real Rentals journey | 10 | 0 | 12% |
 | 4 — Customer accounts, CRM and core discovery expansion | 18 | 0 | 0% |
 | 5 — Advanced search, integrated release and verification | 4 | 0 | 12% |
-| 6 — Optional expansion after core journey (prepare independently) | 7 | 0 | 0% |
+| 6 — Optional expansion after core journey \(prepare independently\) | 7 | 0 | 0% |
 
 ## All scored delivery tasks
 

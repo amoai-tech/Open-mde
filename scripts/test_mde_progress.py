@@ -1,6 +1,7 @@
 """Focused regression tests for the read-only progress projection."""
 
 import importlib.util
+import re
 import unittest
 from pathlib import Path
 
@@ -40,15 +41,17 @@ class ProgressTests(unittest.TestCase):
 
     def test_queue_state_and_review_separation(self):
         queue = progress.queue_rows([
-            {"id": "san-1", "assignee": "worker", "claimId": "do-not-print"},
+            {"id": "san-1", "assignee": "worker", "claimId": "do-not-print", "leaseExpiresAt": 2000},
             {"id": "san-2", "blockedBy": ["san-1"]},
             {"id": "san-1-review", "tags": ["review"]},
             {"id": "native-generated", "body": "https://linear.app/amo100/issue/SAN-999"},
-        ])
+        ], now_ms=1000)
         report = progress.report(self.roadmap, queue)
         self.assertIn("Claimed: **1**", report)
         self.assertIn("Blocked: **1**", report)
         self.assertIn("Available: **2**", report)
+        self.assertIn("san-1 | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Claimed | 50%", report)
+        self.assertIn("san-2 | [SAN-2](https://linear.app/amo100/issue/SAN-2) | Blocked | 0%", report)
         self.assertIn("san-1-review | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Available | —", report)
         self.assertNotIn("do-not-print", report)
         self.assertIn("SAN-999) | Available | —", report)
@@ -78,7 +81,7 @@ class ProgressTests(unittest.TestCase):
         ]), ["SAN-2", "SAN-9"])
 
     def test_partial_or_ambiguous_inputs_rejected(self):
-        with self.assertRaises(KeyError):
+        with self.assertRaises(ValueError):
             progress.candidates(self.roadmap, [], [{"id": "SAN-2", "statusType": "unstarted"}])
         with self.assertRaises(ValueError):
             progress.candidates(self.roadmap, progress.queue_rows([{"id": "unmapped"}]), [])
@@ -86,10 +89,49 @@ class ProgressTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             progress.candidates(self.roadmap, [], [issue, issue])
 
+    def test_expired_claim_and_blocked_precedence(self):
+        queue = progress.queue_rows([
+            {"id": "san-1", "assignee": "worker", "leaseExpiresAt": 1000},
+            {"id": "san-2", "assignee": "worker", "leaseExpiresAt": 2000, "blockedBy": ["san-1"]},
+            {"id": "san-9", "assignee": "worker", "leaseExpiresAt": 2000, "blocked": "hold"},
+        ], now_ms=1000)
+        self.assertEqual([r["state"] for r in queue], ["Available", "Blocked", "Blocked"])
+        with self.assertRaises(ValueError):
+            progress.queue_rows([{"id": "san-1", "assignee": "worker"}])
+
+    def test_malformed_records_and_markdown(self):
+        for task in ({}, None, {"id": "[fake](https://evil.invalid)"}):
+            with self.assertRaises(ValueError):
+                progress.queue_rows([task])
+        self.assertEqual(progress.cell("&lt; <tag>"), "&amp;lt; &lt;tag&gt;")
+        self.assertEqual(progress.cell("[fake](url)|"), r"\[fake\]\(url\)\|")
+        valid = {"id": "SAN-2", "statusType": "unstarted", "assignee": None, "delegate": None}
+        for key in valid:
+            with self.assertRaises(ValueError):
+                progress.candidates(self.roadmap, [], [{k: v for k, v in valid.items() if k != key}])
+
+    def test_stale_evidence_fails_but_live_queue_drift_does_not(self):
+        snapshot = progress.report(self.roadmap, progress.queue_rows([{"id": "san-1"}]))
+        progress.check_evidence(self.roadmap, snapshot)
+        for stale in (snapshot.replace("Evidence-stage average: 50%", "Evidence-stage average: 75%"),
+                      snapshot.replace("Linear Done | 50%", "Linear Done | 75%"),
+                      snapshot.replace("## Delivery phases", "## Wrong heading")):
+            with self.assertRaises(ValueError):
+                progress.check_evidence(self.roadmap, stale)
+        changed = dict(self.roadmap)
+        changed["SAN-1"] = dict(changed["SAN-1"], score=75)
+        with self.assertRaises(ValueError):
+            progress.check_evidence(changed, snapshot)
+
     def test_actual_repository_register(self):
         root = Path(__file__).resolve().parents[1]
-        rows = progress.roadmap_rows((root / "docs/mde/roadmap.md").read_text())
-        self.assertGreater(len(rows), 0)
+        text = (root / "docs/mde/roadmap.md").read_text(encoding="utf-8")
+        rows = progress.roadmap_rows(text)
+        register = text.split("## 5. ", 1)[1].split("## 6. ", 1)[0]
+        expected = re.findall(r"^\|\s*\[(SAN-\d+)\]", register, re.M)
+        self.assertEqual(set(rows), set(expected))
+        self.assertEqual(len(rows), len(expected))
+        self.assertGreater(len(rows), 1)
         self.assertIn("SAN-1761", rows)
         self.assertIn("Evidence-stage average:", progress.report(rows, []))
 
