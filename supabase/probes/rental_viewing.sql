@@ -50,7 +50,7 @@ values
    1, 1, 42, true, 1900000, 'COP', array['balcony'], false, null, null, null);
 
 insert into mde_private.actor_token_keys(id, secret)
-values ('qa', 'qa-actor-token-secret-0123456789abcdef');
+values ('primary', 'qa-actor-token-secret-0123456789abcdef');
 
 create table public.qa_params as
 select date_trunc('second', clock_timestamp()) + interval '2 days' as future_at,
@@ -394,7 +394,7 @@ begin
 end $$;
 reset session authorization;
 insert into mde_private.actor_token_keys(id, secret)
-values ('qa', 'qa-actor-token-secret-0123456789abcdef');
+values ('primary', 'qa-actor-token-secret-0123456789abcdef');
 
 do $$ begin
   if (select count(*) from public.leads) <> 1 then raise exception 'expired replay created a lead'; end if;

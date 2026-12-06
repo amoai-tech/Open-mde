@@ -3,7 +3,8 @@ CREATE TABLE "mde_private"."actor_token_keys" (
   "secret"     text                     NOT NULL,
   "created_at" timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT "actor_token_keys_pkey" PRIMARY KEY (id),
-  CONSTRAINT "actor_token_keys_secret_check" CHECK ((length(secret) >= 32) AND (length(secret) <= 256))
+  CONSTRAINT "actor_token_keys_secret_check" CHECK ((length(secret) >= 32) AND (length(secret) <= 256)),
+  CONSTRAINT "actor_token_keys_primary" CHECK (id = 'primary'::text)
 );
 
 ALTER TABLE "mde_private"."actor_token_keys"

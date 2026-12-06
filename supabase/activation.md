@@ -174,7 +174,7 @@ The database no longer trusts a caller-set UUID. A trusted service verifies the
 native session, mints a short-lived token, and the database verifies it:
 
 ```
-token   = hex(payload_json) + "." + hex(hmac_sha256(secret, hex_payload_json))
+token   = hex(payload_json) + "." + hex(hmac_sha256(data=hex_payload_json, key=secret))
 payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, exp: epoch}
 ```
 
@@ -188,7 +188,9 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
   column and a matching RLS policy; the writer and every login are denied. The
   same 32–256 character secret must be provisioned in both places; never commit
   it.
-- The verifier bounds the token at 4096 characters, requires a 64-character hex
+- pgcrypto's argument order is `hmac(data, key, type)`; the verifier passes
+  `data=hex_payload` and `key=secret`. The notation above is key/message, not
+  SQL argument order. The verifier bounds the token at 4096 characters, requires a 64-character hex
   signature decoding to exactly 32 bytes, and compares all 32 bytes with a
   fixed-length XOR fold (no early exit). `iat`/`exp` use `clock_timestamp()`; an
   `exp - iat` above 60 seconds, an `iat` in the future, or an expired `exp` is rejected.
@@ -207,8 +209,11 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
    statement.
 2. Store it in 1Password and inject it into the private Mastra service as
    `MDE_BUSINESS_DATABASE_URL`; nothing else uses it.
-3. Insert the actor-token secret into `mde_private.actor_token_keys` and set the
-   same value as `MDE_ACTOR_TOKEN_KEY` on the service; do not log either.
+3. Insert the actor-token secret into the single `primary` row of
+   `mde_private.actor_token_keys` and set the same value as
+   `MDE_ACTOR_TOKEN_KEY` on the service; do not log either. Rotation updates
+   that row and the service key together; the table rejects any other `id`, so
+   there is no ambiguous second key.
 4. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
    `not rolbypassrls`, a provisioned password, exactly one `mde_rental_reader` membership
    with `SET TRUE` and no `ADMIN`, no table grants, and no `mde_business_writer`
