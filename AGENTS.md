@@ -53,3 +53,14 @@ These rules supplement, not replace, the upstream API, migration, application an
 Read the relevant official documentation and code before implementation. Keep changes focused and update the linked PR and Linear task with the outcome, tests, limitations and smallest next step.
 
 For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md). Use Ponytail as supplementary minimal-change guidance and Graphify for local code relationships; neither overrides security, existing skill routing, source verification or real-world tests.
+
+
+## Task Management
+
+Linear is the authoritative product tracker; [roadmap](docs/mde/roadmap.md) is the delivery plan. Root TASKS.md is a small agent execution queue, not another backlog. Use the existing [tasks skill](.claude/skills/tasks/SKILL.md) for implementation and [next-task](.claude/skills/next-task/SKILL.md) only to select a single package.
+
+- During the file-backend pilot, one coordinator reserves work; agents must not race to claim or edit the queue. Read current Linear dependencies, assignee, existing PR and worktrees before dispatch. Do not equate a missing queue entry with a satisfied Linear dependency.
+- Reuse the owning branch/PR or report an ownership conflict. Give each implementation agent a separate worktree and non-overlapping write scope. Do not automatically merge, close PRs, clean up branches, roam to other repositories or deploy.
+- Report implementation, tests and exact PR evidence to the coordinator; keep the queue entry until its package acceptance is verified. Update Linear only with verified evidence, not because a queue entry disappeared.
+- Use pinned CLI/lint 0.10.2 with DO_NOT_TRACK=1. Do not automatically sync Linear into the queue: the upstream adapter does not preserve formal dependencies or assignees.
+- Before parallel self-claiming is enabled, review and protect the shared git-native claims branch, approve a single queue owner and verify contention, fencing, recovery and CI in the actual repository. Do not run fleet init or migrate on the shared repo during this pilot.

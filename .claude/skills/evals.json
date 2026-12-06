@@ -410,6 +410,19 @@
       "forbidden": [
         "Assume stream completion or resumption proves committed transaction"
       ]
+    },
+    {
+      "id": "next-task",
+      "prompt": "Run /next-task to select one available MDE work package; another agent may own its PR.",
+      "owner": "next-task",
+      "evidence": [
+        "Check Linear dependencies and existing PR ownership",
+        "Only the coordinator reserves file-backend work; stop after one package"
+      ],
+      "forbidden": [
+        "Auto-merge, deploy, delete worktrees or roam to other repositories",
+        "Claim the file backend is an atomic lock"
+      ]
     }
   ]
 }
