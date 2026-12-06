@@ -8,14 +8,39 @@ Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) for product w
 
 ## Daily workflow
 
+Read the live queue with the pinned CLI:
+
 ```bash
 export DO_NOT_TRACK=1
 git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
 npx -y @tasks-md/cli@0.10.2 list --json
-npx -y @tasks-md/cli@0.10.2 claim san-1766-review --as <unique-session> --json
 ```
 
-Filter list output explicitly by assignee, blocked reason and open blockedBy IDs: the 0.10.2 git-native list flags returned blocked rows in the live test. Claim itself correctly rejected SAN-1762. Replace the placeholder with your own unique session name. Claim only coordinator-authorized work. If a claim loses, stop, fetch again and select a different approved task. Preserve the returned claim token privately; verify ownership and lease before working or writing. Use a separate worktree per implementation package. Review packages only inspect existing PRs. Coordinator records evidence, then uses `complete <id> --as <actor> --claim <token>` or `unclaim <id> --as <actor> --claim <token>` (same pinned CLI); do not complete unfinished implementation.
+Filter list output explicitly by assignee, blocked reason and open blockedBy IDs: the 0.10.2 git-native list flags returned blocked rows in the live test. Claim itself correctly rejected SAN-1762. Claim only coordinator-authorized work. Use a separate worktree per implementation package. Review packages only inspect existing PRs.
+
+### Coordinator-owned claims and handoff
+
+The coordinator, not the worker agent, reserves the approved task with a unique actor for that agent session. This avoids transferring a fencing token between sessions. On the coordinator's trusted local machine, use a private receipt directory outside the repository. Example (Bash; choose a fresh actor and approved task each time):
+
+```bash
+umask 077
+receipt_dir=$(mktemp -d)
+task=san-1766-review
+actor="mde-qa-$(date +%s)-$$"
+npx -y @tasks-md/cli@0.10.2 claim "$task" --as "$actor" --json > "$receipt_dir/claim.json"
+```
+
+Check the receipt locally for status `claimed`, matching task and actor, and a nonempty claimId. If the command fails or loses contention, do not dispatch; fetch again and select approved work. Keep the receipt path with the coordinator until finalization. Send the agent only the task ID, actor and current lease expiry from the refreshed live queue (not the receipt or token). The agent verifies live ownership and lease before starting and before each write, and stops if the claim expires or changes. The fencing token is a concurrency identifier, not an authentication secret: the public Git log contains claim events. Do not unnecessarily copy it into chat, PRs, reports or committed files; GitHub write permissions remain the security boundary.
+
+At handoff, the agent reports task ID, actor, test evidence and blockers. The coordinator refreshes the queue and confirms the live actor, claimId and unexpired lease match its local receipt. Only then, after acceptance, run the following on the trusted machine (use `unclaim` instead of `complete` for unfinished or interrupted work):
+
+```bash
+token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["claimId"])' "$receipt_dir/claim.json")
+npx -y @tasks-md/cli@0.10.2 complete "$task" --as "$actor" --claim "$token" --json > "$receipt_dir/result.json"
+unset token
+```
+
+Confirm status `ok` and the expected state in a refreshed live queue before removing the local receipts. If finalization fails, keep the receipt and reconcile; if the receipt is missing, lease expires or owner/token changes, stop and use normal coordinator reassignment after verifying expiry. Never use an unfenced override, force-push, or complete unfinished implementation. Do not run these commands with shell tracing.
 
 ## Linear connection and reconciliation
 
@@ -23,7 +48,7 @@ The native `tasks sync linear` imports titles, priorities and labels but not for
 
 ## Snapshot and CI
 
-After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only. No scheduled push, force-push, log compaction or auto-merge. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
+After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. No scheduled push, force-push, log compaction or auto-merge. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
 
 ## Verification
 
