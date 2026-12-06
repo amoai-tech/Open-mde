@@ -133,8 +133,17 @@ Do not log secrets or enable shell tracing. The commands below are for the
 authorized hosted operator only after those prerequisites; do not use
 `--yes` to bypass hosted confirmation.
 
+Run the read-only preflight separately:
+
 ```bash
-supabase migration list --remote="$POOLER_URI" &&
+supabase migration list --remote="$POOLER_URI"
+```
+
+A successful list command does not validate its contents. Stop unless the
+operator has compared the remote versions with all six starting receipts
+above and verified the alias statements. Only then run the repair chain:
+
+```bash
 supabase migration repair 20261202144000 20261202144500 --status applied --remote="$POOLER_URI" &&
 supabase migration repair 20261202194111 20261202194604 --status reverted --remote="$POOLER_URI" &&
 supabase migration list --remote="$POOLER_URI" &&
@@ -206,13 +215,19 @@ ledger and exact three-file dry-run immediately before applying.
 Session pooler (reuse the same verified URI and protected environment):
 
 ```bash
+release_status=0
 supabase db push --remote="$POOLER_URI" --skip-vault &&
 supabase migration list --remote="$POOLER_URI" &&
-supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
+supabase db push --remote="$POOLER_URI" --dry-run --skip-vault ||
+  release_status=$?
+unset PGPASSWORD
+(exit "$release_status")
 ```
 
-Capture the command-chain result before clearing `PGPASSWORD` from the
-operator environment. A nonzero result means stop and investigate.
+The chain preserves a nonzero status and clears `PGPASSWORD` on success
+or ordinary command failure. A nonzero result means stop and investigate.
+If the procedure is interrupted, close the protected release shell or
+clear its credential before continuing.
 Verify the final ledger contains exactly nine canonical receipts: the six
 reconciled versions, the normally applied reconciliation migration and the
 two runtime package migrations. The repeat dry-run must report no pending
