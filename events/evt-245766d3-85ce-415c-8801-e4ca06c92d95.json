@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-245766d3-85ce-415c-8801-e4ca06c92d95",
+  "task_id": "san-1807-private-mastra-workflow-storage",
+  "event_type": "created",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T07:08:09.803Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1807: Private Mastra workflow storage",
+    "priority": "P1",
+    "tags": [
+      "mastra",
+      "storage"
+    ],
+    "body": "Owner explicitly requests implementation and PR. https://linear.app/amo100/issue/SAN-1807 . Write set: agent-mastra/package.json, bun.lock, src/mastra/index.ts, src/mastra/private-workflow-storage*.ts, agent-mastra/scripts/private-workflow-*.ts, scripts/mde-mastra-storage*.sh, docs/mde/mastra-storage.md. Disposable PostgreSQL only, exact four-domain tables, restricted runtime role and separate init, restart/resume fixture, no hosted activation or business endpoint changes. Draft PR until independent proof."
+  }
+}
