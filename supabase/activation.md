@@ -191,7 +191,7 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
 - The verifier bounds the token at 4096 characters, requires a 64-character hex
   signature decoding to exactly 32 bytes, and compares all 32 bytes with a
   fixed-length XOR fold (no early exit). `iat`/`exp` use `clock_timestamp()`; an
-  `exp - iat` above 60 seconds or a future `iat` beyond 5 seconds is rejected.
+  `exp - iat` above 60 seconds, an `iat` in the future, or an expired `exp` is rejected.
 - `request_viewing` hashes with `pg_catalog.sha256(bytea)`; no
   `extensions.sha256` or pgcrypto dependency is used for the payload hash.
 - `request_viewing` and `list_my_viewings` take the token, verify it, and set
@@ -210,7 +210,7 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
 3. Insert the actor-token secret into `mde_private.actor_token_keys` and set the
    same value as `MDE_ACTOR_TOKEN_KEY` on the service; do not log either.
 4. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
-   `not rolbypassrls`, no password, exactly one `mde_rental_reader` membership
+   `not rolbypassrls`, a provisioned password, exactly one `mde_rental_reader` membership
    with `SET TRUE` and no `ADMIN`, no table grants, and no `mde_business_writer`
    or `mde_token_verifier` membership. Confirm the writer owns
    `request_viewing`/`list_my_viewings`, `mde_token_verifier` owns
@@ -232,9 +232,11 @@ where usename = 'mde_business_login' and pid <> pg_backend_pid();
 ```
 
 Verify afterwards: a new connection is refused, the terminated session's next
-query fails, `pg_stat_activity` has no row for the login, tokens minted before
-revocation fail at the next operation (short TTL + no re-mint), and committed
-business rows are unchanged.
+query fails, `pg_stat_activity` has no row for the login, and committed business
+rows are unchanged. A token minted before revocation remains valid until its
+`exp` (at most 60 seconds); the service stops minting after revocation, so calls
+after that grace window fail. Immediate invalidation needs a native-session
+check before every mint, not only a short TTL.
 
 `bash supabase/probes/run_viewing_local.sh` exercises NOLOGIN, termination, the
 zero-session assertion, forged/expired tokens and token-scoped reads on the

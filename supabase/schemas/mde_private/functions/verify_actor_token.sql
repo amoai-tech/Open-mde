@@ -88,7 +88,7 @@ begin
   -- Use the actual statement time, not the transaction snapshot. Every token
   -- must state its issue time, live no longer than 60 seconds and be unexpired.
   if v_iat is null or v_exp is null
-     or v_iat > extract(epoch from clock_timestamp()) + 5
+     or v_iat > extract(epoch from clock_timestamp())
      or v_exp <= v_iat
      or v_exp - v_iat > 60
      or v_exp < extract(epoch from clock_timestamp()) then

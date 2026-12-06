@@ -114,7 +114,9 @@ $$;
 
 select public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') as a_token,
        public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds') as b_token,
-       public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() - interval '10 seconds') as expired_token,
+       public.qa_actor_token_at('11111111-1111-4111-8111-111111111111',
+                                clock_timestamp() - interval '20 seconds',
+                                clock_timestamp() - interval '10 seconds') as expired_token,
        public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x' as forged_token,
        public.qa_actor_token_at('11111111-1111-4111-8111-111111111111',
                                 clock_timestamp() + interval '1 hour',
@@ -138,6 +140,8 @@ insert into qa_tokens values
   ('truncated', left(:'a_token', length(:'a_token') - 1)),
   ('oversized', repeat('a', 5000)),
   ('tampered', 'b' || substr(:'a_token', 2)),
+  ('bad_signature', split_part(:'a_token', '.', 1) || '.' ||
+     translate(split_part(:'a_token', '.', 2), '0123456789abcdef', '123456789abcdef0')),
   ('invalid_hex', 'zz.zz');
 
 do $$
@@ -192,7 +196,7 @@ declare v_failed boolean;
 begin
   for r in
     select id, token from qa_tokens
-    where id in ('truncated', 'oversized', 'tampered', 'invalid_hex')
+    where id in ('truncated', 'oversized', 'tampered', 'bad_signature', 'invalid_hex')
   loop
     v_failed := false;
     begin
@@ -217,6 +221,19 @@ do $$ begin
   end if;
   if ((select receipt from qa_receipt) ->> 'idempotent_replay') <> 'false' then
     raise exception 'first call replayed';
+  end if;
+end $$;
+
+set session authorization mde_business_login;
+do $$
+begin
+  if (select count(*) from mde_private.list_my_viewings(
+        (select token from qa_tokens where id = 'b'), 20)) <> 0 then
+    raise exception 'customer B can read customer A history';
+  end if;
+  if (select count(*) from mde_private.list_my_viewings(
+        (select token from qa_tokens where id = 'a'), 20)) <> 1 then
+    raise exception 'customer A history is not scoped to one row';
   end if;
 end $$;
 
@@ -588,6 +605,18 @@ reset session authorization;
 delete from public.showings where lead_id in (select id from public.leads where idempotency_key = 'rv:shared-key');
 delete from public.leads where idempotency_key = 'rv:shared-key';
 delete from public.idempotency_keys where key = 'rv:shared-key';
+
+do $$
+declare v_failed boolean := false;
+begin
+  begin
+    perform * from mde_private.list_my_viewings(
+      (select token from qa_tokens where id = 'a'), 1,
+      'infinity'::timestamp with time zone,
+      '11111111-1111-4111-8111-111111111111');
+  exception when sqlstate '22023' then v_failed := true; end;
+  if not v_failed then raise exception 'infinite cursor accepted'; end if;
+end $$;
 
 update public.leads set created_at = (select min(created_at) from public.leads where user_id = '11111111-1111-4111-8111-111111111111')
 where user_id = '11111111-1111-4111-8111-111111111111';

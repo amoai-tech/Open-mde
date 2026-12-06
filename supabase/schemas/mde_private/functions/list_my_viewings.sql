@@ -32,6 +32,9 @@ begin
   if (p_before_at is null) <> (p_before_id is null) then
     raise exception 'Both cursor fields are required' using errcode = '22023';
   end if;
+  if p_before_at is not null and not isfinite(p_before_at) then
+    raise exception 'Invalid cursor' using errcode = '22023';
+  end if;
 
   return query
   select s.id, s.apartment_id, s.scheduled_at, s.status, l.status, l.created_at
