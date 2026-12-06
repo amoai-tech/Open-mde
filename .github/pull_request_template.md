@@ -1,5 +1,5 @@
 <!--
-Open-MDE — one clear, testable outcome per PR. Remove unused prompts; explain N/A.
+Open-MDE — one clear, testable outcome per PR. Remove unused non-safety prompts only. Never remove the native OpenBot checklists (Where it runs, Boundary and audit, API and database, Changelog); answer each item, using N/A with a reason when unaffected.
 Before merge, leave post-merge boxes unchecked. After merge, record actual results in the PR body.
 Follow AGENTS.md and .claude/skills/tasks/references/delivery.md; preserve existing PR body edits.
 Keep all eight numbered sections, with each checklist item on its own Markdown line.
@@ -15,7 +15,7 @@ Read back the saved GitHub body to verify formatting, details and prior evidence
 
 **Do we need this? / Production impact:** [Why now; what happens without it; runtime, tests-only, docs-only or infrastructure; deployment needed or N/A.]
 
-**Real-world example:** [Who uses it, what they do, and what happens. Include saved data if relevant.]
+**Real-world example:** [Who uses it, what they do, and what happens. Describe saved results with synthetic or redacted evidence if relevant.]
 
 **Linear task:** [Link the verified task, using its exact title and SPEC-ID if one actually exists.]
 <!-- Use `Closes SAN-#### — Exact verified title` for completed scope; `Part of SAN-#### — Exact verified title` for partial work. Include a SPEC-ID only when verified. Use N/A if no task exists. Do not mark implementation complete from a plan or documentation PR. -->
@@ -41,12 +41,12 @@ Read back the saved GitHub body to verify formatting, details and prior evidence
 
 ## 3. User Journey & Architecture
 
-**User journey:** N/A — unchanged.
+**User journey:** [Actual flow and result, or N/A — explain why unaffected.]
 
-**Architecture:** N/A — unchanged.
+**Architecture:** [Affected components and data flow, or N/A — explain why unaffected.]
 
 <!-- Agent instructions:
-For meaningful user journey or architecture changes, replace N/A with the actual flow and embed real Mermaid code blocks directly in the PR description. Use one diagram if it explains both; add a second if needed. Include important failure/retry paths. Verify the routes, components and data sources. Diagrams explain the design; tests prove it works.
+For meaningful user journey or architecture changes, replace the placeholders with the actual flow and embed real Mermaid code blocks directly in the PR description. Use one diagram if it explains both; add a second if needed. Include important failure/retry paths. Verify the routes, components and data sources. Diagrams explain the design; tests prove it works.
 Examples (uncomment ONLY after replacing all example nodes with verified paths):
 ~~~mermaid
 flowchart LR
@@ -106,6 +106,8 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 
 **Tested commit:** [Latest PR commit SHA]
 
+**Evidence safety:** Use synthetic QA data or redacted evidence. Never post secrets, tokens, credentials, personal or private tenant data, unredacted logs/screenshots, or credential-bearing URLs in PR bodies, comments, or linked artifacts. Review all evidence and links before publishing.
+
 | Check | Result | Proof: command, environment, commit SHA and link |
 | --- | --- | --- |
 | Focused tests | NOT RUN | [Command, results and link] |
@@ -134,14 +136,14 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 - [ ] **4. Tests & CI:** Identify the relevant commands in Section 6 and required GitHub checks on the latest PR commit (or its GitHub-tested merge commit). Record results and links; skipped checks are not test proof.
 - [ ] **5. Real user journey & preview:** Name the actual route, user role, action and expected result. Verify the intended isolated Railway development deployment or local preview revision when relevant, desktop and 390px mobile for UI changes, and loading/empty/error behavior. Use N/A for docs-only work.
 - [ ] **6. Data, security & integrations:** Name the affected API/RPC and persisted result when relevant. Protect login, data access (RLS), secrets and saved data. Test unauthorized access, failures and duplicate prevention where affected, using isolated QA data.
-- [ ] **7. Worktree:** Create new MDE worktrees on the development host under `/home/sk/mde-open-wt/` (or equivalent configured sibling directory). Confirm the intended base/head, review changed paths and preserve other work and uncommitted changes.
+- [ ] **7. Worktree:** Inspect configured worktrees and reuse a suitable clean worktree for the same task when safe. Create one only if needed in the configured sibling `mde-open-wt/` directory (or equivalent hosted layout), named `san-NNNN-short-name` for a verified Linear issue; `/home/sk/mde-open-wt/` is the owner-workstation example. Confirm the intended base/head, review changed paths and preserve other work and uncommitted changes.
 - [ ] **8. Merge readiness:** Meet required GitHub approvals and branch rules. Identify missing evidence and the next action; do not mark READY until applicable requirements pass.
 
 **Merge decision:** NOT READY / READY — [Tested commit, proof and anything blocking merge.]
 
 ### Boundary and audit
 
-<!-- Retained OpenBot safety checklist. Explain N/A for unaffected surfaces. -->
+<!-- Retain every native safety checklist item in this and the following subsections. Answer each; explain N/A for unaffected surfaces. -->
 
 - [ ] Every acting call still goes through the gateway: resolve, decide, audit, then act.
 - [ ] New refusals and new failures each write a row.
@@ -167,7 +169,7 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 - [ ] **3. Verify Supabase:** Identify the exact native PostgreSQL or fresh MDE business Supabase target, migration ledger, Edge Functions and settings. Keep native and business migrations separate; apply only reviewed, explicitly authorized changes through the existing declarative migration/activation workflow. A merge alone does not authorize hosted SQL or migrations. Destructive or irreversible production data changes need explicit opt-in and a recovery plan. N/A for unchanged migrations/settings; still prove persisted behavior if the PR changes writes or reads.
 - [ ] **4. Test live result:** Try the affected feature, API or agent. Check saved results, permissions, errors and 390px mobile when relevant. **Read-only by default.** Tests that write data need task-specific opt-in, isolated QA data and verified cleanup. Inspect actual test side effects before running any live verification; never assume a chat or viewing probe is read-only.
 - [ ] **5. Fix failures:** Find the cause, make a small safe fix through PR review, retest and redeploy, or roll back safely.
-- [ ] **6. Update GitHub & Linear:** Record the commit, tests, working links, screenshots, fixes and remaining work. Mark Done only when success criteria pass.
+- [ ] **6. Update GitHub & Linear:** Record the commit, tests, sanitized links, redacted screenshots, fixes and remaining work. Mark Done only when success criteria pass.
 - [ ] **7. Clean up:** Remove the merged branch/worktree only when all work is safely preserved. Never force-delete unrelated changes.
 
 **What to test:** App/UI → live feature; Database/API → saved data and migrations; AI → accurate answers and authorized actions; Tests-only → regression tests and CI; Docs-only → updated docs/template.
@@ -176,7 +178,7 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 
 [Exact task-specific merged-main checks, actual deployment/live URLs if applicable, user journey or regression commands, required setup and expected results. Use N/A with a reason for unrelated checks; do not duplicate Section 6's evidence.]
 
-**Recovery plan:** [How to undo or safely fix a failed deployment. N/A with reason if no app change.]
+**Recovery plan:** [Describe the applicable rollback, forward-fix or restore plan, prerequisites, recovery target and verification. Database-only changes require a safe migration/persisted-data recovery plan even without app changes; explain backup/restore or forward-fix and how integrity is verified, as applicable. Use N/A with a reason only when there is no app, database, migration, persisted-data or deployment impact.]
 
 ### Final Post-Merge Results
 
@@ -191,4 +193,4 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 | Worktree cleanup | NOT VERIFIED |
 | Final verdict | PENDING / PASS / PARTIAL / FAIL |
 
-<!-- Agent safety: Use risk-matched checks, not unnecessary platform-wide tests. Production probes are read-only by default; inspect side effects and use isolated QA fixtures/verified cleanup for any approved writes. No fabricated results, screenshots, URLs or deployment claims. -->
+<!-- Agent safety: Use risk-matched checks, not unnecessary platform-wide tests. Production probes are read-only by default; inspect side effects and use isolated QA fixtures/verified cleanup for any approved writes. Sanitize evidence as required in Section 6 before publishing, including post-merge evidence. No fabricated results, screenshots, URLs or deployment claims. -->
