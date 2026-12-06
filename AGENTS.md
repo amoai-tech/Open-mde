@@ -38,13 +38,14 @@ How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## MDE tenant rules
 
-Supplement the upstream rules above. MDE is in **prelaunch development**. Read the exact Linear task, [the MDE quick start](README.md#mde-local-quick-start), [tenant notes](examples/mde/README.md) and **the matching bullet in [full agent rules](docs/mde/agent-rules.md) before changing identity, schema, Ask MDE, search/UI, execution or deployment.**
+Supplement the upstream rules above. MDE is in **prelaunch development**. Read the exact Linear task, [the MDE quick start](README.md#mde-local-quick-start), [tenant notes](examples/mde/README.md) and **the matching bullet in [full agent rules](docs/mde/agent-rules.md) before changing identity, authorization/admin, secrets or sessions, schema, Ask MDE, search/UI, shared or upstream code, transactions/consent, execution or deployment.**
 
 Always, without exception:
-- **Security is never deferred.** Authenticate and authorize server-side; scope chats, files, credentials, memory, tools and computer sessions to the verified user/business. Keep RLS, membership, actor/record ownership checks, cross-user isolation, idempotency, audit and atomic writes. Shared bots/computers are not isolation boundaries. Super Admin actions only for verified Super Admins.
+- **Security is never deferred.** Authenticate and authorize server-side; scope chats, files, credentials, memory, tools and computer sessions to the verified user/business. Keep RLS, membership, actor/record ownership checks, cross-user isolation, idempotency, audit and atomic writes. Shared bots/computers are not isolation boundaries. Validate roles against canonical data, never client claims. Protect secrets and credentials. Never expose local single-user QA or shared computer sessions to customers. Super Admin actions only for verified Super Admins. User consent to a specific action is distinct from a business approval gate.
 - **No commercial gates now.** No eligibility, title, certification, rights, moderation, publication or booking-approval flags that block development. Public launch only on explicit owner authorization; a URL or NODE_ENV is not authorization.
+- **Reuse first.** Use native OpenBot features; configure `examples/mde/` before changing shared code. Preserve upstream compatibility; the released backend image is not editable server source.
 - **One of each.** One identity (native OpenBot auth, issuer + subject → one profile UUID), one Ask MDE bot with its ten skills, one CopilotKit runtime. No second login, email-only linking, generic privileged proxy or duplicate MCP server. Never run OpenBot migrations against a business database.
-- **Schema via `supabase/schemas/` only**, reviewed in its own PR; no hosted DDL, Studio edits or unreviewed hosted push.
+- **Fresh MDE business Supabase schema only** changes via `supabase/schemas/`, reviewed in its own PR; no hosted DDL, Studio edits or unreviewed hosted push. Native OpenBot migrations are unchanged and use the native workflow.
 - **Truth only.** Never invent prices, pins, availability, verification, ownership, bookings or payment success. No private data to public research providers.
 - **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Never claim Done, merged or deployed without evidence. Keep Railway Fintech volumes and the existing MDE app intact.
 - **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
