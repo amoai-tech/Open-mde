@@ -1,0 +1,4 @@
+# Supabase CLI generates this file. Codacy's hardcoded-token heuristic flags
+# field names such as `secret` and `p_actor_token`, not credential values.
+exclude_paths:
+  - "supabase/types/database.types.ts"
