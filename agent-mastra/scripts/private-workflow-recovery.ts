@@ -74,10 +74,9 @@ try {
       });
       const {
         rows: [terminated],
-      } = await peer.query(
-        "select pg_terminate_backend($1) as terminated",
-        [row.pid],
-      );
+      } = await peer.query("select pg_terminate_backend($1) as terminated", [
+        row.pid,
+      ]);
       assert.equal(terminated.terminated, true);
       await idleError;
       const {
