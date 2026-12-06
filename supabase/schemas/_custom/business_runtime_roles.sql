@@ -5,7 +5,7 @@
 do $$
 declare r text;
 begin
-  foreach r in array array['mde_business_writer'] loop
+  foreach r in array array['mde_business_writer', 'mde_token_verifier'] loop
     if not exists (select 1 from pg_roles where rolname = r) then
       execute format('create role %I nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls', r);
     end if;
@@ -21,7 +21,7 @@ begin
     ) or pg_has_role('anon', r, 'MEMBER')
       or pg_has_role('authenticated', r, 'MEMBER')
       or pg_has_role('service_role', r, 'MEMBER') then
-      raise exception 'Unsafe existing business writer role: %', r;
+      raise exception 'Unsafe existing restricted role: %', r;
     end if;
   end loop;
 
@@ -79,11 +79,16 @@ begin
   end if;
 end $$;
 
-do $$ begin execute 'grant mde_business_writer to postgres with inherit false, set true'; end $$;
+do $$
+begin
+  execute 'grant mde_business_writer to postgres with inherit false, set true';
+  execute 'grant mde_token_verifier to postgres with inherit false, set true';
+end $$;
 
 do $$
 begin
   execute 'revoke mde_business_reader from mde_business_login';
   execute 'revoke mde_business_writer from mde_business_login';
+  execute 'revoke mde_token_verifier from mde_business_login';
   execute 'grant mde_rental_reader to mde_business_login with inherit false, set true, admin false';
 end $$;

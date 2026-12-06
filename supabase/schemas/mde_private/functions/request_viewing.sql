@@ -48,7 +48,7 @@ begin
   end if;
 
   -- The hash is derived here from the normalized values that are persisted.
-  v_hash := encode(sha256(convert_to(
+  v_hash := encode(pg_catalog.sha256(convert_to(
     'v1|request_viewing|' || p_apartment_id::text || '|' ||
     to_char(p_scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' ||
     coalesce(v_notes, ''), 'UTF8')), 'hex');

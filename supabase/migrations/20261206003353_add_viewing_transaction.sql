@@ -2,8 +2,6 @@ SET local check_function_bodies = off;
 SET local lock_timeout = '5s';
 SET local statement_timeout = '60s';
 
--- The plain local probes do not start the Supabase platform; make the
--- cryptographic schema available there as well. Hosted Supabase already has it.
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
@@ -119,28 +117,6 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION mde_private.resolve_listing_broker(p_apartment_id uuid)
-  RETURNS TABLE (
-    landlord_id uuid,
-    agent_id    uuid
-  )
-  LANGUAGE sql
-  STABLE
-  SECURITY DEFINER
-  SET search_path TO ''
-  AS $function$
-  select a.landlord_id, lp.user_id
-  from public.apartments a
-  join public.landlord_profiles lp on lp.id = a.landlord_id
-  where a.id = p_apartment_id;
-$function$;
-
-REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM PUBLIC;
-
-GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "mde_business_writer";
-
-COMMENT ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) IS 'Returns the landlord and assigned broker user for one apartment. SECURITY DEFINER so the writer needs no broad apartments/landlord_profiles lookup policy.';
-
 CREATE OR REPLACE FUNCTION mde_private.request_viewing (
   p_actor_token  text,
   p_apartment_id uuid,
@@ -191,7 +167,7 @@ begin
   end if;
 
   -- The hash is derived here from the normalized values that are persisted.
-  v_hash := encode(sha256(convert_to(
+  v_hash := encode(pg_catalog.sha256(convert_to(
     'v1|request_viewing|' || p_apartment_id::text || '|' ||
     to_char(p_scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' ||
     coalesce(v_notes, ''), 'UTF8')), 'hex');
@@ -279,10 +255,30 @@ begin
 end;
 $function$;
 
-CREATE OR REPLACE FUNCTION mde_private.verify_actor_token(p_token text)
+CREATE OR REPLACE FUNCTION mde_private.resolve_listing_broker (
+  p_apartment_id uuid
+)
+  RETURNS TABLE (
+    landlord_id uuid,
+    agent_id    uuid
+  )
+  LANGUAGE sql
+  STABLE
+  SECURITY DEFINER
+  SET search_path TO ''
+  AS $function$
+  select a.landlord_id, lp.user_id
+  from public.apartments a
+  join public.landlord_profiles lp on lp.id = a.landlord_id
+  where a.id = p_apartment_id;
+$function$;
+
+CREATE OR REPLACE FUNCTION mde_private.verify_actor_token (
+  p_token text
+)
   RETURNS uuid
   LANGUAGE plpgsql
-  STABLE
+  SECURITY DEFINER
   SET search_path TO ''
   AS $function$
 declare
@@ -295,8 +291,11 @@ declare
   v_sub uuid;
   v_iat numeric;
   v_exp numeric;
+  v_diff integer := 0;
+  v_i integer;
 begin
-  if p_token is null or p_token = '' then
+  -- Bound the input before splitting or decoding it.
+  if p_token is null or p_token = '' or length(p_token) > 4096 then
     return null;
   end if;
   if array_length(string_to_array(p_token, '.'), 1) <> 2 then
@@ -311,13 +310,12 @@ begin
   if v_payload !~ '^[0-9a-f]+$'
      or v_signature !~ '^[0-9a-f]+$'
      or length(v_payload) % 2 <> 0
-     or length(v_signature) % 2 <> 0 then
+     or length(v_signature) <> 64 then
     return null;
   end if;
 
   select k.secret into v_secret
   from mde_private.actor_token_keys k
-  order by k.created_at desc
   limit 1;
   if v_secret is null then
     -- A missing key is an operational fault, not a forged token.
@@ -333,7 +331,15 @@ begin
     return null;
   end;
 
-  if v_expected is distinct from v_given then
+  -- A SHA-256 HMAC is exactly 32 bytes. Reject truncation and extension before
+  -- comparing, then fold all 32 bytes without early exit.
+  if length(v_expected) <> 32 or length(v_given) <> 32 then
+    return null;
+  end if;
+  for v_i in 0..31 loop
+    v_diff := v_diff | (get_byte(v_expected, v_i) # get_byte(v_given, v_i));
+  end loop;
+  if v_diff <> 0 then
     return null;
   end if;
 
@@ -355,13 +361,13 @@ begin
     return null;
   end;
 
-  -- Every token must state its issue time, live no longer than 60 seconds and
-  -- still be unexpired. A far-future exp is not a valid long-lived token.
+  -- Use the actual statement time, not the transaction snapshot. Every token
+  -- must state its issue time, live no longer than 60 seconds and be unexpired.
   if v_iat is null or v_exp is null
-     or v_iat > extract(epoch from now()) + 5
+     or v_iat > extract(epoch from clock_timestamp()) + 5
      or v_exp <= v_iat
      or v_exp - v_iat > 60
-     or v_exp < extract(epoch from now()) then
+     or v_exp < extract(epoch from clock_timestamp()) then
     return null;
   end if;
 
@@ -387,24 +393,17 @@ ALTER TABLE "public"."leads"
 ALTER TABLE "public"."leads"
   ADD CONSTRAINT "leads_assigned_partner_matches_lead" CHECK (((assigned_partner_id IS NULL) OR (assigned_partner_id = partner_id))) NOT VALID;
 
+ALTER TABLE "public"."leads" VALIDATE CONSTRAINT "leads_assigned_member_fkey";
+ALTER TABLE "public"."leads" VALIDATE CONSTRAINT "leads_assigned_member_pair";
+ALTER TABLE "public"."leads" VALIDATE CONSTRAINT "leads_assigned_partner_landlord_fkey";
+ALTER TABLE "public"."leads" VALIDATE CONSTRAINT "leads_assigned_partner_matches_lead";
+
 ALTER TABLE "public"."partner_members"
   ADD CONSTRAINT "partner_members_revoked_check" CHECK (((revoked_at IS NULL) OR (revoked_at >= created_at)));
 
-ALTER TABLE "public"."leads"
-  VALIDATE CONSTRAINT "leads_assigned_member_fkey";
-
-ALTER TABLE "public"."leads"
-  VALIDATE CONSTRAINT "leads_assigned_member_pair";
-
-ALTER TABLE "public"."leads"
-  VALIDATE CONSTRAINT "leads_assigned_partner_landlord_fkey";
-
-ALTER TABLE "public"."leads"
-  VALIDATE CONSTRAINT "leads_assigned_partner_matches_lead";
-
-CREATE POLICY "actor_token_keys_writer" ON "mde_private"."actor_token_keys"
+CREATE POLICY "actor_token_keys_verifier" ON "mde_private"."actor_token_keys"
   FOR SELECT
-  TO "mde_business_writer"
+  TO "mde_token_verifier"
   USING (true);
 
 CREATE POLICY "idempotency_writer_insert" ON "public"."idempotency_keys"
@@ -472,9 +471,11 @@ CREATE POLICY "user_roles_writer_live_broker" ON "public"."user_roles"
   TO "mde_business_writer"
   USING (((ROLE = ANY (ARRAY['broker'::text, 'owner'::text])) AND (revoked_at IS NULL) AND ((expires_at IS NULL) OR (expires_at > now()))));
 
-COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload; aud=mde-mastra; iss=mde-profile; iat/exp with at most 60 seconds TTL; unexpired) and returns the profile id. MDE06 means the key is not configured. Not granted to any login.';
+COMMENT ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) IS 'Returns the landlord and assigned broker user for one apartment. SECURITY DEFINER so the writer needs no broad apartments/landlord_profiles lookup policy.';
 
-COMMENT ON TABLE "mde_private"."actor_token_keys" IS 'Server-held HMAC key for verified MDE actor tokens; no runtime login access.';
+COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload; aud=mde-mastra; iss=mde-profile; iat/exp with at most 60 seconds TTL; unexpired) and returns the profile id. Runs as the non-login mde_token_verifier. MDE06 means the key is not configured. Not granted to any login.';
+
+COMMENT ON TABLE "mde_private"."actor_token_keys" IS 'Server-held HMAC key read only by mde_token_verifier; no writer or runtime login access.';
 
 REVOKE ALL ON FUNCTION "mde_private"."business_actor_id"() FROM "mde_business_writer";
 
@@ -496,8 +497,6 @@ REVOKE ALL ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp
 
 GRANT EXECUTE ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp WITH time zone, uuid) TO "mde_business_writer";
 
--- Ordering correction (managed PostgreSQL): transfer ownership after the ACL
--- statements, with temporary schema CREATE and final revoke.
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_writer";
 GRANT CREATE ON SCHEMA "mde_private" TO "mde_business_writer";
 ALTER FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp WITH time zone, uuid) OWNER TO "mde_business_writer";
@@ -516,15 +515,27 @@ GRANT CREATE ON SCHEMA "mde_private" TO "mde_business_writer";
 ALTER FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp WITH time zone, text, text) OWNER TO "mde_business_writer";
 REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_business_writer";
 
+REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "mde_business_writer";
+
+REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM "postgres";
+
+GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "postgres";
+
 REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_business_writer";
 
-GRANT USAGE ON SCHEMA "extensions" TO "mde_business_writer";
+REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM "mde_token_verifier";
 
-REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM "postgres";
+GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_token_verifier";
 
-GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "postgres";
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_token_verifier";
+GRANT USAGE ON SCHEMA "extensions" TO "mde_token_verifier";
+GRANT CREATE ON SCHEMA "mde_private" TO "mde_token_verifier";
+ALTER FUNCTION "mde_private"."verify_actor_token"(text) OWNER TO "mde_token_verifier";
+REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_token_verifier";
 
 REVOKE ALL ON SCHEMA "mde_private" FROM "mde_business_login";
 
@@ -534,7 +545,11 @@ REVOKE ALL ON SCHEMA "mde_private" FROM "mde_business_writer";
 
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_writer";
 
-GRANT SELECT ("created_at", "secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_business_writer";
+REVOKE ALL ON SCHEMA "mde_private" FROM "mde_token_verifier";
+
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_token_verifier";
+
+GRANT SELECT ("secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_token_verifier";
 
 REVOKE ALL ("actor_id") ON TABLE "public"."idempotency_keys" FROM "mde_business_writer";
 

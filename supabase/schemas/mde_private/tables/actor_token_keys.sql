@@ -9,13 +9,15 @@ CREATE TABLE "mde_private"."actor_token_keys" (
 ALTER TABLE "mde_private"."actor_token_keys"
   ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "actor_token_keys_writer" ON "mde_private"."actor_token_keys"
+-- Only the non-login token verifier may read the key. The business writer and
+-- every runtime login are denied by both the policy and the column grant.
+CREATE POLICY "actor_token_keys_verifier" ON "mde_private"."actor_token_keys"
   FOR SELECT
-  TO "mde_business_writer"
+  TO "mde_token_verifier"
   USING (true);
 
-GRANT SELECT ("created_at", "secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_business_writer";
+GRANT SELECT ("secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_token_verifier";
 
-REVOKE ALL ON TABLE "mde_private"."actor_token_keys" FROM PUBLIC, "anon", "authenticated", "service_role", "mde_business_reader", "mde_rental_reader";
+REVOKE ALL ON TABLE "mde_private"."actor_token_keys" FROM PUBLIC, "anon", "authenticated", "service_role", "mde_business_reader", "mde_rental_reader", "mde_business_writer";
 
-COMMENT ON TABLE "mde_private"."actor_token_keys" IS 'Server-held HMAC key for verified MDE actor tokens; no runtime login access.';
+COMMENT ON TABLE "mde_private"."actor_token_keys" IS 'Server-held HMAC key read only by mde_token_verifier; no writer or runtime login access.';

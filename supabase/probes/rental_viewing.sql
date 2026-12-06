@@ -134,7 +134,11 @@ insert into qa_tokens values
   ('b', :'b_token'),
   ('expired', :'expired_token'),
   ('forged', :'forged_token'),
-  ('future_iat', :'future_iat_token');
+  ('future_iat', :'future_iat_token'),
+  ('truncated', left(:'a_token', length(:'a_token') - 1)),
+  ('oversized', repeat('a', 5000)),
+  ('tampered', 'b' || substr(:'a_token', 2)),
+  ('invalid_hex', 'zz.zz');
 
 do $$
 declare v_failed boolean := false;
@@ -180,6 +184,25 @@ begin
       (select future_at from public.qa_params), 'Future iat', 'rv:future-iat');
   exception when sqlstate '28000' then v_failed := true; end;
   if not v_failed then raise exception 'future-issued token accepted'; end if;
+end $$;
+
+do $$
+declare r record;
+declare v_failed boolean;
+begin
+  for r in
+    select id, token from qa_tokens
+    where id in ('truncated', 'oversized', 'tampered', 'invalid_hex')
+  loop
+    v_failed := false;
+    begin
+      perform mde_private.request_viewing(
+        r.token, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+        (select future_at from public.qa_params), 'Malformed token', 'rv:malformed-' || r.id);
+    exception when sqlstate '28000' then v_failed := true;
+    end;
+    if not v_failed then raise exception 'malformed token accepted: %', r.id; end if;
+  end loop;
 end $$;
 
 insert into qa_receipt
@@ -509,6 +532,62 @@ do $$ begin
     raise exception 'rollback left a receipt';
   end if;
 end $$;
+
+-- The same key succeeds after the failed transaction has rolled back.
+set session authorization mde_business_login;
+do $$
+declare v_receipt jsonb;
+begin
+  v_receipt := mde_private.request_viewing(
+    (select token from qa_tokens where id = 'a'),
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+    (select future_at from public.qa_params), 'Rollback probe', 'rv:rollback-1');
+  if (v_receipt ->> 'idempotent_replay') <> 'false' then
+    raise exception 'rollback retry did not write';
+  end if;
+end $$;
+reset session authorization;
+
+do $$ begin
+  if (select count(*) from public.leads where idempotency_key = 'rv:rollback-1') <> 1 then
+    raise exception 'rollback retry did not create exactly one lead';
+  end if;
+  if (select count(*) from public.showings s join public.leads l on l.id = s.lead_id
+      where l.idempotency_key = 'rv:rollback-1') <> 1 then
+    raise exception 'rollback retry did not create exactly one showing';
+  end if;
+end $$;
+
+delete from public.showings where lead_id in (select id from public.leads where idempotency_key = 'rv:rollback-1');
+delete from public.leads where idempotency_key = 'rv:rollback-1';
+delete from public.idempotency_keys where key = 'rv:rollback-1';
+
+-- The same request key is independent per customer.
+set session authorization mde_business_login;
+do $$
+declare v_a jsonb;
+declare v_b jsonb;
+begin
+  v_a := mde_private.request_viewing(
+    (select token from qa_tokens where id = 'a'),
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+    (select future_at from public.qa_params), 'Shared key', 'rv:shared-key');
+  v_b := mde_private.request_viewing(
+    (select token from qa_tokens where id = 'b'),
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+    (select future_at from public.qa_params), 'Shared key', 'rv:shared-key');
+  if (v_a ->> 'idempotent_replay') <> 'false' or (v_b ->> 'idempotent_replay') <> 'false' then
+    raise exception 'one customer shared key replayed';
+  end if;
+  if (v_a ->> 'lead_id') = (v_b ->> 'lead_id') then
+    raise exception 'different customers shared one lead';
+  end if;
+end $$;
+reset session authorization;
+
+delete from public.showings where lead_id in (select id from public.leads where idempotency_key = 'rv:shared-key');
+delete from public.leads where idempotency_key = 'rv:shared-key';
+delete from public.idempotency_keys where key = 'rv:shared-key';
 
 update public.leads set created_at = (select min(created_at) from public.leads where user_id = '11111111-1111-4111-8111-111111111111')
 where user_id = '11111111-1111-4111-8111-111111111111';

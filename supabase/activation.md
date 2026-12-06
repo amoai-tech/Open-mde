@@ -92,7 +92,7 @@ For the original release the dry-run must list exactly
 package, first reconcile the missing `20261202202718` receipt under SAN-1763,
 then expect the remaining five receipts plus
 `20261205180000_mde_business_runtime_roles.sql` and
-`20261205234125_add_viewing_transaction.sql` in version order. Stop on any
+`20261206003353_add_viewing_transaction.sql` in version order. Stop on any
 missing, extra or reordered migration. Recheck the remote ledger and backup
 immediately before the sole release writer applies. Run only the block
 matching the verified preflight connection path.
@@ -150,17 +150,19 @@ a verified recovery plan.
 ## SAN-1761 runtime login, actor token and revocation
 
 The SAN-1761 package adds `20261205180000_mde_business_runtime_roles.sql` and
-`20261205234125_add_viewing_transaction.sql` after the existing ledger. It
-creates `mde_business_writer` (NOLOGIN, NOINHERIT, NOBYPASSRLS) and
-`mde_business_login` (LOGIN, NOINHERIT, NOBYPASSRLS) with **no password**. No
-runtime login is provisioned by a migration and no credential belongs in Git.
+`20261206003353_add_viewing_transaction.sql` after the existing ledger. It
+creates `mde_business_writer` and `mde_token_verifier` (both NOLOGIN, NOINHERIT,
+NOBYPASSRLS) and `mde_business_login` (LOGIN, NOINHERIT, NOBYPASSRLS) with **no
+password**. No runtime login is provisioned by a migration and no credential
+belongs in Git.
 
-### Two separate credentials
+### Three roles, two credentials
 
 | Credential | May do | Must not do |
 | --- | --- | --- |
 | `mde_profile_login` (existing profile runtime) | execute `mde_private.ensure_profile` only | touch business tables, call viewing functions |
 | `mde_business_login` (new business runtime) | `SET mde_rental_reader` for public inventory; execute `request_viewing` and `list_my_viewings` with an actor token | `SET` any private reader or the writer; read private tables directly; execute profile functions |
+| `mde_token_verifier` (key owner) | own and run `verify_actor_token`; read only the signing secret | log in; be a member of a runtime login or the writer; own business tables |
 
 The login has exactly **one** membership (`mde_rental_reader`, `SET`, no
 `ADMIN`), no table grants, no object ownership and no password. The writer is
@@ -176,13 +178,22 @@ token   = hex(payload_json) + "." + hex(hmac_sha256(secret, hex_payload_json))
 payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, exp: epoch}
 ```
 
-- `mde_private.verify_actor_token` checks the HMAC, `aud`, `iss`, `iat`/`exp` and
-  the 60-second maximum lifetime, then returns `sub`; it is executable only by
-  `mde_business_writer`, not by the login. A missing key raises `MDE06` (an
-  operational fault), not `28000`.
-- The HMAC key lives in `mde_private.actor_token_keys` (no login access) and in
-  the trusted service as `MDE_ACTOR_TOKEN_KEY`. The same 32–256 character secret
-  must be provisioned in both places; never commit it.
+- `mde_private.verify_actor_token` is `SECURITY DEFINER`, owned by the non-login
+  `mde_token_verifier`, with an empty search path. It checks the HMAC,
+  `aud`, `iss`, `iat`/`exp` and the 60-second maximum lifetime, then returns
+  `sub`; only `mde_business_writer` has EXECUTE. A missing key raises `MDE06`
+  (an operational fault), not `28000`.
+- The HMAC key lives in `mde_private.actor_token_keys` and in the trusted service
+  as `MDE_ACTOR_TOKEN_KEY`. Only `mde_token_verifier` has SELECT on the `secret`
+  column and a matching RLS policy; the writer and every login are denied. The
+  same 32–256 character secret must be provisioned in both places; never commit
+  it.
+- The verifier bounds the token at 4096 characters, requires a 64-character hex
+  signature decoding to exactly 32 bytes, and compares all 32 bytes with a
+  fixed-length XOR fold (no early exit). `iat`/`exp` use `clock_timestamp()`; an
+  `exp - iat` above 60 seconds or a future `iat` beyond 5 seconds is rejected.
+- `request_viewing` hashes with `pg_catalog.sha256(bytea)`; no
+  `extensions.sha256` or pgcrypto dependency is used for the payload hash.
 - `request_viewing` and `list_my_viewings` take the token, verify it, and set
   the actor scope themselves. A forged, expired or missing token is `28000`;
   a caller-set `mde.business_actor_id` cannot grant access to a private table.
@@ -201,8 +212,10 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
 4. Verify with read-only catalog queries: `rolcanlogin`, `not rolinherit`,
    `not rolbypassrls`, no password, exactly one `mde_rental_reader` membership
    with `SET TRUE` and no `ADMIN`, no table grants, and no `mde_business_writer`
-   membership. Confirm the writer owns `request_viewing`/`list_my_viewings` and
-   the login can only execute them.
+   or `mde_token_verifier` membership. Confirm the writer owns
+   `request_viewing`/`list_my_viewings`, `mde_token_verifier` owns
+   `verify_actor_token`, and the writer has EXECUTE on the verifier but no SELECT
+   on `actor_token_keys`.
 
 ### Revocation
 

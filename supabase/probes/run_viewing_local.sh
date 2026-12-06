@@ -46,7 +46,7 @@ sql -1 < supabase/probes/rental_viewing.sql
 # Two concurrent retries with one key must commit exactly one transaction.
 sql -c "create table public.qa_barrier(id integer); grant select on public.qa_barrier to mde_business_login;" >/dev/null
 run_request() {
-  docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d mde_viewing_qa -q <<'SQL'
+  docker exec -i "$name" psql -X -A -t -v ON_ERROR_STOP=1 -U postgres -d mde_viewing_qa -q <<'SQL'
 insert into public.qa_barrier values (1);
 do $$
 declare i integer := 0;
@@ -55,6 +55,9 @@ begin
     perform pg_sleep(0.02);
     i := i + 1;
   end loop;
+  if (select count(*) from public.qa_barrier) <> 2 then
+    raise exception 'concurrency barrier did not meet';
+  end if;
 end $$;
 set session authorization mde_business_login;
 select public.qa_actor_token('11111111-1111-4111-8111-111111111111',
@@ -75,6 +78,24 @@ second=$!
 wait "$first"
 wait "$second"
 
+committed="$(sql -At -c "select response::text from public.idempotency_keys where key = 'rv:concurrent-1';")"
+python3 - "$logs/concurrent-1.log" "$logs/concurrent-2.log" "$committed" <<'PY'
+import json, sys
+receipts = []
+for path in sys.argv[1:3]:
+    lines = [l.strip() for l in open(path) if l.strip().startswith('{')]
+    if not lines:
+        raise SystemExit(f'no receipt returned by {path}')
+    receipts.append(json.loads(lines[-1]))
+committed = json.loads(sys.argv[3])
+if {r.get('idempotent_replay') for r in receipts} != {True, False}:
+    raise SystemExit(f'expected one first write and one replay: {receipts}')
+for key in ('lead_id', 'showing_id', 'apartment_id', 'scheduled_at', 'status'):
+    if receipts[0].get(key) != receipts[1].get(key) or receipts[0].get(key) != committed.get(key):
+        raise SystemExit(f'receipt mismatch on {key}: {receipts} committed={committed}')
+print('concurrent receipts match')
+PY
+
 test "$(sql -At -c "select count(*) from public.leads where idempotency_key = 'rv:concurrent-1';")" = 1
 test "$(sql -At -c "select count(*) from public.showings s join public.leads l on l.id = s.lead_id where l.idempotency_key = 'rv:concurrent-1';")" = 1
 test "$(sql -At -c "select count(*) from public.idempotency_keys where key = 'rv:concurrent-1';")" = 1
@@ -94,6 +115,18 @@ test "$(sql -At -c "select has_table_privilege('mde_business_writer','public.apa
 test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.apartments','id','SELECT');")" = f
 test "$(sql -At -c "select has_column_privilege('mde_business_writer','public.landlord_profiles','user_id','SELECT');")" = f
 test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_private.resolve_listing_broker(uuid)','EXECUTE');")" = t
+test "$(sql -At -c "select has_column_privilege('mde_business_writer','mde_private.actor_token_keys','secret','SELECT');")" = f
+test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_private.verify_actor_token(text)','EXECUTE');")" = t
+test "$(sql -At -c "select has_function_privilege('mde_business_login','mde_private.verify_actor_token(text)','EXECUTE');")" = f
+test "$(sql -At -c "select proowner = 'mde_token_verifier'::regrole from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
+test "$(sql -At -c "select not rolcanlogin from pg_roles where rolname = 'mde_token_verifier';")" = t
+test "$(sql -At -c "select count(*) from pg_auth_members m join pg_roles r on r.oid = m.member join pg_roles g on g.oid = m.roleid where g.rolname = 'mde_token_verifier' and r.rolname <> 'postgres';")" = 0
+
+# The writer cannot read the signing key either.
+if sql -c "set role mde_business_writer; select secret from mde_private.actor_token_keys" >/dev/null 2>&1; then
+  echo 'Business writer can read the actor token key' >&2
+  exit 1
+fi
 
 # The login cannot read the actor token key.
 if docker exec -i "$name" psql -X -U mde_business_login -d mde_viewing_qa -c 'select secret from mde_private.actor_token_keys' >/dev/null 2>&1; then

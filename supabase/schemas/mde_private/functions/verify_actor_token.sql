@@ -1,7 +1,8 @@
 CREATE OR REPLACE FUNCTION mde_private.verify_actor_token(p_token text)
   RETURNS uuid
   LANGUAGE plpgsql
-  STABLE
+  VOLATILE
+  SECURITY DEFINER
   SET search_path TO ''
   AS $function$
 declare
@@ -14,8 +15,11 @@ declare
   v_sub uuid;
   v_iat numeric;
   v_exp numeric;
+  v_diff integer := 0;
+  v_i integer;
 begin
-  if p_token is null or p_token = '' then
+  -- Bound the input before splitting or decoding it.
+  if p_token is null or p_token = '' or length(p_token) > 4096 then
     return null;
   end if;
   if array_length(string_to_array(p_token, '.'), 1) <> 2 then
@@ -30,13 +34,12 @@ begin
   if v_payload !~ '^[0-9a-f]+$'
      or v_signature !~ '^[0-9a-f]+$'
      or length(v_payload) % 2 <> 0
-     or length(v_signature) % 2 <> 0 then
+     or length(v_signature) <> 64 then
     return null;
   end if;
 
   select k.secret into v_secret
   from mde_private.actor_token_keys k
-  order by k.created_at desc
   limit 1;
   if v_secret is null then
     -- A missing key is an operational fault, not a forged token.
@@ -52,7 +55,15 @@ begin
     return null;
   end;
 
-  if v_expected is distinct from v_given then
+  -- A SHA-256 HMAC is exactly 32 bytes. Reject truncation and extension before
+  -- comparing, then fold all 32 bytes without early exit.
+  if length(v_expected) <> 32 or length(v_given) <> 32 then
+    return null;
+  end if;
+  for v_i in 0..31 loop
+    v_diff := v_diff | (get_byte(v_expected, v_i) # get_byte(v_given, v_i));
+  end loop;
+  if v_diff <> 0 then
     return null;
   end if;
 
@@ -74,13 +85,13 @@ begin
     return null;
   end;
 
-  -- Every token must state its issue time, live no longer than 60 seconds and
-  -- still be unexpired. A far-future exp is not a valid long-lived token.
+  -- Use the actual statement time, not the transaction snapshot. Every token
+  -- must state its issue time, live no longer than 60 seconds and be unexpired.
   if v_iat is null or v_exp is null
-     or v_iat > extract(epoch from now()) + 5
+     or v_iat > extract(epoch from clock_timestamp()) + 5
      or v_exp <= v_iat
      or v_exp - v_iat > 60
-     or v_exp < extract(epoch from now()) then
+     or v_exp < extract(epoch from clock_timestamp()) then
     return null;
   end if;
 
@@ -93,10 +104,12 @@ begin
 end;
 $function$;
 
-GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_business_writer";
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_token_verifier";
 
-GRANT USAGE ON SCHEMA "extensions" TO "mde_business_writer";
+GRANT USAGE ON SCHEMA "extensions" TO "mde_token_verifier";
+
+GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_business_writer";
 
 REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM PUBLIC;
 
-COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload; aud=mde-mastra; iss=mde-profile; iat/exp with at most 60 seconds TTL; unexpired) and returns the profile id. MDE06 means the key is not configured. Not granted to any login.';
+COMMENT ON FUNCTION "mde_private"."verify_actor_token"(text) IS 'Verifies an MDE actor token (HMAC-SHA256 over a hex payload; aud=mde-mastra; iss=mde-profile; iat/exp with at most 60 seconds TTL; unexpired) and returns the profile id. Runs as the non-login mde_token_verifier. MDE06 means the key is not configured. Not granted to any login.';
