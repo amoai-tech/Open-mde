@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-e28b0346-8c7c-4b56-b53a-17ed2aa665e5",
+  "task_id": "san-1762",
+  "event_type": "created",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:02.738Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "Connect real rentals tools",
+    "priority": "P0",
+    "tags": [
+      "mastra",
+      "integration"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1762 — Search, detail, compare and consented viewing with durable receipt.",
+    "blocked": "Coordinator must verify current Linear dependencies and authorize implementation.",
+    "blocked_by": [
+      "san-1742",
+      "san-1720",
+      "san-1761"
+    ]
+  }
+}
