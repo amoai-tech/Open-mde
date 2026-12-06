@@ -160,11 +160,14 @@ test("deduplication requires actual upstream ancestry and recorded metadata, not
   expect(rollback.stdout).toBe("");
 });
 
-test("scheduled discovery refuses downgrade and prerelease", () => {
-  expect(discovery("v1.2.7", []).result.stderr).toContain("Refusing downgrade");
-  expect(discovery("v1.2.12-rc.1", []).result.stderr).toContain(
-    "Expected a stable vX.Y.Z release tag",
-  );
+test.each([
+  ["v1.2.7", "Refusing downgrade"],
+  ["v1.2.12-rc.1", "Expected a stable vX.Y.Z release tag"],
+])("scheduled discovery refuses %s with failure status", (tag, reason) => {
+  const { result, dir } = discovery(tag, []);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(reason);
+  expect(existsSync(join(dir, "out"))).toBe(false);
 });
 test("stale baseline override is refused before network calls", () => {
   const { result } = discovery(version, [], "c".repeat(40));

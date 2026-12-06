@@ -90,7 +90,35 @@ function trustedTenantFixture() {
   directories.push(remote);
   git("clone", "--bare", dir, remote);
   git("remote", "add", "origin", remote);
+  // Reproduce actions/checkout fetch-depth: 0 branch history, then remove
+  // the remote so any accidental network fallback fails.
+  git("fetch", "origin", "+refs/heads/*:refs/remotes/origin/*");
+  git("remote", "set-url", "origin", join(dir, "nonexistent-remote"));
+  git("cat-file", "-e", `${base}^{commit}`);
   return { dir, base, save };
+}
+
+function tenantVerificationStep() {
+  const config = workflow("mde-tenant.yml");
+  const step = config.jobs.image?.steps.find(
+    (step) => step.name === "Verify release provenance and MDE version pins",
+  )?.run;
+  if (!step) throw new Error("Missing tenant verification");
+  return step;
+}
+
+function runTenantVerification(dir: string, base: string, baseRef = "main") {
+  return spawnSync("bash", ["-c", tenantVerificationStep()], {
+    cwd: dir,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      BASE_SHA: base,
+      BASE_REF: baseRef,
+      EVENT_NAME: "pull_request",
+      GH_TOKEN: "synthetic-test-token",
+    },
+  });
 }
 
 function replaceCandidateVerifiers(dir: string) {
@@ -104,22 +132,7 @@ function replaceCandidateVerifiers(dir: string) {
 
 test("tenant CI runs only trusted base verifier, rejects changed pins and missing record", () => {
   const { dir, base, save } = trustedTenantFixture();
-  const step = workflow("mde-tenant.yml").jobs.image?.steps.find(
-    (step) => step.name === "Verify release provenance and MDE version pins",
-  )?.run;
-  if (!step) throw new Error("Missing tenant verification");
-  const run = (baseRef = "main") =>
-    spawnSync("bash", ["-c", step], {
-      cwd: dir,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        BASE_SHA: base,
-        BASE_REF: baseRef,
-        EVENT_NAME: "pull_request",
-        GH_TOKEN: "synthetic-test-token",
-      },
-    });
+  const run = (baseRef = "main") => runTenantVerification(dir, base, baseRef);
   replaceCandidateVerifiers(dir);
   save("untrusted verifier edit");
   const stacked = run("stacked-branch");
@@ -144,5 +157,24 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
   expect(missing.status).toBe(1);
   expect(missing.stdout).toContain(
     "Missing regular pin file: .openbot-upstream.json",
+  );
+});
+
+test("full-history checkout resolves trusted main locally and fails closed when history is missing", () => {
+  const { dir, base } = trustedTenantFixture();
+  const step = tenantVerificationStep();
+  expect(step).not.toContain("git-credential");
+  expect(step).not.toMatch(/git[^\n]* fetch /);
+  expect(runTenantVerification(dir, base).status).toBe(0);
+  const missing = runTenantVerification(dir, "f".repeat(40));
+  expect(missing.status).toBe(1);
+  expect(missing.stdout).toContain(
+    "Cannot resolve trusted main base commit in full checkout history",
+  );
+  gitIn(dir)("update-ref", "-d", "refs/remotes/origin/main");
+  const stacked = runTenantVerification(dir, base, "stacked-branch");
+  expect(stacked.status).toBe(1);
+  expect(stacked.stdout).toContain(
+    "Cannot resolve trusted main base commit in full checkout history",
   );
 });

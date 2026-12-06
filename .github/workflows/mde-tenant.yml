@@ -49,15 +49,12 @@ jobs:
             }
             if [[ "$BASE_REF" == main ]]; then
               trusted=$BASE_SHA
-              if ! git cat-file -e "$trusted^{commit}" 2>/dev/null; then
-                git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$trusted"
-              fi
             else
-              git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-              trusted=$(git rev-parse refs/remotes/origin/main)
+              # Full-history checkout already fetches all origin branch refs.
+              trusted=refs/remotes/origin/main
             fi
             git cat-file -e "$trusted^{commit}" || {
-              echo "::error::Cannot resolve trusted main base commit."
+              echo "::error::Cannot resolve trusted main base commit in full checkout history."
               exit 1
             }
           elif [[ "$EVENT_NAME" != push ]]; then
