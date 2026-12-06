@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-b9eecee4-e8c8-49ad-985a-a0aa2aed26f0",
+  "task_id": "san-1803-fix-and-verify-renovate-pr-70",
+  "event_type": "created",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T05:57:45.671Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1803: Fix and verify Renovate PR #70",
+    "priority": "P0",
+    "tags": [
+      "ci",
+      "renovate"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1803 — Owner-authorized PR #70 follow-up only. Write set: scripts/ocr-rules.test.ts, .github/workflows/desktop-macos-signing.yml, .github/workflows/ci-watch.yml, renovate.json on the existing renovate/github-actions branch. Verify action SHA and unchanged security checks, retain prior runner labels, disable inherited automerge, exclude routine runner updates; focused tests and strict repo-config validation before push; keep PR unmerged and draft until human review. Verify exact-head CI and reply to actual review. No deploy, main push or unrelated changes."
+  }
+}
