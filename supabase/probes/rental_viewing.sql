@@ -287,6 +287,18 @@ end $$;
 do $$
 declare v_failed boolean := false;
 begin
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      '99999999-9999-4999-8999-999999999999'::uuid,
+      (select future_at from public.qa_params), 'Missing apartment', 'rv:probe-1');
+  exception when sqlstate 'P0001' then v_failed := true; end;
+  if not v_failed then raise exception 'missing apartment bypassed key conflict'; end if;
+end $$;
+
+do $$
+declare v_failed boolean := false;
+begin
   begin perform 1 from public.leads limit 1;
   exception when insufficient_privilege then v_failed := true; end;
   if not v_failed then raise exception 'login can read leads directly'; end if;
@@ -376,6 +388,31 @@ end $$;
 reset session authorization;
 select set_config('mde.role_maintenance', 'on', false);
 update public.user_roles set revoked_at = null
+where user_id = '33333333-3333-4333-8333-333333333333' and role = 'owner';
+select set_config('mde.role_maintenance', 'off', false);
+
+-- An expired owner role is refused just like a revoked one.
+select set_config('mde.role_maintenance', 'on', false);
+update public.user_roles
+set granted_at = clock_timestamp() - interval '1 hour',
+    expires_at = clock_timestamp() - interval '1 minute'
+where user_id = '33333333-3333-4333-8333-333333333333' and role = 'owner';
+select set_config('mde.role_maintenance', 'off', false);
+set session authorization mde_business_login;
+do $$
+declare v_failed boolean := false;
+begin
+  begin
+    perform mde_private.request_viewing(
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '60 seconds'),
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
+      (select future_at from public.qa_params), 'Expired role', 'rv:expired-role-1');
+  exception when sqlstate 'MDE05' then v_failed := true; end;
+  if not v_failed then raise exception 'expired owner accepted the request'; end if;
+end $$;
+reset session authorization;
+select set_config('mde.role_maintenance', 'on', false);
+update public.user_roles set expires_at = null
 where user_id = '33333333-3333-4333-8333-333333333333' and role = 'owner';
 select set_config('mde.role_maintenance', 'off', false);
 
