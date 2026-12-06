@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { Mastra } from "@mastra/core/mastra";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
-import { openPrivateWorkflowStorage } from "../src/mastra/private-workflow-storage";
+import {
+  openPrivateWorkflowStorage,
+  privateWorkflowPool,
+} from "../src/mastra/private-workflow-storage";
 
 const actor = "qa-actor-a";
 const runId = "san-1807-recovery";
@@ -27,6 +30,15 @@ const workflow = createWorkflow({
 })
   .then(checkpoint)
   .commit();
+const mode = process.argv[2];
+if (mode === "reject-boundary") {
+  await assert.rejects(
+    openPrivateWorkflowStorage(),
+    /Private Mastra workflow storage is unavailable or unsafe/,
+  );
+  console.log("Unsafe runtime boundary rejected");
+  process.exit(0);
+}
 const privateStorage = await openPrivateWorkflowStorage();
 assert(privateStorage);
 const { storage, pool } = privateStorage;
@@ -42,8 +54,43 @@ try {
   const current = mastra.getWorkflow("workflow");
   const domain = await storage.getStore("workflows");
   assert(domain);
-  const mode = process.argv[2];
-  if (mode === "start" || mode === "crash") {
+  if (mode === "idle-disconnect") {
+    const peer = privateWorkflowPool(process.env, "runtime");
+    try {
+      const client = await pool.connect();
+      const {
+        rows: [row],
+      } = await client.query("select pg_backend_pid() as pid");
+      client.release();
+      const idleError = new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error("Idle error not observed")),
+          5000,
+        );
+        pool.once("error", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+      const {
+        rows: [terminated],
+      } = await peer.query(
+        "select pg_terminate_backend($1) as terminated",
+        [row.pid],
+      );
+      assert.equal(terminated.terminated, true);
+      await idleError;
+      const {
+        rows: [fresh],
+      } = await pool.query("select 1 as ok");
+      assert.equal(fresh.ok, 1);
+      console.log(
+        "Idle client disconnected; pool recovered with a fresh connection",
+      );
+    } finally {
+      await peer.end();
+    }
+  } else if (mode === "start" || mode === "crash") {
     const run = await current.createRun({ runId, resourceId: actor });
     const result = await run.start({
       inputData: { operationKey: "qa-operation-1" },

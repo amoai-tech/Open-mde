@@ -372,11 +372,16 @@ export const mastra = new Mastra({
       // Everything but `/health`, which Compose polls before any token exists.
       async (context, next) => {
         const pathname = new URL(context.req.url).pathname;
-        if (pathname === "/health") return next();
+        if (pathname === "/health" && context.req.method === "GET") {
+          return next();
+        }
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
         }
-        if (privateWorkflowStorage && isPrivateWorkflowRoute(pathname)) {
+        if (
+          privateWorkflowStorage &&
+          isPrivateWorkflowRoute(pathname, context.req.method)
+        ) {
           return context.json({ error: "actor_required" }, 403);
         }
         return next();

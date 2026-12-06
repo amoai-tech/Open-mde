@@ -74,6 +74,11 @@ for denied in 'create schema qa_forbidden' 'create table mastra_private.qa_forbi
 done
 sql -c 'drop table public.qa_unrelated' >/dev/null
 printf 'Runtime DDL and unrelated data access denied\n'
+sql -c 'revoke usage on schema mastra_private from mde_mastra_runtime' >/dev/null
+run scripts/private-workflow-recovery.ts reject-boundary
+sql -c 'grant usage on schema mastra_private to mde_mastra_runtime' >/dev/null
+MDE_MASTRA_STORAGE_CA= run scripts/private-workflow-recovery.ts reject-boundary
+run scripts/private-workflow-recovery.ts idle-disconnect
 # Force termination after the real persisted suspension (not a reused JS instance).
 # The shell may report SIGKILL; 137 is the only expected exit.
 set +e
@@ -119,12 +124,25 @@ if [[ -n "$harness_image" ]]; then
   docker exec "$harness" bun -e '
     const base="http://127.0.0.1:4213";
     const headers={"x-openbot-agent-token":"qa-fixture-only"};
-    for (const path of ["/api/workflows", "/api/workflows/private-recovery-probe/runs", "/api/stored/workflows"]) {
-      const response=await fetch(base+path,{headers});
-      if(response.status!==403)throw Error("Workflow route did not reject service-only access: "+response.status);
+    for (const [path,method] of [
+      ["/api/workflows","GET"],
+      ["/api/workflows/private-recovery-probe/runs","GET"],
+      ["/api/stored/workflows","GET"],
+      ["/api/agent-builder/create-agent/create-run","POST"],
+      ["/api/agents/ask-mde/approve-tool-call","POST"],
+      ["/api/agents/ask-mde/decline-tool-call","POST"],
+      ["/api/agents/ask-mde/resume-stream","POST"],
+      ["/api/agents/ask-mde/send-tool-approval","POST"]
+    ]) {
+      const response=await fetch(base+path,{method,headers,signal:AbortSignal.timeout(5000)});
+      if(response.status!==403||(await response.json()).error!=="actor_required")throw Error("Workflow route did not reject service-only access: "+response.status);
     }
-    const roster=await fetch(base+"/api/agents",{headers});
+    const roster=await fetch(base+"/api/agents",{headers,signal:AbortSignal.timeout(5000)});
     if(!roster.ok||!Object.hasOwn(await roster.json(),"ask-mde"))throw Error("Agent roster unavailable");
+    const detail=await fetch(base+"/api/agents/ask-mde",{headers,signal:AbortSignal.timeout(5000)});
+    if(!detail.ok)throw Error("Agent discovery unavailable");
+    const capabilities=await fetch(base+"/ask-mde/capabilities",{headers,signal:AbortSignal.timeout(5000)});
+    if(!capabilities.ok)throw Error("Agent capability discovery unavailable");
     console.log("Workflow routes reject shared service token; Ask MDE roster PASS");
   '
   test "$(inventory)" = "$expected"

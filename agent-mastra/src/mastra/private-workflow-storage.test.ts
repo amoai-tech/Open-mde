@@ -40,22 +40,56 @@ test("rejects other databases, role confusion, and connection option overrides",
   ).toThrow("Invalid private Mastra storage connection configuration");
 });
 
-test("workflow checkpoint routes cannot rely on a shared service token", () => {
+test("idle connection errors have a redacted handler", async () => {
+  const pool = privateWorkflowPool(
+    { MDE_MASTRA_STORAGE_URL: runtimeUrl },
+    "runtime",
+  );
+  try {
+    expect(pool.listenerCount("error")).toBeGreaterThan(0);
+    expect(pool.emit("error", new Error("fixture disconnect"))).toBe(true);
+  } finally {
+    await pool.end();
+  }
+});
+
+test("storage-enabled routes default to actor required outside the native contract", () => {
   for (const path of [
     "/api/workflows",
     "/api/workflows/a/runs/b",
     "/api/stored/workflows",
     "/api/editor/workflow-builder/stream",
+    "/api/agent-builder/create-agent/create-run",
+    "/api/agents/ask-mde/approve-tool-call",
+    "/api/agents/ask-mde/decline-tool-call",
+    "/api/agents/ask-mde/resume-stream",
+    "/api/agents/ask-mde/send-tool-approval",
+    "/api/agents/ask-mde/threads/subscribe",
     "/api/%77orkflows/a/resume",
+    "/api/agents/ask-mde/%73tream",
+    "/api/agents/ask-mde/stream/",
+    "/api/agents/unknown/stream",
+    "/api/unknown",
   ]) {
-    expect(isPrivateWorkflowRoute(path)).toBe(true);
+    expect(isPrivateWorkflowRoute(path, "GET")).toBe(true);
+    expect(isPrivateWorkflowRoute(path, "POST")).toBe(true);
   }
   for (const path of [
     "/health",
     "/api/agents",
-    "/api/agents/ask-mde/stream",
+    "/api/agents/ask-mde",
     "/ask-mde/capabilities",
+    "/openbot/capabilities",
   ]) {
-    expect(isPrivateWorkflowRoute(path)).toBe(false);
+    expect(isPrivateWorkflowRoute(path, "GET")).toBe(false);
+    expect(isPrivateWorkflowRoute(path, "POST")).toBe(true);
+  }
+  for (const path of [
+    "/api/agents/ask-mde/stream",
+    "/api/agents/openbot/generate",
+  ]) {
+    expect(isPrivateWorkflowRoute(path, "POST")).toBe(false);
+    expect(isPrivateWorkflowRoute(path, "GET")).toBe(true);
+    expect(isPrivateWorkflowRoute(path, "DELETE")).toBe(true);
   }
 });

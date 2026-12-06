@@ -40,7 +40,7 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
     // Do not include the input, URL or database error in a startup message.
     throw new Error("Invalid private Mastra storage connection configuration");
   }
-  return new Pool({
+  const pool = new Pool({
     connectionString: value,
     ssl: {
       rejectUnauthorized: true,
@@ -51,6 +51,11 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
     idleTimeoutMillis: 10000,
     statement_timeout: 15000,
   });
+  // pg emits error for disconnected idle clients; never log connection details.
+  pool.on("error", () => {
+    console.warn("Private Mastra storage idle connection lost");
+  });
+  return pool;
 }
 
 // The pinned server explicitly calls init() on startup in addition to lazy
@@ -94,6 +99,7 @@ export async function verifyPrivateWorkflowRuntime(pool: Pool) {
            not has_database_privilege(current_user, current_database(), 'CREATE') as no_database_create,
            not has_database_privilege(current_user, current_database(), 'TEMP') as no_database_temp,
            not exists(select 1 from pg_auth_members where member=(select oid from pg_roles where rolname=current_user)) as no_role_memberships,
+           has_schema_privilege(current_user, 'mastra_private', 'USAGE') as schema_usage,
            not has_schema_privilege(current_user, 'mastra_private', 'CREATE') as no_schema_create,
            not has_schema_privilege(current_user, 'public', 'CREATE') as no_public_create,
            not has_schema_privilege(current_user, 'public', 'USAGE') as no_public_usage,
@@ -143,18 +149,27 @@ export async function verifyPrivateWorkflowOwner(pool: Pool) {
   }
 }
 
-// Native service authentication does not establish a customer actor. Until
-// the actor-aware workflow caller exists, the checkpoint routes stay private.
-export function isPrivateWorkflowRoute(pathname: string): boolean {
-  let path: string;
-  try {
-    path = decodeURIComponent(pathname);
-  } catch {
-    return true;
+// A shared service token is not a customer actor. Allow only the ordinary
+// native agent contract; new or encoded paths and all checkpoint/resume routes
+// fail closed until an actor-aware caller is available.
+export function isPrivateWorkflowRoute(
+  pathname: string,
+  method: string,
+): boolean {
+  if (method === "GET") {
+    return !(
+      pathname === "/health" ||
+      pathname === "/api/agents" ||
+      /^\/api\/agents\/(?:openbot|ask-mde)$/.test(pathname) ||
+      /^\/(?:openbot|ask-mde)\/capabilities$/.test(pathname)
+    );
   }
-  return /^\/api\/(?:workflows|stored\/workflows|editor\/workflow-builder)(?:\/|$)/.test(
-    path,
-  );
+  if (method === "POST") {
+    return !/^\/api\/agents\/(?:openbot|ask-mde)\/(?:stream|generate)$/.test(
+      pathname,
+    );
+  }
+  return true;
 }
 
 export async function openPrivateWorkflowStorage(

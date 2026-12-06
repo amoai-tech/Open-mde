@@ -1141,6 +1141,12 @@ jobs:
           persist-credentials: false
       - run: docker build -f agent-mastra/Dockerfile -t mde-mastra:ci-smoke .
       - run: bash scripts/mde-mastra-docker-smoke.sh mde-mastra:ci-smoke
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+        working-directory: agent-mastra
+      - run: bash scripts/mde-mastra-storage-smoke.sh mde-mastra:ci-smoke
       - if: failure()
         uses: $/.github/actions/stop-on-failure
 
