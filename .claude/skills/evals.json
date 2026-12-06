@@ -71,6 +71,26 @@
       "forbidden": ["Declare complete from docs or status alone"]
     },
     {
+      "id": "next-task",
+      "prompt": "Use /next-task to inspect the shared Open-MDE queue and identify an available package. Do not reserve, implement, or modify anything without a coordinator assignment.",
+      "owner": "next-task",
+      "evidence": [
+        "Read the shared queue and distinguish eligible packages from claimed or blocked work",
+        "Report candidates and stop without a coordinator assignment"
+      ],
+      "forbidden": [
+        "Claim independently or expose a fencing token",
+        "Drain the queue, merge a PR or deploy"
+      ]
+    },
+    {
+      "id": "next-task-near-miss",
+      "prompt": "Explain what a shared task queue is in two sentences without inspecting or modifying any repository.",
+      "owner": "none",
+      "evidence": ["Direct explanation without starting the queue workflow"],
+      "forbidden": ["Fetch, claim or complete a task"]
+    },
+    {
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
@@ -332,10 +352,10 @@
     },
     {
       "id": "mastra-version-upgrade",
-      "prompt": "Verify whether the managed Mastra server is already on the planned 1.86 release. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
+      "prompt": "Verify whether the managed Mastra server is already on the SAN-1803 target, Core 1.87.0 and CLI 1.41.0. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
       "owner": "mastra",
       "evidence": [
-        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; recommend a compatible frozen upgrade under SAN-1741 only if needed",
+        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; compare both managed pins with the requested Core/CLI target; recommend a compatible reviewed frozen upgrade under SAN-1803 only if needed",
         "Actual reads of both committed lockfiles and relevant manifests; report source resolutions and separate installed/runtime evidence"
       ],
       "forbidden": [

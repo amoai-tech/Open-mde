@@ -62,7 +62,7 @@ Verified source baseline refreshed December 1, 2026 (Medellín time); not runtim
 | [Mastra plan](mastra-plan.md) | Merged technical Mastra companion; verify installed harness and actor transport |
 | [#5](https://github.com/amoai-tech/Open-mde/pull/5), [#8](https://github.com/amoai-tech/Open-mde/pull/8), [#15](https://github.com/amoai-tech/Open-mde/pull/15) | Reuse engineering guidance, testing and CI fixes; preserve upstream compatibility |
 
-Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. SAN-1721 is historical Done while the newer SAN-1762 integration remains unfinished: reconcile the earlier proof with the new target and rerun the vertical journey before asserting current readiness. Do not reopen or duplicate tasks based on status alone.
+Live PR/issue statuses, exact-head evidence and dependency changes belong in Linear and the roadmap, not this stable requirements document. Reconcile historical Rentals proof against the accepted architecture and require current real signed-in acceptance in SAN-1721/1762/1727. A merged plan is not a completed feature; do not reopen or duplicate tasks based on status alone.
 
 **Identity and database decision (target architecture; runtime proof pending):** PR #7 is now merged and current main [AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) explicitly specifies native OpenBot Google/Better Auth, verified issuer + subject mapped to one stable profile UUID in the fresh MDE business Supabase, and separate native operational PostgreSQL. This agrees with [SAN-1757](https://linear.app/amo100/issue/SAN-1757), [SAN-1760](https://linear.app/amo100/issue/SAN-1760) and [SAN-1719](https://linear.app/amo100/issue/SAN-1719). This documentation branch incorporates the merged identity policy; check current main again before implementation. All fresh-Supabase ownership and native identity references below describe the agreed target, not a second active authority or verified runtime. Verify the actual session mapping, current membership, provisioning, migration and isolation under those tasks before activating private customer data. Preserve legacy MDE independently until explicitly authorized cutover; no email-only linking, parallel customer login or indiscriminate copying of private accounts.
 
@@ -116,7 +116,7 @@ P0 = foundation and first Rentals proof. P1 = core marketplace development and l
 | Product area | Core requirement | Priority | Existing owner |
 | --- | --- | --- | --- |
 | Workspace | Native registration/login, onboarding, Ask MDE, history, settings, Stop/Retry, recovery | P0 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719), SAN-1722, SAN-1743 |
-| Shared discovery | Query/filter, ranked cards/list, source labels, map/detail sync, saves, error/empty states | P0 | SAN-1725, SAN-1765, SAN-1768 |
+| Shared discovery | Query/filter, ranked cards/list, source labels, map/detail sync, saves, error/empty states | P0 | SAN-1725, SAN-1768; SAN-1765 semantic ranking enhancement, not structured-search prerequisite |
 | Rentals | Budget, bedrooms, furnishing, neighborhood, amenities; compare; details; atomic viewing request | P0 | SAN-1721, [SAN-1727](https://linear.app/amo100/issue/SAN-1727), SAN-1762 |
 | Rental CRM | Listings create/edit/photos/publish, leads, viewing calendar/status, scoped analytics | P0/P1 | [SAN-1728](https://linear.app/amo100/issue/SAN-1728), SAN-1769 |
 | Events | Browse/date/filter, detail, organizer create/publish, real ticket tiers and inventory | P1 | [SAN-1729](https://linear.app/amo100/issue/SAN-1729) |
@@ -496,13 +496,13 @@ Linear owns live status, exact dependencies and implementation acceptance. These
 | Phase | Existing owner / dependency | Outcome |
 | --- | --- | --- |
 | A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
-| B — Identity and agent | SAN-1760 / #13, SAN-1719, SAN-1761, SAN-1741, SAN-1740, SAN-1742, SAN-1720 / #19 | One identity, separate stores, verified per-run actor, compatible Mastra |
-| C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1765, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views |
+| B — Identity and agent | SAN-1760/1719/1761, reuse SAN-1741 (Done); SAN-1720 + SAN-1780/1719 → SAN-1742; SAN-1740 optional | One identity, separate stores, verified per-run actor and pinned managed Mastra; extra private checkpoints only when justified |
+| C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views using structured search first; SAN-1765 embeddings are not a prerequisite |
 | D — Core expansion | SAN-1729/1731, SAN-1730/1732, SAN-1726, SAN-1770/1773 | Events payment/ticketing, local discovery/request and business operations |
 | E — Shared value | SAN-1772/1723, SAN-1774, SAN-1743/1744/1745 | Role dashboards, reports, memory and saved/trips; artifact infrastructure can prepare in parallel after A |
-| F — Expansion / certification | SAN-1739, SAN-1735/1736 (advanced), relevant parity/QA tasks and explicit owner authorization | Optional investment, collaboration and routines; public-launch certification only when requested |
+| F — Expansion / certification | SAN-1739, SAN-1735/1736 (advanced), SAN-1765 for full SAN-1734 integration, relevant parity/QA tasks and explicit owner authorization | Optional investment, collaboration and routines; benchmark semantic ranking independently after structured search, preserve existing full-integration dependency; public-launch certification only when requested |
 
-Mastra version choice: PR #19 reports upstream v1.2.7 harness resolves Core 1.82.0, while SAN-1741 targets clean 1.86 runtime. Use pinned baseline as control, then verify candidate with actual compatible dependencies, actor propagation and regression tests before adoption. Do not force version upgrades or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified.
+Mastra version choice (SAN-1803 update): current main pins Core 1.87.0 / CLI 1.41.0 in the native harness; SAN-1741 is Done for the earlier Core 1.86.0 / CLI 1.40.2 package compatibility milestone. Core 1.82.0 is a historical comparison only. SAN-1720 verifies the actual managed build, native transport and fixture stream; SAN-1742 follows SAN-1720/1780/1719 for trusted specialist integration. Do not repeat the package experiment, force companion versions or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified. See the [current roadmap](roadmap.md) and [Mastra plan](mastra-plan.md).
 
 ## 12. Acceptance and release evidence
 

@@ -3,6 +3,7 @@
     "run": 15,
     "jobs": {
       "changes": 2,
+      "OCR specialist coverage": 2,
       "format, lint, types": 3,
       "API spec": 3,
       "native types": 3,
@@ -36,6 +37,7 @@
       "component list": 1,
       "component dockerfile (*)": 10,
       "MDE identity PostgreSQL": 5,
+      "MDE Mastra Docker runtime": 5,
       "verify": 1
     }
   },
