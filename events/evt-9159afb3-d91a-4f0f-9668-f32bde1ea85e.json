@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-9159afb3-d91a-4f0f-9668-f32bde1ea85e",
+  "task_id": "san-1807-private-mastra-workflow-storage",
+  "event_type": "claimed",
+  "actor_id": "mde-san1807-1796540887-536949",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T07:08:35.959Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-34ee9820-7d3d-4d49-8051-f7e13762d971",
+    "lease_expires_at": 1796627315959
+  }
+}
