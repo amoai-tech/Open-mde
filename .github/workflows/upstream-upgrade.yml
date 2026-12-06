@@ -2,17 +2,18 @@ name: Propose upstream upgrade
 
 # Forks explicitly opt in. This creates a candidate and PR; it never deploys or merges one.
 #
-# Two jobs, because the first one runs upstream code nobody has reviewed yet: `bun install`, the
-# test suite and the type checker all execute it. That job can read this repository and nothing
-# more. It hands the candidate over as a git bundle. The second job holds the write token, runs no
-# candidate code, and pushes the bundle only after recomputing the merge itself from trusted inputs,
-# so anything the first job did to its own runner (PATH or environment files, git hooks, a forged
-# report) cannot reach the token or change what is pushed.
+# Discovery verifies the official release without executing its code. The integration job runs
+# unreviewed upstream code (install, tests, type checks) with read-only access and hands over a
+# git bundle. The publishing job holds the write token, runs no candidate code, and recomputes
+# the merge from independently verified inputs before pushing. Candidate runner changes cannot
+# reach the token or change what is pushed.
 on:
   # Register this inherited workflow on main without starting an upgrade.
   push:
     branches: [main]
     paths: [.github/workflows/upstream-upgrade.yml]
+  schedule:
+    - cron: "23 10 * * *"
   workflow_dispatch:
     inputs:
       tag:
@@ -39,23 +40,58 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - run: echo "Upgrade workflow registered. Use Run workflow to propose an upgrade."
+      - run: echo "Upgrade workflow registered. Use Run workflow or the daily release check."
+
+  discover:
+    name: verify stable upstream release
+    if: github.event_name != 'push' && vars.OPENBOT_UPSTREAM_UPGRADES == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      attestations: read
+    outputs:
+      needed: ${{ steps.release.outputs.needed }}
+      tag: ${{ steps.release.outputs.tag }}
+      commit: ${{ steps.release.outputs.commit }}
+      baseline: ${{ steps.release.outputs.baseline }}
+      base: ${{ steps.release.outputs.base }}
+      image: ${{ steps.release.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_TAG: ${{ inputs.tag }}
+          UPSTREAM_COMMIT: ${{ inputs.commit }}
+          UPSTREAM_BASELINE: ${{ vars.OPENBOT_UPSTREAM_COMMIT }}
+          UPSTREAM_REPOSITORY: ${{ vars.OPENBOT_UPSTREAM_REPOSITORY || 'CopilotKit/OpenBot' }}
+        run: |
+          set -euo pipefail
+          [[ "${UPSTREAM_REPOSITORY,,}" == "copilotkit/openbot" ]]
+          bash scripts/mde-discover-upstream.sh
 
   integrate:
     name: integrate and test
-    if: github.event_name == 'workflow_dispatch' && vars.OPENBOT_UPSTREAM_UPGRADES == 'true' && github.ref == 'refs/heads/main'
+    needs: discover
+    if: needs.discover.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
     outputs:
       status: ${{ steps.status.outputs.status }}
-      baseline: ${{ steps.baseline.outputs.baseline }}
     env:
-      UPSTREAM_REPOSITORY: ${{ vars.OPENBOT_UPSTREAM_REPOSITORY || 'CopilotKit/openbot' }}
-      UPSTREAM_BASELINE: ${{ vars.OPENBOT_UPSTREAM_COMMIT }}
-      UPSTREAM_TAG: ${{ inputs.tag }}
-      UPSTREAM_COMMIT: ${{ inputs.commit }}
+      UPSTREAM_REPOSITORY: CopilotKit/OpenBot
+      UPSTREAM_BASELINE: ${{ needs.discover.outputs.baseline }}
+      UPSTREAM_TAG: ${{ needs.discover.outputs.tag }}
+      UPSTREAM_COMMIT: ${{ needs.discover.outputs.commit }}
+      VERIFIED_BASE: ${{ needs.discover.outputs.base }}
       # `ci` runs the candidate's own CI `static` and `test` job steps, as CI runs them.
       UPGRADE_CHECKS: ${{ vars.OPENBOT_UPGRADE_CHECKS || 'ci' }}
       UPGRADE_BRANCH: upgrade/upstream-${{ github.run_id }}
@@ -72,22 +108,13 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.3
-      - id: baseline
-        name: Resolve recorded upstream baseline
+      - name: Ensure main has not moved since release verification
         run: |
           set -euo pipefail
-          [[ "$UPSTREAM_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]
-          if [ -z "$UPSTREAM_BASELINE" ] && [ -f .openbot-upstream.json ]; then
-            recorded_repository="$(jq -r .upstreamRepository .openbot-upstream.json)"
-            if [ "$recorded_repository" != "$UPSTREAM_REPOSITORY" ] && [ "$recorded_repository" != "https://github.com/$UPSTREAM_REPOSITORY.git" ]; then
-              echo "::error::Recorded upstream repository differs from configured upstream."
-              exit 1
-            fi
-            UPSTREAM_BASELINE="$(jq -r .upstreamCommit .openbot-upstream.json)"
-          fi
-          [[ "$UPSTREAM_BASELINE" =~ ^[0-9a-f]{40}$ ]]
-          echo "UPSTREAM_BASELINE=$UPSTREAM_BASELINE" >> "$GITHUB_ENV"
-          echo "baseline=$UPSTREAM_BASELINE" >> "$GITHUB_OUTPUT"
+          [[ "$(git rev-parse HEAD)" == "$VERIFIED_BASE" ]] || {
+            echo "::error::Main changed during discovery; run again."
+            exit 1
+          }
           mkdir -p "$EVIDENCE"
       - id: integrate
         name: Integrate in isolated clone and run fork regression commands
@@ -159,18 +186,20 @@ jobs:
 
   publish:
     name: push and propose
-    needs: integrate
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && needs.integrate.outputs.status == 'ready'
+    needs: [discover, integrate]
+    if: github.ref == 'refs/heads/main' && needs.integrate.result == 'success' && needs.integrate.outputs.status == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
       pull-requests: write
     env:
-      UPSTREAM_REPOSITORY: ${{ vars.OPENBOT_UPSTREAM_REPOSITORY || 'CopilotKit/openbot' }}
-      UPSTREAM_BASELINE: ${{ needs.integrate.outputs.baseline }}
-      UPSTREAM_TAG: ${{ inputs.tag }}
-      UPSTREAM_COMMIT: ${{ inputs.commit }}
+      UPSTREAM_REPOSITORY: CopilotKit/OpenBot
+      UPSTREAM_BASELINE: ${{ needs.discover.outputs.baseline }}
+      UPSTREAM_TAG: ${{ needs.discover.outputs.tag }}
+      UPSTREAM_COMMIT: ${{ needs.discover.outputs.commit }}
+      VERIFIED_BASE: ${{ needs.discover.outputs.base }}
+      VERIFIED_IMAGE: ${{ needs.discover.outputs.image }}
       UPGRADE_BRANCH: upgrade/upstream-${{ github.run_id }}
     steps:
       # A fresh clone of main. Only main's own reviewed scripts run in this job; the candidate
@@ -214,6 +243,10 @@ jobs:
           GIT_CONFIG_VALUE_2: /dev/null
         run: |
           set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$VERIFIED_BASE" ]] || {
+            echo "::error::Main changed during integration; run again."
+            exit 1
+          }
           echo "TOKEN_KIND=$TOKEN_KIND" >> "$GITHUB_ENV"
           bun scripts/integrate-upstream.ts \
             --publish-bundle "$RUNNER_TEMP/upstream-bundle/candidate.bundle" \
@@ -242,6 +275,19 @@ jobs:
               echo
             fi
             echo "The integration job's regression report and the retained candidate: $RUN_URL"
+            echo
+            echo "## MDE upgrade checklist"
+            echo
+            echo "- [ ] Review [official release notes](https://github.com/$UPSTREAM_REPOSITORY/releases/tag/$UPSTREAM_TAG)."
+            echo "- [ ] Update MDE Dockerfile frontend version and backend FROM to $VERIFIED_IMAGE."
+            echo "- [ ] Preserve the independently managed Mastra lockfile, tenant and ten skills."
+            echo "- [ ] Pass MDE tenant image, Mastra harness, identity and other required CI checks."
+            echo "- [ ] Reconcile upstream docs/skills and MDE-specific guides."
+            echo "- [ ] Rehearse native operational DB migration/recovery before deployment; never migrate MDE business Supabase with OpenBot."
+            echo "- [ ] Verify Railway development, login, native Ask MDE tools/UI and persisted history after merge."
+            echo
+            echo "## Documentation and skill changes in candidate"
+            jq -r '.changedPaths[] | select(startswith("docs/") or startswith(".claude/skills/") or startswith(".agents/skills/")) | "- " + .' "$RUNNER_TEMP/verified.json"
             echo
             echo "Changed paths:"
             echo

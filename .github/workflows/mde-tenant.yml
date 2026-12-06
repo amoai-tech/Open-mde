@@ -6,6 +6,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  attestations: read
 jobs:
   image:
     name: MDE branded image
@@ -15,6 +16,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Verify release provenance and MDE version pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(jq -er .version package.json)"
+          commit=$(jq -er .upstreamCommit .openbot-upstream.json)
+          bash scripts/mde-upstream-release.sh "$tag" "$commit" > "$RUNNER_TEMP/mde-release.json"
+          bash scripts/mde-check-upgrade-pins.sh "$RUNNER_TEMP/mde-release.json"
       - name: Build the MDE image without secrets
         run: docker build -f examples/mde/Dockerfile -t mde-openbot:ci .
       - name: Verify the actual packaged browser assets

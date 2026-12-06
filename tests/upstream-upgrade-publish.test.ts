@@ -413,7 +413,7 @@ describe("the upstream upgrade workflow", () => {
   };
   type Job = {
     permissions?: Record<string, string>;
-    needs?: string;
+    needs?: string | string[];
     if?: string;
     steps: Step[];
   };
@@ -440,7 +440,7 @@ describe("the upstream upgrade workflow", () => {
     expect(integrateJob.permissions).toEqual({ contents: "read" });
     expect(JSON.stringify(integrateJob)).not.toContain("secrets.");
     expect(JSON.stringify(integrateJob)).not.toContain("GH_TOKEN");
-    expect(publishJob.needs).toBe(integrate[0]![0]);
+    expect(publishJob.needs).toEqual(["discover", integrate[0]![0]]);
     expect(publishName).not.toBe(integrate[0]![0]);
     // Nothing from the candidate executes in the publishing job: no install, test or check run,
     // no checkout of anything but main, and the only artifact it reads is the bundle.
