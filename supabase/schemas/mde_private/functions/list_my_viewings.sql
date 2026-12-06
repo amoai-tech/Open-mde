@@ -57,6 +57,12 @@ GRANT EXECUTE ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timest
 REVOKE ALL ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp with time zone, uuid) FROM PUBLIC;
 
 -- A restricted function owner needs temporary schema CREATE to receive ownership.
-grant create on schema mde_private to mde_business_writer;
-ALTER FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp with time zone, uuid) OWNER TO "mde_business_writer";
-revoke create on schema mde_private from mde_business_writer;
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_business_writer';
+  execute 'alter function "mde_private"."list_my_viewings"(text, integer, timestamp with time zone, uuid) owner to mde_business_writer';
+  execute 'revoke create on schema mde_private from mde_business_writer';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_business_writer';
+  raise;
+end $$;

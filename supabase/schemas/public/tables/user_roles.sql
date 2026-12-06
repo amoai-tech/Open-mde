@@ -49,10 +49,10 @@ CREATE POLICY "user_roles_business_self" ON "public"."user_roles"
   TO "mde_business_reader"
   USING ((user_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
 
-CREATE POLICY "user_roles_writer_live_broker" ON "public"."user_roles"
+CREATE POLICY "user_roles_listing_resolver" ON "public"."user_roles"
   FOR SELECT
-  TO "mde_business_writer"
-  USING (((role = ANY (ARRAY['broker'::text, 'owner'::text])) AND (revoked_at IS NULL) AND ((expires_at IS NULL) OR (expires_at > now()))));
+  TO "mde_listing_resolver"
+  USING (true);
 
 GRANT SELECT ("expires_at") ON TABLE "public"."user_roles" TO "mde_business_reader";
 
@@ -62,7 +62,7 @@ GRANT SELECT ("role") ON TABLE "public"."user_roles" TO "mde_business_reader";
 
 GRANT SELECT ("user_id") ON TABLE "public"."user_roles" TO "mde_business_reader";
 
-GRANT SELECT ("expires_at", "revoked_at", "role", "user_id") ON TABLE "public"."user_roles" TO "mde_business_writer";
+GRANT SELECT ("expires_at", "revoked_at", "role", "user_id") ON TABLE "public"."user_roles" TO "mde_listing_resolver";
 
 COMMENT ON TABLE "public"."user_roles" IS 'Business roles and their current grant state.';
 

@@ -90,17 +90,6 @@ begin
   end if;
 
   if v_agent is null then
-    raise exception 'Listing has no assigned broker' using errcode = 'P0001';
-  end if;
-
-  -- The assigned user must be able to see the lead under the reader policy.
-  if not exists (
-    select 1 from public.user_roles r
-    where r.user_id = v_agent
-      and r.role in ('broker', 'owner')
-      and r.revoked_at is null
-      and (r.expires_at is null or r.expires_at > now())
-  ) then
     raise exception 'Listing broker has no active role' using errcode = 'MDE05';
   end if;
 
@@ -143,6 +132,12 @@ GRANT EXECUTE ON FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp 
 REVOKE ALL ON FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp with time zone, text, text) FROM PUBLIC;
 
 -- A restricted function owner needs temporary schema CREATE to receive ownership.
-grant create on schema mde_private to mde_business_writer;
-ALTER FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp with time zone, text, text) OWNER TO "mde_business_writer";
-revoke create on schema mde_private from mde_business_writer;
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_business_writer';
+  execute 'alter function "mde_private"."request_viewing"(text, uuid, timestamp with time zone, text, text) owner to mde_business_writer';
+  execute 'revoke create on schema mde_private from mde_business_writer';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_business_writer';
+  raise;
+end $$;

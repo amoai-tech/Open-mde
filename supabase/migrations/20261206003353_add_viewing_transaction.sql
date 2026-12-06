@@ -213,17 +213,6 @@ begin
   end if;
 
   if v_agent is null then
-    raise exception 'Listing has no assigned broker' using errcode = 'P0001';
-  end if;
-
-  -- The assigned user must be able to see the lead under the reader policy.
-  if not exists (
-    select 1 from public.user_roles r
-    where r.user_id = v_agent
-      and r.role in ('broker', 'owner')
-      and r.revoked_at is null
-      and (r.expires_at is null or r.expires_at > now())
-  ) then
     raise exception 'Listing broker has no active role' using errcode = 'MDE05';
   end if;
 
@@ -271,7 +260,15 @@ CREATE OR REPLACE FUNCTION mde_private.resolve_listing_broker (
   SECURITY DEFINER
   SET search_path TO ''
   AS $function$
-  select a.landlord_id, lp.user_id
+  select a.landlord_id,
+         case when exists (
+           select 1
+           from public.user_roles ur
+           where ur.user_id = lp.user_id
+             and ur.role in ('broker', 'owner')
+             and ur.revoked_at is null
+             and (ur.expires_at is null or ur.expires_at > now())
+         ) then lp.user_id else null end
   from public.apartments a
   join public.landlord_profiles lp on lp.id = a.landlord_id
   where a.id = p_apartment_id;
@@ -480,10 +477,10 @@ CREATE POLICY "showings_writer_select" ON "public"."showings"
    FROM public.leads l
   WHERE ((l.id = showings.lead_id) AND (l.user_id = ( SELECT mde_private.business_actor_id() AS business_actor_id))))));
 
-CREATE POLICY "user_roles_writer_live_broker" ON "public"."user_roles"
+CREATE POLICY "user_roles_listing_resolver" ON "public"."user_roles"
   FOR SELECT
-  TO "mde_business_writer"
-  USING (((ROLE = ANY (ARRAY['broker'::text, 'owner'::text])) AND (revoked_at IS NULL) AND ((expires_at IS NULL) OR (expires_at > now()))));
+  TO "mde_listing_resolver"
+  USING (true);
 
 COMMENT ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) IS 'Returns the landlord and assigned broker user for one apartment. SECURITY DEFINER so the writer needs no broad apartments/landlord_profiles lookup policy.';
 
@@ -512,9 +509,15 @@ REVOKE ALL ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp
 GRANT EXECUTE ON FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp WITH time zone, uuid) TO "mde_business_writer";
 
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_writer";
-GRANT CREATE ON SCHEMA "mde_private" TO "mde_business_writer";
-ALTER FUNCTION "mde_private"."list_my_viewings"(text, integer, timestamp WITH time zone, uuid) OWNER TO "mde_business_writer";
-REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_business_writer";
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_business_writer';
+  execute 'alter function "mde_private"."list_my_viewings"(text, integer, timestamp WITH time zone, uuid) owner to mde_business_writer';
+  execute 'revoke create on schema mde_private from mde_business_writer';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_business_writer';
+  raise;
+end $$;
 
 REVOKE ALL ON FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp WITH time zone, text, text) FROM PUBLIC;
 
@@ -525,9 +528,15 @@ REVOKE ALL ON FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp WIT
 GRANT EXECUTE ON FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp WITH time zone, text, text) TO "mde_business_writer";
 
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_business_writer";
-GRANT CREATE ON SCHEMA "mde_private" TO "mde_business_writer";
-ALTER FUNCTION "mde_private"."request_viewing"(text, uuid, timestamp WITH time zone, text, text) OWNER TO "mde_business_writer";
-REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_business_writer";
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_business_writer';
+  execute 'alter function "mde_private"."request_viewing"(text, uuid, timestamp WITH time zone, text, text) owner to mde_business_writer';
+  execute 'revoke create on schema mde_private from mde_business_writer';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_business_writer';
+  raise;
+end $$;
 
 REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM PUBLIC;
 
@@ -538,9 +547,15 @@ REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM "postgr
 GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "postgres";
 
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_listing_resolver";
-GRANT CREATE ON SCHEMA "mde_private" TO "mde_listing_resolver";
-ALTER FUNCTION "mde_private"."resolve_listing_broker"(uuid) OWNER TO "mde_listing_resolver";
-REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_listing_resolver";
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_listing_resolver';
+  execute 'alter function "mde_private"."resolve_listing_broker"(uuid) owner to mde_listing_resolver';
+  execute 'revoke create on schema mde_private from mde_listing_resolver';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_listing_resolver';
+  raise;
+end $$;
 
 
 REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM PUBLIC;
@@ -553,9 +568,15 @@ GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_token
 
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_token_verifier";
 GRANT USAGE ON SCHEMA "extensions" TO "mde_token_verifier";
-GRANT CREATE ON SCHEMA "mde_private" TO "mde_token_verifier";
-ALTER FUNCTION "mde_private"."verify_actor_token"(text) OWNER TO "mde_token_verifier";
-REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_token_verifier";
+do $$
+begin
+  execute 'grant create on schema mde_private to mde_token_verifier';
+  execute 'alter function "mde_private"."verify_actor_token"(text) owner to mde_token_verifier';
+  execute 'revoke create on schema mde_private from mde_token_verifier';
+exception when others then
+  execute 'revoke create on schema mde_private from mde_token_verifier';
+  raise;
+end $$;
 
 REVOKE ALL ON SCHEMA "mde_private" FROM "mde_business_login";
 
@@ -690,18 +711,6 @@ REVOKE ALL ("status") ON TABLE "public"."showings" FROM "mde_business_writer";
 
 GRANT INSERT ("status"), SELECT ("status") ON TABLE "public"."showings" TO "mde_business_writer";
 
-REVOKE ALL ("expires_at") ON TABLE "public"."user_roles" FROM "mde_business_writer";
+REVOKE SELECT ("expires_at", "revoked_at", "role", "user_id") ON TABLE "public"."user_roles" FROM "mde_business_writer";
 
-GRANT SELECT ("expires_at") ON TABLE "public"."user_roles" TO "mde_business_writer";
-
-REVOKE ALL ("revoked_at") ON TABLE "public"."user_roles" FROM "mde_business_writer";
-
-GRANT SELECT ("revoked_at") ON TABLE "public"."user_roles" TO "mde_business_writer";
-
-REVOKE ALL ("role") ON TABLE "public"."user_roles" FROM "mde_business_writer";
-
-GRANT SELECT ("role") ON TABLE "public"."user_roles" TO "mde_business_writer";
-
-REVOKE ALL ("user_id") ON TABLE "public"."user_roles" FROM "mde_business_writer";
-
-GRANT SELECT ("user_id") ON TABLE "public"."user_roles" TO "mde_business_writer";
+GRANT SELECT ("expires_at", "revoked_at", "role", "user_id") ON TABLE "public"."user_roles" TO "mde_listing_resolver";
