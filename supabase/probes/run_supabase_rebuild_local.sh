@@ -33,6 +33,7 @@ cp supabase/migrations/*.sql "$qa/supabase/migrations/"
 role_declaration=supabase/schemas/_custom/business_roles.sql
 role_migration=supabase/migrations/20261202041647_mde_business_roles.sql
 cmp "$role_declaration" <(head -n "$(wc -l < "$role_declaration")" "$role_migration")
+cmp supabase/schemas/_custom/business_runtime_roles.sql supabase/migrations/20261205180000_mde_business_runtime_roles.sql
 cp -a supabase/schemas "$qa/supabase/"
 # Restore the platform-only shadow definitions for this disposable environment.
 cp -a supabase/probes/declarative-platform/. "$qa/supabase/schemas/"

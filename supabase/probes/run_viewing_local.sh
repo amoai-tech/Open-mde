@@ -157,7 +157,16 @@ test "$(sql -At -c "select count(*) from (select pg_terminate_backend(pid) from 
 wait "$session_pid" || true
 grep -qiE 'terminating connection|server closed the connection' "$logs/session.log"
 test "$(sql -At -c "select count(*) from pg_stat_activity where usename = 'mde_business_login';")" = 0
-sql -c 'alter role mde_business_login login;' >/dev/null
+# Reapplying cluster-global role DDL must preserve an operator-disabled login.
+role_migration=supabase/migrations/20261205180000_mde_business_runtime_roles.sql
+cmp supabase/schemas/_custom/business_runtime_roles.sql "$role_migration"
+sql -1 < "$role_migration" >/dev/null
+test "$(sql -At -c "select not rolcanlogin from pg_roles where rolname = 'mde_business_login';")" = t
+# Exercise preservation with a disposable, random credential; no secret output.
+sql -c "alter role mde_business_login login password '$qa_password';" >/dev/null
+sql -1 < "$role_migration" >/dev/null
+test "$(sql -At -c "select rolcanlogin and rolpassword is not null from pg_authid where rolname = 'mde_business_login';")" = t
+echo 'Role DDL replay preserves disabled login and provisioned credential: PASS'
 echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 
 echo 'RENTAL VIEWING PROBE: PASS (token identity, owner + agency read, revocation, rollback, concurrency).'

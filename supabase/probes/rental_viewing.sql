@@ -212,7 +212,7 @@ end $$;
 
 insert into qa_receipt
 select mde_private.request_viewing(
-  (select token from qa_tokens where id = 'a'),
+  public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
   'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
   (select future_at from public.qa_params), '  Balcony please  ', 'rv:probe-1');
 
@@ -229,11 +229,11 @@ set session authorization mde_business_login;
 do $$
 begin
   if (select count(*) from mde_private.list_my_viewings(
-        (select token from qa_tokens where id = 'b'), 20)) <> 0 then
+        public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds'), 20)) <> 0 then
     raise exception 'customer B can read customer A history';
   end if;
   if (select count(*) from mde_private.list_my_viewings(
-        (select token from qa_tokens where id = 'a'), 20)) <> 1 then
+        public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'), 20)) <> 1 then
     raise exception 'customer A history is not scoped to one row';
   end if;
 end $$;
@@ -242,7 +242,7 @@ do $$
 declare v_replay jsonb;
 begin
   v_replay := mde_private.request_viewing(
-    (select token from qa_tokens where id = 'a'),
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
     'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
     (select future_at from public.qa_params), 'Balcony please', 'rv:probe-1');
   if (v_replay ->> 'idempotent_replay') <> 'true' then raise exception 'replay not detected'; end if;
@@ -265,7 +265,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform mde_private.request_viewing(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
       (select future_at from public.qa_params) + interval '1 hour', 'Balcony please', 'rv:probe-1');
   exception when sqlstate 'P0001' then v_failed := true; end;
@@ -277,7 +277,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform mde_private.request_viewing(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
       (select future_at from public.qa_params), 'Different notes', 'rv:probe-1');
   exception when sqlstate 'P0001' then v_failed := true; end;
@@ -343,7 +343,7 @@ do $$
 declare v_replay jsonb;
 begin
   v_replay := mde_private.request_viewing(
-    (select token from qa_tokens where id = 'a'),
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
     'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
     (select past_at from public.qa_params),
     'Expired retry', 'rv:expired-1');
@@ -367,7 +367,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform mde_private.request_viewing(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
       (select future_at from public.qa_params), 'No role', 'rv:no-role-1');
   exception when sqlstate 'MDE05' then v_failed := true; end;
@@ -387,7 +387,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform mde_private.request_viewing(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
       (select future_at from public.qa_params), 'No key', 'rv:no-key');
   exception when sqlstate 'MDE06' then v_failed := true; end;
@@ -532,7 +532,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform mde_private.request_viewing(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
       (select future_at from public.qa_params), 'Rollback probe', 'rv:rollback-1');
   exception when sqlstate 'P0001' then
@@ -557,7 +557,7 @@ do $$
 declare v_receipt jsonb;
 begin
   v_receipt := mde_private.request_viewing(
-    (select token from qa_tokens where id = 'a'),
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
     'dddddddd-dddd-4ddd-8ddd-dddddddddddd'::uuid,
     (select future_at from public.qa_params), 'Rollback probe', 'rv:rollback-1');
   if (v_receipt ->> 'idempotent_replay') <> 'false' then
@@ -587,11 +587,11 @@ declare v_a jsonb;
 declare v_b jsonb;
 begin
   v_a := mde_private.request_viewing(
-    (select token from qa_tokens where id = 'a'),
+    public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
     (select future_at from public.qa_params), 'Shared key', 'rv:shared-key');
   v_b := mde_private.request_viewing(
-    (select token from qa_tokens where id = 'b'),
+    public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds'),
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
     (select future_at from public.qa_params), 'Shared key', 'rv:shared-key');
   if (v_a ->> 'idempotent_replay') <> 'false' or (v_b ->> 'idempotent_replay') <> 'false' then
@@ -612,7 +612,7 @@ declare v_failed boolean := false;
 begin
   begin
     perform * from mde_private.list_my_viewings(
-      (select token from qa_tokens where id = 'a'), 1,
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'), 1,
       'infinity'::timestamp with time zone,
       '11111111-1111-4111-8111-111111111111');
   exception when sqlstate '22023' then v_failed := true; end;
@@ -625,7 +625,7 @@ where user_id = '11111111-1111-4111-8111-111111111111';
 set session authorization mde_business_login;
 create temp table qa_page1 as
 select * from mde_private.list_my_viewings(
-  (select token from qa_tokens where id = 'a'),
+  public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
   1);
 do $$ begin
   if (select count(*) from qa_page1) <> 1 then raise exception 'page one expected one row'; end if;
@@ -633,7 +633,7 @@ end $$;
 
 create temp table qa_page2 as
 select * from mde_private.list_my_viewings(
-  (select token from qa_tokens where id = 'a'),
+  public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
   1,
   (select requested_at from qa_page1),
   (select viewing_id from qa_page1));
@@ -647,7 +647,7 @@ end $$;
 do $$ begin
   if exists (
     select 1 from mde_private.list_my_viewings(
-      (select token from qa_tokens where id = 'a'),
+      public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'),
       1, (select requested_at from qa_page2), (select viewing_id from qa_page2))
   ) then
     raise exception 'pagination returned a third row';

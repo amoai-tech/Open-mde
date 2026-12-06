@@ -4,7 +4,6 @@
 -- sets one from the secret store, so it cannot authenticate by default.
 do $$
 declare r text;
-  v_login_created boolean := false;
 begin
   foreach r in array array['mde_business_writer', 'mde_token_verifier'] loop
     if not exists (select 1 from pg_roles where rolname = r) then
@@ -28,29 +27,16 @@ begin
 
   if not exists (select 1 from pg_roles where rolname = 'mde_business_login') then
     execute 'create role mde_business_login login noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls';
-    v_login_created := true;
   end if;
 
-  -- A pre-existing NOLOGIN role is enabled for the runtime; with no password it
-  -- still cannot authenticate until the operator provisions one.
-  if exists (select 1 from pg_roles where rolname = 'mde_business_login' and not rolcanlogin) then
-    execute 'alter role mde_business_login login';
-    -- Re-enabling a previously disabled login must not restore its old
-    -- credential. Clear it so the operator provisions a fresh password.
-    execute 'alter role mde_business_login password null';
-  end if;
+  -- Existing LOGIN/NOLOGIN state is operator-controlled. A replay must never
+  -- re-enable an emergency-disabled login or reset a provisioned credential.
 
   if exists (
     select 1 from pg_roles where rolname = 'mde_business_login'
       and (rolinherit or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)
   ) then
     raise exception 'Unsafe business runtime login attributes';
-  end if;
-
-  -- A freshly created LOGIN is passwordless. Never strip an operator-provisioned
-  -- password on a re-apply of this migration.
-  if v_login_created then
-    execute 'alter role mde_business_login password null';
   end if;
 
   -- The runtime contract has no object ownership and no direct table grants.

@@ -165,7 +165,9 @@ belongs in Git.
 | `mde_token_verifier` (key owner) | own and run `verify_actor_token`; read only the signing secret | log in; be a member of a runtime login or the writer; own business tables |
 
 The login has exactly **one** membership (`mde_rental_reader`, `SET`, no
-`ADMIN`), no table grants, no object ownership and no password. The writer is
+`ADMIN`), no table grants, no object ownership and no password on first creation.
+Reapplying role DDL preserves existing LOGIN/NOLOGIN and credentials; only the
+authorized operator re-enables a revoked login after rotating its credential. The writer is
 not settable by the login. `run_viewing_local.sh` asserts all of this.
 
 ### Actor token
@@ -202,11 +204,13 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
   the actor scope themselves. A forged, expired or missing token is `28000`;
   a caller-set `mde.business_actor_id` cannot grant access to a private table.
 - Keep `exp - iat` at 60 seconds or less and mint per operation so a revoked
-  native session stops working at the next call; a far-future `exp` is rejected.
+  native session cannot mint another token; previously issued tokens expire
+  within their bounded lifetime. A far-future `exp` is rejected.
 
 ### Provisioning
 
-1. Set the login password through an interactive `\password` prompt or an
+1. If previously disabled, rotate the credential and explicitly restore LOGIN
+   only when authorized. Set the login password through an interactive `\password` prompt or an
    approved secret-store step that does not write the literal into a logged
    statement.
 2. Store it in 1Password and inject it into the private Mastra service as
