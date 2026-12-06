@@ -39,21 +39,27 @@ jobs:
           done
           tag="v$(jq -er .version "$tmp/pins/package.json")"
           commit=$(jq -er .upstreamCommit "$tmp/pins/.openbot-upstream.json")
-          # A push to protected main is already reviewed; PRs may only use main's verifier.
+          # A push to protected main is already reviewed. Other PR targets use
+          # protected main too, never the verifier from an untrusted base branch.
           trusted=HEAD
           if [[ "$EVENT_NAME" == pull_request ]]; then
-            [[ "$BASE_REF" == main && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
-              echo "::error::Pin verification requires the reviewed main base."
+            [[ -n "$BASE_REF" && "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+              echo "::error::Missing valid pull request base metadata."
               exit 1
             }
-            if ! git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-              git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$BASE_SHA"
+            if [[ "$BASE_REF" == main ]]; then
+              trusted=$BASE_SHA
+              if ! git cat-file -e "$trusted^{commit}" 2>/dev/null; then
+                git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin "$trusted"
+              fi
+            else
+              git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+              trusted=$(git rev-parse refs/remotes/origin/main)
             fi
-            git cat-file -e "$BASE_SHA^{commit}" || {
+            git cat-file -e "$trusted^{commit}" || {
               echo "::error::Cannot resolve trusted main base commit."
               exit 1
             }
-            trusted=$BASE_SHA
           elif [[ "$EVENT_NAME" != push ]]; then
             echo "::error::Unexpected event for pin verification."
             exit 1

@@ -510,6 +510,11 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
     return git("rev-parse", "HEAD");
   };
   const base = save("trusted scripts");
+  // A real protected main ref separate from the PR's untrusted working tree.
+  const remote = join(dir, "..", `${dir.split("/").at(-1)}-remote.git`);
+  directories.push(remote);
+  git("clone", "--bare", dir, remote);
+  git("remote", "add", "origin", remote);
   const step = workflow("mde-tenant.yml").jobs.image?.steps.find(
     (step) => step.name === "Verify release provenance and MDE version pins",
   )?.run;
@@ -533,11 +538,9 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
       "touch executed-untrusted-script\nexit 0\n",
     );
   save("untrusted verifier edit");
-  const wrongBase = run("untrusted-branch");
-  expect(wrongBase.status).toBe(1);
-  expect(wrongBase.stdout).toContain(
-    "Pin verification requires the reviewed main base",
-  );
+  const stacked = run("stacked-branch");
+  expect(stacked.status).toBe(0);
+  expect(stacked.stdout).toContain("Release pins unchanged");
   expect(run().stdout).toContain("Release pins unchanged");
   writeFileSync(
     join(dir, "examples/mde/Dockerfile"),
@@ -547,6 +550,9 @@ test("tenant CI runs only trusted base verifier, rejects changed pins and missin
   const invalid = run();
   expect(invalid.status).toBe(1);
   expect(invalid.stderr).toContain("backend FROM");
+  const stackedInvalid = run("stacked-branch");
+  expect(stackedInvalid.status).toBe(1);
+  expect(stackedInvalid.stderr).toContain("backend FROM");
   expect(existsSync(join(dir, "executed-untrusted-script"))).toBe(false);
   rmSync(join(dir, ".openbot-upstream.json"));
   save("missing baseline");
