@@ -24,6 +24,22 @@ CREATE POLICY "idempotency_business_self" ON "public"."idempotency_keys"
   TO "mde_business_reader"
   USING ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
 
+CREATE POLICY "idempotency_writer_insert" ON "public"."idempotency_keys"
+  FOR INSERT
+  TO "mde_business_writer"
+  WITH CHECK ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
+
+CREATE POLICY "idempotency_writer_select" ON "public"."idempotency_keys"
+  FOR SELECT
+  TO "mde_business_writer"
+  USING ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
+
+CREATE POLICY "idempotency_writer_update" ON "public"."idempotency_keys"
+  FOR UPDATE
+  TO "mde_business_writer"
+  USING ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)))
+  WITH CHECK ((actor_id = ( SELECT mde_private.business_actor_id() AS business_actor_id)));
+
 GRANT SELECT ("actor_id") ON TABLE "public"."idempotency_keys" TO "mde_business_reader";
 
 GRANT SELECT ("completed_at") ON TABLE "public"."idempotency_keys" TO "mde_business_reader";
@@ -35,6 +51,12 @@ GRANT SELECT ("key") ON TABLE "public"."idempotency_keys" TO "mde_business_reade
 GRANT SELECT ("operation") ON TABLE "public"."idempotency_keys" TO "mde_business_reader";
 
 GRANT SELECT ("response") ON TABLE "public"."idempotency_keys" TO "mde_business_reader";
+
+GRANT SELECT ("actor_id", "completed_at", "key", "operation", "request_hash", "response") ON TABLE "public"."idempotency_keys" TO "mde_business_writer";
+
+GRANT INSERT ("actor_id", "key", "operation", "request_hash") ON TABLE "public"."idempotency_keys" TO "mde_business_writer";
+
+GRANT UPDATE ("completed_at", "response") ON TABLE "public"."idempotency_keys" TO "mde_business_writer";
 
 COMMENT ON TABLE "public"."idempotency_keys" IS 'Actor-scoped transaction receipts preventing duplicate requests.';
 

@@ -33,6 +33,7 @@ cp supabase/migrations/*.sql "$qa/supabase/migrations/"
 role_declaration=supabase/schemas/_custom/business_roles.sql
 role_migration=supabase/migrations/20261202041647_mde_business_roles.sql
 cmp "$role_declaration" <(head -n "$(wc -l < "$role_declaration")" "$role_migration")
+cmp supabase/schemas/_custom/business_runtime_roles.sql supabase/migrations/20261205180000_mde_business_runtime_roles.sql
 cp -a supabase/schemas "$qa/supabase/"
 # Restore the platform-only shadow definitions for this disposable environment.
 cp -a supabase/probes/declarative-platform/. "$qa/supabase/schemas/"
@@ -75,7 +76,7 @@ test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")"
 test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-plan.log" 2>&1
 # Reject additional, missing or reordered migration versions in the first release.
-expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql)"
+expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql)"
 actual_plan="$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-plan.log")"
 if [[ "$actual_plan" != "$expected_plan" ]]; then
   echo 'Unexpected migration plan; expected exactly the reviewed schema and reference-data migrations in order' >&2
@@ -85,7 +86,7 @@ printf '%s\n' "$actual_plan"
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
 supabase --workdir "$qa" migration up --agent no >"$qa/upgrade.log" 2>&1 || { echo 'Incremental upgrade failed' >&2; tail -12 "$qa/upgrade.log" >&2; exit 1; }
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public' and rowsecurity;")" = 12
-test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353
 # rental_catalog.sql switches session authorization to a disposable login;
 # it runs in the existing plain PostgreSQL neighborhoods runner, not managed Postgres.
 sql < supabase/probes/business_identity.sql >/dev/null
@@ -95,14 +96,14 @@ if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-repeat.log"; then
   echo 'Unexpected pending migration after incremental upgrade' >&2
   exit 1
 fi
-test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353
 echo 'Incremental upgrade from security baseline, dry run and repeat: PASS'
 # Test the actual deployed predecessor independently: three schema receipts,
 # empty neighborhoods, only the new DML migration pending.
 supabase --workdir "$qa" db reset --version 20261202041853 --no-seed >"$qa/prior-reset.log" 2>&1 || { echo 'Prior deployed-core reset failed' >&2; tail -12 "$qa/prior-reset.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 0
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/prior-plan.log" 2>&1
-expected_prior="$(printf '%s\n' 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql)"
+expected_prior="$(printf '%s\n' 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql)"
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/prior-plan.log")" = "$expected_prior"
 supabase --workdir "$qa" migration up --agent no >"$qa/prior-upgrade.log" 2>&1 || { echo 'Predecessor upgrade failed' >&2; tail -12 "$qa/prior-upgrade.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 13
