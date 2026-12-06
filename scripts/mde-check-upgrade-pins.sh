@@ -3,10 +3,15 @@
 set -euo pipefail
 manifest=${1:?usage: mde-check-upgrade-pins.sh verified-manifest.json}
 root=${2:-.}
+fail() { echo "::error::$*" >&2; exit 1; }
+[[ -f "$root/.openbot-upstream.json" && ! -L "$root/.openbot-upstream.json" ]] || fail "Missing regular .openbot-upstream.json; restore the committed upstream record"
 version="v$(jq -er .version "$root/package.json")"
 commit=$(jq -er .upstreamCommit "$root/.openbot-upstream.json")
+repo=$(jq -er .upstreamRepository "$root/.openbot-upstream.json") || fail "Missing recorded upstream repository"
+repo=${repo#https://github.com/}
+repo=${repo%.git}
+[[ "${repo,,}" == "copilotkit/openbot" ]] || fail "Recorded upstream repository is not CopilotKit/OpenBot"
 image=$(jq -er .artifacts.images.openbot.reference "$manifest")
-fail() { echo "::error::$*" >&2; exit 1; }
 [[ "$image" =~ ^ghcr\.io/copilotkit/openbot@sha256:[a-f0-9]{64}$ ]] || fail "Invalid official image reference"
 [[ "$(jq -er .version "$manifest")" == "$version" ]] || fail "Source version differs from the verified release"
 [[ "$(jq -er .source.commit "$manifest")" == "$commit" ]] || fail "Recorded upstream commit differs from the verified release"

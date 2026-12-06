@@ -183,6 +183,72 @@ describe("handing an integrated candidate to the publishing job", () => {
     expect(readFileSync(join(clone, "core.txt"), "utf8")).toBe("original\n");
   });
 
+  test("reuses an identical verified orphan without moving the remote branch", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    const first = upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+    });
+    const retry = upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+      resumeBranch: true,
+    });
+    expect(retry.commit).toBe(first.commit);
+    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(
+      first.commit,
+    );
+  });
+
+  test("refuses to overwrite an orphan with additional edits", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    git(repo.remote, "update-ref", `refs/heads/${branch}`, "refs/heads/main");
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, freshClone(repo), bundle),
+        remote: repo.remote,
+        resumeBranch: true,
+      }),
+    ).toThrow("Existing proposal branch differs");
+    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(
+      git(repo.root, "rev-parse", "main"),
+    );
+  });
+
+  test("rejects candidate based on a different main commit", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, freshClone(repo), bundle),
+        remote: repo.remote,
+        expectedStartCommit: repo.baseline,
+      }),
+    ).toThrow("exact reviewed main commit");
+  });
+
+  test("rejects main advancing after the publishing checkout", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    const clone = freshClone(repo);
+    const expected = git(repo.root, "rev-parse", "main");
+    writeFileSync(join(repo.root, "later.txt"), "concurrent main change");
+    commitAll(repo.root, "main advances");
+    git(repo.root, "push", repo.remote, "main");
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, clone, bundle),
+        remote: repo.remote,
+        expectedStartCommit: expected,
+      }),
+    ).toThrow("Remote main advanced");
+    expect(() =>
+      git(repo.remote, "rev-parse", "--verify", `refs/heads/${branch}`),
+    ).toThrow();
+  });
+
   test.each([
     [
       "a file changed after the merge",
@@ -440,7 +506,9 @@ describe("the upstream upgrade workflow", () => {
     expect(integrateJob.permissions).toEqual({ contents: "read" });
     expect(JSON.stringify(integrateJob)).not.toContain("secrets.");
     expect(JSON.stringify(integrateJob)).not.toContain("GH_TOKEN");
-    expect(publishJob.needs).toEqual(["discover", integrate[0]![0]]);
+    expect(new Set(publishJob.needs)).toEqual(
+      new Set(["discover", integrate[0]![0]]),
+    );
     expect(publishName).not.toBe(integrate[0]![0]);
     // Nothing from the candidate executes in the publishing job: no install, test or check run,
     // no checkout of anything but main, and the only artifact it reads is the bundle.

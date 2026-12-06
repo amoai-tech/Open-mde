@@ -24,12 +24,21 @@ on:
         description: Independently verified 40-character commit of that upstream release
         required: true
         type: string
+      reviewed_base:
+        description: Exact MDE main commit reviewed against the selected upstream commit
+        required: true
+        type: string
+      reviewed:
+        description: I reviewed the exact merged candidate, including workflows, actions, dependencies and executable scripts before allowing same-repository CI
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'push' && 'openbot-upstream-registration' || 'openbot-upstream-upgrade' }}
+  group: ${{ format('openbot-upstream-{0}', github.event_name) }}
   cancel-in-progress: false
 
 jobs:
@@ -58,6 +67,7 @@ jobs:
       baseline: ${{ steps.release.outputs.baseline }}
       base: ${{ steps.release.outputs.base }}
       image: ${{ steps.release.outputs.image }}
+      branch: ${{ steps.release.outputs.branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,16 +80,26 @@ jobs:
           UPSTREAM_TAG: ${{ inputs.tag }}
           UPSTREAM_COMMIT: ${{ inputs.commit }}
           UPSTREAM_BASELINE: ${{ vars.OPENBOT_UPSTREAM_COMMIT }}
-          UPSTREAM_REPOSITORY: ${{ vars.OPENBOT_UPSTREAM_REPOSITORY || 'CopilotKit/OpenBot' }}
         run: |
           set -euo pipefail
-          [[ "${UPSTREAM_REPOSITORY,,}" == "copilotkit/openbot" ]]
           bash scripts/mde-discover-upstream.sh
+      - name: Require explicit review for manual integration
+        if: github.event_name == 'workflow_dispatch' && steps.release.outputs.needed == 'true'
+        env:
+          REVIEWED: ${{ inputs.reviewed }}
+          REVIEWED_BASE: ${{ inputs.reviewed_base }}
+          VERIFIED_BASE: ${{ steps.release.outputs.base }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEWED" == true && "$REVIEWED_BASE" == "$VERIFIED_BASE" ]] || {
+            echo "::error::Review the exact upstream candidate including executable changes against current main, then dispatch with reviewed=true and its reviewed base."
+            exit 1
+          }
 
   integrate:
     name: integrate and test
     needs: discover
-    if: needs.discover.outputs.needed == 'true'
+    if: github.event_name == 'workflow_dispatch' && inputs.reviewed && inputs.reviewed_base == needs.discover.outputs.base && needs.discover.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -94,7 +114,7 @@ jobs:
       VERIFIED_BASE: ${{ needs.discover.outputs.base }}
       # `ci` runs the candidate's own CI `static` and `test` job steps, as CI runs them.
       UPGRADE_CHECKS: ${{ vars.OPENBOT_UPGRADE_CHECKS || 'ci' }}
-      UPGRADE_BRANCH: upgrade/upstream-${{ github.run_id }}
+      UPGRADE_BRANCH: ${{ needs.discover.outputs.branch }}
     steps:
       - name: Set isolated candidate path
         run: |
@@ -187,7 +207,7 @@ jobs:
   publish:
     name: push and propose
     needs: [discover, integrate]
-    if: github.ref == 'refs/heads/main' && needs.integrate.result == 'success' && needs.integrate.outputs.status == 'ready'
+    if: github.event_name == 'workflow_dispatch' && inputs.reviewed && inputs.reviewed_base == needs.discover.outputs.base && github.ref == 'refs/heads/main' && needs.integrate.result == 'success' && needs.integrate.outputs.status == 'ready'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -200,7 +220,7 @@ jobs:
       UPSTREAM_COMMIT: ${{ needs.discover.outputs.commit }}
       VERIFIED_BASE: ${{ needs.discover.outputs.base }}
       VERIFIED_IMAGE: ${{ needs.discover.outputs.image }}
-      UPGRADE_BRANCH: upgrade/upstream-${{ github.run_id }}
+      UPGRADE_BRANCH: ${{ needs.discover.outputs.branch }}
     steps:
       # A fresh clone of main. Only main's own reviewed scripts run in this job; the candidate
       # arrives as objects in a bundle and is never checked out.
@@ -243,10 +263,17 @@ jobs:
           GIT_CONFIG_VALUE_2: /dev/null
         run: |
           set -euo pipefail
-          [[ "$(git rev-parse HEAD)" == "$VERIFIED_BASE" ]] || {
-            echo "::error::Main changed during integration; run again."
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          [[ "$(git rev-parse HEAD)" == "$VERIFIED_BASE" && "$(git rev-parse origin/main)" == "$VERIFIED_BASE" ]] || {
+            echo "::error::Main changed during integration; review the new base and run again."
             exit 1
           }
+          existing=$(bash scripts/mde-find-upgrade-pr.sh "$UPSTREAM_COMMIT" "$UPSTREAM_BASELINE")
+          if [[ -n "$existing" ]]; then
+            echo "Upgrade already proposed: $existing" >> "$GITHUB_STEP_SUMMARY"
+            echo "propose=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "TOKEN_KIND=$TOKEN_KIND" >> "$GITHUB_ENV"
           bun scripts/integrate-upstream.ts \
             --publish-bundle "$RUNNER_TEMP/upstream-bundle/candidate.bundle" \
@@ -255,8 +282,11 @@ jobs:
             --upstream "https://github.com/$UPSTREAM_REPOSITORY.git" \
             --commit "$UPSTREAM_COMMIT" \
             --remote "https://github.com/$GITHUB_REPOSITORY.git" \
-            --token-kind "$TOKEN_KIND" --summary "$RUNNER_TEMP/verified.json"
+            --token-kind "$TOKEN_KIND" --summary "$RUNNER_TEMP/verified.json" \
+            --expected-start "$VERIFIED_BASE" --resume-branch
+          echo "propose=true" >> "$GITHUB_OUTPUT"
       - name: Propose the integration
+        if: steps.push.outputs.propose == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -297,6 +327,21 @@ jobs:
             echo
             echo "Before publishing a release from this, review migration and configuration changes and write that release's version, starting versions, database transition, downtime and recovery into \`release-policy.json\`."
           } > "$RUNNER_TEMP/upstream-pr.md"
+          existing=$(bash scripts/mde-find-upgrade-pr.sh "$UPSTREAM_COMMIT" "$UPSTREAM_BASELINE")
+          if [[ -n "$existing" ]]; then
+            echo "Upgrade already proposed: $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # Check main again before creating the PR. An orphan is intentionally retained for safe retry.
+          [[ "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)" == "$VERIFIED_BASE" ]] || {
+            echo "::error::Main changed before proposal; review the new base and run again."
+            exit 1
+          }
+          expected_head=$(jq -er .commit "$RUNNER_TEMP/verified.json")
+          [[ "$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$UPGRADE_BRANCH" | cut -f1)" == "$expected_head" ]] || {
+            echo "::error::Proposal branch changed after verification; review manually."
+            exit 1
+          }
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$UPGRADE_BRANCH" \
             --title "Integrate upstream $UPSTREAM_TAG" --body-file "$RUNNER_TEMP/upstream-pr.md"
           if [ "$TOKEN_KIND" != app ]; then
