@@ -193,7 +193,7 @@ payload = {sub: profile_id, aud: "mde-mastra", iss: "mde-profile", iat: epoch, e
   SQL argument order. The verifier bounds the token at 4096 characters, requires a 64-character hex
   signature decoding to exactly 32 bytes, and compares all 32 bytes with a
   fixed-length XOR fold (no early exit). `iat`/`exp` use `clock_timestamp()`; an
-  `exp - iat` above 60 seconds, an `iat` in the future, or an expired `exp` is rejected.
+  `exp - iat` above 60 seconds, an `iat` more than 5 seconds ahead (bounded clock skew), or an expired `exp` is rejected.
 - `request_viewing` hashes with `pg_catalog.sha256(bytea)`; no
   `extensions.sha256` or pgcrypto dependency is used for the payload hash.
 - `request_viewing` and `list_my_viewings` take the token, verify it, and set
