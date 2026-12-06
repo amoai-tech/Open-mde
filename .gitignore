@@ -69,3 +69,6 @@ graphify-out/
 
 # Local Mastra CLI build and Studio output; never commit generated bundles.
 agent-mastra/.mastra/
+
+# Supabase CLI update stamp
+supabase/.temp/

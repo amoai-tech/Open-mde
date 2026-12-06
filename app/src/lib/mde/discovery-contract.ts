@@ -9,7 +9,8 @@ import { z } from "zod";
  *
  * The rental row schema is the **actual** return type of `mde_private.search_rentals(...)`, read from
  * the live project. It is not the `public.apartments` table, and the difference matters: the function
- * returns `neighborhood`/`city` as text, `image_paths` as storage references, and **no** `updated_at`.
+ * returns `neighborhood`/`city` as text, `image_paths` as storage references, and `updated_at`
+ * on the current RPC (optional during migration rollout).
  */
 
 /** A record's identity is provider + kind + id: two providers may both call a record "123". */
@@ -54,19 +55,23 @@ const httpsUrl = z.string().refine((value) => {
 const ISO_WITH_PARTS =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
+/** `...T17:00:00.000Z` and `...T17:00:00Z` are the same moment and must compare equal. */
+const stripZeroFraction = (value: string) =>
+  value.replace(/(\.\d*?)0+Z$/, "$1Z").replace(/\.Z$/, "Z");
+
 export function normalizeRecordVersion(value: string | Date): string {
   // A Date carries milliseconds only; it is the caller's own value, kept as it is.
-  if (value instanceof Date) return value.toISOString().replace(/\.000Z$/, "Z");
+  if (value instanceof Date) return stripZeroFraction(value.toISOString());
   const parts = ISO_WITH_PARTS.exec(value);
   if (parts === null) return value;
   const [, base, fraction = "", offset] = parts;
-  if (offset === "Z") return value;
+  if (offset === "Z") return stripZeroFraction(value);
   // Convert the offset to UTC, then re-attach the original fractional seconds so a microsecond
   // timestamp is not silently truncated to milliseconds.
   const utc = new Date(`${base}${fraction}${offset}`);
   if (Number.isNaN(utc.getTime())) return value;
   const iso = utc.toISOString();
-  return `${iso.slice(0, 19)}${fraction}Z`;
+  return stripZeroFraction(`${iso.slice(0, 19)}${fraction}Z`);
 }
 
 const recordVersion = z
@@ -85,7 +90,7 @@ export const RecordRefSchema = z
     /**
      * The record's own version, when the source can supply one. Optional, because inventing one is
      * worse than having none: a fetch time makes the same listing a new record on every search,
-     * and a constant hides real changes. `search_rentals` does not return `updated_at` today.
+     * and a constant hides real changes. Older `search_rentals` revisions may omit `updated_at`.
      *
      * Absent means "this source cannot tell you whether the record changed". Identity is still
      * provider + kind + id; only change detection and "changed while open" warnings are unavailable.
@@ -187,7 +192,17 @@ export const DiscoveryResultSchema = z
     ),
     actions: z.array(z.enum(RESULT_ACTIONS)),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    // A `source` button with nowhere to go is a dead control.
+    if (value.actions.includes("source") && value.sourceUrl === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "the source action requires sourceUrl",
+        path: ["actions"],
+      });
+    }
+  });
 export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
 
 export const DiscoveryPageSchema = z
@@ -250,8 +265,10 @@ export function parseDiscoveryResult(input: unknown): DiscoveryResult {
  */
 export function acceptPage(
   accepted: DiscoveryPage | undefined,
-  next: DiscoveryPage,
+  input: unknown,
 ): DiscoveryPage {
+  // Validate even typed/forwarded payloads before they enter rendered state.
+  const next = parseDiscoveryPage(input);
   if (!accepted) return next;
   // A new search always wins: its sequence restarts, so the generation is compared first.
   if (next.searchGeneration !== accepted.searchGeneration) {
@@ -303,6 +320,11 @@ const toNumber = (value: number | string | null): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
+/** Bound text by the schema's UTF-16 length limit without splitting a surrogate pair. */
+function boundedText(value: string, limit: number): string {
+  return value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
+}
+
 /** The facts a rental row contributes, each present only when the row actually has it. */
 function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   const facts: DiscoveryResult["facts"] = {};
@@ -328,7 +350,7 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
     facts.petFriendly = { value: row.pet_friendly };
   if (row.description !== null) {
     // A long description must not reject the listing; keep a summary.
-    facts.description = { value: row.description.slice(0, 500) };
+    facts.description = { value: boundedText(row.description, 500) };
   }
   return facts;
 }
@@ -378,7 +400,7 @@ export function searchRentalToResult(
   const location = rentalLocation(row);
   const result: DiscoveryResult = {
     ref,
-    title: row.title,
+    title: boundedText(row.title, 300),
     media: options.media ?? [],
     facts: rentalFacts(row),
     actions:
@@ -389,10 +411,17 @@ export function searchRentalToResult(
 
   if (price !== undefined) result.price = { value: price };
   if (location !== undefined) result.location = { value: location };
-  if (row.image_paths.length > 0) result.imagePaths = row.image_paths;
+  const imagePaths = row.image_paths
+    .filter((path) => path.trim() !== "")
+    .slice(0, 50);
+  if (imagePaths.length > 0) result.imagePaths = imagePaths;
   if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
-  if (row.amenities !== null && row.amenities.length > 0) {
-    result.amenities = row.amenities;
+  if (row.amenities !== null) {
+    const amenities = row.amenities
+      .map((item) => item.trim())
+      .filter((item) => item !== "")
+      .slice(0, 50);
+    if (amenities.length > 0) result.amenities = amenities;
   }
   return DiscoveryResultSchema.parse(result);
 }
