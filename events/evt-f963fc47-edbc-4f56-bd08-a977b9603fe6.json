@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-f963fc47-edbc-4f56-bd08-a977b9603fe6",
+  "task_id": "san-1785",
+  "event_type": "created",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:02.812Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "Build core synchronized map",
+    "priority": "P1",
+    "tags": [
+      "ui",
+      "maps"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1785 — Verify real pins, selected record IDs and unknown coordinates.",
+    "blocked": "Coordinator must verify current Linear dependencies and authorize implementation."
+  }
+}
