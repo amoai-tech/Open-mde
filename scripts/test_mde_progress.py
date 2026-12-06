@@ -1,6 +1,7 @@
 """Focused regression tests for the read-only progress projection."""
 
 import importlib.util
+import json
 import re
 import sys
 from contextlib import redirect_stderr, redirect_stdout
@@ -18,7 +19,7 @@ SPEC.loader.exec_module(progress)
 
 
 def source(*rows):
-    return "## 5. Execution register\n### 1 — Core\n" + "\n".join(rows) + "\n## 6. Dependencies\n"
+    return "## 5. Complete Linear execution register\n### 1 — Core\n" + "\n".join(rows) + "\n## 6. Dependencies\n"
 
 
 def row(key, status, score):
@@ -69,6 +70,35 @@ class ProgressTests(unittest.TestCase):
             progress.roadmap_rows(source(row("SAN-1", "Done", "100%"), row("SAN-1", "Done", "100%")))
         with self.assertRaises(ValueError):
             progress.roadmap_rows("no register")
+
+    def test_register_renumbering_spacing_and_final_section(self):
+        first = row("SAN-1", "Done", "100%")
+        second = row("SAN-2", "Todo", "0%").replace("| [SAN-", "|  [SAN-", 1)
+        original = source(first, second)
+        expected = progress.roadmap_rows(original)
+        self.assertEqual(set(expected), {"SAN-1", "SAN-2"})
+        renumbered = original.replace("## 5.", "## 12.").replace("## 6.", "## 13.")
+        self.assertEqual(progress.roadmap_rows(renumbered), expected)
+        final = original.split("## 6. Dependencies")[0]
+        self.assertEqual(progress.roadmap_rows(final), expected)
+        unnumbered = final.replace("## 5. ", "## ")
+        self.assertEqual(progress.roadmap_rows(unnumbered), expected)
+
+    def test_native_dependency_ids_and_tag_membership(self):
+        queue = progress.queue_rows([
+            {"id": "generated-id", "body": "https://linear.app/amo100/issue/SAN-1"},
+            {"id": "san-1-review", "tags": ["review"]},
+            {"id": "san-2", "blockedBy": ["generated-id"]},
+            {"id": "san-9", "blockedBy": ["san-1-review"]},
+            {"id": "san-10", "blockedBy": ["completed-id"], "tags": ["review-override"]},
+        ])
+        self.assertEqual([record["state"] for record in queue],
+                         ["Available", "Available", "Blocked", "Blocked", "Available"])
+        self.assertFalse(queue[-1]["review"])
+        for field in ("tags", "blockedBy"):
+            for value in ("review", 123, False, {}, [123], [[]], [""]):
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
+                    progress.queue_rows([{"id": "san-1", field: value}])
 
     def test_duplicate_implementation_rejected(self):
         with self.assertRaises(ValueError):
@@ -135,6 +165,8 @@ class ProgressTests(unittest.TestCase):
                 (None, "[]", "No such file"),
                 ("bad", "[]", "Roadmap execution register missing"),
                 (source(row("SAN-1", "Done", "100%")), "{", "Expecting property name"),
+                (source(row("SAN-1", "Done", "100%")), json.dumps([{"id": "san-1", "blockedBy": 123}]), "Invalid blockedBy"),
+                (source(row("SAN-1", "Done", "100%")), json.dumps([{"id": "san-1", "tags": "review"}]), "Invalid tags"),
             ):
                 if roadmap_text is not None:
                     roadmap.write_text(roadmap_text, encoding="utf-8")
@@ -177,7 +209,8 @@ class ProgressTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         text = (root / "docs/mde/roadmap.md").read_text(encoding="utf-8")
         rows = progress.roadmap_rows(text)
-        register = text.split("## 5. ", 1)[1].split("## 6. ", 1)[0]
+        register = re.split(r"^## (?:\d+\. )?Complete Linear execution register\s*$", text, maxsplit=1, flags=re.M)[1]
+        register = re.split(r"^## ", register, maxsplit=1, flags=re.M)[0]
         expected = re.findall(r"^\|\s*\[(SAN-\d+)\]", register, re.M)
         self.assertEqual(set(rows), set(expected))
         self.assertEqual(len(rows), len(expected))

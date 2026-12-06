@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ -z "${RUNNER_TEMP:-}" || ! -d "$RUNNER_TEMP" ]]; then
+  echo "RUNNER_TEMP must point to an existing private output directory." >&2
+  exit 2
+fi
+if [[ -z "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  echo "GITHUB_STEP_SUMMARY must name the output summary file." >&2
+  exit 2
+fi
 ref=refs/heads/tasks-claims
 for attempt in 1 2 3; do
   if ! git fetch origin "$ref:$ref"; then

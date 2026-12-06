@@ -51,3 +51,20 @@ check_case fetch-always failure 3
 check_case remote-always failure 3
 check_case moving failure 3
 check_case invalid failure 1
+
+check_missing_environment() (
+    temp=$(mktemp -d)
+    trap 'rm -rf -- "$temp"' EXIT
+    export -f git npx python3
+    unset RUNNER_TEMP GITHUB_STEP_SUMMARY
+    status=0
+    /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
+    [[ "$status" == 2 ]]
+    grep -q 'RUNNER_TEMP must point' "$temp/output"
+    status=0
+    RUNNER_TEMP="$temp" /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
+    [[ "$status" == 2 && ! -e "$temp/calls" ]]
+    grep -q 'GITHUB_STEP_SUMMARY must name' "$temp/output"
+    printf 'PASS: missing environment fails before fetching\n'
+)
+check_missing_environment

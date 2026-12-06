@@ -16,7 +16,10 @@ STAGES = {0, 25, 50, 75, 100}
 
 def roadmap_rows(source):
     """Parse only the canonical execution register, not summaries or epic tables elsewhere."""
-    section = re.search(r"^## 5\. .*?\n(.*?)^## 6\. ", source, re.M | re.S)
+    section = re.search(
+        r"^##[ \t]+(?:\d+\.[ \t]+)?Complete Linear execution register[ \t]*\n"
+        r"(.*?)(?=^##[ \t]+|\Z)", source, re.M | re.S,
+    )
     if not section:
         raise ValueError("Roadmap execution register missing; review its format")
     rows = {}
@@ -24,7 +27,7 @@ def roadmap_rows(source):
     for line in section[1].splitlines():
         if line.startswith("### "):
             phase = line[4:]
-        if not line.startswith("| [SAN-"):
+        if not re.match(r"^[ \t]*\|[ \t]*\[SAN-", line, re.I):
             continue
         cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", line)[1:-1]]
         match = ISSUE.search(cells[0]) if cells else None
@@ -48,6 +51,15 @@ def roadmap_rows(source):
     return rows
 
 
+def string_list(task, field):
+    value = task.get(field)
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
+        raise ValueError(f"Invalid {field} for {task['id']}: expected a list of nonempty strings")
+    return value
+
+
 def queue_rows(tasks, *, now_ms=None):
     if not isinstance(tasks, list):
         raise ValueError("Expected native tasks list --json array")
@@ -67,7 +79,8 @@ def queue_rows(tasks, *, now_ms=None):
         fallback = re.fullmatch(r"(san-\d+)(?:-review)?", key, re.I)
         if fallback:
             links.add(fallback[1].upper())
-        review = key.endswith("-review") or "review" in (task.get("tags") or [])
+        tags = string_list(task, "tags")
+        review = key.endswith("-review") or "review" in tags
         # A package must identify one primary Linear issue; other references
         # belong in the issue itself, not as competing primary links.
         issue = next(iter(links)) if len(links) == 1 else None
@@ -87,9 +100,11 @@ def queue_rows(tasks, *, now_ms=None):
             "review": review,
             "claimed": bool(task.get("assignee") and (lease is None or lease > now_ms)),
             "blocked": bool(task.get("blocked")),
-            "dependencies": task.get("blockedBy") or [],
+            "dependencies": string_list(task, "blockedBy"),
             "priority": task.get("priority") or "Unknown",
         })
+    # Native Tasks.md 0.10.2 resolves blockedBy against open queue IDs,
+    # not Linear identifiers. External blockers use the explicit blocked reason.
     for row in rows:
         row["blocked"] |= bool(set(row["dependencies"]) & seen)
         row["state"] = "Blocked" if row["blocked"] else "Claimed" if row["claimed"] else "Available"
@@ -202,6 +217,7 @@ def candidates(roadmap, queue, linear):
         delegate = issue.get("delegate")
         if not isinstance(status, str) or not status:
             raise ValueError(f"Missing Linear status: {key}")
+        # statusType is the canonical Linear API category, not its display status.
         if status not in {"unstarted", "backlog"} or owner or delegate or key in existing:
             continue
         record = roadmap.get(key)
