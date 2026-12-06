@@ -96,8 +96,11 @@ class ProgressTests(unittest.TestCase):
             {"id": "san-9", "assignee": "worker", "leaseExpiresAt": 2000, "blocked": "hold"},
         ], now_ms=1000)
         self.assertEqual([r["state"] for r in queue], ["Available", "Blocked", "Blocked"])
-        with self.assertRaises(ValueError):
-            progress.queue_rows([{"id": "san-1", "assignee": "worker"}])
+        legacy = progress.queue_rows([{"id": "san-1", "assignee": "worker"}], now_ms=1000)
+        self.assertEqual(legacy[0]["state"], "Claimed")
+        for invalid in (None, "2000", True, float("inf")):
+            with self.assertRaises(ValueError):
+                progress.queue_rows([{"id": "san-1", "assignee": "worker", "leaseExpiresAt": invalid}])
 
     def test_malformed_records_and_markdown(self):
         for task in ({}, None, {"id": "[fake](https://evil.invalid)"}):

@@ -4,8 +4,8 @@
 import argparse
 import json
 import math
-import time
 import re
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -76,15 +76,16 @@ def queue_rows(tasks, *, now_ms=None):
                 raise ValueError(f"Duplicate implementation package: {issue}")
             implementation.add(issue)
         lease = task.get("leaseExpiresAt")
-        if task.get("assignee") and (
+        # Native 0.10.2 treats legacy claims with no lease as live.
+        if "leaseExpiresAt" in task and (
             type(lease) not in (int, float) or not math.isfinite(lease)
         ):
-            raise ValueError(f"Assigned package lacks valid lease expiry: {key}")
+            raise ValueError(f"Invalid lease expiry: {key}")
         rows.append({
             "id": key,
             "issue": issue,
             "review": review,
-            "claimed": bool(task.get("assignee") and lease > now_ms),
+            "claimed": bool(task.get("assignee") and (lease is None or lease > now_ms)),
             "blocked": bool(task.get("blocked")),
             "dependencies": task.get("blockedBy") or [],
             "priority": task.get("priority") or "Unknown",
