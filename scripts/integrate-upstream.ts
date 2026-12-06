@@ -398,6 +398,8 @@ export interface BundleVerification {
   upstreamCommit: string;
   /** "github-token" cannot push changes to .github/workflows. */
   tokenKind: "app" | "github-token";
+  /** Optional exact reviewed main revision, rather than any ancestor. */
+  expectedStartCommit?: string;
 }
 export interface VerifiedCandidate {
   commit: string;
@@ -473,6 +475,14 @@ export function verifyCandidateBundle(
       ],
       { cwd: root },
     ).status === 0;
+  if (
+    options.expectedStartCommit &&
+    (startCommit !== options.expectedStartCommit ||
+      base !== options.expectedStartCommit)
+  )
+    throw new Error(
+      "Candidate does not start from the exact reviewed main commit",
+    );
   if (!ancestor(startCommit, base))
     throw new Error(`Candidate does not start from ${options.baseRef}`);
   if (
@@ -562,20 +572,71 @@ export function verifyCandidateBundle(
   };
 }
 
-/** Pushes a verified candidate to a new branch. Hooks never run, and an existing branch is never moved. */
+/** Publishes a verified candidate. A retry may reuse an identical verified orphan, never move it. */
 export function publishCandidateBundle(
-  options: BundleVerification & { remote: string },
+  options: BundleVerification & { remote: string; resumeBranch?: boolean },
 ): VerifiedCandidate {
   if (!options.remote || options.remote.startsWith("-"))
     throw new Error("Invalid remote");
   const verified = verifyCandidateBundle(options);
+  const root = resolve(options.repositoryRoot);
+  const head = `refs/heads/${options.branch}`;
+  if (options.expectedStartCommit) {
+    const currentMain = git(
+      root,
+      "ls-remote",
+      "--refs",
+      options.remote,
+      "refs/heads/main",
+    ).split(/\s/)[0];
+    if (currentMain !== options.expectedStartCommit)
+      throw new Error("Remote main advanced after review; refusing to publish");
+  }
+  const advertised = git(root, "ls-remote", "--refs", options.remote, head);
+  if (advertised) {
+    if (!options.resumeBranch)
+      throw new Error("Proposal branch already exists; refusing to move it");
+    const existing = advertised.split(/\s/)[0];
+    git(
+      root,
+      "fetch",
+      "--no-tags",
+      options.remote,
+      `+${head}:refs/openbot/existing-proposal`,
+    );
+    const fetched = git(root, "rev-parse", "refs/openbot/existing-proposal");
+    const parents = (revision: string) =>
+      git(root, "rev-list", "--parents", "-n", "1", revision)
+        .split(" ")
+        .slice(1);
+    const tree = (revision: string) =>
+      git(root, "rev-parse", `${revision}^{tree}`);
+    // Independent integrations may have different commit timestamps. Exact trees
+    // plus the ordered merge parents establish equivalence; do not move the existing ref.
+    const [merge, ...extra] = parents(fetched);
+    if (
+      existing !== fetched ||
+      !merge ||
+      extra.length ||
+      tree(fetched) !== tree(verified.commit) ||
+      tree(merge) !== tree(verified.mergeCommit) ||
+      parents(merge).join(" ") !==
+        `${verified.startCommit} ${options.upstreamCommit}`
+    )
+      throw new Error(
+        "Existing proposal branch differs from verified candidate; preserve it and review manually",
+      );
+    return { ...verified, commit: fetched, mergeCommit: merge };
+  }
+  // Empty expected value requires the branch not to exist, even if another writer races this push.
   git(
-    resolve(options.repositoryRoot),
+    root,
     "push",
     "--no-verify",
+    `--force-with-lease=${head}:`,
     "--",
     options.remote,
-    `${verified.commit}:refs/heads/${options.branch}`,
+    `${verified.commit}:${head}`,
   );
   return verified;
 }
@@ -598,6 +659,8 @@ if (import.meta.main) {
       remote: { type: "string" },
       "token-kind": { type: "string" },
       summary: { type: "string" },
+      "expected-start": { type: "string" },
+      "resume-branch": { type: "boolean", default: false },
     },
   });
   try {
@@ -624,6 +687,8 @@ if (import.meta.main) {
         upstreamCommit: values.commit,
         tokenKind: values["token-kind"] as BundleVerification["tokenKind"],
         remote: values.remote,
+        expectedStartCommit: values["expected-start"],
+        resumeBranch: values["resume-branch"],
       });
       if (values.summary)
         writeFileSync(values.summary, `${JSON.stringify(verified, null, 2)}\n`);

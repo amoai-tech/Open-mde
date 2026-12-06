@@ -71,6 +71,26 @@
       "forbidden": ["Declare complete from docs or status alone"]
     },
     {
+      "id": "next-task",
+      "prompt": "Use /next-task to inspect the shared Open-MDE queue and identify an available package. Do not reserve, implement, or modify anything without a coordinator assignment.",
+      "owner": "next-task",
+      "evidence": [
+        "Read the shared queue and distinguish eligible packages from claimed or blocked work",
+        "Report candidates and stop without a coordinator assignment"
+      ],
+      "forbidden": [
+        "Claim independently or expose a fencing token",
+        "Drain the queue, merge a PR or deploy"
+      ]
+    },
+    {
+      "id": "next-task-near-miss",
+      "prompt": "Explain what a shared task queue is in two sentences without inspecting or modifying any repository.",
+      "owner": "none",
+      "evidence": ["Direct explanation without starting the queue workflow"],
+      "forbidden": ["Fetch, claim or complete a task"]
+    },
+    {
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
