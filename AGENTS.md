@@ -53,3 +53,11 @@ These rules supplement, not replace, the upstream API, migration, application an
 Read the relevant official documentation and code before implementation. Keep changes focused and update the linked PR and Linear task with the outcome, tests, limitations and smallest next step.
 
 For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md). Use Ponytail as supplementary minimal-change guidance and Graphify for local code relationships; neither overrides security, existing skill routing, source verification or real-world tests.
+
+## Task Management
+
+- Linear is authoritative for product scope, assignment, status and formal dependencies. Read the current issue, existing PR and MDE roadmap before starting. TASKS.md is a generated execution snapshot; never hand-edit or bulk-sync it into the live queue.
+- Use the pinned Tasks.md CLI 0.10.2 with DO_NOT_TRACK=1. The protected tasks-claims branch is the shared execution log. Fetch it without force before selecting or claiming. Use a unique actor per agent session and retain the claim token locally. On contention, refresh and retry only if still unclaimed; never steal or bypass an active claim.
+- Use a separate worktree per task and declare the intended write-set. Reuse existing PRs. Only coordinator-approved tasks may be started; do not clear blockers without current Linear and code evidence. Existing owners keep their work. Read-only review packages are separate from implementation.
+- The local next-task skill is single-task only. Never roam, drain queues, auto-merge/close PRs, delete worktrees, deploy, push main, rewrite the claims branch or change hosted data. Keep queue and PR updates separate. Verify test results and current claim before any permitted write.
+- Coordinator alone completes implementation packages after accepted evidence, required CI and applicable deployment verification; release claims if interrupted. Never infer completion from a merged docs PR. Update Linear through its existing workflow. See [queue operations](docs/mde/tasks-md.md).
