@@ -12,10 +12,10 @@
       "enabled": false
     },
     {
-      "description": "Upgrade compatible stable managed Mastra Core and CLI together; review before merge.",
+      "description": "Upgrade compatible stable managed Mastra Core, CLI and PostgreSQL adapter together; review before merge.",
       "matchManagers": ["bun"],
       "matchFileNames": ["agent-mastra/package.json", "agent-mastra/bun.lock"],
-      "matchPackageNames": ["@mastra/core", "mastra"],
+      "matchPackageNames": ["@mastra/core", "@mastra/pg", "mastra"],
       "enabled": true,
       "groupName": "Managed Mastra runtime",
       "rangeStrategy": "pin",

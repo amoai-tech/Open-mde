@@ -26,6 +26,10 @@ import {
   requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
+import {
+  isPrivateWorkflowRoute,
+  openPrivateWorkflowStorage,
+} from "./private-workflow-storage";
 import { progressReminder } from "./progress-reminder";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
 
@@ -351,17 +355,34 @@ function carriesTheServerToken(request: Request): boolean {
   return difference === 0;
 }
 
+const privateWorkflowStorage = await openPrivateWorkflowStorage();
+
 export const mastra = new Mastra({
   agents,
+  ...(privateWorkflowStorage
+    ? {
+        storage: privateWorkflowStorage.storage,
+        recovery: { workflows: "off", durableAgents: "off" } as const,
+      }
+    : {}),
   server: {
     port: port.port,
     host: "0.0.0.0",
     middleware: [
       // Everything but `/health`, which Compose polls before any token exists.
       async (context, next) => {
-        if (new URL(context.req.url).pathname === "/health") return next();
+        const pathname = new URL(context.req.url).pathname;
+        if (pathname === "/health" && context.req.method === "GET") {
+          return next();
+        }
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
+        }
+        if (
+          privateWorkflowStorage &&
+          isPrivateWorkflowRoute(pathname, context.req.method)
+        ) {
+          return context.json({ error: "actor_required" }, 403);
         }
         return next();
       },
