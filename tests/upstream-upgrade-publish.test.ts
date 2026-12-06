@@ -183,6 +183,84 @@ describe("handing an integrated candidate to the publishing job", () => {
     expect(readFileSync(join(clone, "core.txt"), "utf8")).toBe("original\n");
   });
 
+  test("reuses an identical verified orphan without moving the remote branch", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    const first = upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+    });
+    const retry = upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+      resumeBranch: true,
+    });
+    expect(retry.commit).toBe(first.commit);
+    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(
+      first.commit,
+    );
+  });
+
+  test("refuses to overwrite an orphan with additional edits", async () => {
+    const repo = fork();
+    const { bundle, output } = await integrate(repo);
+    upstreamIntegration.publishCandidateBundle({
+      ...verification(repo, freshClone(repo), bundle),
+      remote: repo.remote,
+    });
+    writeFileSync(join(output, "customer.txt"), "changed after publication");
+    commitAll(output, "unexpected proposal edit");
+    const changed = git(output, "rev-parse", "HEAD");
+    git(output, "push", repo.remote, branch);
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, freshClone(repo), bundle),
+        remote: repo.remote,
+        resumeBranch: true,
+      }),
+    ).toThrow("Existing proposal branch differs");
+    expect(git(repo.remote, "rev-parse", `refs/heads/${branch}`)).toBe(changed);
+  });
+
+  test("rejects candidate based on a stale main even when publisher has the reviewed main", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    writeFileSync(join(repo.root, "new-main.txt"), "reviewed main change");
+    commitAll(repo.root, "new reviewed main");
+    git(repo.root, "push", repo.remote, "main");
+    const current = git(repo.root, "rev-parse", "main");
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, freshClone(repo), bundle),
+        remote: repo.remote,
+        expectedStartCommit: current,
+      }),
+    ).toThrow("exact reviewed main commit");
+    expect(() =>
+      git(repo.remote, "rev-parse", "--verify", `refs/heads/${branch}`),
+    ).toThrow();
+  });
+
+  test("rejects main advancing after the publishing checkout", async () => {
+    const repo = fork();
+    const { bundle } = await integrate(repo);
+    const clone = freshClone(repo);
+    const expected = git(repo.root, "rev-parse", "main");
+    writeFileSync(join(repo.root, "later.txt"), "concurrent main change");
+    commitAll(repo.root, "main advances");
+    git(repo.root, "push", repo.remote, "main");
+    expect(() =>
+      upstreamIntegration.publishCandidateBundle({
+        ...verification(repo, clone, bundle),
+        remote: repo.remote,
+        expectedStartCommit: expected,
+      }),
+    ).toThrow("Remote main advanced");
+    expect(() =>
+      git(repo.remote, "rev-parse", "--verify", `refs/heads/${branch}`),
+    ).toThrow();
+  });
+
   test.each([
     [
       "a file changed after the merge",
@@ -413,7 +491,7 @@ describe("the upstream upgrade workflow", () => {
   };
   type Job = {
     permissions?: Record<string, string>;
-    needs?: string;
+    needs?: string | string[];
     if?: string;
     steps: Step[];
   };
@@ -440,7 +518,9 @@ describe("the upstream upgrade workflow", () => {
     expect(integrateJob.permissions).toEqual({ contents: "read" });
     expect(JSON.stringify(integrateJob)).not.toContain("secrets.");
     expect(JSON.stringify(integrateJob)).not.toContain("GH_TOKEN");
-    expect(publishJob.needs).toBe(integrate[0]![0]);
+    expect(new Set(publishJob.needs)).toEqual(
+      new Set(["discover", integrate[0]![0]]),
+    );
     expect(publishName).not.toBe(integrate[0]![0]);
     // Nothing from the candidate executes in the publishing job: no install, test or check run,
     // no checkout of anything but main, and the only artifact it reads is the bundle.
