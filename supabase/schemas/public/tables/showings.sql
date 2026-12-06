@@ -33,6 +33,20 @@ CREATE POLICY "showings_business_self" ON "public"."showings"
    FROM public.leads l
   WHERE (l.id = showings.lead_id))));
 
+CREATE POLICY "showings_writer_insert" ON "public"."showings"
+  FOR INSERT
+  TO "mde_business_writer"
+  WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.leads l
+  WHERE ((l.id = showings.lead_id) AND (l.user_id = ( SELECT mde_private.business_actor_id() AS business_actor_id))))));
+
+CREATE POLICY "showings_writer_select" ON "public"."showings"
+  FOR SELECT
+  TO "mde_business_writer"
+  USING ((EXISTS ( SELECT 1
+   FROM public.leads l
+  WHERE ((l.id = showings.lead_id) AND (l.user_id = ( SELECT mde_private.business_actor_id() AS business_actor_id))))));
+
 GRANT SELECT ("apartment_id") ON TABLE "public"."showings" TO "mde_business_reader";
 
 GRANT SELECT ("created_at") ON TABLE "public"."showings" TO "mde_business_reader";
@@ -46,6 +60,10 @@ GRANT SELECT ("scheduled_at") ON TABLE "public"."showings" TO "mde_business_read
 GRANT SELECT ("status") ON TABLE "public"."showings" TO "mde_business_reader";
 
 GRANT SELECT ("updated_at") ON TABLE "public"."showings" TO "mde_business_reader";
+
+GRANT SELECT ("apartment_id", "id", "lead_id", "scheduled_at", "status") ON TABLE "public"."showings" TO "mde_business_writer";
+
+GRANT INSERT ("apartment_id", "lead_id", "renter_notes", "scheduled_at", "status") ON TABLE "public"."showings" TO "mde_business_writer";
 
 COMMENT ON TABLE "public"."showings" IS 'Viewing requests linked to a customer lead and apartment.';
 
