@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-12728445-ea31-4907-9958-1de73d02d0a0",
+  "task_id": "san-1761-review",
+  "event_type": "claimed",
+  "actor_id": "mde-pilot-claude",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-06T00:04:37.673Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-6c3b9564-eb39-4562-b5fe-f57e066fdba4",
+    "lease_expires_at": 1796601877673
+  }
+}
