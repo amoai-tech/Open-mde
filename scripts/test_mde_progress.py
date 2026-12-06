@@ -1,0 +1,98 @@
+"""Focused regression tests for the read-only progress projection."""
+
+import importlib.util
+import unittest
+from pathlib import Path
+
+SPEC = importlib.util.spec_from_file_location(
+    "mde_progress", Path(__file__).with_name("mde-progress.py")
+)
+progress = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(progress)
+
+
+def source(*rows):
+    return "## 5. Execution register\n### 1 — Core\n" + "\n".join(rows) + "\n## 6. Dependencies\n"
+
+
+def row(key, status, score):
+    return f"| [{key}](https://linear.app/amo100/issue/{key}) · Title | Outcome | {status} | {score} | Evidence | Missing | PR | Next | — |"
+
+
+class ProgressTests(unittest.TestCase):
+    def setUp(self):
+        self.roadmap = progress.roadmap_rows(source(
+            row("SAN-1", "In Progress; Linear Done", "50%"),
+            row("SAN-2", "Not Started; Linear Todo", "0%"),
+            row("SAN-3", "Epic roll-up; Linear Backlog", "29%"),
+            row("SAN-4", "Canceled; Linear Canceled", "N/A"),
+            row("SAN-5", "Completed; Linear Done", "100%"),
+        ))
+
+    def test_reviewed_stage_not_linear_status_and_exclusions(self):
+        report = progress.report(self.roadmap, [])
+        self.assertIn("Evidence-stage average: 50%", report)
+        self.assertIn("3 scored delivery records; 2", report)
+        self.assertIn("Verified complete: 1/3 (33%)", report)
+        self.assertNotIn("[SAN-3]", report)
+        self.assertNotIn("[SAN-4]", report)
+        self.assertIn("Linear Done | 50%", report)
+
+    def test_queue_state_and_review_separation(self):
+        queue = progress.queue_rows([
+            {"id": "san-1", "assignee": "worker", "claimId": "do-not-print"},
+            {"id": "san-2", "blockedBy": ["san-1"]},
+            {"id": "san-1-review", "tags": ["review"]},
+            {"id": "native-generated", "body": "https://linear.app/amo100/issue/SAN-999"},
+        ])
+        report = progress.report(self.roadmap, queue)
+        self.assertIn("Claimed: **1**", report)
+        self.assertIn("Blocked: **1**", report)
+        self.assertIn("Available: **2**", report)
+        self.assertIn("san-1-review | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Available | —", report)
+        self.assertNotIn("do-not-print", report)
+        self.assertIn("SAN-999) | Available | —", report)
+
+    def test_invalid_and_duplicate_scores_fail_closed(self):
+        for bad in ("49%", "N/A", "101%"):
+            with self.assertRaises(ValueError):
+                progress.roadmap_rows(source(row("SAN-1", "In Progress", bad)))
+        with self.assertRaises(ValueError):
+            progress.roadmap_rows(source(row("SAN-1", "Done", "100%"), row("SAN-1", "Done", "100%")))
+        with self.assertRaises(ValueError):
+            progress.roadmap_rows("no register")
+
+    def test_duplicate_implementation_rejected(self):
+        with self.assertRaises(ValueError):
+            progress.queue_rows([{"id": "san-1"}, {"id": "generated", "body": "https://linear.app/amo100/issue/SAN-1"}])
+
+    def test_candidate_reconciliation(self):
+        queue = progress.queue_rows([{"id": "san-1"}, {"id": "san-2-review"}])
+        def issue(key, status="unstarted", owner=None, delegate=None):
+            return {"id": key, "statusType": status, "assignee": owner, "delegate": delegate}
+        self.assertEqual(progress.candidates(self.roadmap, queue, [
+            issue("SAN-1"), issue("SAN-2"), issue("SAN-3"), issue("SAN-4", "canceled"),
+            issue("SAN-5"), issue("SAN-6", owner="owner"),
+            issue("SAN-7", delegate="agent"), issue("SAN-8", "started"),
+            issue("SAN-9", "backlog"),
+        ]), ["SAN-2", "SAN-9"])
+
+    def test_partial_or_ambiguous_inputs_rejected(self):
+        with self.assertRaises(KeyError):
+            progress.candidates(self.roadmap, [], [{"id": "SAN-2", "statusType": "unstarted"}])
+        with self.assertRaises(ValueError):
+            progress.candidates(self.roadmap, progress.queue_rows([{"id": "unmapped"}]), [])
+        issue = {"id": "SAN-2", "statusType": "unstarted", "assignee": None, "delegate": None}
+        with self.assertRaises(ValueError):
+            progress.candidates(self.roadmap, [], [issue, issue])
+
+    def test_actual_repository_register(self):
+        root = Path(__file__).resolve().parents[1]
+        rows = progress.roadmap_rows((root / "docs/mde/roadmap.md").read_text())
+        self.assertGreater(len(rows), 0)
+        self.assertIn("SAN-1761", rows)
+        self.assertIn("Evidence-stage average:", progress.report(rows, []))
+
+
+if __name__ == "__main__":
+    unittest.main()

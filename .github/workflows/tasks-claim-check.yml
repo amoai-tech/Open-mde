@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - TASKS.md
+      - PROGRESS.md
+      - docs/mde/roadmap.md
+      - scripts/mde-progress.py
+      - scripts/test_mde_progress.py
       - .tasksmd.json
       - .github/workflows/tasks-claim-check.yml
       - .github/workflows/tasks-snapshot.yml
@@ -23,3 +27,5 @@ jobs:
         env:
           DO_NOT_TRACK: '1'
         run: npx -y @tasks-md/lint@0.10.2 TASKS.md
+      - name: Test progress projection
+        run: python3 -m unittest discover -s scripts -p 'test_mde_progress.py'
