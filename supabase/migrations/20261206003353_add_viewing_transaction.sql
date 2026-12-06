@@ -410,6 +410,16 @@ CREATE POLICY "actor_token_keys_verifier" ON "mde_private"."actor_token_keys"
   TO "mde_token_verifier"
   USING (true);
 
+CREATE POLICY "apartments_listing_resolver" ON "public"."apartments"
+  FOR SELECT
+  TO "mde_listing_resolver"
+  USING (true);
+
+CREATE POLICY "landlord_profiles_listing_resolver" ON "public"."landlord_profiles"
+  FOR SELECT
+  TO "mde_listing_resolver"
+  USING (true);
+
 CREATE POLICY "idempotency_writer_insert" ON "public"."idempotency_keys"
   FOR INSERT
   TO "mde_business_writer"
@@ -527,6 +537,12 @@ REVOKE ALL ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) FROM "postgr
 
 GRANT EXECUTE ON FUNCTION "mde_private"."resolve_listing_broker"(uuid) TO "postgres";
 
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_listing_resolver";
+GRANT CREATE ON SCHEMA "mde_private" TO "mde_listing_resolver";
+ALTER FUNCTION "mde_private"."resolve_listing_broker"(uuid) OWNER TO "mde_listing_resolver";
+REVOKE CREATE ON SCHEMA "mde_private" FROM "mde_listing_resolver";
+
+
 REVOKE ALL ON FUNCTION "mde_private"."verify_actor_token"(text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION "mde_private"."verify_actor_token"(text) TO "mde_business_writer";
@@ -554,6 +570,13 @@ REVOKE ALL ON SCHEMA "mde_private" FROM "mde_token_verifier";
 GRANT USAGE ON SCHEMA "mde_private" TO "mde_token_verifier";
 
 GRANT SELECT ("secret") ON TABLE "mde_private"."actor_token_keys" TO "mde_token_verifier";
+
+GRANT SELECT ("id", "landlord_id") ON TABLE "public"."apartments" TO "mde_listing_resolver";
+
+GRANT SELECT ("id", "user_id") ON TABLE "public"."landlord_profiles" TO "mde_listing_resolver";
+
+GRANT USAGE ON SCHEMA "mde_private" TO "mde_listing_resolver";
+
 
 REVOKE ALL ("actor_id") ON TABLE "public"."idempotency_keys" FROM "mde_business_writer";
 

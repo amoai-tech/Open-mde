@@ -119,6 +119,9 @@ test "$(sql -At -c "select has_column_privilege('mde_business_writer','mde_priva
 test "$(sql -At -c "select has_function_privilege('mde_business_writer','mde_private.verify_actor_token(text)','EXECUTE');")" = t
 test "$(sql -At -c "select has_function_privilege('mde_business_login','mde_private.verify_actor_token(text)','EXECUTE');")" = f
 test "$(sql -At -c "select proowner = 'mde_token_verifier'::regrole from pg_proc where oid = 'mde_private.verify_actor_token(text)'::regprocedure;")" = t
+test "$(sql -At -c "select proowner = 'mde_listing_resolver'::regrole from pg_proc where oid = 'mde_private.resolve_listing_broker(uuid)'::regprocedure;")" = t
+test "$(sql -At -c "select not rolcanlogin and not rolinherit and not rolbypassrls from pg_roles where rolname = 'mde_listing_resolver';")" = t
+test "$(sql -At -c "select has_function_privilege('mde_business_login','mde_private.resolve_listing_broker(uuid)','EXECUTE');")" = f
 test "$(sql -At -c "select has_function_privilege('mde_token_verifier','extensions.hmac(bytea,bytea,text)','EXECUTE');")" = t
 
 test "$(sql -At -c "select has_schema_privilege('mde_business_writer','mde_private','CREATE');")" = f

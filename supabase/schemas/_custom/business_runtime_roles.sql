@@ -5,7 +5,7 @@
 do $$
 declare r text;
 begin
-  foreach r in array array['mde_business_writer', 'mde_token_verifier'] loop
+  foreach r in array array['mde_business_writer', 'mde_token_verifier', 'mde_listing_resolver'] loop
     if not exists (select 1 from pg_roles where rolname = r) then
       execute format('create role %I nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls', r);
     end if;
@@ -76,6 +76,7 @@ do $$
 begin
   execute 'grant mde_business_writer to postgres with inherit false, set true';
   execute 'grant mde_token_verifier to postgres with inherit false, set true';
+  execute 'grant mde_listing_resolver to postgres with inherit false, set true';
 end $$;
 
 do $$
@@ -83,5 +84,6 @@ begin
   execute 'revoke mde_business_reader from mde_business_login';
   execute 'revoke mde_business_writer from mde_business_login';
   execute 'revoke mde_token_verifier from mde_business_login';
+  execute 'revoke mde_listing_resolver from mde_business_login';
   execute 'grant mde_rental_reader to mde_business_login with inherit false, set true, admin false';
 end $$;
