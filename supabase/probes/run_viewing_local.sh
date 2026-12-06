@@ -44,8 +44,18 @@ done
 sql -1 < supabase/probes/rental_viewing.sql
 
 # Two concurrent retries with one key must commit exactly one transaction.
+sql -c "create table public.qa_barrier(id integer); grant select on public.qa_barrier to mde_business_login;" >/dev/null
 run_request() {
   docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d mde_viewing_qa -q <<'SQL'
+insert into public.qa_barrier values (1);
+do $$
+declare i integer := 0;
+begin
+  while (select count(*) from public.qa_barrier) < 2 and i < 200 loop
+    perform pg_sleep(0.02);
+    i := i + 1;
+  end loop;
+end $$;
 set session authorization mde_business_login;
 select public.qa_actor_token('11111111-1111-4111-8111-111111111111',
                              clock_timestamp() + interval '55 seconds') as t \gset
@@ -71,6 +81,7 @@ test "$(sql -At -c "select count(*) from public.idempotency_keys where key = 'rv
 test "$(sql -At -c 'select count(*) from public.leads;')" = 3
 test "$(sql -At -c 'select count(*) from public.showings;')" = 3
 test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 4
+sql -c 'drop table public.qa_barrier;' >/dev/null
 sql -c 'revoke select on public.qa_params from mde_business_login;' >/dev/null
 
 # The runtime login is a passwordless LOGIN with one public reader membership.

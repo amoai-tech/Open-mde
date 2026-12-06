@@ -211,6 +211,12 @@ begin
   if (v_replay ->> 'showing_id') <> ((select receipt from qa_receipt) ->> 'showing_id') then
     raise exception 'replay returned a different showing';
   end if;
+  if (v_replay ->> 'apartment_id') <> ((select receipt from qa_receipt) ->> 'apartment_id') then
+    raise exception 'replay returned a different apartment';
+  end if;
+  if (v_replay ->> 'scheduled_at') <> ((select receipt from qa_receipt) ->> 'scheduled_at') then
+    raise exception 'replay returned a different scheduled time';
+  end if;
 end $$;
 
 do $$

@@ -2,6 +2,11 @@ SET local check_function_bodies = off;
 SET local lock_timeout = '5s';
 SET local statement_timeout = '60s';
 
+-- The plain local probes do not start the Supabase platform; make the
+-- cryptographic schema available there as well. Hosted Supabase already has it.
+CREATE SCHEMA IF NOT EXISTS extensions;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+
 DROP POLICY "leads_business_self" ON "public"."leads";
 
 DROP POLICY "partners_business_self" ON "public"."partners";
