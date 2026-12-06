@@ -2,6 +2,10 @@
 
 import importlib.util
 import re
+import subprocess
+import sys
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -50,11 +54,11 @@ class ProgressTests(unittest.TestCase):
         self.assertIn("Claimed: **1**", report)
         self.assertIn("Blocked: **1**", report)
         self.assertIn("Available: **2**", report)
-        self.assertIn("san-1 | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Claimed | 50%", report)
-        self.assertIn("san-2 | [SAN-2](https://linear.app/amo100/issue/SAN-2) | Blocked | 0%", report)
-        self.assertIn("san-1-review | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Available | —", report)
+        self.assertIn("san-1 | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Claimed | Yes | 50%", report)
+        self.assertIn("san-2 | [SAN-2](https://linear.app/amo100/issue/SAN-2) | Blocked | No | 0%", report)
+        self.assertIn("san-1-review | [SAN-1](https://linear.app/amo100/issue/SAN-1) | Available | No | —", report)
         self.assertNotIn("do-not-print", report)
-        self.assertIn("SAN-999) | Available | —", report)
+        self.assertIn("SAN-999) | Available | No | —", report)
 
     def test_invalid_and_duplicate_scores_fail_closed(self):
         for bad in ("49%", "N/A", "101%"):
@@ -102,6 +106,48 @@ class ProgressTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 progress.queue_rows([{"id": "san-1", "assignee": "worker", "leaseExpiresAt": invalid}])
 
+    def test_blocked_claims_count_independently(self):
+        queue = progress.queue_rows([
+            {"id": "san-1", "assignee": "worker", "leaseExpiresAt": 1000},
+            {"id": "san-2", "assignee": "worker", "leaseExpiresAt": 2000, "blockedBy": ["san-1"]},
+            {"id": "san-9", "assignee": "worker", "blocked": "hold"},
+        ], now_ms=1000)
+        report = progress.report(self.roadmap, queue)
+        self.assertIn("Claimed: **2**", report)
+        self.assertIn("Blocked: **2**", report)
+        self.assertIn("Available: **1**", report)
+        self.assertIn("SAN-2) | Blocked | Yes | 0%", report)
+        self.assertIn("SAN-9) | Blocked | Yes | —", report)
+        self.assertIn("SAN-1) | Available | No | 50%", report)
+
+    def test_report_rejects_empty_scores(self):
+        for roadmap in ({}, {"SAN-1": {"score": None}}):
+            with self.assertRaisesRegex(ValueError, "No scored roadmap records"):
+                progress.report(roadmap, [])
+
+    def test_cli_errors_are_clear_and_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            roadmap = root / "roadmap.md"
+            queue = root / "queue.json"
+            script = Path(progress.__file__)
+            for roadmap_text, queue_text, expected in (
+                (None, "[]", "No such file"),
+                ("bad", "[]", "Roadmap execution register missing"),
+                (source(row("SAN-1", "Done", "100%")), "{", "Expecting property name"),
+            ):
+                if roadmap_text is not None:
+                    roadmap.write_text(roadmap_text, encoding="utf-8")
+                queue.write_text(queue_text, encoding="utf-8")
+                result = subprocess.run(
+                    [sys.executable, str(script), "--roadmap", str(roadmap),
+                     "--queue-json", str(queue)], capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+
     def test_malformed_records_and_markdown(self):
         for task in ({}, None, {"id": "[fake](https://evil.invalid)"}):
             with self.assertRaises(ValueError):
@@ -125,6 +171,51 @@ class ProgressTests(unittest.TestCase):
         changed["SAN-1"] = dict(changed["SAN-1"], score=75)
         with self.assertRaises(ValueError):
             progress.check_evidence(changed, snapshot)
+
+    def test_snapshot_retries_network_failures_and_fails_closed(self):
+        root = Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/tasks-snapshot.yml").read_text()
+        step = workflow.split("      - name: Validate live queue without modifying GitHub", 1)[1]
+        shell = textwrap.dedent(step.split("        run: |\n", 1)[1].split("      - name:", 1)[0])
+        stub = """git() {
+            case "$1" in
+                fetch)
+                    echo fetch >> "$RUNNER_TEMP/calls"
+                    if [ "$MODE" = fetch-always ]; then return 1; fi
+                    if [ "$MODE" = fetch-once ] && [ "$(grep -c '^fetch$' "$RUNNER_TEMP/calls")" -eq 1 ]; then return 1; fi
+                    ;;
+                rev-parse) echo stable ;;
+                ls-remote)
+                    echo remote >> "$RUNNER_TEMP/calls"
+                    if [ "$MODE" = remote-always ]; then return 1; fi
+                    if [ "$MODE" = remote-once ] && [ "$(grep -c '^remote$' "$RUNNER_TEMP/calls")" -eq 1 ]; then return 1; fi
+                    if [ "$MODE" = moving ]; then echo changed; else echo stable; fi
+                    ;;
+                *) return 99 ;;
+            esac
+        }
+        npx() { if [ "$MODE" = invalid ]; then return 1; fi; }
+        python3() { echo report; }
+        """
+        for mode, success, attempts in (
+            ("fetch-once", True, 2), ("remote-once", True, 2),
+            ("fetch-always", False, 3), ("remote-always", False, 3),
+            ("moving", False, 3), ("invalid", False, 1),
+        ):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                temp = Path(tmp)
+                summary = temp / "summary"
+                result = subprocess.run(
+                    ["bash", "-c", stub + "\n" + shell],
+                    env={"PATH": "/usr/bin:/bin", "MODE": mode,
+                         "RUNNER_TEMP": tmp, "GITHUB_STEP_SUMMARY": str(summary)},
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, success, result.stderr)
+                self.assertEqual((temp / "calls").read_text().splitlines().count("fetch"), attempts)
+                self.assertEqual(summary.exists(), success)
+                if success:
+                    self.assertIn("report", summary.read_text())
 
     def test_actual_repository_register(self):
         root = Path(__file__).resolve().parents[1]

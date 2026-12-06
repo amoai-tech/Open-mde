@@ -14,26 +14,27 @@ This is an unweighted stage estimate, not hours, test coverage or production rea
 ## Execution queue
 
 Open packages: **15** · Available: **1** · Claimed: **0** · Blocked: **14**.
+Active claims can overlap blocked packages; counts are not mutually exclusive.
 Review packages are not product implementation and receive no feature progress score.
 Available means queue-unblocked, not approval to start.
 
-| Package | Linear task | Queue state | Feature evidence |
-| --- | --- | --- | ---: |
-| san-1720 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) | Blocked | 75% |
-| san-1725 | [SAN-1725](https://linear.app/amo100/issue/SAN-1725) | Blocked | 50% |
-| san-1742 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) | Blocked | 25% |
-| san-1761 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Blocked | 50% |
-| san-1762 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) | Blocked | 25% |
-| san-1766 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Blocked | 50% |
-| san-1766-review | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Available | — |
-| san-1780 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) | Blocked | 25% |
-| san-1781 | [SAN-1781](https://linear.app/amo100/issue/SAN-1781) | Blocked | 0% |
-| san-1782 | [SAN-1782](https://linear.app/amo100/issue/SAN-1782) | Blocked | 0% |
-| san-1719 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) | Blocked | 50% |
-| san-1721 | [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Blocked | 25% |
-| san-1723 | [SAN-1723](https://linear.app/amo100/issue/SAN-1723) | Blocked | 25% |
-| san-1768 | [SAN-1768](https://linear.app/amo100/issue/SAN-1768) | Blocked | 0% |
-| san-1785 | [SAN-1785](https://linear.app/amo100/issue/SAN-1785) | Blocked | 0% |
+| Package | Linear task | Queue state | Active claim | Feature evidence |
+| --- | --- | --- | --- | ---: |
+| san-1720 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) | Blocked | No | 75% |
+| san-1725 | [SAN-1725](https://linear.app/amo100/issue/SAN-1725) | Blocked | No | 50% |
+| san-1742 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) | Blocked | No | 25% |
+| san-1761 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Blocked | No | 50% |
+| san-1762 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) | Blocked | No | 25% |
+| san-1766 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Blocked | No | 50% |
+| san-1766-review | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Available | No | — |
+| san-1780 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) | Blocked | No | 25% |
+| san-1781 | [SAN-1781](https://linear.app/amo100/issue/SAN-1781) | Blocked | No | 0% |
+| san-1782 | [SAN-1782](https://linear.app/amo100/issue/SAN-1782) | Blocked | No | 0% |
+| san-1719 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) | Blocked | No | 50% |
+| san-1721 | [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Blocked | No | 25% |
+| san-1723 | [SAN-1723](https://linear.app/amo100/issue/SAN-1723) | Blocked | No | 25% |
+| san-1768 | [SAN-1768](https://linear.app/amo100/issue/SAN-1768) | Blocked | No | 0% |
+| san-1785 | [SAN-1785](https://linear.app/amo100/issue/SAN-1785) | Blocked | No | 0% |
 
 ## Delivery phases
 

@@ -110,9 +110,12 @@ def issue_link(key):
 
 def report(roadmap, queue):
     scored = {k: v for k, v in roadmap.items() if v["score"] is not None}
+    if not scored:
+        raise ValueError("No scored roadmap records")
     mean = sum(v["score"] for v in scored.values()) / len(scored)
     complete = sum(v["score"] == 100 for v in scored.values())
     states = Counter(row["state"] for row in queue)
+    claimed = sum(row["claimed"] for row in queue)
     lines = [
         "# MDE development progress",
         "",
@@ -131,17 +134,19 @@ def report(roadmap, queue):
         "## Execution queue",
         "",
         f"Open packages: **{len(queue)}** · Available: **{states['Available']}** · "
-        f"Claimed: **{states['Claimed']}** · Blocked: **{states['Blocked']}**.",
+        f"Claimed: **{claimed}** · Blocked: **{states['Blocked']}**.",
+        "Active claims can overlap blocked packages; counts are not mutually exclusive.",
         "Review packages are not product implementation and receive no feature progress score.",
         "Available means queue-unblocked, not approval to start.",
         "",
-        "| Package | Linear task | Queue state | Feature evidence |",
-        "| --- | --- | --- | ---: |",
+        "| Package | Linear task | Queue state | Active claim | Feature evidence |",
+        "| --- | --- | --- | --- | ---: |",
     ]
     for row in sorted(queue, key=lambda r: (r["priority"], r["id"])):
         record = scored.get(row["issue"])
         score = f'{record["score"]}%' if record and not row["review"] else "—"
-        lines.append(f'| {cell(row["id"])} | {issue_link(row["issue"])} | {row["state"]} | {score} |')
+        claim = "Yes" if row["claimed"] else "No"
+        lines.append(f'| {cell(row["id"])} | {issue_link(row["issue"])} | {row["state"]} | {claim} | {score} |')
     lines += [
         "",
         "## Delivery phases",
@@ -215,6 +220,13 @@ def main():
     parser.add_argument("--check-progress", type=Path, help="Check committed roadmap-derived sections without live queue access")
     parser.add_argument("--linear-json", type=Path, help="Optional complete current saved-view export, review only")
     args = parser.parse_args()
+    try:
+        run(args, parser)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+
+
+def run(args, parser):
     roadmap = roadmap_rows(args.roadmap.read_text(encoding="utf-8"))
     if args.check_progress:
         if args.queue_json or args.linear_json:
@@ -226,8 +238,9 @@ def main():
         parser.error("--queue-json is required for report or candidate generation")
     queue = queue_rows(json.loads(args.queue_json.read_text(encoding="utf-8")))
     if args.linear_json:
+        keys = candidates(roadmap, queue, json.loads(args.linear_json.read_text(encoding="utf-8")))
         print("Candidate issues (NOT authorized; verify current dependencies, ownership, PRs and queue history):")
-        for key in candidates(roadmap, queue, json.loads(args.linear_json.read_text(encoding="utf-8"))):
+        for key in keys:
             print(key)
     else:
         print(report(roadmap, queue), end="")
