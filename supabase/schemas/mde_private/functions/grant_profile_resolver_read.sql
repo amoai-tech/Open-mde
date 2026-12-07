@@ -3,6 +3,4 @@
 grant select (id, identity_issuer, identity_subject)
   on public.profiles to mde_profile_writer;
 
-drop policy if exists profiles_profile_writer_select on public.profiles;
-create policy profiles_profile_writer_select on public.profiles
-  for select to mde_profile_writer using (true);
+
