@@ -40,6 +40,82 @@ function sign(payload: string, key: string | Buffer): string {
   return createHmac("sha256", derived).update(payload).digest("base64url");
 }
 
+/** The scoped key: HMAC(root, "openbot:agent-run"), with no access to the root itself. */
+export function deriveRunAssertionKey(root: string | Buffer): Buffer {
+  return createHmac("sha256", root).update(CONTEXT).digest();
+}
+
+function signWithDerived(payload: string, derived: Buffer): string {
+  return createHmac("sha256", derived).update(payload).digest("base64url");
+}
+
+function verify(
+  assertion: unknown,
+  derived: Buffer,
+  now: number,
+  options: VerifyRunOptions,
+): RunAssertion | null {
+  if (typeof assertion !== "string" || assertion.length === 0) return null;
+  const split = assertion.lastIndexOf(".");
+  if (split <= 0) return null;
+  const payload = assertion.slice(0, split);
+  const expected = Buffer.from(
+    `${payload}.${signWithDerived(payload, derived)}`,
+  );
+  const offered = Buffer.from(assertion);
+  if (
+    offered.length !== expected.length ||
+    !timingSafeEqual(offered, expected)
+  ) {
+    return null;
+  }
+  let claims: Record<string, unknown>;
+  try {
+    claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+  if (
+    typeof claims.botId !== "string" ||
+    typeof claims.actorId !== "string" ||
+    typeof claims.runId !== "string" ||
+    typeof claims.exp !== "number" ||
+    claims.exp <= now
+  ) {
+    return null;
+  }
+  if (options.expectedBotId && claims.botId !== options.expectedBotId) {
+    return null;
+  }
+  if (options.maxTtlMs !== undefined && claims.exp - now > options.maxTtlMs) {
+    return null;
+  }
+  return {
+    botId: claims.botId,
+    actorId: claims.actorId,
+    runId: claims.runId,
+    ...(typeof claims.threadId === "string" && claims.threadId
+      ? { threadId: claims.threadId }
+      : {}),
+    exp: claims.exp,
+    depth:
+      typeof claims.depth === "number" &&
+      Number.isInteger(claims.depth) &&
+      claims.depth >= 0
+        ? claims.depth
+        : 0,
+  };
+}
+
+export function verifyRunAssertionWithDerived(
+  assertion: unknown,
+  derived: Buffer,
+  now = Date.now(),
+  options: VerifyRunOptions = {},
+): RunAssertion | null {
+  return verify(assertion, derived, now, options);
+}
+
 export function verifyRunAssertion(
   assertion: unknown,
   key: string,

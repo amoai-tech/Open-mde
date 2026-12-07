@@ -37,7 +37,10 @@ import {
 import { progressReminder } from "./progress-reminder";
 import { withPromptCache } from "./prompt-cache";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
-import { verifyRunAssertion } from "./verify-run";
+import {
+  verifyRunAssertion,
+  verifyRunAssertionWithDerived,
+} from "./verify-run";
 
 /** The providers this Bot can drive: the ones whose SDK modules it loads below. */
 const SUPPORTED_PROVIDERS = new Set(["openai", "anthropic"]);
@@ -528,17 +531,31 @@ export const mastra = new Mastra({
             agUi?.forwardedProps?.openbotRun ??
             entry?.value;
           if (typeof run === "string") {
-            const claims = verifyRunAssertion(
-              run,
-              process.env.KEY_ENCRYPTION_KEY ?? "",
-              Date.now(),
-              {
-                ...(typeof botEntry?.value === "string" && botEntry.value
-                  ? { expectedBotId: botEntry.value }
-                  : {}),
-                maxTtlMs: 600_000,
-              },
-            );
+            const options = {
+              ...(typeof botEntry?.value === "string" && botEntry.value
+                ? { expectedBotId: botEntry.value }
+                : {}),
+              maxTtlMs: 600_000,
+            };
+            const scoped = (process.env.MDE_RUN_ASSERTION_KEY ?? "")
+              .split(",")
+              .map((value) => value.trim())
+              .filter(Boolean)
+              .map((value) => Buffer.from(value, "base64"));
+            const claims =
+              scoped
+                .map((key) =>
+                  verifyRunAssertionWithDerived(run, key, Date.now(), options),
+                )
+                .find((candidate) => candidate !== null) ??
+              (scoped.length === 0
+                ? verifyRunAssertion(
+                    run,
+                    process.env.KEY_ENCRYPTION_KEY ?? "",
+                    Date.now(),
+                    options,
+                  )
+                : null);
             if (
               claims &&
               (typeof body?.runId !== "string" || body.runId === claims.runId)
