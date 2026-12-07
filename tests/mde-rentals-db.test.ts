@@ -4,13 +4,14 @@ import {
   BUSINESS_DATABASE_POOL_SIZE,
   BUSINESS_DATABASE_URL_VARIABLE,
   businessDatabaseConfig,
+  businessDatabaseOptions,
   RentalError,
   toRentalError,
 } from "../examples/mde/rentals/db";
 
 const CA = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
-const HOST = "aws-0-us-east-1.pooler.supabase.com";
-const ROLE = "mde_business_login.abcdefghijklmnopqrst";
+const HOST = "aws-2-us-east-1.pooler.supabase.com";
+const ROLE = "mde_business_login.gczueoawsjyockieqqqg";
 const PASSWORD = "sup3rsecretvalue";
 
 function url(
@@ -50,6 +51,13 @@ describe("business database configuration", () => {
     expect(config.url.hostname).toBe(HOST);
     expect(config.ca).toContain("BEGIN CERTIFICATE");
     expect(BUSINESS_DATABASE_POOL_SIZE).toBe(4);
+    // The bound is applied to the pool, not only exported as a constant.
+    expect(businessDatabaseOptions(config).max).toBe(
+      BUSINESS_DATABASE_POOL_SIZE,
+    );
+    expect(businessDatabaseOptions(config).url).toContain(
+      "sslmode=verify-full",
+    );
   });
 
   test("never echoes the DSN or the password when it refuses", () => {
@@ -63,6 +71,10 @@ describe("business database configuration", () => {
       env(url({ query: "?sslmode=require" })),
       env(url({ host: "db.example.invalid" })),
       env(url({ host: "localhost" })),
+      // Another Supabase project is still a Supabase host; the project ref is what stops it.
+      env(url({ host: "aws-0-us-east-1.pooler.supabase.com" })),
+      env(url({ role: "mde_business_login.abcdefghijklmnopqrst" })),
+      env(url({ host: "db.otherproject.supabase.co" })),
       env(url({ protocol: "http:" })),
       {
         [BUSINESS_DATABASE_URL_VARIABLE]: url(),
@@ -97,7 +109,7 @@ describe("rental error sanitization", () => {
       ["P0002", "NOT_FOUND"],
       ["P0001", "CONFLICT"],
       ["23505", "CONFLICT"],
-      ["MDE05", "NOT_FOUND"],
+      ["MDE05", "NOT_BOOKABLE"],
       ["MDE06", "UNAVAILABLE"],
       ["42501", "FORBIDDEN"],
       ["57014", "UNAVAILABLE"],
@@ -121,6 +133,11 @@ describe("rental error sanitization", () => {
     expect(
       toRentalError(sqlError("ECONNRESET", "reset"), { write: true }).code,
     ).toBe("OUTCOME_UNKNOWN");
+    for (const state of ["40003", "08007", "ERR_POSTGRES_CONNECTION_CLOSED"]) {
+      expect(toRentalError(sqlError(state, "lost"), { write: true }).code).toBe(
+        "OUTCOME_UNKNOWN",
+      );
+    }
   });
 
   test("a reserved-connection timeout is unavailable", () => {
@@ -134,7 +151,8 @@ describe("rental error sanitization", () => {
       `postgresql://${ROLE}:${PASSWORD}@${HOST}:5432/postgres failed: ` +
       "select mde_private.request_viewing($1,$2,$3,$4,$5)";
     const error = toRentalError(sqlError("42601", raw), { write: true });
-    expect(error.code).toBe("UNAVAILABLE");
+    // An unrecognised write failure cannot be reported as a clean no.
+    expect(error.code).toBe("OUTCOME_UNKNOWN");
     expect(error.message).not.toContain(PASSWORD);
     expect(error.message).not.toContain(HOST);
     expect(error.message).not.toContain("select");

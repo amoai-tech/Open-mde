@@ -23,10 +23,21 @@ export const BUSINESS_DATABASE_CA_VARIABLE = "MDE_BUSINESS_CA_PEM";
 /** A small pool: the pooler already multiplexes, and four is enough for one Ask MDE replica. */
 export const BUSINESS_DATABASE_POOL_SIZE = 4;
 
-/** `mde_business_login`, optionally `mde_business_login.<project-ref>` as a pooler spells it. */
-const RESTRICTED_LOGIN = /^mde_business_login(?:\.[a-z0-9]{20})?$/;
-/** Only the dedicated business project, never an arbitrary host. */
-const BUSINESS_HOST = /(?:^|\.)supabase\.(?:co|com)$/;
+/**
+ * The one project this adapter may reach. Pinning the ref is what stops a copied environment from
+ * sending the business login's password to a different Supabase project: the domain suffix alone
+ * accepts every project on the platform.
+ */
+const BUSINESS_PROJECT_REF = "gczueoawsjyockieqqqg";
+/** The session pooler spells the login `mde_business_login.<project-ref>`; accept only that ref. */
+const RESTRICTED_LOGIN = new RegExp(
+  `^mde_business_login\\.${BUSINESS_PROJECT_REF}$`,
+);
+/** The verified session-pooler host and the project's own direct host. Nothing else. */
+const BUSINESS_HOSTS = new Set([
+  "aws-2-us-east-1.pooler.supabase.com",
+  `db.${BUSINESS_PROJECT_REF}.supabase.co`,
+]);
 
 export type BusinessDatabaseConfig = Readonly<{ url: URL; ca: string }>;
 
@@ -65,7 +76,7 @@ export function businessDatabaseConfig(
     url.hash !== "" ||
     url.search !== "" ||
     !url.password ||
-    !BUSINESS_HOST.test(url.hostname) ||
+    !BUSINESS_HOSTS.has(url.hostname.toLowerCase()) ||
     !RESTRICTED_LOGIN.test(username)
   ) {
     invalidConfiguration();
@@ -73,19 +84,27 @@ export function businessDatabaseConfig(
   return Object.freeze({ url, ca });
 }
 
-/** Create the bounded pool. The caller owns `close()`. */
-export function connectBusinessDatabase(config: BusinessDatabaseConfig): SQL {
+/**
+ * The pool options, separate from the client so a test can assert the bound without opening a
+ * socket. `max` is the value that keeps one replica from exhausting the pooler's connections.
+ */
+export function businessDatabaseOptions(config: BusinessDatabaseConfig) {
   const url = new URL(config.url.href);
   // Forced, not inherited: verified TLS with the supplied CA.
   url.searchParams.set("sslmode", "verify-full");
-  return new SQL({
+  return {
     url: url.toString(),
     tls: { ca: config.ca, rejectUnauthorized: true },
     max: BUSINESS_DATABASE_POOL_SIZE,
     connectionTimeout: 5,
     idleTimeout: 30,
     maxLifetime: 60,
-  });
+  } as const;
+}
+
+/** Create the bounded pool. The caller owns `close()`. */
+export function connectBusinessDatabase(config: BusinessDatabaseConfig): SQL {
+  return new SQL(businessDatabaseOptions(config));
 }
 
 export type RentalErrorCode =
@@ -93,7 +112,9 @@ export type RentalErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "NOT_BOOKABLE"
   | "CONFLICT"
+  | "CONFIGURATION"
   | "UNAVAILABLE"
   | "OUTCOME_UNKNOWN";
 
@@ -102,7 +123,9 @@ const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
   UNAUTHENTICATED: "Sign in again to continue.",
   FORBIDDEN: "You are not allowed to do that.",
   NOT_FOUND: "The rental listing was not found.",
+  NOT_BOOKABLE: "This listing cannot be requested for a viewing right now.",
   CONFLICT: "The request key was already used for a different viewing.",
+  CONFIGURATION: "The rental service is not configured correctly.",
   UNAVAILABLE: "The rental service is temporarily unavailable. Try again.",
   OUTCOME_UNKNOWN:
     "The outcome is unknown. Retry with the same request key before assuming it failed.",
@@ -120,7 +143,9 @@ function sqlState(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   for (const key of ["errno", "code"] as const) {
     const value = (error as Record<string, unknown>)[key];
-    if (typeof value === "string" && value.length > 0 && value.length <= 12) {
+    // Bun uses `errno` for a SQLSTATE and `code` for its own names such as
+    // `ERR_POSTGRES_CONNECTION_CLOSED`; the old 12-character cap dropped every one of the latter.
+    if (typeof value === "string" && value.length > 0 && value.length <= 64) {
       return value;
     }
   }
@@ -130,7 +155,9 @@ function sqlState(error: unknown): string | undefined {
 const CONNECTION_STATES = new Set([
   "08000",
   "08003",
+  "08007",
   "08006",
+  "40003",
   "57P01",
   "ECONNREFUSED",
   "ECONNRESET",
@@ -138,6 +165,18 @@ const CONNECTION_STATES = new Set([
   "EPIPE",
   "ENOTFOUND",
 ]);
+
+/** A lost connection may have committed a write, so the caller must not read it as a clean no. */
+function isConnectionLoss(state: string): boolean {
+  return (
+    CONNECTION_STATES.has(state) || state.startsWith("ERR_POSTGRES_CONNECTION_")
+  );
+}
+
+/** A fixed diagnostic. It names the category and never the SQL, DSN, password or row. */
+function reportFailure(code: RentalErrorCode): void {
+  console.error("MDE rental operation failed", code);
+}
 
 /**
  * Map a driver error to the fixed envelope.
@@ -157,7 +196,7 @@ export function toRentalError(
   }
   const state = sqlState(error);
   if (state !== undefined) {
-    if (CONNECTION_STATES.has(state)) {
+    if (isConnectionLoss(state)) {
       return new RentalError(options.write ? "OUTCOME_UNKNOWN" : "UNAVAILABLE");
     }
     switch (state) {
@@ -171,8 +210,10 @@ export function toRentalError(
       case "23505":
         return new RentalError("CONFLICT");
       case "MDE05":
-        return new RentalError("NOT_FOUND");
+        // The listing exists; its broker has no active role, so it cannot be requested.
+        return new RentalError("NOT_BOOKABLE");
       case "MDE06":
+        reportFailure("UNAVAILABLE");
         return new RentalError("UNAVAILABLE");
       case "42501":
         return new RentalError("FORBIDDEN");
@@ -182,7 +223,10 @@ export function toRentalError(
         return new RentalError("UNAVAILABLE");
     }
   }
-  return new RentalError("UNAVAILABLE");
+  // An unrecognised failure carries no proof that a write did not commit.
+  const fallback = options.write ? "OUTCOME_UNKNOWN" : "UNAVAILABLE";
+  reportFailure(fallback);
+  return new RentalError(fallback);
 }
 
 /** Numeric columns arrive as text from PostgreSQL; `integer` columns may arrive as numbers. */
@@ -291,7 +335,10 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
     login.rolreplication ||
     login.rolinherit
   ) {
-    throw new Error("Restricted MDE business database login required");
+    // Fail closed with a distinct category: a wrong login or role is a deployment fault, not an
+    // outage, and the fixed diagnostic says so without naming the role or the memberships.
+    reportFailure("CONFIGURATION");
+    throw new RentalError("CONFIGURATION");
   }
 }
 

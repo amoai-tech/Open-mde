@@ -78,11 +78,13 @@ test.skipIf(!url)(
       ).resolves.toEqual({ found: false, listing: null });
 
       const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+      // A fresh key per run: the QA database keeps earlier receipts, and a fixed key would replay.
+      const requestKey = `rv:integration-${crypto.randomUUID()}`;
       const first = await customerA.requestViewing({
         listingId: LISTING,
         scheduledAt,
         renterNotes: "Integration receipt",
-        requestKey: "rv:integration-1",
+        requestKey,
       });
       expect(first.status).toBe("requested");
       expect(first.idempotentReplay).toBe(false);
@@ -90,7 +92,7 @@ test.skipIf(!url)(
         listingId: LISTING,
         scheduledAt,
         renterNotes: "Integration receipt",
-        requestKey: "rv:integration-1",
+        requestKey,
       });
       expect(replay.idempotentReplay).toBe(true);
       expect(replay.showingId).toBe(first.showingId);

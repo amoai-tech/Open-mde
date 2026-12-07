@@ -67,7 +67,11 @@ describe("rental row mapping", () => {
     expect(listing.bathrooms).toBe(2);
     expect(listing.sizeSqm).toBe(80.5);
     expect(listing.bedrooms).toBe(2);
-    expect(listing.location).toEqual({ latitude: 6.2442, longitude: -75.5812 });
+    expect(listing.location).toEqual({
+      latitude: 6.2442,
+      longitude: -75.5812,
+      accuracy: "unknown",
+    });
     // Microseconds survive because the query projects UTC ISO text, not a JS Date.
     expect(listing.updatedAt).toBe("2026-12-02T17:00:00.123456Z");
   });
@@ -96,7 +100,7 @@ describe("rental row mapping", () => {
     expect(listing.location).toBeNull();
     // A renderable source is https with no credentials; anything else is omitted.
     expect(listing.sourceUrl).toBeNull();
-    expect(listing.imagePaths).toEqual([]);
+    expect(listing.photoCount).toBe(0);
     expect(listing.amenities).toEqual([]);
   });
 
@@ -112,15 +116,21 @@ describe("rental row mapping", () => {
     expect(mapRentalRow(rentalRow({ bedrooms: "2.5" })).bedrooms).toBeNull();
   });
 
-  test("photo paths keep database order, drop blanks and stop at the bound", () => {
+  test("photo count drops blanks and stops at the bound without leaking keys", () => {
     const paths = Array.from({ length: 60 }, (_, index) =>
       index === 3 ? " " : `listings/${index}.jpg`,
     );
     const listing = mapRentalRow(rentalRow({ image_paths: paths }));
-    expect(listing.imagePaths).toHaveLength(50);
-    expect(listing.imagePaths[0]).toBe("listings/0.jpg");
-    expect(listing.imagePaths).not.toContain(" ");
-    expect(listing.imagePaths.at(-1)).toBe("listings/50.jpg");
+    expect(listing.photoCount).toBe(50);
+    expect(JSON.stringify(listing)).not.toContain("listings/");
+  });
+
+  test("a null record version and long title do not fail a real listing", () => {
+    const listing = mapRentalRow(
+      rentalRow({ updated_at: null, title: "x".repeat(1200) }),
+    );
+    expect(listing.updatedAt).toBeNull();
+    expect(listing.title).toHaveLength(1000);
   });
 });
 
@@ -392,8 +402,10 @@ describe("rental tool services", () => {
     } catch (error) {
       message = (error as Error).message;
     }
+    // A write with an unknown failure may have committed; the message tells the caller to retry
+    // with the same key rather than reading it as a clean failure.
     expect(message).toBe(
-      "The rental service is temporarily unavailable. Try again.",
+      "The outcome is unknown. Retry with the same request key before assuming it failed.",
     );
     expect(message).not.toContain(token);
     expect(message).not.toContain("postgresql");

@@ -64,14 +64,14 @@ export const SearchRentalsInputSchema = z
     neighborhoodSlug: z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-      .max(120)
+      .max(200)
       .optional(),
     /** Monthly budget ceiling. It is a hard filter only for `currency`. */
     maxMonthly: z
       .number()
       .finite()
       .nonnegative()
-      .max(1_000_000_000_000)
+      .max(1_000_000_000_000_000)
       .optional(),
     currency: currencyCode.default("COP"),
     minBedrooms: z.number().int().min(0).max(50).optional(),
@@ -136,7 +136,8 @@ export const RentalListingSchema = z
   .object({
     listingId: z.uuid(),
     ref: RentalRefSchema,
-    title: z.string().max(300),
+    /** The database has no title length; truncate rather than fail a real listing. */
+    title: z.string().max(1000),
     description: z.string().max(20_000).nullable(),
     neighborhood: z.string().max(200).nullable(),
     city: z.string().max(200).nullable(),
@@ -148,18 +149,25 @@ export const RentalListingSchema = z
     currency: currencyCode.nullable(),
     amenities: z.array(nonEmpty).max(100),
     petFriendly: z.boolean().nullable(),
-    /** Both coordinates or none. The row carries no accuracy, so this is never called exact. */
+    /**
+     * Both coordinates or none. The row carries no accuracy, so `accuracy` is always `unknown`:
+     * the model must not present these as a verified exact pin.
+     */
     location: z
       .object({
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
+        accuracy: z.literal("unknown"),
       })
       .strict()
       .nullable(),
     sourceUrl: httpsUrl.nullable(),
-    /** Private `listing-photos` storage references, in display order. Never rendered directly. */
-    imagePaths: z.array(nonEmpty).max(50),
-    updatedAt: isoDateTime,
+    /**
+     * How many trusted photos the listing has. The private `listing-photos` object keys never leave
+     * the server: only an authorized media resolver may turn them into signed URLs.
+     */
+    photoCount: z.number().int().min(0).max(50),
+    updatedAt: isoDateTime.nullable(),
   })
   .strict();
 export type RentalListing = z.infer<typeof RentalListingSchema>;
@@ -268,7 +276,8 @@ function toLocation(
   // A half pair is not a place, and an out-of-range value is not a coordinate.
   if (lat === null || lng === null) return null;
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  return { latitude: lat, longitude: lng };
+  // The inventory has no verified precision, so a coordinate is never presented as exact.
+  return { latitude: lat, longitude: lng, accuracy: "unknown" as const };
 }
 
 function toSourceUrl(value: string | null): string | null {
@@ -276,15 +285,15 @@ function toSourceUrl(value: string | null): string | null {
   return httpsUrl.safeParse(value).success ? value : null;
 }
 
-/** Storage paths in the order the database returned them, bounded for a single tool result. */
-const MAX_IMAGE_PATHS = 50;
-function toImagePaths(value: string[] | null): string[] {
-  if (!Array.isArray(value)) return [];
+/** A count only: the private storage keys stay server-side until a resolver signs them. */
+const MAX_PHOTOS = 50;
+function toPhotoCount(value: string[] | null): number {
+  if (!Array.isArray(value)) return 0;
   return value
     .filter(
       (path): path is string => typeof path === "string" && path.trim() !== "",
     )
-    .slice(0, MAX_IMAGE_PATHS);
+    .slice(0, MAX_PHOTOS).length;
 }
 
 function toAmenities(value: string[] | null): string[] {
@@ -302,7 +311,7 @@ function toAmenities(value: string[] | null): string[] {
  * Price and currency travel together: a price with no usable currency is not money, so both become
  * null. An invalid `source_url` is dropped rather than handed to a renderer. A numeric value that
  * cannot be parsed becomes null (unknown) instead of 0. Throws a Zod error only when the row itself
- * is structurally impossible (e.g. no id or no timestamp), which the caller reports as UNAVAILABLE.
+ * is structurally impossible (e.g. no id or no title), which the caller reports as UNAVAILABLE.
  */
 export function mapRentalRow(row: SearchRentalRow): RentalListing {
   const price = toNumber(row.price_monthly);
@@ -317,7 +326,7 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
       kind: "rental" as const,
       recordId: row.id,
     },
-    title: row.title,
+    title: row.title.slice(0, 1000),
     description:
       row.description === null ? null : row.description.slice(0, 20_000),
     neighborhood: row.neighborhood,
@@ -332,8 +341,8 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
     petFriendly: row.pet_friendly,
     location: toLocation(row.latitude, row.longitude),
     sourceUrl: toSourceUrl(row.source_url),
-    imagePaths: toImagePaths(row.image_paths),
-    updatedAt: row.updated_at,
+    photoCount: toPhotoCount(row.image_paths),
+    updatedAt: row.updated_at ?? null,
   };
   return RentalListingSchema.parse(listing);
 }
@@ -424,14 +433,22 @@ function parseInput<S extends z.ZodType>(
  * Any failure — no authority, a rejected verification, an oversized value — is one fixed
  * UNAUTHENTICATED result. The token itself is never logged and never returned.
  */
+/** The database's verifier rejects a token above 4096 characters; refuse it here first. */
+const MAX_ACTOR_TOKEN_LENGTH = 4096;
 async function requireActorToken(authority: ActorAuthority): Promise<string> {
   let token: string | null;
   try {
     token = await authority.tokenForRun();
   } catch {
+    // A fixed line, never the thrown value: it could carry a token or a connection string.
+    console.error("MDE actor authority failed");
     token = null;
   }
-  if (typeof token !== "string" || token.length === 0 || token.length > 4096) {
+  if (
+    typeof token !== "string" ||
+    token.length === 0 ||
+    token.length > MAX_ACTOR_TOKEN_LENGTH
+  ) {
     throw new RentalError("UNAUTHENTICATED");
   }
   return token;

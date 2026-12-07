@@ -21,6 +21,7 @@ import {
   connectBusinessDatabase,
   createRentalDatabase,
   type RentalDatabase,
+  RentalError,
 } from "../../../examples/mde/rentals/db";
 import { unavailableActorAuthority } from "../../../examples/mde/rentals/token";
 import {
@@ -52,11 +53,36 @@ function rentalDatabase(): RentalDatabase {
   return connected;
 }
 
+/**
+ * Drop a pool whose last read failed as unavailable, so the next call re-reads configuration and
+ * reconnects instead of reusing a pool that may be wedged. A write is never retried here: its
+ * `OUTCOME_UNKNOWN` is returned to the caller, who reconciles with the same idempotency key.
+ */
+function markConnectionStale() {
+  const current = connected;
+  connected = null;
+  if (current !== null) void current.close().catch(() => undefined);
+}
+
+async function withDatabase<T>(
+  operation: (database: RentalDatabase) => Promise<T>,
+): Promise<T> {
+  try {
+    return await operation(rentalDatabase());
+  } catch (error) {
+    if (error instanceof RentalError && error.code === "UNAVAILABLE") {
+      markConnectionStale();
+    }
+    throw error;
+  }
+}
+
 const database: RentalDatabase = {
-  searchRentals: (query) => rentalDatabase().searchRentals(query),
-  getRentalDetails: (listingId) => rentalDatabase().getRentalDetails(listingId),
-  requestViewing: (query) => rentalDatabase().requestViewing(query),
-  listMyViewings: (query) => rentalDatabase().listMyViewings(query),
+  searchRentals: (query) => withDatabase((db) => db.searchRentals(query)),
+  getRentalDetails: (listingId) =>
+    withDatabase((db) => db.getRentalDetails(listingId)),
+  requestViewing: (query) => withDatabase((db) => db.requestViewing(query)),
+  listMyViewings: (query) => withDatabase((db) => db.listMyViewings(query)),
   close: async () => {
     const current = connected;
     connected = null;

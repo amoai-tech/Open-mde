@@ -24,10 +24,13 @@ COPY examples/mde/agents.yaml /app/examples/mde/agents.yaml
 # actor-token minting. Zod comes from this image's own dependency tree, not a second copy.
 COPY examples/mde/rentals /app/examples/mde/rentals
 COPY examples/mde/data/identity.ts /app/examples/mde/data/identity.ts
+# A build uploaded from an archive can keep restrictive directory modes; the image runs as the
+# unprivileged `bun` user, so make the copied source readable regardless of the build context.
+RUN chmod -R a+rX /app/agent-mastra /app/examples /app/shared
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.
-RUN bunx mastra build --dir agent-mastra/src/mastra
+RUN /app/node_modules/.bin/mastra build --dir agent-mastra/src/mastra
 
 ENV PORT=4213
 EXPOSE 4213
