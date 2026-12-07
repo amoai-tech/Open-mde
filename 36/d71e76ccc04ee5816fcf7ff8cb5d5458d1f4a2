@@ -1,0 +1,16 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 29-30,39
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 109-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "36d71e76ccc04ee5816fcf7ff8cb5d5458d1f4a2",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
