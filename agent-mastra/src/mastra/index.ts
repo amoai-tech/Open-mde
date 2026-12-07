@@ -513,6 +513,15 @@ export const mastra = new Mastra({
                 body?.requestContext && typeof body.requestContext === "object"
                   ? Object.keys(body.requestContext)
                   : [],
+              agUiKeys:
+                agUi && typeof agUi === "object" ? Object.keys(agUi) : [],
+              descriptions: Array.isArray(agUi?.context)
+                ? agUi.context.map((entry: unknown) =>
+                    entry && typeof entry === "object" && "description" in entry
+                      ? entry.description
+                      : null,
+                  )
+                : [],
               found: typeof run === "string",
               verified:
                 typeof run === "string"
