@@ -96,9 +96,21 @@ class ProgressTests(unittest.TestCase):
                          ["Available", "Available", "Blocked", "Blocked", "Available"])
         self.assertFalse(queue[-1]["review"])
         for field in ("tags", "blockedBy"):
-            for value in ("review", 123, False, {}, [123], [[]], [""]):
+            for value in ("review", 123, False, {}, [123], [[]]):
                 with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
                     progress.queue_rows([{"id": "san-1", field: value}])
+
+    def test_native_clear_and_malformed_queue_metadata(self):
+        rows = progress.queue_rows([
+            {"id": "san-1", "blockedBy": [""], "blocked": " "},
+            {"id": "san-2", "assignee": "worker", "leaseExpiresAt": None},
+        ], now_ms=1000)
+        self.assertEqual([r["state"] for r in rows], ["Available", "Claimed"])
+        self.assertEqual(rows[0]["dependencies"], [])
+        for field, value in (("priority", 1), ("priority", "P4"), ("body", []),
+                             ("blocked", 1), ("assignee", True)):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                progress.queue_rows([{"id": "san-1", field: value}])
 
     def test_duplicate_implementation_rejected(self):
         with self.assertRaises(ValueError):
@@ -133,7 +145,7 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual([r["state"] for r in queue], ["Available", "Blocked", "Blocked"])
         legacy = progress.queue_rows([{"id": "san-1", "assignee": "worker"}], now_ms=1000)
         self.assertEqual(legacy[0]["state"], "Claimed")
-        for invalid in (None, "2000", True, float("inf")):
+        for invalid in ("2000", True, float("inf")):
             with self.assertRaises(ValueError):
                 progress.queue_rows([{"id": "san-1", "assignee": "worker", "leaseExpiresAt": invalid}])
 

@@ -55,9 +55,9 @@ def string_list(task, field):
     value = task.get(field)
     if value is None:
         return []
-    if not isinstance(value, list) or any(not isinstance(item, str) or not item for item in value):
-        raise ValueError(f"Invalid {field} for {task['id']}: expected a list of nonempty strings")
-    return value
+    if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
+        raise ValueError(f"Invalid {field} for {task['id']}: expected a list of strings")
+    return [item for item in value if item.strip()]
 
 
 def queue_rows(tasks, *, now_ms=None):
@@ -74,7 +74,15 @@ def queue_rows(tasks, *, now_ms=None):
         if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", key) or key in seen:
             raise ValueError("Missing or duplicate queue ID")
         seen.add(key)
+        for field in ("body", "blocked", "assignee"):
+            if task.get(field) is not None and not isinstance(task[field], str):
+                raise ValueError(f"Invalid {field}: {key}")
         body = task.get("body") or ""
+        priority = task.get("priority")
+        if priority is None:
+            priority = "Unknown"
+        elif priority not in ("P0", "P1", "P2", "P3"):
+            raise ValueError(f"Invalid priority: {key}")
         links = {m.upper() for m in ISSUE.findall(body)}
         fallback = re.fullmatch(r"(san-\d+)(?:-review)?", key, re.I)
         if fallback:
@@ -90,7 +98,7 @@ def queue_rows(tasks, *, now_ms=None):
             implementation.add(issue)
         lease = task.get("leaseExpiresAt")
         # Native 0.10.2 treats legacy claims with no lease as live.
-        if "leaseExpiresAt" in task and (
+        if lease is not None and (
             type(lease) not in (int, float) or not math.isfinite(lease)
         ):
             raise ValueError(f"Invalid lease expiry: {key}")
@@ -99,9 +107,9 @@ def queue_rows(tasks, *, now_ms=None):
             "issue": issue,
             "review": review,
             "claimed": bool(task.get("assignee") and (lease is None or lease > now_ms)),
-            "blocked": bool(task.get("blocked")),
+            "blocked": bool((task.get("blocked") or "").strip()),
             "dependencies": string_list(task, "blockedBy"),
-            "priority": task.get("priority") or "Unknown",
+            "priority": priority,
         })
     # Native Tasks.md 0.10.2 resolves blockedBy against open queue IDs,
     # not Linear identifiers. External blockers use the explicit blocked reason.

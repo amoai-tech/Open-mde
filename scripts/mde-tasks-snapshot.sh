@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 if [[ -z "${RUNNER_TEMP:-}" || ! -d "$RUNNER_TEMP" ]]; then
   echo "RUNNER_TEMP must point to an existing private output directory." >&2
   exit 2
@@ -8,6 +9,11 @@ if [[ -z "${GITHUB_STEP_SUMMARY:-}" ]]; then
   echo "GITHUB_STEP_SUMMARY must name the output summary file." >&2
   exit 2
 fi
+repo_root=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
+output_dir=$(cd "$RUNNER_TEMP" && pwd -P)
+case "$output_dir/" in
+  "$repo_root/"*) echo "RUNNER_TEMP must be outside the checkout." >&2; exit 2 ;;
+esac
 ref=refs/heads/tasks-claims
 for attempt in 1 2 3; do
   if ! git fetch origin "$ref:$ref"; then

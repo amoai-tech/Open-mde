@@ -4,7 +4,7 @@ Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) for product w
 
 ## Initial scope
 
-14 implementation packages and three read-only PR review packages derived from current Linear issues. The coordinator keeps implementation packages blocked until ownership and acceptance are verified. No existing Linear assignments or statuses were changed. Direct unresolved Linear prerequisites are carried as queue dependencies for SAN-1742, SAN-1762, SAN-1782 and SAN-1721. Completed Linear prerequisites (SAN-1759, SAN-1760, SAN-1717, SAN-1722, SAN-1741) were omitted as queue dependencies, but evidence must be rechecked before release. Other roadmap items remain in Linear. Every coding agent reads TASKS.md and [PROGRESS.md](../../PROGRESS.md) before substantial work; the live queue and Linear take precedence over both snapshots.
+The native queue contains selected implementation and read-only review packages derived from current Linear issues; consult the generated snapshot for the count. The coordinator keeps implementation packages blocked until ownership and acceptance are verified. No existing Linear assignments or statuses were changed. Direct unresolved Linear prerequisites are reconciled against the current roadmap, including SAN-1763 and SAN-1809; preserve explicit ownership holds. Completed Linear prerequisites (SAN-1759, SAN-1760, SAN-1717, SAN-1722, SAN-1741) were omitted as queue dependencies, but evidence must be rechecked before release. Other roadmap items remain in Linear. Every coding agent reads TASKS.md and [PROGRESS.md](../../PROGRESS.md) before substantial work; the live queue and Linear take precedence over both snapshots.
 
 ## Daily workflow
 
@@ -24,7 +24,7 @@ The coordinator, not the worker agent, reserves the approved task with a unique 
 
 ```bash
 umask 077
-receipt_dir=$(mktemp -d)
+receipt_dir=$(mktemp -d /tmp/mde-claim.XXXXXX)
 task=san-1766-review
 actor="mde-qa-$(date +%s)-$$"
 npx -y @tasks-md/cli@0.10.2 claim "$task" --as "$actor" --json > "$receipt_dir/claim.json"
@@ -56,11 +56,11 @@ Any worker may submit a proposal in its handoff (or the existing Linear issue/PR
 
 The coordinator refreshes the saved view, individual issue relations, queue and claims history; checks completion/cancellation history (do not re-add closed packages), active and completed work, existing PRs and owner/delegate; resolves duplicate scope; retains unresolved dependencies as queue IDs or explicit external blockers. Admission is separate from starting work. Use the pinned native `tasks create` / `tasks update` only after approval; for a new package include exactly one canonical primary Linear issue URL in its body (the native create command generates a queue ID). Put dependency IDs in `--blocked-by` and explicit external/approval holds in `--blocked`. Do not bulk-import or automatically remove blockers. Refresh and inspect the result before generating snapshots.
 
-To find potential additions without writing anything, use a fresh private directory outside Git. From the repository root, run this Bash sequence:
+To find potential additions without changing the remote queue or Linear (the fetch refreshes a local Git ref), use a fresh private directory outside Git. From the repository root, run this Bash sequence:
 
 ```bash
 umask 077
-tmp=$(mktemp -d) &&
+tmp=$(mktemp -d /tmp/mde-tasks.XXXXXX) &&
 DO_NOT_TRACK=1 RUNNER_TEMP="$tmp" GITHUB_STEP_SUMMARY="$tmp/summary.md" \
   bash scripts/mde-tasks-snapshot.sh &&
 printf 'Verified queue export: %s/queue.json\nSave the Linear export to: %s/linear.json\n' "$tmp" "$tmp"
@@ -89,7 +89,7 @@ Generate the two GitHub snapshots from one refreshed local queue view (no write 
 
 ```bash
 umask 077
-tmp=$(mktemp -d) &&
+tmp=$(mktemp -d /tmp/mde-tasks.XXXXXX) &&
 DO_NOT_TRACK=1 RUNNER_TEMP="$tmp" GITHUB_STEP_SUMMARY="$tmp/summary.md" \
   bash scripts/mde-tasks-snapshot.sh &&
 printf 'Verified snapshots are in %s\n' "$tmp"
@@ -101,7 +101,7 @@ Compare both generated files with the committed snapshots, then copy the reviewe
 
 ## Snapshot and CI
 
-After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. The same read-only workflow runs daily and publishes a progress report labeled with the checked claims revision and UTC timestamp. It checks that the claims ref has not advanced during generation, retries up to three times (including failed claims fetch or remote-ref verification), and fails without publishing if a stable snapshot cannot be obtained. Validation failures still fail immediately. It warns on committed progress drift. PR validation fails on stale roadmap-derived sections (including the headline and delivery tables); volatile queue state remains advisory. Run `python3 scripts/mde-progress.py --check-progress PROGRESS.md` locally. Both workflows use the pinned setup-python action with Python 3.12 and cancel overlapping runs. It never pushes, changes Linear, refreshes evidence automatically, compacts logs or auto-merges. A coordinator reviews and commits snapshot changes through a PR. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
+After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. The same read-only workflow runs daily and publishes a progress report labeled with the checked claims revision and UTC timestamp. It checks that the claims ref has not advanced during generation, retries up to three times (including failed claims fetch or remote-ref verification), and fails without publishing if a stable snapshot cannot be obtained. Validation failures still fail immediately: deterministic lint or projection errors must not be retried as network errors. It warns on committed progress drift. PR validation fails on stale roadmap-derived sections (including the headline and delivery tables); volatile queue state remains advisory. Run `python3 scripts/mde-progress.py --check-progress PROGRESS.md` locally. Both workflows use the pinned setup-python action with Python 3.12 and cancel overlapping runs. It never pushes, changes Linear, refreshes evidence automatically, compacts logs or auto-merges. A coordinator reviews and commits snapshot changes through a PR. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
 
 ## Verification
 

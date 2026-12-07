@@ -10,7 +10,13 @@ git() {
             if [[ "$MODE" == fetch-always ]]; then return 1; fi
             if [[ "$MODE" == fetch-once ]] && [[ "$(grep -c '^fetch$' "$RUNNER_TEMP/calls")" == 1 ]]; then return 1; fi
             ;;
-        rev-parse) echo stable ;;
+        rev-parse)
+            if [[ "$2" == --show-toplevel ]]; then pwd -P
+            elif [[ "$MODE" == local-moving ]]; then
+                echo local >> "$RUNNER_TEMP/calls"
+                if (( $(grep -c '^local$' "$RUNNER_TEMP/calls") % 2 == 0 )); then echo changed; else echo stable; fi
+            else echo stable; fi
+            ;;
         ls-remote)
             echo remote >> "$RUNNER_TEMP/calls"
             if [[ "$MODE" == remote-always ]]; then return 1; fi
@@ -21,7 +27,7 @@ git() {
     esac
 }
 npx() { if [[ "$MODE" == invalid ]]; then return 1; fi; }
-python3() { echo report; }
+python3() { if [[ "$MODE" == invalid-projection ]]; then return 1; fi; echo report; }
 
 check_case() (
     mode=$1
@@ -50,7 +56,9 @@ check_case remote-once success 2
 check_case fetch-always failure 3
 check_case remote-always failure 3
 check_case moving failure 3
+check_case local-moving failure 3
 check_case invalid failure 1
+check_case invalid-projection failure 1
 
 check_missing_environment() (
     temp=$(mktemp -d)
