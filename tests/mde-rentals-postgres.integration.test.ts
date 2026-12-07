@@ -34,20 +34,91 @@ function authorityFor(profileId: string, now?: Date): ActorAuthority {
   };
 }
 
+function assertTarget(): void {
+  const target = new URL(url!);
+  if (
+    target.protocol !== "postgresql:" ||
+    target.hostname !== "127.0.0.1" ||
+    target.pathname !== "/mde_rental_adapter_qa" ||
+    decodeURIComponent(target.username) !== "mde_business_login"
+  ) {
+    throw new Error(
+      "Only the disposable loopback rental QA database is allowed",
+    );
+  }
+}
+
+async function searchAndDetails(
+  customerA: ReturnType<typeof createRentalTools>,
+): Promise<void> {
+  const page = await customerA.searchRentals({
+    neighborhoodSlug: "qa-laureles",
+    currency: "COP",
+  });
+  expect(page.returned).toBe(2);
+  expect(page.listings[0]?.currency).toBe("COP");
+  expect(typeof page.listings[0]?.priceMonthly).toBe("number");
+  expect(page.listings[0]?.updatedAt).toMatch(/Z$/);
+
+  const details = await customerA.getRentalDetails({ listingId: LISTING });
+  expect(details.found).toBe(true);
+  expect(details.listing?.listingId).toBe(LISTING);
+  await expect(
+    customerA.getRentalDetails({
+      listingId: "99999999-9999-4999-8999-999999999999",
+    }),
+  ).resolves.toEqual({ found: false, listing: null });
+}
+
+async function viewingJourney(
+  customerA: ReturnType<typeof createRentalTools>,
+  customerB: ReturnType<typeof createRentalTools>,
+  database: ReturnType<typeof createRentalDatabase>,
+): Promise<void> {
+  const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  // A fresh key per run: the QA database keeps earlier receipts, and a fixed key would replay.
+  const requestKey = `rv:integration-${crypto.randomUUID()}`;
+  const first = await customerA.requestViewing({
+    listingId: LISTING,
+    scheduledAt,
+    renterNotes: "Integration receipt",
+    requestKey,
+  });
+  expect(first.status).toBe("requested");
+  expect(first.idempotentReplay).toBe(false);
+  const replay = await customerA.requestViewing({
+    listingId: LISTING,
+    scheduledAt,
+    renterNotes: "Integration receipt",
+    requestKey,
+  });
+  expect(replay.idempotentReplay).toBe(true);
+  expect(replay.showingId).toBe(first.showingId);
+
+  const mine = await customerA.listMyViewings({ limit: 50 });
+  expect(mine.viewings.some((v) => v.viewingId === first.showingId)).toBe(true);
+  const theirs = await customerB.listMyViewings({ limit: 50 });
+  expect(theirs.viewings.some((v) => v.viewingId === first.showingId)).toBe(
+    false,
+  );
+
+  let expired: unknown;
+  try {
+    await createRentalTools({
+      database,
+      actorAuthority: authorityFor(CUSTOMER_A, new Date(Date.now() - 120_000)),
+    }).listMyViewings({ limit: 1 });
+  } catch (error) {
+    expired = error;
+  }
+  expect(expired).toBeInstanceOf(RentalError);
+  expect((expired as RentalError).code).toBe("UNAUTHENTICATED");
+}
+
 test.skipIf(!url)(
   "restricted login searches, requests and reads back only its own viewings",
   async () => {
-    const target = new URL(url!);
-    if (
-      target.protocol !== "postgresql:" ||
-      target.hostname !== "127.0.0.1" ||
-      target.pathname !== "/mde_rental_adapter_qa" ||
-      decodeURIComponent(target.username) !== "mde_business_login"
-    ) {
-      throw new Error(
-        "Only the disposable loopback rental QA database is allowed",
-      );
-    }
+    assertTarget();
     const sql = new SQL({ url: url!, max: 2, connectionTimeout: 30 });
     const database = createRentalDatabase(sql);
     const customerA = createRentalTools({
@@ -59,69 +130,8 @@ test.skipIf(!url)(
       actorAuthority: authorityFor(CUSTOMER_B),
     });
     try {
-      const page = await customerA.searchRentals({
-        neighborhoodSlug: "qa-laureles",
-        currency: "COP",
-      });
-      expect(page.returned).toBe(2);
-      expect(page.listings[0]?.currency).toBe("COP");
-      expect(typeof page.listings[0]?.priceMonthly).toBe("number");
-      expect(page.listings[0]?.updatedAt).toMatch(/Z$/);
-
-      const details = await customerA.getRentalDetails({ listingId: LISTING });
-      expect(details.found).toBe(true);
-      expect(details.listing?.listingId).toBe(LISTING);
-      await expect(
-        customerA.getRentalDetails({
-          listingId: "99999999-9999-4999-8999-999999999999",
-        }),
-      ).resolves.toEqual({ found: false, listing: null });
-
-      const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
-      // A fresh key per run: the QA database keeps earlier receipts, and a fixed key would replay.
-      const requestKey = `rv:integration-${crypto.randomUUID()}`;
-      const first = await customerA.requestViewing({
-        listingId: LISTING,
-        scheduledAt,
-        renterNotes: "Integration receipt",
-        requestKey,
-      });
-      expect(first.status).toBe("requested");
-      expect(first.idempotentReplay).toBe(false);
-      const replay = await customerA.requestViewing({
-        listingId: LISTING,
-        scheduledAt,
-        renterNotes: "Integration receipt",
-        requestKey,
-      });
-      expect(replay.idempotentReplay).toBe(true);
-      expect(replay.showingId).toBe(first.showingId);
-
-      const mine = await customerA.listMyViewings({ limit: 50 });
-      expect(
-        mine.viewings.some((viewing) => viewing.viewingId === first.showingId),
-      ).toBe(true);
-      const theirs = await customerB.listMyViewings({ limit: 50 });
-      expect(
-        theirs.viewings.some(
-          (viewing) => viewing.viewingId === first.showingId,
-        ),
-      ).toBe(false);
-
-      let expired: unknown;
-      try {
-        await createRentalTools({
-          database,
-          actorAuthority: authorityFor(
-            CUSTOMER_A,
-            new Date(Date.now() - 120_000),
-          ),
-        }).listMyViewings({ limit: 1 });
-      } catch (error) {
-        expired = error;
-      }
-      expect(expired).toBeInstanceOf(RentalError);
-      expect((expired as RentalError).code).toBe("UNAUTHENTICATED");
+      await searchAndDetails(customerA);
+      await viewingJourney(customerA, customerB, database);
     } finally {
       await database.close();
     }

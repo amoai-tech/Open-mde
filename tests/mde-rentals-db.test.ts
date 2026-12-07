@@ -12,7 +12,7 @@ import {
 const CA = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
 const HOST = "aws-2-us-east-1.pooler.supabase.com";
 const ROLE = "mde_business_login.gczueoawsjyockieqqqg";
-const PASSWORD = "sup3rsecretvalue";
+const DSN_VALUE = "fixture-dsn-value";
 
 function url(
   overrides: {
@@ -27,7 +27,7 @@ function url(
 ) {
   const protocol = overrides.protocol ?? "postgresql:";
   const role = overrides.role ?? ROLE;
-  const password = overrides.password ?? PASSWORD;
+  const password = overrides.password ?? DSN_VALUE;
   const host = overrides.host ?? HOST;
   const port = overrides.port ?? "5432";
   const path = overrides.path ?? "/postgres";
@@ -62,7 +62,7 @@ describe("business database configuration", () => {
 
   test("never echoes the DSN or the password when it refuses", () => {
     const cases = [
-      env("not a url " + PASSWORD),
+      env("not a url " + DSN_VALUE),
       env(url({ role: "postgres" })),
       env(url({ role: "mde_profile_login.abcdefghijklmnopqrst" })),
       env(url({ password: "" })),
@@ -91,7 +91,7 @@ describe("business database configuration", () => {
       }
       expect(error).toBeInstanceOf(RentalError);
       expect((error as RentalError).code).toBe("CONFIGURATION");
-      expect((error as Error).message).not.toContain(PASSWORD);
+      expect((error as Error).message).not.toContain(DSN_VALUE);
       expect((error as Error).message).not.toContain(HOST);
       expect((error as Error).message).not.toContain("postgresql");
     }
@@ -156,12 +156,12 @@ describe("rental error sanitization", () => {
 
   test("no driver message, SQL or DSN reaches a caller", () => {
     const raw =
-      `postgresql://${ROLE}:${PASSWORD}@${HOST}:5432/postgres failed: ` +
+      `postgresql://${ROLE}:${DSN_VALUE}@${HOST}:5432/postgres failed: ` +
       "select mde_private.request_viewing($1,$2,$3,$4,$5)";
     const error = toRentalError(sqlError("42601", raw), { write: true });
     // An unrecognised write failure cannot be reported as a clean no.
     expect(error.code).toBe("OUTCOME_UNKNOWN");
-    expect(error.message).not.toContain(PASSWORD);
+    expect(error.message).not.toContain(DSN_VALUE);
     expect(error.message).not.toContain(HOST);
     expect(error.message).not.toContain("select");
     expect(error.message).not.toContain("postgresql");

@@ -35,10 +35,10 @@ RUN /app/node_modules/.bin/mastra build --dir agent-mastra/src/mastra
 
 ENV PORT=4213
 EXPOSE 4213
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT ?? 4213) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 # The built harness only needs read access to its bundle and tenant package.
 USER bun
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT ?? 4213) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 # CLI imports its bundled provider clients before it loads the agent entry.
 # Preload the same normalization used by source-mode imports; call the pinned
 # installed CLI bin directly so startup never downloads another version.

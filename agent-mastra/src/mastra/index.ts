@@ -451,9 +451,11 @@ function carriesTheServerToken(request: Request): boolean {
     ? authorization.slice("Bearer ".length).trim()
     : "";
   const harness = (request.headers.get("x-openbot-agent-token") ?? "").trim();
-  return (
-    timingSafeEqual(harness, expected) || timingSafeEqual(bearer, expected)
-  );
+  // Both comparisons always run, so a matching harness header is not measurably faster than a
+  // matching Bearer header.
+  const harnessOk = timingSafeEqual(harness, expected);
+  const bearerOk = timingSafeEqual(bearer, expected);
+  return harnessOk || bearerOk;
 }
 
 function timingSafeEqual(offered: string, expected: string): boolean {
