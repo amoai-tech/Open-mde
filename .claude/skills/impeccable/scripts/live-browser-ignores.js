@@ -54,45 +54,64 @@
       .toLowerCase();
   }
 
-  // Glob -> RegExp. Supports `**`, `*`, `?`, and `{a,b}` alternation.
-  // Keep in step with globToRegex in cli/lib/impeccable-config.mjs.
-  function globToRegex(glob) {
-    let re = '^';
-    let i = 0;
-    while (i < glob.length) {
+  // Match the documented glob syntax without backtracking. A path position
+  // is visited at most once per token, even when many stars can match it.
+  // Keep braces as literal alternatives, not executable regexp syntax.
+  function compileGlob(glob) {
+    const tokens = [];
+    for (let i = 0; i < glob.length; i++) {
       const c = glob[i];
       if (c === '*') {
-        if (glob[i + 1] === '*') {
-          i += 2;
-          if (glob[i] === '/') {
-            re += '(?:.*/)?';
-            i += 1;
-          } else {
-            re += '.*';
-          }
-        } else {
-          re += '[^/]*';
-          i += 1;
+        if (glob[i + 1] !== '*') tokens.push({ kind: 'star' });
+        else {
+          i++;
+          if (glob[i + 1] === '/') {
+            i++;
+            tokens.push({ kind: 'directory' });
+          } else tokens.push({ kind: 'globstar' });
         }
-      } else if (c === '?') {
-        re += '[^/]';
-        i += 1;
-      } else if (c === '{') {
-        const end = glob.indexOf('}', i);
-        if (end === -1) { re += '\\{'; i += 1; continue; }
-        const parts = glob.slice(i + 1, end).split(',').map((p) => p.replace(/[.+^$()|[\]\\]/g, '\\$&'));
-        re += `(?:${parts.join('|')})`;
-        i = end + 1;
-      } else if (/[.+^$()|[\]\\]/.test(c)) {
-        re += `\\${c}`;
-        i += 1;
-      } else {
-        re += c;
-        i += 1;
-      }
+      } else if (c === '?') tokens.push({ kind: 'one' });
+      else if (c === '{') {
+        const end = glob.indexOf('}', i + 1);
+        if (end === -1) tokens.push({ kind: 'literal', value: c });
+        else {
+          tokens.push({ kind: 'alternatives', values: glob.slice(i + 1, end).split(',') });
+          i = end;
+        }
+      } else tokens.push({ kind: 'literal', value: c });
     }
-    re += '$';
-    return new RegExp(re);
+    return (path) => {
+      let positions = new Uint8Array(path.length + 1);
+      positions[0] = 1;
+      for (const token of tokens) {
+        const next = new Uint8Array(path.length + 1);
+        let reachable = false;
+        for (let i = 0; i <= path.length; i++) {
+          if (token.kind === 'star' || token.kind === 'globstar' || token.kind === 'directory') {
+            if (positions[i]) {
+              reachable = true;
+              next[i] = 1; // every wildcard can also consume nothing
+            }
+            if (i === path.length) continue;
+            const char = path[i];
+            if (token.kind === 'star' && char === '/') reachable = false;
+            else if (token.kind !== 'star' && /[\r\n\u2028\u2029]/.test(char)) reachable = false;
+            else if (reachable && (token.kind !== 'directory' || char === '/')) next[i + 1] = 1;
+          } else if (positions[i]) {
+            if (token.kind === 'one') {
+              if (i < path.length && path[i] !== '/') next[i + 1] = 1;
+            } else {
+              const values = token.kind === 'alternatives' ? token.values : [token.value];
+              for (const value of values) {
+                if (path.startsWith(value, i)) next[i + value.length] = 1;
+              }
+            }
+          }
+        }
+        positions = next;
+      }
+      return positions[path.length] === 1;
+    };
   }
 
   // The project-relative paths this page could be known as. Ignore globs are
@@ -174,15 +193,19 @@
   }
 
   function matchesScope(globs, candidates) {
+    // Bound work across patterns and candidate paths. Excessive configuration
+    // degrades to showing findings rather than waiving them or freezing a tab.
+    let budget = 1000000;
     return globs.some((glob) => {
-      let re;
-      try {
-        re = globToRegex(String(glob));
-      } catch {
-        // Malformed glob: skip it, as matchesAnyGlob does in the CLI.
-        return false;
-      }
-      return candidates.some((candidate) => re.test(candidate));
+      const pattern = String(glob);
+      if (pattern.length > 1024) return false;
+      const match = compileGlob(pattern);
+      return candidates.some((candidate) => {
+        const cost = (pattern.length + 1) * (candidate.length + 1);
+        if (candidate.length > 4096 || cost > budget) return false;
+        budget -= cost;
+        return match(candidate);
+      });
     });
   }
 
