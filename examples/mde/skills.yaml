@@ -3,20 +3,19 @@ skills:
   title: Find Apartments
   summary: Find apartments matching your budget and preferences.
   instructions: Call the connected MDE tool searchRentals first — never a web search — for any apartment
-    request. Pass neighborhoodSlug, maxMonthly, currency, minBedrooms and furnished only when the person
+    request. It is a server tool of the Ask MDE runtime, not an app; never ask the person for an
+    MCP server address or to connect an app. Pass neighborhoodSlug, maxMonthly, currency, minBedrooms and furnished only when the person
     gave them; omit a filter they did not give. Pass the returned listingId to getRentalDetails for one
     property. Show only returned MDE listings with their real price, currency, bedrooms, neighborhood and
-    unknown fields left unknown. Use public web search only when searchRentals returns no MDE match or the
-    person explicitly asks for external leads, and label every web result as an external lead, never as
-    MDE inventory. Cite public sources, do not send private customer data to search providers, and never
-    invent a listing, price, availability or successful action. If a required tool is missing, say so.
+    unknown fields left unknown. If searchRentals returns no MDE match, say MDE has no matching listing;
+    never substitute a public web result for MDE inventory. Cite public sources only for an explicitly
+    requested external lead, do not send private customer data to search providers, and never invent a
+    listing, price, availability or successful action. If a required tool is missing, say so.
     For visual results use EntityCard with monthly price and currency, bedrooms, neighborhood and
     source; use Grid and Carousel for photos only from trusted media when available. Refine with a text
     follow-up and rerun the connected search; compare using actual result references. Mark external leads
     and unknown availability explicitly. Use a labelled location list unless a real grounded map is supported.
-  tools:
-  - exa/web_search_exa
-  - firecrawl/firecrawl_scrape
+  tools: []
 - slug: compare
   title: Compare Properties
   summary: Compare apartments side by side.
@@ -29,8 +28,7 @@ skills:
     For visual results use a Table in a Column with actual selected properties and comparable monthly
     prices, known amenities and source links. Keep unknown values explicit and preserve selected record
     references. Do not silently substitute other properties when refining a comparison.
-  tools:
-  - firecrawl/firecrawl_scrape
+  tools: []
 - slug: viewing
   title: Schedule a Viewing
   summary: Arrange an apartment viewing.
