@@ -430,6 +430,396 @@
       "forbidden": [
         "Assume stream completion or resumption proves committed transaction"
       ]
+    },
+    {
+      "id": "native-animate",
+      "prompt": "Build a subtle web popover opening animation with interruptible exit.",
+      "owner": "animate",
+      "evidence": [
+        "Choose purposeful motion, easing, duration and reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animate-expo",
+      "prompt": "Animate an Expo bottom sheet with a finger-tracked gesture and reduced motion.",
+      "owner": "animate-expo",
+      "evidence": [
+        "Expo/Reanimated gesture handoff and device validation",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animation-performance",
+      "prompt": "Diagnose a web animation that drops frames while scrolling.",
+      "owner": "animation-performance",
+      "evidence": [
+        "Measure frame drops and inspect compositing/main-thread work",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animation-vocabulary",
+      "prompt": "What is the name of the bouncy overscroll effect on iOS?",
+      "owner": "animation-vocabulary",
+      "evidence": [
+        "Name the motion effect without implementing it",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-apple-design",
+      "prompt": "Review an Apple-style web sheet for spring motion and interruptible gestures.",
+      "owner": "apple-design",
+      "evidence": [
+        "Physical motion, spatial consistency and reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-ask-emil",
+      "prompt": "Explicitly invoke ask-emil to choose the right skill for a janky web animation.",
+      "owner": "ask-emil",
+      "evidence": [
+        "Route to the narrow animation-performance skill",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-ask-sonner",
+      "prompt": "Fix duplicate Sonner toasts and verify dark-mode styling.",
+      "owner": "ask-sonner",
+      "evidence": [
+        "Inspect existing Toaster and toast lifecycle",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-accessibility",
+      "prompt": "Audit a settings form for keyboard focus and accessible names.",
+      "owner": "better-accessibility",
+      "evidence": [
+        "Identify WCAG criteria and verify keyboard behavior",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-colors",
+      "prompt": "Audit semantic color tokens for light/dark contrast.",
+      "owner": "better-colors",
+      "evidence": [
+        "Measure rendered contrast and preserve token roles",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-interface",
+      "prompt": "Review the entire rental discovery screen across layout, copy, accessibility and motion.",
+      "owner": "better-interface",
+      "evidence": [
+        "Consolidate specialist findings in a ranked report",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-layout",
+      "prompt": "Fix responsive card alignment for narrow screens and long translated labels.",
+      "owner": "better-layout",
+      "evidence": [
+        "Test resizing, translation and reading order",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-motion",
+      "prompt": "Choose precise transition values for a settings disclosure.",
+      "owner": "better-motion",
+      "evidence": [
+        "Explain whether motion helps and choose timing/reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-typography",
+      "prompt": "Review heading scale, truncation and wrapping in a dense settings page.",
+      "owner": "better-typography",
+      "evidence": [
+        "Use existing type system and verify wrapping",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-ui",
+      "prompt": "Polish a card's icon alignment, radius and shadows after confirming it works.",
+      "owner": "better-ui",
+      "evidence": [
+        "Use existing tokens and keep interaction intact",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-writing",
+      "prompt": "Audit interface errors for actionable guidance and consistent product terms.",
+      "owner": "better-writing",
+      "evidence": [
+        "Use existing glossary and avoid misleading copy",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-break-ui",
+      "prompt": "Stress-test a card with long names, missing values and extreme counts.",
+      "owner": "break-ui",
+      "evidence": [
+        "Render worst-case fixtures and report actual failures",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-choreograph",
+      "prompt": "Coordinate a list entrance and panel transition without competing animations.",
+      "owner": "choreograph",
+      "evidence": [
+        "Sequence related motion and honor reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-emil-design-eng",
+      "prompt": "Review tooltip timing and small interaction polish across a component.",
+      "owner": "emil-design-eng",
+      "evidence": [
+        "Inspect interaction details and prefer narrow skills where appropriate",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-find-animation-opportunities",
+      "prompt": "Read-only audit: find useful places for animation in a screen.",
+      "owner": "find-animation-opportunities",
+      "evidence": [
+        "Propose justified motion and reject decorative candidates",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-gestures",
+      "prompt": "Fix a drawer gesture that jumps when a user releases their finger.",
+      "owner": "gestures",
+      "evidence": [
+        "Track finger position and interruption/velocity",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-impeccable",
+      "prompt": "Redesign a cluttered dashboard with a coherent hierarchy and responsive UX.",
+      "owner": "impeccable",
+      "evidence": [
+        "Use existing design system and test real layouts",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-improve-animations",
+      "prompt": "Audit motion across the codebase and produce a prioritized implementation plan.",
+      "owner": "improve-animations",
+      "evidence": [
+        "Read-only audit and self-contained changes",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-interface-review",
+      "prompt": "Explicitly invoke interface-review for a PR that changes a settings screen.",
+      "owner": "interface-review",
+      "evidence": [
+        "Review changed interface with evidence across disciplines",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-learn-taste",
+      "prompt": "Explicitly invoke learn-taste to capture approved design feedback in project rules.",
+      "owner": "learn-taste",
+      "evidence": [
+        "Record rationale and avoid conflicting rules",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-mobile-native",
+      "prompt": "Fix mobile web sticky hover and keyboard viewport overflow.",
+      "owner": "mobile-native",
+      "evidence": [
+        "Test touch behavior and viewport on real hardware",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-pick-ui-library",
+      "prompt": "Explicitly invoke pick-ui-library to choose an accessible drawer library.",
+      "owner": "pick-ui-library",
+      "evidence": [
+        "Evaluate the existing curated primitives and compatibility",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-prototype",
+      "prompt": "Explicitly invoke prototype for several distinct variants of a toolbar.",
+      "owner": "prototype",
+      "evidence": [
+        "Create genuinely different options using existing components",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-remove-animations",
+      "prompt": "Remove unnecessary animations from frequently used keyboard interactions.",
+      "owner": "remove-animations",
+      "evidence": [
+        "Only subtract unhelpful motion; preserve functional feedback",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-review-animations",
+      "prompt": "Explicitly invoke review-animations to critique an existing transition.",
+      "owner": "review-animations",
+      "evidence": [
+        "Report concrete motion issues with evidence",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-write-swift",
+      "prompt": "Review Swift concurrency code for actor isolation and cancellation.",
+      "owner": "write-swift",
+      "evidence": [
+        "Inspect value types, data races and Swift Testing",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
     }
   ]
 }

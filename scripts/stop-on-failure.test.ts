@@ -121,7 +121,13 @@ describe("the failing job cancels its own run", () => {
     test(`${path}: every job but verify ends by stopping its run when it fails, and may cancel`, () => {
       const workflow = yaml<Workflow>(path);
       const missing = Object.entries(workflow.jobs)
-        .filter(([id, job]) => id !== "verify" && job.steps)
+        // The pinned third-party OCR CLI remains read-only; verify still requires it.
+        .filter(
+          ([id, job]) =>
+            id !== "verify" &&
+            !(path === CI && id === "ocr-rules") &&
+            job.steps,
+        )
         .filter(([, job]) => {
           const last = job.steps?.at(-1);
           return (
@@ -136,6 +142,16 @@ describe("the failing job cancels its own run", () => {
       expect(workflow.permissions).toEqual({ contents: "read" });
     });
   }
+
+  test("OCR retains read-only permissions and remains required by verify", () => {
+    const workflow = yaml<Workflow>(CI);
+    const job = workflow.jobs["ocr-rules"];
+    expect(job.permissions).toEqual({ contents: "read" });
+    expect(job.steps?.some((step) => step.uses === STOP)).toBe(false);
+    expect((workflow.jobs.verify as Job & { needs: string[] }).needs).toContain(
+      "ocr-rules",
+    );
+  });
 
   // A called job cannot ask for more than its caller grants: one that did would stop the release's
   // call of CI from starting at all.

@@ -165,7 +165,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,8 +196,6 @@ jobs:
           cp .github/workflows/ci.yml .github/workflows/opencode-review-nvidia.yml "$snapshot/.github/workflows/"
           cd "$snapshot"
           OCR_BIN="$prefix/node_modules/.bin/ocr" bun test scripts/ocr-rules.test.ts
-      - if: failure()
-        uses: $/.github/actions/stop-on-failure
 
   # Formatting, linting, typing and tests are independent checks, so each reports its own result.
   static:
