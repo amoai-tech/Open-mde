@@ -28,6 +28,8 @@ end $$;
 
 -- Supabase's postgres operator must be able to assign ownership. No app role
 -- becomes a member of either storage role. Existing LOGIN state is preserved.
+-- set true lets the operator SET ROLE to the owner for the DDL below; inherit
+-- false keeps the operator from inheriting owner rights for ordinary statements.
 grant mde_mastra_owner to postgres with inherit false, set true;
 create schema if not exists mastra_private authorization mde_mastra_owner;
 do $$

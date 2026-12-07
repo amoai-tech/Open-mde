@@ -3,12 +3,16 @@
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import {
+  APPROVED_SUPABASE_PROJECT,
   composePrivateWorkflowStorage,
   initializePrivateWorkflowStorage,
+  privateWorkflowPool,
   verifyPrivateWorkflowRuntime,
 } from "../src/mastra/private-workflow-storage";
 
-export function sharedFixturePool(mode: "owner" | "runtime") {
+export async function sharedFixturePool(
+  mode: "owner" | "runtime",
+): Promise<Pool> {
   const role = mode === "owner" ? "mde_mastra_owner" : "mde_mastra_runtime";
   const url = new URL(
     (mode === "owner"
@@ -20,6 +24,24 @@ export function sharedFixturePool(mode: "owner" | "runtime") {
   assert.equal(url.username, role);
   assert(url.port && url.password && !url.search && !url.hash);
   assert(process.env.MDE_MASTRA_STORAGE_CA);
+  // Production validation deliberately rejects loopback, so prove the real
+  // approved-host allowlist separately (no connection), then use a raw pool for
+  // the disposable QA database. The unit test covers hosted URL rejection.
+  const approved = new URL(url.href);
+  approved.hostname = `db.${APPROVED_SUPABASE_PROJECT}.supabase.co`;
+  approved.pathname = "/postgres";
+  approved.port = "5432";
+  const validationPool = privateWorkflowPool(
+    {
+      MDE_MASTRA_STORAGE_TARGET: "supabase",
+      MDE_MASTRA_STORAGE_CA: process.env.MDE_MASTRA_STORAGE_CA,
+      ...(mode === "owner"
+        ? { MDE_MASTRA_STORAGE_OWNER_URL: approved.href }
+        : { MDE_MASTRA_STORAGE_URL: approved.href }),
+    },
+    mode,
+  );
+  await validationPool.end();
   url.pathname = "/postgres";
   return new Pool({
     connectionString: url.href,
@@ -34,7 +56,7 @@ export function sharedFixturePool(mode: "owner" | "runtime") {
 }
 
 export async function openSharedFixture() {
-  const pool = sharedFixturePool("runtime");
+  const pool = await sharedFixturePool("runtime");
   try {
     await verifyPrivateWorkflowRuntime(pool, "supabase");
     return {
@@ -49,7 +71,7 @@ export async function openSharedFixture() {
 
 if (import.meta.main) {
   const mode = process.argv[2];
-  const pool = sharedFixturePool(mode === "init" ? "owner" : "runtime");
+  const pool = await sharedFixturePool(mode === "init" ? "owner" : "runtime");
   try {
     if (mode === "init") {
       await initializePrivateWorkflowStorage(pool, "supabase");

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  APPROVED_SUPABASE_PROJECT,
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
   privateWorkflowPool,
@@ -123,7 +124,7 @@ test("private server-to-server contract denies other HTTP methods", () => {
 });
 
 test("Supabase target is explicit and limited to the new project", async () => {
-  const project = "gczueoawsjyockieqqqg";
+  const project = APPROVED_SUPABASE_PROJECT;
   const direct = `postgresql://mde_mastra_runtime:fixture@db.${project}.supabase.co:5432/postgres`;
   const session = `postgresql://mde_mastra_runtime.${project}:fixture@aws-0-us-east-1.pooler.supabase.com:5432/postgres`;
   const env = {
@@ -134,7 +135,12 @@ test("Supabase target is explicit and limited to the new project", async () => {
   expect(() =>
     privateWorkflowTarget({ MDE_MASTRA_STORAGE_TARGET: "unknown" }),
   ).toThrow();
-  for (const url of [direct, session]) {
+  for (const url of [
+    direct,
+    session,
+    direct.replace(":5432", ""),
+    session.replace(":5432", ""),
+  ]) {
     const pool = privateWorkflowPool(
       { ...env, MDE_MASTRA_STORAGE_URL: url },
       "runtime",

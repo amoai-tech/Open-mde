@@ -15,7 +15,12 @@ export const WORKFLOW_TABLES = [
 type Mode = "owner" | "runtime";
 type Environment = Record<string, string | undefined>;
 export type StorageTarget = "dedicated" | "supabase";
-const SUPABASE_PROJECT = "gczueoawsjyockieqqqg";
+
+// The one reviewed Supabase project this runtime may ever connect to. This is
+// an allowlist, not deployment configuration: switching projects (including a
+// staging copy) needs the same security and migration review that approved this
+// one. Do not turn it into an environment variable.
+export const APPROVED_SUPABASE_PROJECT = "gczueoawsjyockieqqqg";
 
 export function privateWorkflowTarget(env: Environment): StorageTarget {
   const target = env.MDE_MASTRA_STORAGE_TARGET ?? "dedicated";
@@ -25,6 +30,12 @@ export function privateWorkflowTarget(env: Environment): StorageTarget {
   return target;
 }
 
+// A postgres URL with no explicit port means 5432. Only the direct writer and
+// session pooler port is approved; transaction mode (6543) must be rejected.
+function isApprovedSupabasePort(port: string): boolean {
+  return port === "" || port === "5432";
+}
+
 function validTarget(url: URL, role: string, target: StorageTarget): boolean {
   const username = decodeURIComponent(url.username);
   if (target === "dedicated") {
@@ -32,14 +43,14 @@ function validTarget(url: URL, role: string, target: StorageTarget): boolean {
   }
   // Only the explicitly approved new MDE project. Do not accept legacy hosts,
   // a different pooler tenant, transaction mode, or the platform admin role.
-  if (url.pathname !== "/postgres" || (url.port && url.port !== "5432")) {
+  if (url.pathname !== "/postgres" || !isApprovedSupabasePort(url.port)) {
     return false;
   }
   return (
-    (url.hostname === `db.${SUPABASE_PROJECT}.supabase.co` &&
+    (url.hostname === `db.${APPROVED_SUPABASE_PROJECT}.supabase.co` &&
       username === role) ||
     (/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(url.hostname) &&
-      username === `${role}.${SUPABASE_PROJECT}`)
+      username === `${role}.${APPROVED_SUPABASE_PROJECT}`)
   );
 }
 
@@ -93,10 +104,10 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
 // initialization. disableInit alone does not stop explicit calls. Keep that
 // lifecycle hook validation-only for runtime; only the owner may perform DDL.
 class RuntimeWorkflowStore extends MastraCompositeStore {
-  constructor(
-    private readonly pool: Pool,
-    private readonly target: StorageTarget,
-  ) {
+  private readonly pool: Pool;
+  private readonly target: StorageTarget;
+
+  constructor(pool: Pool, target: StorageTarget) {
     super({
       id: "mde-private-workflows",
       disableInit: true,
@@ -104,6 +115,8 @@ class RuntimeWorkflowStore extends MastraCompositeStore {
         workflows: new WorkflowsPG({ pool, schemaName: WORKFLOW_SCHEMA }),
       },
     });
+    this.pool = pool;
+    this.target = target;
   }
   override async init() {
     await verifyPrivateWorkflowRuntime(this.pool, this.target);
@@ -170,10 +183,7 @@ async function verifySharedBoundary(pool: Pool) {
   }
 }
 
-export async function verifyPrivateWorkflowRuntime(
-  pool: Pool,
-  target: StorageTarget = "dedicated",
-) {
+async function verifyRuntimeRole(pool: Pool, database: string) {
   const {
     rows: [boundary],
   } = await pool.query(
@@ -182,22 +192,42 @@ export async function verifyPrivateWorkflowRuntime(
            current_user = 'mde_mastra_runtime' as correct_role,
            not (rolsuper or rolcreatedb or rolcreaterole or rolbypassrls or rolreplication) as restricted_role,
            not has_database_privilege(current_user, current_database(), 'CREATE') as no_database_create,
-           ($2 or not has_database_privilege(current_user, current_database(), 'TEMP')) as no_database_temp,
            not exists(select 1 from pg_auth_members where member=(select oid from pg_roles where rolname=current_user)) as no_role_memberships,
            has_schema_privilege(current_user, 'mastra_private', 'USAGE') as schema_usage,
            not has_schema_privilege(current_user, 'mastra_private', 'CREATE') as no_schema_create,
            not has_schema_privilege(current_user, 'public', 'CREATE') as no_public_create,
-           ($2 or not has_schema_privilege(current_user, 'public', 'USAGE')) as no_public_usage,
-           ($2 or not exists(select 1 from pg_namespace where nspname not in ('information_schema','mastra_private') and left(nspname,3) <> 'pg_' and has_schema_privilege(current_user,oid,'USAGE'))) as no_other_schema_usage,
            coalesce((select ssl from pg_stat_ssl where pid=pg_backend_pid()), false) as tls
     from pg_roles where rolname=current_user
   `,
-    [target === "supabase" ? "postgres" : "mde_mastra", target === "supabase"],
+    [database],
   );
   if (!boundary || Object.values(boundary).some((value) => value !== true)) {
     throw new Error("Private Mastra storage runtime boundary rejected");
   }
-  if (target === "supabase") await verifySharedBoundary(pool);
+}
+
+// The dedicated database is ours alone, so PUBLIC must not resolve `public` or
+// create temporary tables. Shared Supabase cannot revoke those two PUBLIC
+// defaults for one role; verifySharedBoundary checks the effective ACLs there.
+async function verifyDedicatedBoundary(pool: Pool) {
+  const {
+    rows: [boundary],
+  } = await pool.query(`
+    select not has_database_privilege(current_user, current_database(), 'TEMP') as no_database_temp,
+           not has_schema_privilege(current_user, 'public', 'USAGE') as no_public_usage,
+           not exists(select 1 from pg_namespace
+             where nspname not in ('information_schema','mastra_private')
+               and left(nspname,3) <> 'pg_'
+               and has_schema_privilege(current_user, oid, 'USAGE')) as no_other_schema_usage
+  `);
+  if (!boundary || Object.values(boundary).some((value) => value !== true)) {
+    throw new Error("Private Mastra storage dedicated boundary rejected");
+  }
+}
+
+const WORKFLOW_TABLE_SET: ReadonlySet<string> = new Set(WORKFLOW_TABLES);
+
+async function verifyWorkflowTables(pool: Pool, target: StorageTarget) {
   const { rows } = await pool.query(`select c.relname as name,
     has_table_privilege(current_user,c.oid,'SELECT') and
     has_table_privilege(current_user,c.oid,'INSERT') and
@@ -211,10 +241,10 @@ export async function verifyPrivateWorkflowRuntime(
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='mastra_private' and c.relkind in ('r','p') order by c.relname`);
   if (
-    rows.length !== WORKFLOW_TABLES.length ||
+    rows.length !== WORKFLOW_TABLE_SET.size ||
     rows.some(
-      (row, index) =>
-        row.name !== WORKFLOW_TABLES[index] ||
+      (row) =>
+        !WORKFLOW_TABLE_SET.has(row.name) ||
         !row.writable ||
         row.owns_table ||
         !row.correct_owner ||
@@ -226,32 +256,54 @@ export async function verifyPrivateWorkflowRuntime(
   ) {
     throw new Error("Private Mastra storage schema or privileges rejected");
   }
+}
+
+async function verifySharedWorkflowPolicies(pool: Pool) {
+  const {
+    rows: [policies],
+  } = await pool.query(`
+    select count(*)=4 and count(distinct tablename)=4 and bool_and(
+      policyname='mastra_private_server' and cmd='ALL' and permissive='PERMISSIVE'
+      and roles @> array['mde_mastra_owner','mde_mastra_runtime']::name[]
+      and roles <@ array['mde_mastra_owner','mde_mastra_runtime']::name[]
+      and qual='true' and with_check='true'
+    ) as correct from pg_policies where schemaname='mastra_private'
+  `);
+  if (!policies?.correct)
+    throw new Error("Private Mastra workflow policies rejected");
+}
+
+async function verifySharedApiRoleAccess(pool: Pool) {
+  const {
+    rows: [acl],
+  } = await pool.query(`
+    select not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+      cross join pg_roles r
+      where n.nspname='mastra_private' and c.relkind in ('r','p')
+        and r.rolname in ('anon','authenticated','service_role')
+        and (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+          or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) as correct
+  `);
+  if (!acl?.correct)
+    throw new Error("Private Mastra workflow API role privileges rejected");
+}
+
+export async function verifyPrivateWorkflowRuntime(
+  pool: Pool,
+  target: StorageTarget = "dedicated",
+) {
+  await verifyRuntimeRole(
+    pool,
+    target === "supabase" ? "postgres" : "mde_mastra",
+  );
   if (target === "supabase") {
-    const {
-      rows: [policies],
-    } = await pool.query(`
-      select count(*)=4 and count(distinct tablename)=4 and bool_and(
-        policyname='mastra_private_server' and cmd='ALL' and permissive='PERMISSIVE'
-        and roles @> array['mde_mastra_owner','mde_mastra_runtime']::name[]
-        and roles <@ array['mde_mastra_owner','mde_mastra_runtime']::name[]
-        and qual='true' and with_check='true'
-      ) as correct from pg_policies where schemaname='mastra_private'
-    `);
-    if (!policies?.correct)
-      throw new Error("Private Mastra workflow policies rejected");
-    const {
-      rows: [acl],
-    } = await pool.query(`
-      select not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-        cross join pg_roles r
-        where n.nspname='mastra_private' and c.relkind in ('r','p')
-          and r.rolname in ('anon','authenticated','service_role')
-          and (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-            or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) as correct
-    `);
-    if (!acl?.correct)
-      throw new Error("Private Mastra workflow API role privileges rejected");
+    await verifySharedBoundary(pool);
+    await verifySharedWorkflowPolicies(pool);
+    await verifySharedApiRoleAccess(pool);
+  } else {
+    await verifyDedicatedBoundary(pool);
   }
+  await verifyWorkflowTables(pool, target);
 }
 
 // Called only by the explicit owner initializer after the pinned domain creates
@@ -270,10 +322,10 @@ export async function initializePrivateWorkflowStorage(
       select c.relname as name, pg_get_userbyid(c.relowner)='mde_mastra_owner' as owned
       from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname='mastra_private' and c.relkind in ('r','p') order by c.relname
-    `);
+  `);
     if (
-      rows.length !== WORKFLOW_TABLES.length ||
-      rows.some((row, i) => row.name !== WORKFLOW_TABLES[i] || !row.owned)
+      rows.length !== WORKFLOW_TABLE_SET.size ||
+      rows.some((row) => !WORKFLOW_TABLE_SET.has(row.name) || !row.owned)
     ) {
       throw new Error("Unexpected Mastra workflow table inventory");
     }
@@ -285,8 +337,11 @@ export async function initializePrivateWorkflowStorage(
       await client.query(
         `drop policy if exists mastra_private_server on ${name}`,
       );
+      // Both roles are trusted server infrastructure, not end users. RLS is
+      // forced so API roles and accidental grants cannot read these tables;
+      // per-actor authorization stays in the canonical business RPC.
       await client.query(`create policy mastra_private_server on ${name}
-        for all to mde_mastra_owner, mde_mastra_runtime using (true) with check (true)`);
+      for all to mde_mastra_owner, mde_mastra_runtime using (true) with check (true)`);
       await client.query(
         `revoke all on ${name} from public, anon, authenticated, service_role`,
       );
