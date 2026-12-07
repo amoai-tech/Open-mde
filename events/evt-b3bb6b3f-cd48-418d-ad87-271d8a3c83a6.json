@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-b3bb6b3f-cd48-418d-ad87-271d8a3c83a6",
+  "task_id": "san-1716-reconcile-openbot-v1-2-12-integration-conflicts",
+  "event_type": "updated",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:51:57.071Z",
+  "parent_event_ids": [],
+  "payload": {
+    "body": "https://linear.app/amo100/issue/SAN-1808 — Continue existing open PR #77 and owning branch/worktree; do not create another candidate. Preserve #76 closed/unmerged. Verify exact-head required CI, signed upstream ancestry/pins and controlled rollout boundary. No automatic main merge or Railway deployment."
+  }
+}
