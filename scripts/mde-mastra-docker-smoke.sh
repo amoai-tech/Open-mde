@@ -68,8 +68,11 @@ for mode in enabled disabled invalid; do
       const response=await fetch(base+"/api/agents",{headers,signal:AbortSignal.timeout(5000)});
       if(!response.ok)throw Error("Agent roster unavailable");
       const agents=await response.json();
-      if(!Object.hasOwn(agents,"openbot")||Object.hasOwn(agents,"ask-mde")!==enabled)throw Error("Unexpected roster");
-      for(const id of enabled?["openbot","ask-mde"]:["openbot"]){
+      // A native Mastra connection accepts a server that runs exactly one agent, so the
+      // tenant deployment serves Ask MDE only.
+      const expected=enabled?["ask-mde"]:["openbot"];
+      if(Object.keys(agents).sort().join(",")!==expected.join(","))throw Error("Unexpected roster");
+      for(const id of expected){
         for(const [credential,status] of [[null,401],["wrong-fixture",401],[token,200]]){
           const result=await fetch(base+"/"+id+"/capabilities",{headers:credential?{"x-openbot-agent-token":credential}:{},signal:AbortSignal.timeout(5000)});
           if(result.status!==status)throw Error("Unexpected capability authorization");
