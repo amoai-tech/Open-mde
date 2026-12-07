@@ -1,6 +1,6 @@
 import { MastraCompositeStore } from "@mastra/core/storage";
 import { WorkflowsPG } from "@mastra/pg";
-import { Pool, type PoolClient } from "pg";
+import { Pool } from "pg";
 
 // Keep the dedicated database default. The explicitly selected new MDE
 // Supabase target shares a database, not privileges or the Data API.
@@ -261,19 +261,27 @@ async function verifyWorkflowTables(pool: Pool, target: StorageTarget) {
   }
 }
 
-async function verifySharedWorkflowPolicies(pool: Pool | PoolClient) {
-  const {
-    rows: [policies],
-  } = await pool.query(`
-    select count(*)=4 and count(distinct tablename)=4 and bool_and(
-      policyname='mastra_private_server' and cmd='ALL' and permissive='PERMISSIVE'
-      and roles @> array['mde_mastra_owner','mde_mastra_runtime']::name[]
-      and roles <@ array['mde_mastra_owner','mde_mastra_runtime']::name[]
-      and qual='true' and with_check='true'
-    ) as correct from pg_policies where schemaname='mastra_private'
-  `);
+const SHARED_POLICY_INVENTORY_SQL = `
+  select count(*)=4 and count(distinct tablename)=4 and bool_and(
+    policyname='mastra_private_server' and cmd='ALL' and permissive='PERMISSIVE'
+    and roles @> array['mde_mastra_owner','mde_mastra_runtime']::name[]
+    and roles <@ array['mde_mastra_owner','mde_mastra_runtime']::name[]
+    and qual='true' and with_check='true'
+  ) as correct from pg_policies where schemaname='mastra_private'
+`;
+
+function assertSharedWorkflowPolicies(
+  policies: { correct?: boolean } | undefined,
+) {
   if (!policies?.correct)
     throw new Error("Private Mastra workflow policies rejected");
+}
+
+async function verifySharedWorkflowPolicies(pool: Pool) {
+  const {
+    rows: [policies],
+  } = await pool.query(SHARED_POLICY_INVENTORY_SQL);
+  assertSharedWorkflowPolicies(policies);
 }
 
 async function verifySharedApiRoleAccess(pool: Pool) {
@@ -354,7 +362,10 @@ export async function initializePrivateWorkflowStorage(
     }
     // An unexpected extra policy would make the runtime reject this schema
     // after a successful-looking initialization. Fail before committing instead.
-    await verifySharedWorkflowPolicies(client);
+    const {
+      rows: [policies],
+    } = await client.query(SHARED_POLICY_INVENTORY_SQL);
+    assertSharedWorkflowPolicies(policies);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");
