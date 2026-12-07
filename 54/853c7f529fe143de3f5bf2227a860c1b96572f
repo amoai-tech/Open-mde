@@ -1,0 +1,26 @@
+.github/workflows/ci.yml
+  h_d6ab5cbf015cfa 1609-1610
+agent-adk/requirements.in
+  h_d6ab5cbf015cfa 19-21
+agent-adk/requirements.txt
+  h_d6ab5cbf015cfa 711-713,715,1046,1196-1204
+scripts/ci-changes.test.ts
+  h_d6ab5cbf015cfa 518-519,1630-1657
+scripts/ci-watch.test.ts
+  h_d6ab5cbf015cfa 2-10,13,123-164
+scripts/ci-watch.ts
+  h_d6ab5cbf015cfa 36-42,400-421
+supabase/probes/run_viewing_local.sh
+  h_d6ab5cbf015cfa 106-166,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "54853c7f529fe143de3f5bf2227a860c1b96572f",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
