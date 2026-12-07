@@ -99,7 +99,7 @@ export const RequestViewingInputSchema = z
     listingId: z.uuid(),
     /** A requested slot with an explicit offset. It is not confirmed availability. */
     scheduledAt: isoDateTime,
-    renterNotes: z.string().trim().max(2000).optional(),
+    renterNotes: z.string().trim().max(2000).nullable().optional(),
     /**
      * Idempotency key for this confirmed intent. Reusing it replays the committed receipt; a new
      * intent needs a new key. The database owns the conflict check.
@@ -112,12 +112,12 @@ export type RequestViewingInput = z.infer<typeof RequestViewingInputSchema>;
 export const ListMyViewingsInputSchema = z
   .object({
     limit: z.number().int().min(1).max(50).default(20),
-    beforeAt: isoDateTime.optional(),
-    beforeId: z.uuid().optional(),
+    beforeAt: isoDateTime.nullable().optional(),
+    beforeId: z.uuid().nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
-    if ((value.beforeAt === undefined) !== (value.beforeId === undefined)) {
+    if ((value.beforeAt != null) !== (value.beforeId != null)) {
       ctx.addIssue({
         code: "custom",
         message: "beforeAt and beforeId are both required for a page cursor",
