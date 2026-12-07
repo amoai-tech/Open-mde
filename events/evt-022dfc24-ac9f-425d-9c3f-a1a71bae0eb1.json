@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-022dfc24-ac9f-425d-9c3f-a1a71bae0eb1",
+  "task_id": "san-1807-private-mastra-workflow-storage",
+  "event_type": "released",
+  "actor_id": "mde-san1807-hosted-1796615885-1742233",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T05:01:22.256Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
