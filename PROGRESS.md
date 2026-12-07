@@ -13,7 +13,7 @@ This is an unweighted stage estimate, not hours, test coverage or production rea
 
 ## Execution queue
 
-Open packages: **22** · Available: **3** · Claimed: **3** · Blocked: **16**.
+Open packages: **22** · Available: **4** · Claimed: **2** · Blocked: **16**.
 Active claims can overlap blocked packages; counts are not mutually exclusive.
 Review packages are not product implementation and receive no feature progress score.
 Available means queue-unblocked, not approval to start.
@@ -23,16 +23,16 @@ Available means queue-unblocked, not approval to start.
 | san-1720 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) | Blocked | No | 75% |
 | san-1725 | [SAN-1725](https://linear.app/amo100/issue/SAN-1725) | Blocked | No | 50% |
 | san-1742 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) | Blocked | No | 25% |
-| san-1761 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Blocked | No | 50% |
+| san-1761 | [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Blocked | No | 75% |
 | san-1762 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) | Blocked | No | 25% |
-| san-1763-activate-reviewed-development-database-package | [SAN-1763](https://linear.app/amo100/issue/SAN-1763) | Blocked | No | 50% |
+| san-1763-activate-reviewed-development-database-package | [SAN-1763](https://linear.app/amo100/issue/SAN-1763) | Blocked | No | 75% |
 | san-1766 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Blocked | No | 50% |
 | san-1766-review | [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Available | No | — |
 | san-1780 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) | Blocked | No | 25% |
 | san-1781 | [SAN-1781](https://linear.app/amo100/issue/SAN-1781) | Blocked | No | 50% |
 | san-1782 | [SAN-1782](https://linear.app/amo100/issue/SAN-1782) | Blocked | No | 0% |
 | san-1803-fix-and-verify-renovate-pr-70 | [SAN-1803](https://linear.app/amo100/issue/SAN-1803) | Available | No | 75% |
-| san-1716-reconcile-openbot-v1-2-12-integration-conflicts | [SAN-1808](https://linear.app/amo100/issue/SAN-1808) | Claimed | Yes | 25% |
+| san-1716-reconcile-openbot-v1-2-12-integration-conflicts | [SAN-1808](https://linear.app/amo100/issue/SAN-1808) | Available | No | 25% |
 | san-1719 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) | Blocked | No | 50% |
 | san-1721 | [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Blocked | No | 25% |
 | san-1723 | [SAN-1723](https://linear.app/amo100/issue/SAN-1723) | Blocked | No | 25% |
@@ -48,10 +48,10 @@ Available means queue-unblocked, not approval to start.
 | Phase | Scored tasks | Verified complete | Evidence-stage average |
 | --- | ---: | ---: | ---: |
 | 1 — Foundation and repeatable development | 14 | 2 | 66% |
-| 2 — Parallel core: identity, database, specialist, UI and QA | 20 | 0 | 32% |
+| 2 — Parallel core: identity, database, specialist, UI and QA | 20 | 0 | 34% |
 | 3 — Integrate and prove the first real Rentals journey | 9 | 0 | 17% |
 | 4 — Customer accounts, CRM and core discovery expansion | 18 | 0 | 0% |
-| 5 — Advanced search, integrated release and verification | 4 | 0 | 12% |
+| 5 — Advanced search, integrated release and verification | 4 | 0 | 19% |
 | 6 — Optional expansion after core journey \(prepare independently\) | 7 | 0 | 0% |
 
 ## All scored delivery tasks
@@ -75,7 +75,7 @@ Available means queue-unblocked, not approval to start.
 | [SAN-1760](https://linear.app/amo100/issue/SAN-1760) | Canonical customer and business identity | 🟡 In Progress; Linear Done | 50% |
 | [SAN-1719](https://linear.app/amo100/issue/SAN-1719) | One native login and authorized workspace | 🟥 Blocked; Linear In Progress | 50% |
 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) | Verified actor reaches agent | 🟥 Blocked; Linear In Progress | 25% |
-| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Rental schema and real transactions | 🟡 In Progress; Linear In Progress | 50% |
+| [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | Rental schema and real transactions | 🟡 In Progress; Linear Done | 75% |
 | [SAN-1777](https://linear.app/amo100/issue/SAN-1777) | Import real rentals and photo references | 🟡 In Progress; Linear Done | 75% |
 | [SAN-1781](https://linear.app/amo100/issue/SAN-1781) | Customer-only viewing query | 🟡 In Progress; Linear Todo | 50% |
 | [SAN-1725](https://linear.app/amo100/issue/SAN-1725) | Shared result IDs, filters and ordering | 🟡 In Progress; Linear In Progress | 50% |
@@ -122,7 +122,7 @@ Available means queue-unblocked, not approval to start.
 | [SAN-1806](https://linear.app/amo100/issue/SAN-1806) | Six-table AI rental intelligence package | 🔵 Not Started; Linear Todo | 0% |
 | [SAN-1765](https://linear.app/amo100/issue/SAN-1765) | Accurate hybrid retrieval across domains | 🔵 Not Started; Linear Backlog | 0% |
 | [SAN-1734](https://linear.app/amo100/issue/SAN-1734) | Integrated marketplace live proof | 🔵 Not Started; Linear Backlog | 0% |
-| [SAN-1763](https://linear.app/amo100/issue/SAN-1763) | Safe incremental database release and final reconciliation | 🟡 In Progress; Linear In Progress | 50% |
+| [SAN-1763](https://linear.app/amo100/issue/SAN-1763) | Reviewed development database activation | 🟡 In Progress; Linear Done | 75% |
 | [SAN-1774](https://linear.app/amo100/issue/SAN-1774) | Native artifacts, reports and sharing | 🔵 Not Started; Linear Backlog | 0% |
 | [SAN-1733](https://linear.app/amo100/issue/SAN-1733) | WhatsApp and multichannel concierge | 🔵 Not Started; Linear Backlog | 0% |
 | [SAN-1739](https://linear.app/amo100/issue/SAN-1739) | Property investment and developer CRM | 🔵 Not Started; Linear Backlog | 0% |
