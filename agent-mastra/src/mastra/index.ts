@@ -451,9 +451,11 @@ function carriesTheServerToken(request: Request): boolean {
 }
 
 function timingSafeEqual(offered: string, expected: string): boolean {
-  if (offered.length !== expected.length) return false;
-  let difference = 0;
-  for (let index = 0; index < offered.length; index += 1) {
+  // Fold the length difference into the accumulator and compare the common prefix, so the work
+  // does not reveal how long the expected token is.
+  const length = Math.min(offered.length, expected.length);
+  let difference = offered.length ^ expected.length;
+  for (let index = 0; index < length; index += 1) {
     difference |= offered.charCodeAt(index) ^ expected.charCodeAt(index);
   }
   return difference === 0;

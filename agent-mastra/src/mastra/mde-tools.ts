@@ -54,24 +54,27 @@ function rentalDatabase(): RentalDatabase {
 }
 
 /**
- * Drop a pool whose last read failed as unavailable, so the next call re-reads configuration and
- * reconnects instead of reusing a pool that may be wedged. A write is never retried here: its
- * `OUTCOME_UNKNOWN` is returned to the caller, who reconciles with the same idempotency key.
+ * Drop exactly the pool whose connection was lost, and only if it is still the current one.
+ *
+ * A newer pool, or one another request is using, is never closed: that would turn a healthy
+ * in-flight write into `OUTCOME_UNKNOWN` and cascade closes under load. A timeout or a statement
+ * error leaves the pool in place, because those do not prove the connection is gone.
  */
-function markConnectionStale() {
-  const current = connected;
+function markConnectionStale(database: RentalDatabase) {
+  if (connected !== database) return;
   connected = null;
-  if (current !== null) void current.close().catch(() => undefined);
+  void database.close().catch(() => undefined);
 }
 
 async function withDatabase<T>(
   operation: (database: RentalDatabase) => Promise<T>,
 ): Promise<T> {
+  const database = rentalDatabase();
   try {
-    return await operation(rentalDatabase());
+    return await operation(database);
   } catch (error) {
-    if (error instanceof RentalError && error.code === "UNAVAILABLE") {
-      markConnectionStale();
+    if (error instanceof RentalError && error.connectionLost) {
+      markConnectionStale(database);
     }
     throw error;
   }

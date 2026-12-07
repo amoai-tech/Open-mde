@@ -71,11 +71,34 @@ describe("MDE rental tools", () => {
     ).toBe("UNAUTHENTICATED");
   });
 
-  test("missing configuration answers UNAVAILABLE, not a driver error", async () => {
+  test("missing configuration answers CONFIGURATION, not a driver error", async () => {
     expect(
       await rentalCode(() =>
         searchRentalsTool.execute({ neighborhoodSlug: "laureles" }, context),
       ),
-    ).toBe("UNAVAILABLE");
+    ).toBe("CONFIGURATION");
+    expect(
+      await rentalCode(() =>
+        getRentalDetailsTool.execute(
+          { listingId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" },
+          context,
+        ),
+      ),
+    ).toBe("CONFIGURATION");
+    expect(
+      await rentalCode(() =>
+        requestViewingTool.execute(
+          {
+            listingId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+            scheduledAt: new Date(Date.now() + 86_400_000).toISOString(),
+            requestKey: "rv:test",
+          },
+          context,
+        ),
+      ),
+    ).toBe("UNAUTHENTICATED");
+    expect(
+      await rentalCode(() => listMyViewingsTool.execute({}, context)),
+    ).toBe("UNAUTHENTICATED");
   });
 });

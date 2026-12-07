@@ -43,7 +43,7 @@ export type BusinessDatabaseConfig = Readonly<{ url: URL; ca: string }>;
 
 function invalidConfiguration(): never {
   // `new URL` errors can quote the input, and the input carries the password.
-  throw new Error("Invalid MDE business database configuration");
+  throw new RentalError("CONFIGURATION");
 }
 
 /**
@@ -133,7 +133,11 @@ const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
 
 /** The only error shape a tool or caller may see. It holds no SQL, DSN or driver detail. */
 export class RentalError extends Error {
-  constructor(readonly code: RentalErrorCode) {
+  constructor(
+    readonly code: RentalErrorCode,
+    /** True only when the connection itself was lost; a timeout or a query error is not. */
+    readonly connectionLost = false,
+  ) {
     super(SAFE_MESSAGES[code]);
     this.name = "RentalError";
   }
@@ -201,7 +205,10 @@ export function toRentalError(
   const state = sqlState(error);
   if (state !== undefined) {
     if (isConnectionLoss(state)) {
-      return new RentalError(options.write ? "OUTCOME_UNKNOWN" : "UNAVAILABLE");
+      return new RentalError(
+        options.write ? "OUTCOME_UNKNOWN" : "UNAVAILABLE",
+        true,
+      );
     }
     switch (state) {
       case "28000":

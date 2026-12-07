@@ -83,16 +83,17 @@ describe("business database configuration", () => {
       env(url(), "not a certificate"),
     ];
     for (const candidate of cases) {
-      let message = "";
+      let error: unknown;
       try {
         businessDatabaseConfig(candidate);
-      } catch (error) {
-        message = (error as Error).message;
+      } catch (caught) {
+        error = caught;
       }
-      expect(message).toBe("Invalid MDE business database configuration");
-      expect(message).not.toContain(PASSWORD);
-      expect(message).not.toContain(HOST);
-      expect(message).not.toContain("postgresql");
+      expect(error).toBeInstanceOf(RentalError);
+      expect((error as RentalError).code).toBe("CONFIGURATION");
+      expect((error as Error).message).not.toContain(PASSWORD);
+      expect((error as Error).message).not.toContain(HOST);
+      expect((error as Error).message).not.toContain("postgresql");
     }
   });
 });
@@ -124,19 +125,21 @@ describe("rental error sanitization", () => {
   });
 
   test("a lost connection during a write is an unknown outcome, not a failure", () => {
-    expect(toRentalError(sqlError("08006", "connection lost")).code).toBe(
-      "UNAVAILABLE",
-    );
-    expect(
-      toRentalError(sqlError("08006", "connection lost"), { write: true }).code,
-    ).toBe("OUTCOME_UNKNOWN");
+    const read = toRentalError(sqlError("08006", "connection lost"));
+    expect(read.code).toBe("UNAVAILABLE");
+    expect(read.connectionLost).toBe(true);
+    const write = toRentalError(sqlError("08006", "connection lost"), {
+      write: true,
+    });
+    expect(write.code).toBe("OUTCOME_UNKNOWN");
+    expect(write.connectionLost).toBe(true);
     expect(
       toRentalError(sqlError("ECONNRESET", "reset"), { write: true }).code,
     ).toBe("OUTCOME_UNKNOWN");
     for (const state of ["40003", "08007", "ERR_POSTGRES_CONNECTION_CLOSED"]) {
-      expect(toRentalError(sqlError(state, "lost"), { write: true }).code).toBe(
-        "OUTCOME_UNKNOWN",
-      );
+      const lost = toRentalError(sqlError(state, "lost"), { write: true });
+      expect(lost.code).toBe("OUTCOME_UNKNOWN");
+      expect(lost.connectionLost).toBe(true);
     }
   });
 
@@ -144,7 +147,10 @@ describe("rental error sanitization", () => {
     for (const name of ["TimeoutError", "AbortError"]) {
       const timeout = new Error("The operation timed out.");
       timeout.name = name;
-      expect(toRentalError(timeout).code).toBe("UNAVAILABLE");
+      const mapped = toRentalError(timeout);
+      expect(mapped.code).toBe("UNAVAILABLE");
+      // A timeout does not prove the connection is gone, so the pool is kept.
+      expect(mapped.connectionLost).toBe(false);
     }
   });
 
