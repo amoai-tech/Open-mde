@@ -23,7 +23,6 @@ import {
   type RentalDatabase,
   RentalError,
 } from "../../../examples/mde/rentals/db";
-import { unavailableActorAuthority } from "../../../examples/mde/rentals/token";
 import {
   createRentalTools,
   GetRentalDetailsInputSchema,
@@ -35,6 +34,7 @@ import {
   SearchRentalsOutputSchema,
   ViewingReceiptSchema,
 } from "../../../examples/mde/rentals/tools";
+import { verifiedActorAuthority } from "./actor";
 
 /**
  * One pool, opened on first use.
@@ -95,7 +95,7 @@ const database: RentalDatabase = {
 
 const service = createRentalTools({
   database,
-  actorAuthority: unavailableActorAuthority(),
+  actorAuthority: verifiedActorAuthority,
 });
 
 export const searchRentalsTool = createTool({

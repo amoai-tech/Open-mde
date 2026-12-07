@@ -27,6 +27,7 @@ import {
   providerSpec,
   requiresResponsesApi,
 } from "../../../shared/model-providers";
+import { verifiedRun } from "./actor";
 import { signingFetch } from "./gemini-signatures";
 import { mdeRentalTools } from "./mde-tools";
 import {
@@ -493,10 +494,9 @@ export const mastra = new Mastra({
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
         }
-        // Off by default: verification is a diagnostic until the verified actor feeds an
-        // ActorAuthority. It parses a body only when explicitly enabled, and logs no values.
+        // Every native run carries one signed assertion. Verify it before the route reads the
+        // body, then bind the verified run to the tools through AsyncLocalStorage.
         if (
-          process.env.MDE_DEBUG_ASSERTION === "1" &&
           context.req.method === "POST" &&
           pathname.startsWith("/api/agents/")
         ) {
@@ -539,7 +539,13 @@ export const mastra = new Mastra({
                 maxTtlMs: 600_000,
               },
             );
-            console.log("MDE run assertion", claims ? "verified" : "rejected");
+            if (
+              claims &&
+              (typeof body?.runId !== "string" || body.runId === claims.runId)
+            ) {
+              return verifiedRun.run(claims, next);
+            }
+            console.warn("MDE run assertion rejected");
           }
         }
         if (
