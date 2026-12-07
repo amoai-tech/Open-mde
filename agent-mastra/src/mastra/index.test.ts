@@ -1581,7 +1581,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           MDE_ASK_MDE_ENABLED: "true",
           MANAGED_AGENT_TOKEN: "test-managed-token",
           MDE_RUN_ASSERTION_KEY: TEST_RUN_KEY,
-        MDE_ALLOWED_BOT_IDS: "ask-mde",
+          MDE_ALLOWED_BOT_IDS: "ask-mde",
           BOT_PROVIDER: "openai",
           BOT_MODEL: "gemini-2.5-flash",
           OPENAI_BASE_URL: `${provider.url.toString().replace(/\/+$/, "")}/v1`,
