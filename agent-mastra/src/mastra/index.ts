@@ -514,6 +514,15 @@ export const mastra = new Mastra({
                   item.description === "OpenBot signed run assertion",
               )
             : undefined;
+          const botEntry = Array.isArray(agUi?.context)
+            ? agUi.context.find(
+                (item: unknown) =>
+                  item &&
+                  typeof item === "object" &&
+                  "description" in item &&
+                  item.description === "OpenBot Bot id",
+              )
+            : undefined;
           const run =
             body?.forwardedProps?.openbotRun ??
             agUi?.forwardedProps?.openbotRun ??
@@ -523,7 +532,12 @@ export const mastra = new Mastra({
               run,
               process.env.KEY_ENCRYPTION_KEY ?? "",
               Date.now(),
-              { expectedBotId: "ask-mde", maxTtlMs: 60_000 },
+              {
+                ...(typeof botEntry?.value === "string" && botEntry.value
+                  ? { expectedBotId: botEntry.value }
+                  : {}),
+                maxTtlMs: 60_000,
+              },
             );
             console.log("MDE run assertion", claims ? "verified" : "rejected");
           }
