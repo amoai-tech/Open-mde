@@ -498,7 +498,6 @@ export const mastra = new Mastra({
         // body, then bind the verified run to the tools through AsyncLocalStorage.
         if (
           process.env.MDE_ASK_MDE_ENABLED === "true" &&
-          process.env.NODE_ENV !== "test" &&
           context.req.method === "POST" &&
           pathname.startsWith("/api/agents/ask-mde/")
         ) {
