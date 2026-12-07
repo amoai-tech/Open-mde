@@ -1,0 +1,18 @@
+supabase/migrations/20261207162000_scope_profile_resolver_policy.sql
+  h_19419f0c5aa8e2 1-6
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 79,89,99,106
+supabase/schemas/mde_private/functions/scope_profile_resolver_policy.sql
+  h_19419f0c5aa8e2 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bb1693ad203da810ca89cb01e034598f6344fe0e",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
