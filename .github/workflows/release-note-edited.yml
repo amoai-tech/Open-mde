@@ -1,0 +1,54 @@
+name: Release note edited
+
+# Revalidate a completed release-note check on body edits, including previously
+# successful checks. GitHub's job rerun includes the dependent verify job.
+# Failed/cancelled CI retains its existing failed-job recovery path.
+
+# Pull requests from this repository: a fork's token is read-only and cannot re-run. A maintainer
+# re-runs a fork's failed jobs by hand.
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  group: release-note-edited-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rerun:
+    name: re-run the release note
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.changes.body != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5 # seconds
+    permissions:
+      # To check out the script.
+      contents: read
+      # To read CI's runs and re-run one.
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/release-note-edited.ts
+          sparse-checkout-cone-mode: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+          no-cache: true
+      - name: Revalidate CI's release note on the pull request's head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f scripts/release-note-edited.ts ]; then
+            echo "::notice::The trusted base does not have the release-note helper yet; rerun CI manually if needed."
+            exit 0
+          fi
+          bun scripts/release-note-edited.ts

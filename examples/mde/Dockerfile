@@ -18,7 +18,7 @@ COPY tokens/ tokens/
 COPY scripts/generate-app-config.ts scripts/generate-app-config.ts
 COPY examples/mde/ examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
-ENV OPENBOT_BUILD_VERSION=v1.2.7
+ENV OPENBOT_BUILD_VERSION=v1.2.12
 # Explicit opt-in only after the same-origin private ingress is ready.
 ARG VITE_MDE_PROFILE_SYNC=0
 ENV VITE_MDE_PROFILE_SYNC=$VITE_MDE_PROFILE_SYNC
@@ -28,7 +28,9 @@ RUN touch .env \
     && bun examples/mde/prepare-web.ts \
     && bun run --filter app build
 
-FROM ghcr.io/copilotkit/openbot@sha256:4ce33fbb81b434b6de3d120a77e31c11dbede08a62029048e423c3dce74a9cdb
+# OpenBot v1.2.12: https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12
+# The MDE tenant CI verifies this immutable image against the signed release manifest.
+FROM ghcr.io/copilotkit/openbot@sha256:9946e965351b880feaf463dcfb60aba363e9be451062335a8d76c2333545a4d9
 COPY examples/mde/ /app/examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde
 RUN rm -rf /app/app/dist
