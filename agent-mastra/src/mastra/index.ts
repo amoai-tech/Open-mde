@@ -428,12 +428,29 @@ if (process.env.MDE_ASK_MDE_ENABLED === "true") {
   );
 }
 
-/** The one header OpenBot's server sends, compared without leaking length through timing. */
+/**
+ * OpenBot's server token, compared without leaking length through timing.
+ *
+ * A picked harness gets `x-openbot-agent-token`; a Bot configured with a custom AG-UI or Mastra
+ * endpoint is given the deployment key and sends it as `Authorization: Bearer`. Both carry the same
+ * `MANAGED_AGENT_TOKEN`, so accept either and never an absent or different one.
+ */
 function carriesTheServerToken(request: Request): boolean {
   const expected = (process.env.MANAGED_AGENT_TOKEN ?? "").trim();
-  const offered = (request.headers.get("x-openbot-agent-token") ?? "").trim();
   // Unset means unconfigured, not open.
-  if (!expected || offered.length !== expected.length) return false;
+  if (!expected) return false;
+  const authorization = (request.headers.get("authorization") ?? "").trim();
+  const bearer = authorization.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length).trim()
+    : "";
+  const harness = (request.headers.get("x-openbot-agent-token") ?? "").trim();
+  return (
+    timingSafeEqual(harness, expected) || timingSafeEqual(bearer, expected)
+  );
+}
+
+function timingSafeEqual(offered: string, expected: string): boolean {
+  if (offered.length !== expected.length) return false;
   let difference = 0;
   for (let index = 0; index < offered.length; index += 1) {
     difference |= offered.charCodeAt(index) ^ expected.charCodeAt(index);

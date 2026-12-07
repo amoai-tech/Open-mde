@@ -253,6 +253,9 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
           'assert.equal((await app.request("/api/agents/openbot")).status, 401);',
           "assert.equal((await app.request(path)).status, 401);",
           'assert.equal((await app.request(path, { headers: { "x-openbot-agent-token": "fake-managed-token" } })).status, 401);',
+          // A Bot with a custom endpoint sends the same managed key as a Bearer token.
+          'assert.equal((await app.request(path, { headers: { authorization: "Bearer " + process.env.MANAGED_AGENT_TOKEN } })).status, 200);',
+          'assert.equal((await app.request(path, { headers: { authorization: "Bearer wrong-fixture-token" } })).status, 401);',
           'const otherAgent = await app.request("/another-agent/capabilities", { headers });',
           'assert.equal((await otherAgent.text()).includes("openbot.runGuidance"), false);',
           "const declaration = await app.request(path, { headers });",
