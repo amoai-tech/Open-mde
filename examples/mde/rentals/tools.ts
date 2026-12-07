@@ -65,6 +65,7 @@ export const SearchRentalsInputSchema = z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .max(200)
+      .describe("Canonical MDE neighborhood slug, for example laureles.")
       .optional(),
     /** Monthly budget ceiling. It is a hard filter only for `currency`. */
     maxMonthly: z
@@ -72,8 +73,15 @@ export const SearchRentalsInputSchema = z
       .finite()
       .nonnegative()
       .max(1_000_000_000_000_000)
+      .describe(
+        "The person's stated monthly budget as a number. Always pass it when they state one; omitting it returns listings above their budget.",
+      )
       .optional(),
-    currency: currencyCode.default("COP"),
+    currency: currencyCode
+      .describe(
+        "ISO 4217 code of the stated budget. MDE Medellín prices are COP, so a COP budget is COP.",
+      )
+      .default("COP"),
     minBedrooms: z.number().int().min(0).max(50).optional(),
     furnished: z.boolean().optional(),
     limit: z.number().int().min(1).max(50).default(20),
