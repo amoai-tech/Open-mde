@@ -701,14 +701,16 @@ test("MDE customer navigation offers Discover and retains advanced tools without
     const discover = await view.findByRole("link", { name: "Discover" });
     expect(discover.getAttribute("href")).toBe("/");
     const footer = await view.findByRole("navigation", { name: "Sections" });
-    expect(links(footer).map(({ to }) => to)).toEqual(["/memory"]);
+    expect(links(footer).map(({ to }) => to)).toEqual([
+      "/memory",
+      "/artifacts",
+    ]);
     await user.click(view.getByRole("button", { name: /Maya Chen/ }));
     const menu = await view.findByRole("menu");
     expect(links(menu).map(({ to }) => to)).toEqual([
       "/routines",
       "/skills",
       "/connections",
-      "/teams",
       "/settings",
     ]);
     expect(within(menu).queryByRole("menuitem", { name: "Admin" })).toBeNull();
