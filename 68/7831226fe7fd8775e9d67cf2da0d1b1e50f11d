@@ -1,0 +1,16 @@
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 2,17-34,302,372,388,390,419,421,434,1549-1551,1563,1565,1567,1569,1581,1635,1638
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 79,89,99,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "687831226fe7fd8775e9d67cf2da0d1b1e50f11d",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
