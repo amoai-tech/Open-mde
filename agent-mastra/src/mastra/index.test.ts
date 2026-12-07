@@ -2141,6 +2141,7 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
     {
       calls = 1,
       together = false,
+      toolLoop = false,
       refresh = REFRESH,
       engine = ENGINE as string | null,
     } = {},
@@ -2214,6 +2215,40 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
               output_tokens_details: { reasoning_tokens: 0 },
             },
           });
+        if (
+          toolLoop &&
+          !body.messages.some(
+            (message: { role: string }) => message.role === "tool",
+          )
+        ) {
+          return Response.json({
+            id: "chat-tool",
+            object: "chat.completion",
+            created: 0,
+            model: body.model,
+            choices: [
+              {
+                index: 0,
+                finish_reason: "tool_calls",
+                message: {
+                  role: "assistant",
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: "fixture-call",
+                      type: "function",
+                      function: {
+                        name: body.tools[0].function.name,
+                        arguments: "{}",
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          });
+        }
         return Response.json({
           id: "chat",
           object: "chat.completion",
@@ -2249,15 +2284,20 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
             "const requestContext = new RequestContext();",
             `requestContext.set("ag-ui", { context: [{ description: "OpenBot model route", value: ${JSON.stringify(route)} }] });`,
             'const agent = mastra.getAgent("openbot");',
+            "let toolExecutions = 0;",
+            `const toolLoop = ${toolLoop};`,
+            'const { createTool } = await import(Bun.resolveSync("@mastra/core/tools", process.cwd() + "/agent-mastra/src/mastra"));',
+            'const { z } = await import(Bun.resolveSync("zod", process.cwd() + "/agent-mastra/src/mastra"));',
+            'const toolsets = toolLoop ? { fixture: { echo: createTool({ id: "echo", description: "Return fixture result", inputSchema: z.object({}), execute: async () => { toolExecutions++; return "fixture result"; } }) } } : undefined;',
             "const one = async () => {",
-            '  try { const result = await agent.generate("Say hello", { requestContext, maxRetries: 0 });',
+            '  try { const result = await agent.generate("Say hello", { requestContext, maxRetries: 0, ...(toolLoop ? { toolsets, maxSteps: 3 } : {}) });',
             "    return result.error ? { error: String(result.error?.message ?? result.error) } : { text: result.text }; }",
             "  catch (error) { return { error: String(error?.message ?? error) }; }",
             "};",
             `const calls = ${calls};`,
             `const outcomes = ${together} ? await Promise.all(Array.from({ length: calls }, one)) : [];`,
             `if (!${together}) for (let i = 0; i < calls; i += 1) outcomes.push(await one());`,
-            "console.log(JSON.stringify({ outcomes }));",
+            "console.log(JSON.stringify({ outcomes, toolExecutions }));",
           ].join("\n"),
         ],
         {
@@ -2266,7 +2306,12 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
           DO_NOT_TRACK: "1",
           NODE_ENV: "test",
           BOT_PROVIDER: wire,
-          BOT_MODEL: wire === "anthropic" ? "claude-sonnet-5-5" : "gpt-5.5",
+          BOT_MODEL:
+            wire === "anthropic"
+              ? "claude-sonnet-5-5"
+              : toolLoop
+                ? "gpt-4o-mini"
+                : "gpt-5.5",
           ANTHROPIC_API_KEY:
             wire === "anthropic" ? "deployment-gateway-token" : "",
           OPENAI_API_KEY:
@@ -2285,8 +2330,9 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
         .reverse()
         .find((candidate: string) => candidate.startsWith("{"));
       if (!line) throw new Error(`pass probe produced no JSON:\n${stdout}`);
-      const { outcomes } = JSON.parse(line) as {
+      const { outcomes, toolExecutions } = JSON.parse(line) as {
         outcomes: { text?: string; error?: string }[];
+        toolExecutions: number;
       };
       for (const secret of [RUN, REFRESH, FRESH, ENGINE]) {
         expect(`${stdout}${stderr}`).not.toContain(secret);
@@ -2294,7 +2340,7 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
         expect(sent.join("\n")).not.toContain(secret);
       }
       expect(sent.join("\n")).not.toContain("OpenBot model route");
-      return { outcomes, keys, passes, engines, leaked };
+      return { outcomes, keys, passes, engines, leaked, toolExecutions };
     } finally {
       await server.stop(true);
     }
@@ -2306,6 +2352,17 @@ describe("OpenBot Mastra renews a run's pass that ran out", () => {
       "OpenBot couldn't tell who sent this model request.",
     );
   };
+
+  test("one real Mastra tool loop keeps the renewed pass across model steps", async () => {
+    const { outcomes, keys, passes, engines, leaked, toolExecutions } =
+      await passRun("openai", { expired: [RUN] }, { toolLoop: true });
+    expect(outcomes).toEqual([{ text: "hello" }]);
+    expect(toolExecutions).toBe(1);
+    expect(keys).toEqual([RUN, FRESH, FRESH]);
+    expect(passes).toEqual([REFRESH]);
+    expect(engines).toEqual([ENGINE]);
+    expect(leaked).toEqual([]);
+  }, 20_000);
 
   for (const wire of ["openai", "anthropic"] as const) {
     test(`${wire}: renewed once, the call sent again, and the run's next call on the fresh pass`, async () => {

@@ -28,6 +28,8 @@ RUN touch .env \
     && bun examples/mde/prepare-web.ts \
     && bun run --filter app build
 
+# OpenBot v1.2.12: https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12
+# The MDE tenant CI verifies this immutable image against the signed release manifest.
 FROM ghcr.io/copilotkit/openbot@sha256:9946e965351b880feaf463dcfb60aba363e9be451062335a8d76c2333545a4d9
 COPY examples/mde/ /app/examples/mde/
 ENV TENANT_PACKAGE_DIR=../examples/mde

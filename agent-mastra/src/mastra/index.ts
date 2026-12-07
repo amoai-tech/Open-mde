@@ -284,7 +284,14 @@ function runRouteFrom(
   }
 }
 
-/** Each run's pass, kept with its request context so every step of the run sends the newest. */
+/**
+ * Keep renewal state with Mastra's request context, not a client-supplied run ID.
+ * The pinned Mastra core (1.87.0) resolves models with the supplied context and
+ * prepares the model for the execution. The real tool-loop regression in
+ * index.test.ts verifies one renewal and reuse of the fresh pass on the next
+ * model step; the concurrency tests cover simultaneous calls sharing a context.
+ * A separate native request gets its own context/pass. Recheck on core upgrades.
+ */
 const runPasses = new WeakMap<object, RunPass>();
 
 function runPassFrom(
