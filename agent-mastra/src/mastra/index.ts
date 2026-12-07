@@ -475,10 +475,6 @@ export const mastra = new Mastra({
       // Everything but `/health`, which Compose polls before any token exists.
       async (context, next) => {
         const pathname = new URL(context.req.url).pathname;
-        // Temporary diagnostic: proves whether the native Bot dials this harness at all.
-        if (pathname !== "/health") {
-          console.log("MDE harness request", context.req.method, pathname);
-        }
         if (pathname === "/health" && context.req.method === "GET") {
           return next();
         }
