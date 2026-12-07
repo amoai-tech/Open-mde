@@ -494,6 +494,12 @@ export const mastra = new Mastra({
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
         }
+        if (
+          privateWorkflowStorage &&
+          isPrivateWorkflowRoute(pathname, context.req.method)
+        ) {
+          return context.json({ error: "actor_required" }, 403);
+        }
         // Every native run carries one signed assertion. Verify it before the route reads the
         // body, then bind the verified run to the tools through AsyncLocalStorage.
         if (
@@ -563,12 +569,6 @@ export const mastra = new Mastra({
             console.warn("MDE run assertion rejected");
             return context.json({ error: "unverified_actor" }, 401);
           }
-        }
-        if (
-          privateWorkflowStorage &&
-          isPrivateWorkflowRoute(pathname, context.req.method)
-        ) {
-          return context.json({ error: "actor_required" }, 403);
         }
         return next();
       },
