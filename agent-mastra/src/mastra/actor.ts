@@ -19,6 +19,7 @@ export const verifiedRun = new AsyncLocalStorage<RunAssertion>();
 let profileDatabaseConnection: SQL | null = null;
 
 function profileDatabase(): SQL {
+  if (profileDatabaseConnection) return profileDatabaseConnection;
   const raw = (process.env.MDE_PROFILE_DATABASE_URL ?? "").trim();
   const ca = (process.env.MDE_BUSINESS_CA_PEM ?? "").trim();
   let url: URL;
@@ -70,7 +71,7 @@ export const verifiedActorAuthority: ActorAuthority = Object.freeze({
   async tokenForRun() {
     const run = verifiedRun.getStore();
     const key = (process.env.MDE_ACTOR_TOKEN_KEY ?? "").trim();
-    if (!run || !key) return null;
+    if (!run || !key || run.exp <= Date.now()) return null;
     try {
       const profileId = await resolveProfile(run.actorId);
       if (!profileId) return null;

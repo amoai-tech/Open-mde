@@ -37,10 +37,7 @@ import {
 import { progressReminder } from "./progress-reminder";
 import { withPromptCache } from "./prompt-cache";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
-import {
-  verifyRunAssertion,
-  verifyRunAssertionWithDerived,
-} from "./verify-run";
+import { verifyRunAssertion } from "./verify-run";
 
 /** The providers this Bot can drive: the ones whose SDK modules it loads below. */
 const SUPPORTED_PROVIDERS = new Set(["openai", "anthropic"]);
@@ -530,39 +527,46 @@ export const mastra = new Mastra({
             body?.forwardedProps?.openbotRun ??
             agUi?.forwardedProps?.openbotRun ??
             entry?.value;
+          if (typeof run !== "string" || !botEntry?.value) {
+            return context.json({ error: "unverified_actor" }, 401);
+          }
           if (typeof run === "string") {
             const options = {
               ...(typeof botEntry?.value === "string" && botEntry.value
                 ? { expectedBotId: botEntry.value }
                 : {}),
+              ...(typeof agUi?.threadId === "string" && agUi.threadId
+                ? { expectedThreadId: agUi.threadId }
+                : {}),
               maxTtlMs: 600_000,
+              requirePerson: true,
             };
-            const scoped = (process.env.MDE_RUN_ASSERTION_KEY ?? "")
-              .split(",")
-              .map((value) => value.trim())
-              .filter(Boolean)
-              .map((value) => Buffer.from(value, "base64"));
+            const derived = Buffer.from(
+              (process.env.MDE_RUN_ASSERTION_KEY ?? "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean)[0] ?? "",
+              "base64",
+            );
             const claims =
-              scoped
-                .map((key) =>
-                  verifyRunAssertionWithDerived(run, key, Date.now(), options),
-                )
-                .find((candidate) => candidate !== null) ??
-              (scoped.length === 0
-                ? verifyRunAssertion(
-                    run,
-                    process.env.KEY_ENCRYPTION_KEY ?? "",
-                    Date.now(),
-                    options,
-                  )
-                : null);
+              derived.length > 0
+                ? verifyRunAssertion(run, derived, options)
+                : null;
+            const thread =
+              (typeof agUi?.threadId === "string" && agUi.threadId) ||
+              (typeof body?.memory?.threadId === "string" &&
+                body.memory.threadId) ||
+              undefined;
             if (
               claims &&
-              (typeof body?.runId !== "string" || body.runId === claims.runId)
+              typeof body?.runId === "string" &&
+              body.runId === claims.runId &&
+              (!claims.threadId || !thread || claims.threadId === thread)
             ) {
               return verifiedRun.run(claims, next);
             }
             console.warn("MDE run assertion rejected");
+            return context.json({ error: "unverified_actor" }, 401);
           }
         }
         if (
