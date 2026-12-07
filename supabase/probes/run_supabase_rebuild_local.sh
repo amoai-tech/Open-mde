@@ -156,6 +156,6 @@ else
 fi
 echo 'Generated TypeScript schema types: PASS'
 # Fail on any warning or error; this is an isolated local stack, not a hosted scan.
-supabase --workdir "$qa" db advisors --type all --level warn --fail-on warn >"$qa/advisors.log" 2>&1 || { echo 'Local advisors failed' >&2; grep -Ei 'error|failed' "$qa/advisors.log" | head -10 >&2 || true; exit 1; }
+supabase --workdir "$qa" db advisors --type all --level warn --fail-on warn >"$qa/advisors.log" 2>&1 || { echo 'Local advisors failed' >&2; cat "$qa/advisors.log" >&2; exit 1; }
 cat "$qa/advisors.log"
 echo 'Supabase security/performance advisors executed'
