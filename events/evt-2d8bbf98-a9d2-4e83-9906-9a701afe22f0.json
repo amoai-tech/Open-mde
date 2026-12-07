@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-2d8bbf98-a9d2-4e83-9906-9a701afe22f0",
+  "task_id": "san-1809-roll-out-accepted-openbot-release-to-existing-railw",
+  "event_type": "updated",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T12:29:57.408Z",
+  "parent_event_ids": [],
+  "payload": {
+    "body": "https://linear.app/amo100/issue/SAN-1809 — PR #77 merged and nine recorded PR workflow runs succeeded; #62 merge 97e6ddd43 deployed successfully to development OpenBot/profile, app and health 200. Consume existing deployment evidence; verify runtime image/version, native recovery, reseed and actual signed-in journeys. Separate production project has no services; do not provision as a side effect of queue maintenance. No public launch.",
+    "blocked": "Existing deployment owner; SAN-1808 Linear source handoff reconciliation, exact runtime/recovery and staged configuration review remain required. Development deploy already successful; do not blindly redeploy.",
+    "blocked_by": [
+      ""
+    ]
+  }
+}
