@@ -574,6 +574,13 @@ export const mastra = new Mastra({
                   now: Date.now(),
                   bot: claims.botId,
                   keys: scoped.length,
+                  sig: scoped.map((key) => {
+                    const derived = require("node:crypto")
+                      .createHmac("sha256", key)
+                      .update(payload)
+                      .digest("base64url");
+                    return derived === run.slice(run.lastIndexOf(".") + 1);
+                  }),
                 }),
               );
             } catch {
