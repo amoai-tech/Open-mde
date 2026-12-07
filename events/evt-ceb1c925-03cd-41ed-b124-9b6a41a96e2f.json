@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-ceb1c925-03cd-41ed-b124-9b6a41a96e2f",
+  "task_id": "san-1746-correct-existing-pr-67-progress-projection-and-queu",
+  "event_type": "created",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:43:56.714Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1746: Correct existing PR 67 progress projection and queue snapshot",
+    "priority": "P1",
+    "tags": [
+      "ci"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1746 — Owner-requested scoped correction of existing PR #67 only. Write-set: existing progress worktree, queue projection, snapshot tests and docs; no application, hosted changes, merge or bulk-sync. Exact-head tests and review."
+  }
+}
