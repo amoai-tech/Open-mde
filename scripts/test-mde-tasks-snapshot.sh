@@ -26,23 +26,25 @@ git() {
         *) return 99 ;;
     esac
 }
-npx() {
+node() {
     if [[ "$MODE" == invalid ]]; then return 1; fi
-    [[ "$1" == -y ]] || return 98
-    case "$2" in
-        @tasks-md/cli@0.10.2)
-            case "$3" in
-                render|doctor) [[ "$#" == 3 ]] || return 98 ;;
-                list) [[ "$#" == 4 && "$4" == --json ]] || return 98; echo '[]' ;;
+    local root
+    root=$(pwd -P)
+    case "$1" in
+        "$root/tools/tasks-md/node_modules/@tasks-md/cli/dist/cli.js")
+            case "$2" in
+                render|doctor) [[ "$#" == 2 ]] || return 98 ;;
+                list) [[ "$#" == 3 && "$3" == --json ]] || return 98; echo '[]' ;;
                 *) return 98 ;;
             esac
             ;;
-        @tasks-md/lint@0.10.2)
-            [[ "$#" == 3 && "$3" == "$RUNNER_TEMP/TASKS.md" ]] || return 98
+        "$root/tools/tasks-md/node_modules/@tasks-md/lint/dist/cli.js")
+            [[ "$#" == 2 && "$2" == "$RUNNER_TEMP/TASKS.md" ]] || return 98
             ;;
         *) return 98 ;;
     esac
 }
+
 python3() {
     [[ "$#" == 3 && "$1" == scripts/mde-progress.py && "$2" == --queue-json && "$3" == "$RUNNER_TEMP/queue.json" ]] || return 98
     if [[ "$MODE" == invalid-projection ]]; then return 1; fi
@@ -58,7 +60,7 @@ check_case() (
     export MODE="$mode" RUNNER_TEMP="$temp" GITHUB_STEP_SUMMARY="$temp/summary"
     # A separate Bash invocation preserves errexit (unlike testing a sourced
     # script directly inside an if condition). Only static local code is run.
-    export -f git npx python3
+    export -f git node python3
     status=0
     /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?
     if [[ "$expected" == success ]]; then
@@ -83,7 +85,7 @@ check_case invalid-projection failure 1
 check_missing_environment() (
     temp=$(mktemp -d /tmp/mde-snapshot-test.XXXXXX)
     trap 'rm -rf -- "$temp"' EXIT
-    export -f git npx python3
+    export -f git node python3
     unset RUNNER_TEMP GITHUB_STEP_SUMMARY
     status=0
     /bin/bash scripts/mde-tasks-snapshot.sh > "$temp/output" 2>&1 || status=$?

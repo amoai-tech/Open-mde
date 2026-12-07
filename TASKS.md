@@ -115,17 +115,12 @@
   - **Details**: https://linear.app/amo100/issue/SAN-1807
     Owner requests complete post-merge PR 73 direct IPv6/TLS and reviewed private Mastra operational bootstrap/initializer on new Supabase only. No source edits, business migrations or legacy changes. Read-only connectivity proof; scoped hosted schema/role initialization and durable backup verification, restricted runtime validation. Preserve actor-aware activation boundary, no owner secret persisted on Railway, no public endpoints. Keep storage disabled pending actual actor-aware integration and two-user proof.
 
-- [ ] SAN-1808: Integrate official OpenBot v1.2.12 from current main
-  - **ID**: san-1716-reconcile-openbot-v1-2-12-integration-conflicts
-  - **Tags**: mde-open
-  - **Details**: https://linear.app/amo100/issue/SAN-1808 — Continue existing open PR #77 and owning branch/worktree; do not create another candidate. Preserve #76 closed/unmerged. Verify exact-head required CI, signed upstream ancestry/pins and controlled rollout boundary. No automatic main merge or Railway deployment.
-
-- [ ] SAN-1746: Correct existing PR 67 progress projection and queue snapshot (@mde-pr67-followup-1796642566-3608942)
+- [ ] SAN-1746: Correct existing PR 67 progress projection and queue snapshot (@mde-67-review-1796646304-3907962)
   - **ID**: san-1746-correct-existing-pr-67-progress-projection-and-queu
   - **Tags**: ci
   - **Details**: https://linear.app/amo100/issue/SAN-1746 — Owner-requested scoped correction of existing PR #67 only. Write-set: existing progress worktree, queue projection, snapshot tests and docs; no application, hosted changes, merge or bulk-sync. Exact-head tests and review.
 
-- [ ] SAN-1800: Reconcile existing PR 62 roadmap with current Linear (@mde-pr62-followup-1796642543-3608942)
+- [ ] SAN-1800: Reconcile existing PR 62 roadmap with current Linear
   - **ID**: san-1800-reconcile-existing-pr-62-roadmap-with-current-linea
   - **Tags**: docs
   - **Details**: https://linear.app/amo100/issue/SAN-1800 — Owner-requested scoped correction of PR #62 roadmap only. Write-set docs/mde/roadmap.md; preserve dated evidence, current 84-task register, formal edges and source/runtime distinction; no merge or hosted changes.
@@ -133,9 +128,8 @@
 - [ ] SAN-1809: Roll out accepted OpenBot release to existing Railway
   - **ID**: san-1809-roll-out-accepted-openbot-release-to-existing-railw
   - **Tags**: railway
-  - **Details**: https://linear.app/amo100/issue/SAN-1809 — Read-only inventory/recovery preparation can run alongside #77 review. Reuse existing isolated MDE deployment; verify native migration, rollback, tenant, history and shared QA evidence. No automatic deploy or public launch.
-  - **Blocked by**: san-1716-reconcile-openbot-v1-2-12-integration-conflicts
-  - **Blocked**: Existing deployment owner; exact accepted main revision, controlled auto-deploy boundary and protected native recovery proof required.
+  - **Details**: https://linear.app/amo100/issue/SAN-1809 — PR #77 merged and nine recorded PR workflow runs succeeded; #62 merge 97e6ddd43 deployed successfully to development OpenBot/profile, app and health 200. Consume existing deployment evidence; verify runtime image/version, native recovery, reseed and actual signed-in journeys. Separate production project has no services; do not provision as a side effect of queue maintenance. No public launch.
+  - **Blocked**: Existing deployment owner; SAN-1808 Linear source handoff reconciliation, exact runtime/recovery and staged configuration review remain required. Development deploy already successful; do not blindly redeploy.
 
 ## P2
 

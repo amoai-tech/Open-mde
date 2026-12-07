@@ -6,9 +6,9 @@
 
 ## 1. Executive decision
 
-**Build the first real multi-tenant Rentals journey now.** Main pins OpenBot v1.2.7 and Mastra Core 1.87.0 / CLI 1.41.0 / PG 1.39.0. The v1.2.12 upgrade is open in #77 (SAN-1808); rollout is SAN-1809. #61 merged canonical viewing SQL, #71 merged the restored-target activation runbook, and #75 merged cross-customer database regression tests. SAN-1761 and SAN-1763 are now Done in Linear. The 7 December operator receipt reports successful hosted activation, and independent read-only catalog verification confirms nine canonical receipts, three viewing functions, two restricted runtime login roles, 45 apartments, six profiles and 500 Storage metadata rows. Native trusted actor and signed-in transaction proof remain outstanding.
+**Build the first real multi-tenant Rentals journey now.** Main now pins OpenBot v1.2.12 and Mastra Core 1.87.0 / CLI 1.41.0 / PG 1.39.0. PR #77 merged at f415dd830; all nine recorded PR workflow runs succeeded. PR #62 merged at 97e6ddd43, and Railway reports successful development deployments for OpenBot and profile at that revision. App and health returned HTTP 200. SAN-1809 still owns exact runtime version, recovery and signed-in acceptance; the separate Railway production project has no services or volumes. #61 merged canonical viewing SQL, #71 merged the restored-target activation runbook, and #75 merged cross-customer database regression tests. SAN-1761 and SAN-1763 are now Done in Linear. The 7 December operator receipt reports successful hosted activation, and independent read-only catalog verification confirms nine canonical receipts, three viewing functions, two restricted runtime login roles, 45 apartments, six profiles and 500 Storage metadata rows. Native trusted actor and signed-in transaction proof remain outstanding.
 
-Run four lanes in parallel with distinct write-sets: SAN-1808 and SAN-1809 preparation (platform); SAN-1720/1780/1719 (native transport/identity); SAN-1761/SAN-1763 completed development schema handoff and activation read-back (database); SAN-1725/1792/1793/1768/1785 and SAN-1766 fixture/harness prep (UI/QA). SAN-1742 hands off direct tools first; SAN-1762/1782 join trusted actor and schema before hosted tool proof. SAN-1721/1766/1783 share one exact-target evidence ledger. Full templates and optional vectors are not first-Rentals blockers. Keep the existing stable Ask MDE, ten skills, private Mastra, native history/renderer and separate native PostgreSQL. No new runtime, generic database proxy, second login or duplicate MCP server. No commercial development gates; retain actual authentication, membership, ownership, RLS, consent, lawful media, truthful provenance, audit, atomicity and idempotency. Public launch only on explicit owner authorization.
+Run four lanes in parallel with distinct write-sets: SAN-1808 merged-source evidence and SAN-1809 runtime/recovery verification (platform); SAN-1720/1780/1719 (native transport/identity); SAN-1761/SAN-1763 completed development schema handoff and activation read-back (database); SAN-1725/1792/1793/1768/1785 and SAN-1766 fixture/harness prep (UI/QA). SAN-1742 hands off direct tools first; SAN-1762/1782 join trusted actor and schema before hosted tool proof. SAN-1721/1766/1783 share one exact-target evidence ledger. Full templates and optional vectors are not first-Rentals blockers. Keep the existing stable Ask MDE, ten skills, private Mastra, native history/renderer and separate native PostgreSQL. No new runtime, generic database proxy, second login or duplicate MCP server. No commercial development gates; retain actual authentication, membership, ownership, RLS, consent, lawful media, truthful provenance, audit, atomicity and idempotency. Public launch only on explicit owner authorization.
 
 ### Verified tracker snapshot
 
@@ -36,18 +36,18 @@ Run four lanes in parallel with distinct write-sets: SAN-1808 and SAN-1809 prepa
 | Evidence status (delivery records only) | Count |
 | --- | ---: |
 | 🟢 Completed | 2 |
-| 🟡 In Progress | 30 |
+| 🟡 In Progress | 31 |
 | 🟥 Blocked | 5 |
-| 🔵 Not Started | 35 |
-| Mean evidence-stage score | 25% |
+| 🔵 Not Started | 34 |
+| Mean evidence-stage score | 26% |
 
-**Scoring rules:** Same 0/25/50/75/100 evidence-stage rubric as the prior audit; not time spent, test coverage or launch readiness. Unchanged scores are historical estimates, not freshly verified tests. SAN-1716 (upgrade parent) and SAN-1779 (viewing coordination parent) are excluded to avoid counting their delivery children twice; SAN-1807/1808/1809 are added as distinct scoped delivery records. SAN-1761/1763 advance to 75% based on actual hosted catalog read-back; full independent recovery and task acceptance evidence is not inferred from Done. New scores: private workflow source 50%, unmerged upgrade candidate 25%, rollout 0%; #75 moves SAN-1783 to 25% partial verification, not live two-user proof. Preserve 14 Done states without inferring complete hosted acceptance. No Linear state or relation edits in this roadmap review.
+**Scoring rules:** Same 0/25/50/75/100 evidence-stage rubric as the prior audit; not time spent, test coverage or launch readiness. Unchanged scores are historical estimates, not freshly verified tests. SAN-1716 (upgrade parent) and SAN-1779 (viewing coordination parent) are excluded to avoid counting their delivery children twice; SAN-1807/1808/1809 are added as distinct scoped delivery records. SAN-1761/1763 advance to 75% based on actual hosted catalog read-back; full independent recovery and task acceptance evidence is not inferred from Done. New scores: private workflow source 50%, merged upgrade source 75%, deployment metadata/health 25% (no full native recovery or signed-in proof); #75 moves SAN-1783 to 25% partial verification, not live two-user proof. Preserve 14 Done states without inferring complete hosted acceptance. No Linear state or relation edits in this roadmap review.
 
 ## 2. Current blockers and highest-value actions
 
 | Evidence | Verified finding | Next owner |
 | --- | --- | --- |
-| [Main at aab31d71](https://github.com/amoai-tech/Open-mde/commit/aab31d71d1dc9ef30cc20713d6716183d089d90e) | Source pins OpenBot v1.2.7; [#77](https://github.com/amoai-tech/Open-mde/pull/77) open at d41c904ec409, not accepted/deployed | SAN-1808 source upgrade; SAN-1809 controlled rollout |
+| [Main at 97e6ddd43](https://github.com/amoai-tech/Open-mde/commit/97e6ddd433efb4857a55a870175a036d6020236b) | [#77](https://github.com/amoai-tech/Open-mde/pull/77) merged at f415dd830; source pins v1.2.12. Development OpenBot/profile deploy succeeded at #62 merge; health/app 200. Mastra latest deployment success, exact SHA not exposed in metadata. | SAN-1808 evidence-only source handoff; SAN-1809 verify actual runtime/recovery and staged config before further deploy |
 | [#61](https://github.com/amoai-tech/Open-mde/pull/61) merged 212332a7; [#71](https://github.com/amoai-tech/Open-mde/pull/71) merged 44a5694f | [6 December restored-target rehearsal](../../supabase/activation.md); [7 December operator release receipt](https://linear.app/amo100/issue/SAN-1763#comment-63181d01-1c72-44c3-a240-cfcb6bb964cf) reports hosted apply and repeat dry-run clean. Independent read-only check: nine canonical receipts, three viewing functions, both runtime roles LOGIN/NOINHERIT/NOBYPASSRLS, 45 apartments, six profiles, 500 Storage metadata rows. | SAN-1762/1782 consume the activated schema; do not replay migrations. Verify actor, actual tool calls and scoped receipts. |
 | [#75](https://github.com/amoai-tech/Open-mde/pull/75) merged aab31d71 | Adds cross-customer SQL regression and required CI wiring. No current real two-user browser or native tool proof. | SAN-1783 / SAN-1766 shared actual receipt/denial evidence |
 | [#57](https://github.com/amoai-tech/Open-mde/pull/57), [#72](https://github.com/amoai-tech/Open-mde/pull/72), [#73](https://github.com/amoai-tech/Open-mde/pull/73) merged | Core 1.87.0 / CLI 1.41.0 / PG 1.39.0; private workflow storage off by default; native history remains OpenBot-owned. Existing runGuidance receiver in agent-mastra/src/mastra/index.ts. | SAN-1720 exact bundled bridge and real continuation; SAN-1740 scoped recovery |
@@ -61,7 +61,7 @@ This roadmap update performed no hosted writes, credential inspection, deploymen
 
 | Lane | Independent preparation | Join / acceptance |
 | --- | --- | --- |
-| Platform | SAN-1808 existing PR #77; SAN-1809 read-only inspection and isolated recovery rehearsal | Accepted SHA/image; controlled native rollout; SAN-1764 consumes evidence rather than redeploying |
+| Platform | SAN-1808 merged #77; SAN-1809 existing successful deployment read-back and isolated recovery evidence | Accepted SHA/image; controlled native rollout; SAN-1764 consumes evidence rather than redeploying |
 | Identity and AI | SAN-1719, SAN-1780, SAN-1720; completed profile SAN-1760; SAN-1742 fixture/direct-tool contract | Actual native actor verified, guidance exactly once initially/continuation; direct tools first |
 | Database | SAN-1761/SAN-1763 Done; verified hosted catalog and existing SAN-1781 read contract | Consume activation receipt; verify restricted actor-scoped calls before real tools; never reapply the nine migrations |
 | Discovery UI / QA | SAN-1725 PR #47, SAN-1792/1793, SAN-1768, SAN-1785, SAN-1766 PR #51 | Shared typed fixture, one map/card/detail state, one authenticated evidence ledger; SAN-1723 Records slice only as needed |
@@ -101,7 +101,7 @@ gantt
     dateFormat YYYY-MM-DD
     excludes weekends
     section Parallel preparation
-    Source upgrade SAN-1808 :up, 2026-12-07, 5d
+    Verify merged source SAN-1808 :up, 2026-12-07, 1d
     Native recovery preparation SAN-1809 :rec, 2026-12-07, 5d
     Recheck completed schema SAN-1761 and read contract SAN-1781 :db, 2026-12-07, 2d
     Profile baseline SAN-1760 and identity SAN-1719 1780 :ident, 2026-12-07, 5d
@@ -109,7 +109,7 @@ gantt
     Shared UI media and core map :ui, 2026-12-07, 5d
     QA harness SAN-1766 :qa, 2026-12-07, 5d
     section Core technical joins
-    Controlled Railway rollout SAN-1809 1764 :roll, after up rec, 5d
+    Verify existing Railway rollout SAN-1809 1764 :roll, after up rec, 5d
     Verify existing SAN-1763 activation receipt (no replay) :activate, after db, 1d
     Real tools SAN-1762 1782 :tools, after activate ident ai roll, 5d
     Native Rentals QA SAN-1721 1783 1766 :proof, after tools ui qa, 5d
@@ -168,8 +168,8 @@ All 84 current mde-open-labelled issues, in recommended delivery phases. Direct 
 | [SAN-1790](https://linear.app/amo100/issue/SAN-1790) · MDE Open UI — Simplify customer navigation and keep business tools in the right workspace | Customer and business navigation | 🟡 In Progress; Linear Done | 75% | Discover/navigation change merged | Real role-scoped workspace verification | [#32](https://github.com/amoai-tech/Open-mde/pull/32) merged | Check customer/broker/partner/admin navigation | — |
 | [SAN-1776](https://linear.app/amo100/issue/SAN-1776) · MDE Open — Turn Ask MDE text replies into interactive CopilotKit cards, comparisons and itineraries | Native visual replies | 🟡 In Progress; Linear Done | 75% | Instructions and fixtures merged; earlier live synthetic render_ui persisted | Real grounded domain cards/actions not yet proven | [#25](https://github.com/amoai-tech/Open-mde/pull/25) merged, [#28](https://github.com/amoai-tech/Open-mde/pull/28) merged | Use native renderer and tool receipts | — |
 | [SAN-1724](https://linear.app/amo100/issue/SAN-1724) · MDE Open 09 — Deploy the OpenBot Fintech Example on Railway | Fintech reference only | ⚪ Reference; Linear Backlog | N/A | Separate reference environment exists in historical plan | Not a new MDE runtime requirement | — | Retain reference; do not deploy duplicate Fintech | [SAN-1716](https://linear.app/amo100/issue/SAN-1716) |
-| [SAN-1808](https://linear.app/amo100/issue/SAN-1808) · OpenBot Upgrade 01 — Integrate official v1.2.12 GitHub | Integrate reviewed OpenBot v1.2.12 source | 🟡 In Progress; Linear In Progress | 25% | #77 open candidate, checked head d41c904ec409; main still v1.2.7 | Exact-head required CI/review and merge pending | [#77](https://github.com/amoai-tech/Open-mde/pull/77) open | Reuse candidate; verify official ancestry, source/image pins and current checks | — |
-| [SAN-1809](https://linear.app/amo100/issue/SAN-1809) · OpenBot Upgrade 02 — Deploy v1.2.12 to Railway | Deploy accepted v1.2.12 to existing Railway | 🔵 Not Started; Linear Todo | 0% | Existing deployment and SAN-1808 candidate; new target not verified | Accepted merge, protected native backup/restore, actual migration/reseed/runtime proof | — | Prepare read-only inspection and isolated rehearsal in parallel; deploy accepted exact revision only | [SAN-1808](https://linear.app/amo100/issue/SAN-1808) |
+| [SAN-1808](https://linear.app/amo100/issue/SAN-1808) · OpenBot Upgrade 01 — Integrate official v1.2.12 GitHub | Integrate reviewed OpenBot v1.2.12 source | 🟡 In Progress; Linear In Progress | 75% | #77 merged f415dd830; nine PR workflow runs succeeded; main release-policy pins v1.2.12 | Final source acceptance/attestation evidence and coordinator status reconciliation; runtime proof belongs to SAN-1809 | [#77](https://github.com/amoai-tech/Open-mde/pull/77) merged | Verify existing source handoff; do not rebuild candidate or repeat merge | — |
+| [SAN-1809](https://linear.app/amo100/issue/SAN-1809) · OpenBot Upgrade 02 — Deploy v1.2.12 to Railway | Deploy accepted v1.2.12 to existing Railway | 🟡 In Progress; Linear Todo | 25% | Railway reports successful development OpenBot/profile deployment at 97e6ddd43; app and health HTTP 200; Mastra deployment success, exact SHA unreported | Exact runtime image/version, backup/recovery, reseed, identity and signed-in proof; seven staged development changes require owner review | — | Consume current deployment evidence; no redundant redeploy, staged changes or production provisioning from this docs PR | [SAN-1808](https://linear.app/amo100/issue/SAN-1808) |
 | [SAN-1807](https://linear.app/amo100/issue/SAN-1807) · MDE Open — Add only the private Mastra storage | Private Mastra workflow-only storage | 🟡 In Progress; Linear Done | 50% | #72/#73 merged private scoped checkpoint implementation and smoke scripts | Hosted opt-in, actual actor-aware recovery and isolation not proven | [#72](https://github.com/amoai-tech/Open-mde/pull/72) merged, [#73](https://github.com/amoai-tech/Open-mde/pull/73) merged | Preserve off by default; SAN-1740 owns actual recovery proof | — |
 
 ### 2 — Parallel core: identity, database, specialist, UI and QA
@@ -291,7 +291,7 @@ All 84 current mde-open-labelled issues, in recommended delivery phases. Direct 
 
 - SAN-1763 depends on SAN-1761 only; SAN-1762 and SAN-1734 consume the activation receipt downstream. Separate public cutover from development activation. Both are Done in Linear; read back existing activation and do not rerun.
 - SAN-1765 optional High priority, no formal block on SAN-1734. SAN-1723 remains related to SAN-1721; finish the applicable native Records behavior without waiting for all five templates.
-- SAN-1808 and SAN-1809 are distinct source/rollout stages; reuse #77 and existing Railway service. SAN-1807 private workflow storage is merged source, not a second history or transaction store.
+- SAN-1808 and SAN-1809 are distinct source/rollout stages; reuse merged #77 and existing successful development deploy, verify only missing acceptance. SAN-1807 private workflow storage is merged source, not a second history or transaction store.
 - One owner per capability: schema SAN-1761, release SAN-1763, read SAN-1781, tools SAN-1762, contract SAN-1725, QA SAN-1766. Existing merged native adoption guide, canonical feature catalog and skill library take precedence over exported chat reports.
 - [Task queue guide](tasks-md.md): read live claims, reconcile against exact Linear issue, preserve explicit coordinator holds, use one shared evidence receipt, never hand-edit TASKS.md or bulk-sync.
 
@@ -301,7 +301,7 @@ Current source/PR status checked 7 December (not a merge authorization):
 
 | PR | Scope | Recommended action |
 | --- | --- | --- |
-| [#77](https://github.com/amoai-tech/Open-mde/pull/77) | SAN-1808 open v1.2.12 candidate d41c904ec409 | Finish exact-head reviews and required CI; hand accepted revision to SAN-1809 |
+| [#77](https://github.com/amoai-tech/Open-mde/pull/77) | Merged v1.2.12 source f415dd830; nine PR workflow runs succeeded | Verify source evidence handoff and reuse SAN-1809 existing deployment; do not create another candidate |
 | [#61](https://github.com/amoai-tech/Open-mde/pull/61), [#71](https://github.com/amoai-tech/Open-mde/pull/71), [#75](https://github.com/amoai-tech/Open-mde/pull/75) | Merged transaction SQL, activation runbook and isolation tests | Reuse; no second schema package or duplicate two-user test harness; 7 December hosted catalog verified separately |
 | [#47](https://github.com/amoai-tech/Open-mde/pull/47), [#51](https://github.com/amoai-tech/Open-mde/pull/51) | Open discovery and QA follow-ups | Finish existing owners on current head |
 | [#72](https://github.com/amoai-tech/Open-mde/pull/72), [#73](https://github.com/amoai-tech/Open-mde/pull/73) | Merged private workflow-only storage | Keep off by default until actual actor-aware recovery |
@@ -309,7 +309,7 @@ Current source/PR status checked 7 December (not a merge authorization):
 | [#65](https://github.com/amoai-tech/Open-mde/pull/65) | Merged shared Git-native queue | Canonical queue implementation; file-pilot #63 is superseded and should not merge |
 | [#63](https://github.com/amoai-tech/Open-mde/pull/63) | Open obsolete file-backed pilot | Preserve history, recommend close as superseded by #65; no regression to file locking |
 | [#67](https://github.com/amoai-tech/Open-mde/pull/67) | Open progress projection and read-only snapshot | Fix reviewed projection/test issues, regenerate from current roadmap after #62 acceptance; no parallel tracker |
-| [#62](https://github.com/amoai-tech/Open-mde/pull/62) | This canonical roadmap update | Review current graph, exact scope and evidence; no code/deploy mutation |
+| [#62](https://github.com/amoai-tech/Open-mde/pull/62) | Canonical roadmap merged at 97e6ddd43 | Preserve reviewed scope and evidence; PR #67 owns current snapshot correction |
 | [#70](https://github.com/amoai-tech/Open-mde/pull/70), [#57](https://github.com/amoai-tech/Open-mde/pull/57) | Merged dependency/CI policy and Mastra upgrade | Reuse pinned compatible versions and existing updater |
 
 Other earlier PR references in §5 remain dated evidence, not a fresh full PR-state audit. Recheck exact head and required checks at execution. Prior 5 December PR and runtime observations are preserved in git history; current source evidence is not proof of hosted behavior.

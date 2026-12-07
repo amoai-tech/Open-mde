@@ -1,0 +1,9 @@
+{
+  "name": "mde-task-queue-tools",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@tasks-md/cli": "0.10.2",
+    "@tasks-md/lint": "0.10.2"
+  }
+}

@@ -3,4 +3,4 @@ pre-commit:
   commands:
     lint-tasks:
       glob: "TASKS.md"
-      run: DO_NOT_TRACK=1 npx -y @tasks-md/lint@0.10.2 {staged_files}
+      run: DO_NOT_TRACK=1 ./tools/tasks-md/node_modules/.bin/tasks-lint {staged_files}

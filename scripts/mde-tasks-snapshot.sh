@@ -14,6 +14,7 @@ output_dir=$(cd "$RUNNER_TEMP" && pwd -P)
 case "$output_dir/" in
   "$repo_root/"*) echo "RUNNER_TEMP must be outside the checkout." >&2; exit 2 ;;
 esac
+tool_dir="$repo_root/tools/tasks-md/node_modules/@tasks-md"
 ref=refs/heads/tasks-claims
 for attempt in 1 2 3; do
   if ! git fetch origin "$ref:$ref"; then
@@ -21,10 +22,10 @@ for attempt in 1 2 3; do
     continue
   fi
   revision=$(git rev-parse "$ref")
-  npx -y @tasks-md/cli@0.10.2 render > "$RUNNER_TEMP/TASKS.md"
-  npx -y @tasks-md/lint@0.10.2 "$RUNNER_TEMP/TASKS.md"
-  npx -y @tasks-md/cli@0.10.2 doctor
-  npx -y @tasks-md/cli@0.10.2 list --json > "$RUNNER_TEMP/queue.json"
+  node "$tool_dir/cli/dist/cli.js" render > "$RUNNER_TEMP/TASKS.md"
+  node "$tool_dir/lint/dist/cli.js" "$RUNNER_TEMP/TASKS.md"
+  node "$tool_dir/cli/dist/cli.js" doctor
+  node "$tool_dir/cli/dist/cli.js" list --json > "$RUNNER_TEMP/queue.json"
   python3 scripts/mde-progress.py --queue-json "$RUNNER_TEMP/queue.json" > "$RUNNER_TEMP/PROGRESS.md"
   if ! remote_revision=$(git ls-remote --exit-code origin "$ref" | cut -f1); then
     echo "::warning::Claims verification failed (attempt $attempt)."

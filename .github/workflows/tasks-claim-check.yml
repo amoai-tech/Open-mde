@@ -9,12 +9,10 @@ on:
       - scripts/test_mde_progress.py
       - scripts/mde-tasks-snapshot.sh
       - scripts/test-mde-tasks-snapshot.sh
+      - tools/tasks-md/**
       - .tasksmd.json
       - .github/workflows/tasks-claim-check.yml
       - .github/workflows/tasks-snapshot.yml
-concurrency:
-  group: tasks-claim-check-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 permissions:
   contents: read
 concurrency:
@@ -35,12 +33,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Install locked queue tooling
+        run: npm ci --prefix tools/tasks-md --ignore-scripts --no-audit --no-fund --fetch-retries=2 --fetch-timeout=30000
       - name: Lint committed snapshot
         env:
           DO_NOT_TRACK: '1'
-        run: npx -y @tasks-md/lint@0.10.2 TASKS.md
+        run: ./tools/tasks-md/node_modules/.bin/tasks-lint TASKS.md
       - name: Test progress projection
-        run: python3 -m unittest discover -s scripts -p 'test_mde_progress.py'
+        run: python3 scripts/test_mde_progress.py
       - name: Test snapshot retry and fail-closed behavior
         run: bash scripts/test-mde-tasks-snapshot.sh
       - name: Check committed roadmap evidence
