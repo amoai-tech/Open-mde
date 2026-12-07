@@ -1,0 +1,18 @@
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 435
+agent-mastra/src/mastra/verify-run.test.ts
+  h_19419f0c5aa8e2 46
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c6c716f0cfee47102b7dd99b9337809d7daaa29",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
