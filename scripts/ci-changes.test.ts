@@ -148,6 +148,8 @@ describe("a pull request push", () => {
     for (const path of [
       "examples/mde/data/identity.ts",
       "supabase/drafts/20261130221355_mde_business_identity.sql",
+      "supabase/probes/run_viewing_local.sh",
+      "supabase/probes/rental_viewing.sql",
       "tests/mde-profile-postgres.integration.test.ts",
     ]) {
       const decision = decide(
@@ -629,6 +631,34 @@ describe("MDE hosted PR compatibility scope", () => {
       expect(decision.run.mobile).toBe(true);
       expect(decision.run.startup).toBe(true);
     }
+  });
+
+  test("viewing isolation runs unconditionally in the required database job", () => {
+    const workflow = Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    ) as {
+      jobs: Record<
+        string,
+        {
+          if?: string;
+          needs?: string[];
+          steps?: { name?: string; run?: string }[];
+        }
+      >;
+    };
+    const job = workflow.jobs["mde-identity-postgres"];
+    expect(job?.if).toContain("needs.changes.outputs.mde_identity_postgres");
+    expect(
+      job?.steps?.filter((step) =>
+        step.run?.includes("supabase/probes/run_viewing_local.sh"),
+      ),
+    ).toEqual([
+      {
+        name: "Verify restricted rental viewing isolation and transactions",
+        run: "bash supabase/probes/run_viewing_local.sh",
+      },
+    ]);
+    expect(workflow.jobs.verify?.needs).toContain("mde-identity-postgres");
   });
 
   test("workflow gates exhaustive jobs but preserves manual and reusable full CI", () => {

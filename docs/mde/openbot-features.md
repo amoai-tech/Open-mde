@@ -1,17 +1,17 @@
 # OpenBot — Feature Catalog and Real-World MDE Applications
 
-> Companion to [MDE PRD](prd.md) and [Product Experience](user-experience.md) · Verified against official releases on December 1, 2026 · Prelaunch development.
+> Companion to [MDE PRD](prd.md) and [Product Experience](user-experience.md) · Updated against official releases on December 6, 2026 · Prelaunch development.
 
 ## 1. Executive summary
 
 OpenBot supplies the AI workspace, chat, agent integration, skills, native UI, history, memory, apps, permissions, routines and (from v1.2.5) persistent Artifacts. MDE supplies the local marketplace, canonical business records, authorized discovery, booking and payment workflows, and domain-specific screens.
 
-**Recommendation: reuse the merged direct v1.2.2 to v1.2.7 source upgrade**, verify the actual hosted version, then reuse supported native capabilities instead of developing a second platform. Estimated upgrade usefulness to MDE: **97/100**. All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
+**Recommendation: preserve the merged v1.2.7 baseline and evaluate the direct v1.2.12 upgrade through SAN-1716.** Reuse supported native capabilities instead of developing a second platform. Estimated upgrade usefulness to MDE: **96/100**, conditional on migration and runtime proof. See [numbered adoption plan](plan/00-openbot-adoption.md). All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
 
 | Evidence | Current verified state |
 | --- | --- |
 | MDE main source pin | v1.2.7 in [main tenant Dockerfile](https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/Dockerfile) after merged PR #18; not a claim about live deployment |
-| Latest stable upstream | [v1.2.7](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7), published December 1, 2026 at 21:46 UTC |
+| Latest stable upstream reviewed | [v1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12), published December 6, 2026 at 06:06 UTC. Not the MDE main pin. |
 | [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) | Engineering documentation for v1.2.7; not a runtime upgrade |
 | [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) | Merged direct v1.2.7 upgrade; validate hosted runtime and remaining SAN-1716 acceptance |
 | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) | Merged target architecture: native Google/Better Auth, one stable profile in fresh business Supabase, separate operational PostgreSQL |
@@ -48,7 +48,7 @@ Baseline means an existing platform capability at or before the v1.2.2 baseline,
 
 Core UI must remain usable without AI. Use existing React/Vite/TypeScript, native routing, query client, design tokens and supported CopilotKit generative UI. Do not create a second chat, model runtime, identity authority, generic privileged proxy or scheduler.
 
-## 3. Top 20 release improvements for MDE
+## 3. Top 20 improvements through the current v1.2.7 baseline
 
 The ranking follows the product-value review. Multiple features may be part of one upstream capability; they are not separate engineering epics.
 
@@ -75,6 +75,49 @@ The ranking follows the product-value review. Multiple features may be part of o
 | 19 | Existing-session Artifact access and conversation fixes | 1.2.6 | Open a permitted report and resume at latest message | 93 |
 | 20 | Hosted Desktop sign-in recovery and refusal diagnostics | 1.2.7 | Recover a supported Desktop-to-Cloud sign-in | 85 |
 
+### 3.1 Upstream adoption candidates: v1.2.8–v1.2.12
+
+All entries below are documented upstream, **not verified installed in MDE**. See the [numbered adoption plan](plan/00-openbot-adoption.md) for task impact and acceptance. Score = planning estimate of MDE usefulness (0–100; 90+ high leverage, 75–89 useful with prerequisites, lower priority when outside the core journey). Priority Core = first verified marketplace slice or foundational reliability; Advanced = optional after core; Evaluate = only if justified. It is not a measured performance or readiness percentage.
+
+| Capability | Introduced / improved | Real-world MDE use | Priority / value | Reuse strategy and guard |
+| --- | --- | --- | --- | --- |
+| Published Playground components render in chat | [1.2.8](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.8) | One allowed rental comparison component reused by Ask MDE | Core · 100 | Use supported catalog and grants, verify allowed and denied renderer paths |
+| Native interface guidance for connected Bots | [1.2.9](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.9) | Display real apartment cards/tables when useful | Core · 100 | Check actual AG-UI guidance delivery; never replace typed facts with generated inventory |
+| Native checklist progress | 1.2.8 | Search inventory, compare, research gyms and prepare result | Core · 95 | Reuse update_plan when offered; truthful progress, no fake steps |
+| Connected AG-UI tool discovery and parallel reads | 1.2.8 | Search authorized sources concurrently | Core · 94 | Validate tools/grants, bounded parallelism, no parallel duplicate booking writes |
+| Run parts/state by reference | 1.2.9 | Reduce per-message catalog/context transfer | Core · 93 | Capability-gated; upstream examples report a reduction from ~145 KB to a few KB for parts and from ~520 KB to a few KB for stock LangGraph state; measure MDE separately |
+| Event-driven idle reads, long-thread rendering | 1.2.8 | Keep chat and routines current without constant polling | Core · 93 | Verify actual supported deployment events and no lost messages |
+| Incremental conversation replay | [1.2.11](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.11) | Switch from apartment chat to trip chat and return | Core · 97 | In-memory cache of recent agents, fallback full reload; prove refresh/restart and sign-out isolation |
+| Stop-run API / phone stop | 1.2.9 | Stop a long discovery search | Core · 93 | Verify runStop; cancellation is not rollback of a committed transaction |
+| Reconnecting/reconnected AG-UI events | [1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12) | Tell renter when model connection resumes | Core · 96 | Native events work with connected Bots; automatic model retries documented for built-in/TS LangGraph, not assumed to apply to Mastra |
+| Carry on after failed run, queued messages | 1.2.11–12 | Continue after interrupted search; second message waits | Core · 96 | Stable business idempotency key; do not replay committed writes |
+| Long-run model pass renewal | 1.2.12 | Continue research without expired gateway pass | Core · 87 | Verify actual connected engine, spend bounds and authorized scope |
+| Model-aware context window and trimming | 1.2.12 | Long property research retains needed results | Core · 88 | Connected capability openbot.contextWindow; verify model limit; no token-saving guarantees |
+| Scoped native policy rules / Cedar | [1.2.10](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.10)–1.2.12 | Admin restricts external tools and reviews decisions | Core · 95 | CEL migration/replay, no broad allow; business RLS/actor checks still separate |
+| Expanded audit trail and credential kind | 1.2.10 | Investigate tool denial, role change or memory correction | Core · 92 | Review retention and redaction; no private logs in reports |
+| Safer self-host computer/supervisor | 1.2.8 | Customer browsing cannot reach administrative supervisor | Core · 95 | Verify per-user computers, network/credentials and supported image; keep disabled if unproven |
+| Better route/browser error context | 1.2.12 | Diagnose a mobile composer failure | Core · 85 | Route pattern and coarse versions only; no raw URL or credentials |
+| Mobile cards, Markdown and streaming | 1.2.9 | Traveler compares results on phone | Core · 94 | Native mobile is not identical to MDE responsive web; test actual client |
+| File parts and retry | 1.2.12 | Attach a permitted PDF on weak Wi-Fi | Advanced · 90 | Capability attachmentUploadsInParts, progress and size limits; not canonical listing-photo pipeline |
+| Native artifact from chat drawing | 1.2.12 | Keep a private apartment comparison or budget calculator | Advanced · 96 | Existing artifact storage and origin requirements; verify owner/viewer ACL and export |
+| Full-page artifact gallery | 1.2.8–10 | Reopen a saved trip, report or spreadsheet | Advanced · 92 | Configure optional Artifacts, do not build another editor |
+| Cross-Bot and cross-model subagents | 1.2.11 | Ask MDE delegates a trip comparison to a permitted specialist | Advanced · 98 | Verify grants/model connection and native adapter; one customer-facing Bot, simple tool first |
+| Parallel subagent scheduling / memory sharing | 1.2.8–9 | Independently research neighborhoods | Advanced · 92 | Native scheduler limits and shared metadata; measure cost/latency |
+| Confirm bot-formed/imported memories | 1.2.10 | Remember preferred neighborhood only when confirmed | Advanced · 94 | User control and isolation; not a commercial approval gate |
+| Native Learning and skill recording | 1.2.9 | Review reusable discovery skill after successful workflow | Advanced · 85 | Publish only reviewed, scoped skills; no leaking customer data |
+| Routines UI and correct run time zone | 1.2.8, 1.2.12 | Monday report at Bogotá 9 AM | Advanced · 90 | Native schedule, explicit opt-in, pause/revoke, documented missed-window behavior |
+| Complete webhook addresses | 1.2.12 | Copy supported external trigger endpoint | Advanced · 85 | Verify public/API address, signatures and authorized event source; never expose secret URL |
+| Embedded sign-in | 1.2.8–10 | Authorized host app signs its user into embedded OpenBot | Evaluate · 88 | Explicit issuer and allowed origins, reauth/CORS test; existing native Google path remains |
+| Host-token MCP | 1.2.9 | Read user's external account through token exchange | Evaluate · 98 | Embedded sign-in prerequisite, separate key/JWKS, endpoint/scope and per-user revocation; not proof of Supabase actor identity |
+| Private sign-in flow / app reconnect | 1.2.11–12 | Broker reconnects own authorized calendar without posting password in chat | Advanced · 89 | Verify supported connector and user consent, credentials never in conversation |
+| Native bug report / diagnostic improvements | 1.2.9–12 | Customer reports failure with redacted screenshot | Advanced · 82 | Verify deployed capability, safe attachments and support routing |
+| Desktop, managed Windows computers and browser control | 1.2.8–12 | Staff uses approved workspace on a dedicated machine | Evaluate · 70 | Optional; Azure computer provisioning is experimental; no new paid resources or shared customer computer |
+| Calendar/Mermaid and old-browser fixes | 1.2.12 | Open itinerary diagram on Safari | Core · 85 | Verify relevant browser and actual MDE rendering; not booking-provider integration |
+| Model picker Auto/Simplified/all models | 1.2.9–12 | Choose a supported faster or stronger model | Advanced · 82 | Provider entitlements and cost caps; verify exact model used |
+| Stale approval cleanup | 1.2.12 | Old abandoned app-action request no longer blocks the inbox | Core · 88 | Native consent/security approvals remain; no commercial development gate |
+| Time tool and time-zone context | 1.2.12 | Interpret “tomorrow at 10” in customer time zone | Core · 90 | Verify server timestamp, zone, actual booking slot and confirmation |
+| Native app action formatting and clickable table links | 1.2.12 | Open original listing link from a comparison | Core · 88 | Safe source URL, native component rendering; no generated unsafe navigation |
+
 ### Version requirements and release boundaries
 
 | Official release | New or improved behavior | MDE requirement / caveat |
@@ -85,8 +128,17 @@ The ranking follows the product-value review. Multiple features may be part of o
 | [v1.2.5](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.5) | Six Artifact kinds, exports, versions, sharing/comments, page sandbox and consent; Trusted Types | Dedicated compatible versioned bucket, separate origin, supported compiler, scoped access and retention tests |
 | [v1.2.6](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.6) | Existing-session permissions, accurate artifact access errors, latest-message positioning, impossible human-wait cleanup, Cloud account deletion fixes | Test existing sessions and revocation; verify applicable account behavior in self-hosted MDE |
 | [v1.2.7](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7) | Hosted Desktop return-to URL fix and sanitized refusal diagnostics; no new migrations/settings | Relevant to hosted Desktop path if used; not a general fix for MDE native Google login |
+| [v1.2.8](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.8) | Published component fix, native plan, embedded sign-in, event-driven reads, safer Compose, parallel work | Verify optional embed config, component grants and actual deployment capabilities; 5 native migrations |
+| [v1.2.9](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.9) | Native interface guidance, host-token MCP, smaller requests, stop-run, mobile, skills | Host-token requires embed issuer and separate key/allowed endpoint; 4 native migrations |
+| [v1.2.10](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.10) | Memory confirmation, expanded audit, Cedar rules, embedded CORS correction | Test consent, policy replay, revocation; 3 native migrations |
+| [v1.2.11](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.11) | Cross-Bot/model delegation, incremental replay, Cedar policy, app reconnect | Verify actual agent framework, session and grants; 1 native migration |
+| [v1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12) | Native reconnect events, chat-to-artifact, chunked uploads, timezone, queued messages, long-run pass renewal, error reporting | Verify capability flags, actual Mastra behavior, scoped receipt retries; 7 native migrations |
 
-No new feature should require an intermediate production deployment. Official [v1.2.7 release policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permits a direct v1.2.2 upgrade. Four, six and three migrations in v1.2.3, v1.2.4 and v1.2.5 respectively advance native operational migration head 0193_ai_connections_privatemode to 0206_artifacts_collab; v1.2.6 and v1.2.7 add none. Policy recovery is restore-backup and rollbackCompatible is false. Rolling support is not proof of zero downtime for MDE's actual topology. Never downgrade a migrated DB blindly.
+**Historical path: v1.2.2 → v1.2.7.** The checked-in [release-policy.json](../../release-policy.json) (v1.2.7 at review) and [official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permit this direct upgrade. The 13 native migrations (4+6+3) in v1.2.3–v1.2.5 advance 0193_ai_connections_privatemode to 0206_artifacts_collab; v1.2.6 and v1.2.7 add none. For this path, recovery is restore-backup and rollbackCompatible is false.
+
+**Candidate path: v1.2.7 → v1.2.12.** The [official v1.2.12 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/release-policy.json), fetched and checked on December 6, 2026 (Bogotá), includes v1.2.7 in upgrade.fromVersions and 0206_artifacts_collab in compatibility.database.from; compatibility.database.to is 0226_close_moved_on_approvals. The five linked upstream release notes above specify 20 cumulative native migrations (5+4+3+1+7). For this path, recovery is restore-backup and rollbackCompatible is false. These are verified upstream source facts, not the local installed version or proof of a successful MDE upgrade. Before execution, SAN-1716/SAN-1758 must refetch the official target policy and release notes, confirm source version/head against the actual native database, record the exact migration count and target head, and rehearse upgrade plus restore on an isolated native volume. Stop if any value differs; update the plan with verified evidence. Never run native migrations against business Supabase. No new feature should require an intermediate production deployment; use the direct upgrade only after verifying the actual source and target policy.
+
+For either path, upstream rolling support is not evidence of zero downtime in MDE's topology. Never downgrade a migrated database blindly.
 
 ## 4. Six native Artifact types and applications
 
@@ -309,7 +361,7 @@ flowchart LR
   R --> A["Optional native Artifacts"]
 ```
 
-Merged PR #7 and current main establish the target identity/DB architecture; actual provisioning, session binding and actor transport remain pending. Synchronize older PR branches before integration. OpenBot owns operational PostgreSQL and native migrations; Intelligence owns conversation history; business Supabase owns domain data/roles/RLS/RPCs; private Mastra checkpoints only where necessary. Never run native migrations on either legacy or new business DB. Preserve legacy Vercel MDE and Fintech independently.
+Merged PR #7 and current main establish the target identity/DB architecture; actual provisioning, session binding and actor transport remain pending. Synchronize older PR branches before integration. OpenBot owns operational PostgreSQL and native migrations; Intelligence owns conversation history; business Supabase owns domain data/roles/RLS/RPCs; private Mastra checkpoints only where necessary (merged [#72](https://github.com/amoai-tech/Open-mde/pull/72) and [#73](https://github.com/amoai-tech/Open-mde/pull/73) add optional storage profiles; neither proves hosted activation). Never run native migrations on either legacy or new business DB. Preserve legacy Vercel MDE and Fintech independently.
 
 No business certification gates in development. Keep authorization, membership, lawful media, truthful provenance, current role checks, consent, audit, atomicity and idempotency. External-only listings link to original source; internal viewing requires a real canonical listing and actual authorized broker assignment. An imported canonical candidate may transact regardless of commercial eligibility flags. No fabricated availability or payment success.
 
@@ -340,7 +392,7 @@ Do not mark any item complete from this documentation. Record actual deployed so
 
 | Area | Success evidence / negative proof |
 | --- | --- |
-| Upgrade | Backup/restore tested on isolated data, expected 13 migrations, correct version/image, legacy/Fintech untouched |
+| Upgrade | Backup/restore tested on isolated data, expected migration count for actual source/target (13 for v1.2.2 to v1.2.7; 20 for v1.2.7 to v1.2.12), correct version/image, legacy/Fintech untouched |
 | Tenant | One Ask MDE, ten configured skills, no duplicate grants or seed records |
 | Identity | Two independent users, stable issuer+subject mapping, current membership, revocation and cross-user denial |
 | Native AI | Gemini/Mastra actual multi-step tool calls, progress, Stop/Retry, provider 429/backoff, history restore and actual error recovery |
@@ -361,6 +413,8 @@ Do not mark any item complete from this documentation. Record actual deployed so
 | --- | --- |
 | [OpenBot official repository v1.2.7](https://github.com/CopilotKit/OpenBot/tree/v1.2.7) | Native platform overview, pinned source and supported capabilities |
 | [Official releases](https://github.com/CopilotKit/OpenBot/releases) | Introduction versions, fixes, configuration and release-specific limits |
+| [Official v1.2.12 docs](https://github.com/CopilotKit/OpenBot/tree/v1.2.12/docs), [upgrade policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/release-policy.json) | Candidate features and migration boundaries, not MDE installation evidence |
+| [v1.2.12 agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/agent-frameworks.md), [configuration](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/configuration.md), [architecture](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/architecture.md) | Exact guidance, connected Bots, host-token prerequisites and security boundaries |
 | [Release policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) | Supported upgrade origins, migration head, recovery |
 | [Native architecture](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/architecture.md) | Platform and storage boundaries |
 | [Configuration](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/configuration.md) | Supported settings and capability enablement |
