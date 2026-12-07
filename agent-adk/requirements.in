@@ -16,3 +16,6 @@ litellm<1.106.0
 fastapi
 python-multipart
 uvicorn[standard]
+
+# Security compatibility probe: patched filelock; preserve existing LiteLLM upper bound.
+filelock>=4.3.2,<5

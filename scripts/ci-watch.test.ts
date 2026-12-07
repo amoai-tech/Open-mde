@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  budgetsWithLimits,
   failingTests,
   flakyAcrossRuns,
   flakyInRun,
@@ -109,5 +118,47 @@ describe("one issue per title", () => {
 
   test("no issue with the title is none", () => {
     expect(keeperOf(issues, "CI over budget: CI / build")).toBeUndefined();
+  });
+});
+
+describe("PR workflow data boundaries", () => {
+  test("rejects symlinked budgets, workflow files, and directories", () => {
+    const root = mkdtempSync(join(tmpdir(), "ci-watch-paths-"));
+    try {
+      const github = join(root, ".github");
+      const outside = join(root, "outside");
+      mkdirSync(outside);
+      writeFileSync(
+        join(outside, "ci-budgets.json"),
+        JSON.stringify({ limits: {} }),
+      );
+      symlinkSync(outside, github, "dir");
+      expect(() => budgetsWithLimits(root)).toThrow(
+        "regular .github directory",
+      );
+      rmSync(github);
+      mkdirSync(github);
+      expect(budgetsWithLimits(root)).toBeUndefined();
+      const budget = join(github, "ci-budgets.json");
+      symlinkSync(join(outside, "ci-budgets.json"), budget);
+      expect(() => budgetsWithLimits(root)).toThrow("regular budget file");
+      rmSync(budget);
+      writeFileSync(budget, JSON.stringify({ limits: {} }));
+      const workflows = join(github, "workflows");
+      symlinkSync(outside, workflows, "dir");
+      expect(() => budgetsWithLimits(root)).toThrow(
+        "regular workflows directory",
+      );
+      rmSync(workflows);
+      mkdirSync(workflows);
+      const workflow = join(workflows, "ci.yml");
+      symlinkSync(join(outside, "ci-budgets.json"), workflow);
+      expect(() => budgetsWithLimits(root)).toThrow("regular workflow files");
+      rmSync(workflow);
+      writeFileSync(workflow, "name: CI\n");
+      expect(budgetsWithLimits(root)?.limits).toEqual({});
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

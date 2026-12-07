@@ -33,7 +33,13 @@
  * run instead of the event's. `--tree <dir>` reads the run's own workflow files and budgets from
  * there, for the job count of a pull request's run.
  */
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import {
   type BudgetFile,
@@ -391,7 +397,28 @@ export function recordBody(
  * (or with no budget file at all) has none, and its job count cannot be checked against them.
  */
 export function budgetsWithLimits(root: string): BudgetFile | undefined {
-  if (!existsSync(join(root, ".github/ci-budgets.json"))) return undefined;
+  // The PR checkout is data, not trusted filesystem structure. Reject links
+  // before the privileged watcher reads a budget or workflow file.
+  const github = join(root, ".github");
+  const githubStat = lstatSync(github, { throwIfNoEntry: false });
+  if (!githubStat) return undefined;
+  if (!githubStat.isDirectory())
+    throw new Error("CI watch requires a regular .github directory");
+  const budget = lstatSync(join(github, "ci-budgets.json"), {
+    throwIfNoEntry: false,
+  });
+  if (!budget) return undefined;
+  if (!budget.isFile())
+    throw new Error("CI watch requires a regular budget file");
+  const workflows = join(github, "workflows");
+  if (!lstatSync(workflows).isDirectory())
+    throw new Error("CI watch requires a regular workflows directory");
+  for (const name of readdirSync(workflows).filter((name) =>
+    /\.ya?ml$/.test(name),
+  )) {
+    if (!lstatSync(join(workflows, name)).isFile())
+      throw new Error("CI watch requires regular workflow files");
+  }
   const file = readBudgets(root);
   return file.limits && typeof file.limits === "object" ? file : undefined;
 }
