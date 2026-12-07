@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-432a12e0-7c64-4042-9417-9d2ea29f8756",
+  "task_id": "san-1721",
+  "event_type": "updated",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:51:35.817Z",
+  "parent_event_ids": [],
+  "payload": {
+    "body": "https://linear.app/amo100/issue/SAN-1721 — Reuse SAN-1766 shared authenticated evidence; prove core list/search/detail and consented viewing first; full applicable map/media/mobile acceptance remains. All five templates are not a hard blocker.",
+    "blocked_by": [
+      "san-1768",
+      "san-1762",
+      "san-1719",
+      "san-1720"
+    ]
+  }
+}
