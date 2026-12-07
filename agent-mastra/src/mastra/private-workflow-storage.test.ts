@@ -147,6 +147,12 @@ test("Supabase target is explicit and limited to the new project", async () => {
     );
     await pool.end();
   }
+  const pinned = privateWorkflowPool(
+    { ...env, MDE_MASTRA_STORAGE_URL: direct.replace(":5432", "") },
+    "runtime",
+  );
+  expect(pinned.options.connectionString).toContain(":5432/");
+  await pinned.end();
   for (const url of [
     direct.replace(project, "zkwcbyxiwklihegjhuql"),
     direct.replace("supabase.co", "supabase.co.invalid"),

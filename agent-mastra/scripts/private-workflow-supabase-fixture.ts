@@ -14,11 +14,17 @@ export async function sharedFixturePool(
   mode: "owner" | "runtime",
 ): Promise<Pool> {
   const role = mode === "owner" ? "mde_mastra_owner" : "mde_mastra_runtime";
-  const url = new URL(
+  const raw =
     (mode === "owner"
       ? process.env.MDE_MASTRA_STORAGE_OWNER_URL
-      : process.env.MDE_MASTRA_STORAGE_URL) ?? "",
-  );
+      : process.env.MDE_MASTRA_STORAGE_URL) ?? "";
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    // Never print the raw value: a malformed URL can contain the password.
+    throw new Error("Invalid shared fixture storage URL");
+  }
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.pathname, "/mde_mastra");
   assert.equal(url.username, role);

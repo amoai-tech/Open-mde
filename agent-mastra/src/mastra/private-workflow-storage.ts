@@ -1,6 +1,6 @@
 import { MastraCompositeStore } from "@mastra/core/storage";
 import { WorkflowsPG } from "@mastra/pg";
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 
 // Keep the dedicated database default. The explicitly selected new MDE
 // Supabase target shares a database, not privileges or the Data API.
@@ -79,8 +79,11 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
     // Do not include the input, URL or database error in a startup message.
     throw new Error("Invalid private Mastra storage connection configuration");
   }
+  // PGPORT is a process-wide default. Pin the port in the connection string so
+  // an omitted port cannot be redirected to the transaction pooler (6543).
+  if (!url.port) url.port = "5432";
   const pool = new Pool({
-    connectionString: value,
+    connectionString: url.toString(),
     ssl: {
       rejectUnauthorized: true,
       ...(env.MDE_MASTRA_STORAGE_CA ? { ca: env.MDE_MASTRA_STORAGE_CA } : {}),
@@ -258,7 +261,7 @@ async function verifyWorkflowTables(pool: Pool, target: StorageTarget) {
   }
 }
 
-async function verifySharedWorkflowPolicies(pool: Pool) {
+async function verifySharedWorkflowPolicies(pool: Pool | PoolClient) {
   const {
     rows: [policies],
   } = await pool.query(`
@@ -349,6 +352,9 @@ export async function initializePrivateWorkflowStorage(
         `grant select,insert,update,delete on ${name} to mde_mastra_runtime`,
       );
     }
+    // An unexpected extra policy would make the runtime reject this schema
+    // after a successful-looking initialization. Fail before committing instead.
+    await verifySharedWorkflowPolicies(client);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");

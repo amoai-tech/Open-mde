@@ -121,6 +121,15 @@ run scripts/private-workflow-supabase-fixture.ts init
 run scripts/private-workflow-supabase-fixture.ts verify
 run scripts/private-workflow-supabase-fixture.ts init
 run scripts/private-workflow-supabase-fixture.ts verify
+# An unexpected extra policy must fail initialization before it commits.
+shared_sql -c "create policy qa_extra on mastra_private.mastra_workflow_snapshot for select to mde_mastra_runtime using (true)" >/dev/null
+if run scripts/private-workflow-supabase-fixture.ts init >"$scratch/extra-policy.log" 2>&1; then
+  echo 'Unexpected initialization success with an extra policy'
+  exit 1
+fi
+grep -q 'Private Mastra workflow policies rejected' "$scratch/extra-policy.log"
+shared_sql -c 'drop policy qa_extra on mastra_private.mastra_workflow_snapshot' >/dev/null
+run scripts/private-workflow-supabase-fixture.ts verify
 for pair in \
   'grant select on public.qa_unrelated to public|revoke select on public.qa_unrelated from public' \
   'grant select(id) on public.qa_unrelated to public|revoke select(id) on public.qa_unrelated from public' \
