@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-533464c6-7587-4662-80a9-81034440a7c7",
+  "task_id": "san-1746-correct-existing-pr-67-progress-projection-and-queu",
+  "event_type": "released",
+  "actor_id": "mde-pr67-followup-1796642566-3608942",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T11:29:49.881Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
