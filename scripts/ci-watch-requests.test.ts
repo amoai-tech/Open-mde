@@ -122,7 +122,6 @@ const setupWindow: Issue = {
 /** The issues of the jobs these runs have over budget, already open. */
 const overIssues: Issue[] = [
   webkit,
-  setupWindow,
   {
     number: 3002,
     title: "CI over budget: CI / (whole run in the merge queue)",
@@ -169,6 +168,21 @@ describe("a run in the merge queue", () => {
     expect(requests.some((r) => r.includes("state=closed"))).toBe(false);
   });
 
+  test("closes a previously over-budget desktop setup window under the MDE budget", () => {
+    const { exit, requests, out } = watch(newest, {
+      issues: [record, ...overIssues, setupWindow],
+    });
+    expect(exit).toBe(0);
+    expect(requests).toHaveLength(4 + 2);
+    const close = requests.filter((r) => r.includes("state=closed"));
+    expect(close).toHaveLength(1);
+    expect(close[0]).toContain(
+      `repos/${REPOSITORY}/issues/${setupWindow.number}`,
+    );
+    expect(out).toContain("still over, #2790");
+    expect(out).toContain(`closed #${setupWindow.number}`);
+  });
+
   test("closes at most five stale issues in one run", () => {
     const stale = Array.from({ length: 12 }, (_, i) => ({
       number: 4000 + i,
@@ -187,9 +201,15 @@ describe("a run in the merge queue", () => {
 
   test("a job newly over budget costs three requests, once: its issue is opened", () => {
     const { requests } = watch(newest, { issues: [record] });
-    // Three jobs newly over: for each, the ci-budget issues (to reopen one closed), the new issue,
-    // and the check for one opened at the same moment.
-    expect(requests).toHaveLength(4 + 3 * 3);
+    // Two jobs remain over MDE's actual budgets: WebKit and the whole merge-queue run.
+    // Each costs three requests: look for a closed issue, open it, and check for a race.
+    expect(requests).toHaveLength(4 + 2 * 3);
+    const titles = requests.flatMap((r) =>
+      r.filter((a) => a.startsWith("title=CI over budget:")),
+    );
+    expect(titles.sort()).toEqual(
+      overIssues.map((issue) => `title=${issue.title}`).sort(),
+    );
   });
 });
 

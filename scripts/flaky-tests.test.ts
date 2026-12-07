@@ -406,7 +406,7 @@ describe("the token stays out of the test steps", () => {
   });
 });
 
-test("the watch reads the notes of every job that runs tests, and of no other, after a queue or main run, one at a time", () => {
+test("the watch reads the notes of every job that runs tests, and of no other, after an accepted main push, one at a time", () => {
   // Reading every job's annotations took the backend's first sweep past its time; the watch reads
   // only the jobs JOBS names, so it must name each one a note can come from.
   const watch = Bun.YAML.parse(
@@ -427,8 +427,15 @@ test("the watch reads the notes of every job that runs tests, and of no other, a
     "workflow_run",
   ]);
   expect(watch.jobs.watch.if).not.toContain("pull_request");
+  expect(watch.jobs.watch.if).not.toContain("merge_group");
   expect(watch.jobs.watch.if).toContain(
-    "github.event.workflow_run.event == 'merge_group'",
+    "github.event.workflow_run.event == 'push'",
+  );
+  expect(watch.jobs.watch.if).toContain(
+    "github.event.workflow_run.head_branch == 'main'",
+  );
+  expect(watch.jobs.watch.if).toContain(
+    "github.event.workflow_run.head_repository.full_name == github.repository",
   );
   expect(watch.jobs.watch.concurrency).toEqual({
     group: "flaky-tests",
@@ -597,7 +604,9 @@ describe("the watch of one finished run makes a bounded number of requests", () 
     id: 5,
     html_url: "https://github.com/CopilotKit/OpenBot/actions/runs/5",
     check_suite_id: 7,
-    event: "merge_group",
+    event: "push",
+    head_branch: "main",
+    head_repository: { full_name: FAKE_REPOSITORY },
   };
   const watch = async () => {
     calls = [];
@@ -609,6 +618,26 @@ describe("the watch of one finished run makes a bounded number of requests", () 
     }).catch((error: Error) => [`Stopped: ${error.message}`]);
     return { github, said };
   };
+
+  test("unaccepted runs cannot read forged annotations or mutate quarantine state", async () => {
+    for (const rejected of [
+      { ...run, event: "merge_group" },
+      { ...run, event: "pull_request" },
+      { ...run, head_branch: "feature" },
+      { ...run, head_repository: { full_name: "fork/OpenBot" } },
+      { ...run, head_repository: undefined },
+    ]) {
+      calls = [];
+      const github = new GitHub(`http://127.0.0.1:${fake.port}`, "t");
+      const said = await watchRun(github, FAKE_REPOSITORY, rejected, {
+        jobs: /^tests \(/,
+        dryRun: false,
+        now: new Date("2026-12-05T00:00:00Z"),
+      });
+      expect(calls).toEqual([]);
+      expect(said.join("\n")).toContain("quarantine state left alone");
+    }
+  });
 
   test("a run that left no note costs one request", async () => {
     jobs = 45;

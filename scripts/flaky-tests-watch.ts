@@ -25,7 +25,8 @@
  * MAX_REQUESTS requests, stops when the token's hour runs low (LEAVE_FOR_OTHERS), and never fails:
  * a rate limit or an API error is a warning, and the watch ends green.
  *
- * Runs from forks are left alone. Env: GITHUB_REPOSITORY, GITHUB_EVENT_PATH (a workflow_run event),
+ * Only accepted main-branch push runs may change quarantine state; PR and merge-group
+ * annotations are untrusted. Env: GITHUB_REPOSITORY, GITHUB_EVENT_PATH (a workflow_run event),
  * GH_TOKEN (checks: read, issues: write), JOBS (a regular expression for the names of the jobs
  * that run tests, whose notes are read; unset, every job's). `--run <id>` reads that run instead of
  * the event's; `--dry-run` says what it would do and does nothing.
@@ -421,6 +422,7 @@ export type FinishedRun = {
   html_url: string;
   check_suite_id: number;
   event: string;
+  head_branch?: string | null;
   head_repository?: { full_name: string } | null;
 };
 
@@ -527,8 +529,14 @@ export async function watchRun(
   run: FinishedRun,
   options: { jobs: RegExp; dryRun: boolean; now: Date },
 ): Promise<string[]> {
-  if (run.head_repository && run.head_repository.full_name !== repository) {
-    return ["A run from a fork: left alone."];
+  // A merge queue still executes PR-controlled code. Its annotations can be forged and
+  // must not create or update issues whose state makes failing tests non-blocking.
+  if (
+    run.event !== "push" ||
+    run.head_branch !== "main" ||
+    run.head_repository?.full_name !== repository
+  ) {
+    return ["Not an accepted main-branch push: quarantine state left alone."];
   }
   const observations = await notesOf(github, repository, run, options.jobs);
   if (!observations.length) {

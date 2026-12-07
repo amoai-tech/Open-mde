@@ -1,6 +1,6 @@
 name: Flaky tests
 
-# After each run of CI from the merge queue or on main: reads the "Flaky tests" notes that one run's
+# After each accepted push run of CI on main: reads the "Flaky tests" notes that one run's
 # test steps left (scripts/flaky-tests.ts), and keeps one `flaky-test` issue per flaky test
 # (scripts/flaky-tests-watch.ts). A test that failed and then passed on its retry opens its issue,
 # with an owner and a review date, and is set aside while the issue is open: it still runs, and its
@@ -9,8 +9,8 @@ name: Flaky tests
 #
 # It reads only the run that woke it, in at most 25 requests (two when the run left no note), and
 # stops when the token's hour runs low: the repository's token is shared by every workflow. A rate
-# limit or an API error is a warning; this never fails. Pull requests' runs are left to the queue's:
-# a pull request's own change may be what fails, and the queue tests the same tests on main.
+# limit or an API error is a warning; this never fails. Pull-request and merge-group
+# annotations cannot change quarantine state, because their code has not yet been accepted.
 # It reads runs and their notes through the API only; nothing here checks out or runs a pull
 # request's code, and runs from forks are left alone.
 on:
@@ -34,8 +34,12 @@ permissions:
 jobs:
   watch:
     name: flaky tests
-    # A run of the merge queue or of main, or one asked for by hand; a pull request's needs nothing.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'merge_group' || github.event.workflow_run.event == 'push'
+    # Only accepted main pushes may mutate quarantine state; manual runs are also validated in the script.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # One at a time, so two never write one issue at once, and none piles up behind another.
