@@ -334,6 +334,9 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
     from pg_roles where rolname = session_user
   `;
   if (
+    // `mde_business_login` is provisioned LOGIN, NOINHERIT, NOBYPASSRLS by
+    // supabase/activation.md. INHERIT would let it spend the rental-reader grant without the
+    // explicit SET ROLE the transaction performs, so a role with INHERIT is refused by design.
     !login?.rolcanlogin ||
     !login.reader_member ||
     login.writer_member ||

@@ -448,8 +448,9 @@ async function requireActorToken(authority: ActorAuthority): Promise<string> {
   try {
     token = await authority.tokenForRun();
   } catch {
-    // A fixed line, never the thrown value: it could carry a token or a connection string.
-    console.error("MDE actor authority failed");
+    // A fixed line plus a trace id, never the thrown value: it could carry a token or a
+    // connection string. The caller still gets one fixed UNAUTHENTICATED result.
+    console.error("MDE actor authority failed", crypto.randomUUID());
     token = null;
   }
   if (
