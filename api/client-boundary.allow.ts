@@ -504,6 +504,12 @@ export const ALLOWED: Allowed[] = [
     rule: "third-party",
     why: "the disposable no-network Mastra container's native HTTP endpoints, never OpenBot's server",
   },
+  {
+    file: "scripts/mde-mastra-storage-smoke.sh",
+    what: /^(\/health|\/api\/agents|\/api\/agents\/ask-mde|\/api\/workflows|\/api\/workflows\/private-recovery-probe\/runs|\/api\/stored\/workflows|\/api\/agent-builder\/create-agent\/create-run|\/api\/agents\/ask-mde\/(?:approve-tool-call|decline-tool-call|resume-stream|send-tool-approval))$/,
+    rule: "third-party",
+    why: "the disposable private Mastra container's native health, roster and checkpoint denial tests, never OpenBot's server",
+  },
   // Scripts that run and stop a server on this machine.
   {
     file: "scripts/update-local.ts",

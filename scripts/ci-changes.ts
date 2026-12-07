@@ -187,6 +187,7 @@ export const CI_RULES: Rule[] = [
         "shared/model-providers.json",
         "examples/mde/agents.yaml",
         "scripts/mde-mastra-docker-smoke.sh",
+        "scripts/mde-mastra-storage-smoke.sh",
         "renovate.json",
         ".dockerignore",
       )(path) || ciInputs(path),
