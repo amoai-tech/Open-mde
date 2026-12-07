@@ -19,6 +19,13 @@ export type RunAssertion = {
 
 const CONTEXT = "openbot:agent-run";
 
+export type VerifyRunOptions = {
+  /** The Bot this harness serves; an assertion for another Bot is refused. */
+  expectedBotId?: string;
+  /** The longest lifetime accepted from `exp - now`; a far-future token is refused. */
+  maxTtlMs?: number;
+};
+
 function sign(payload: string, key: string): string {
   const derived = createHmac("sha256", key).update(CONTEXT).digest();
   return createHmac("sha256", derived).update(payload).digest("base64url");
@@ -28,6 +35,7 @@ export function verifyRunAssertion(
   assertion: unknown,
   key: string,
   now = Date.now(),
+  options: VerifyRunOptions = {},
 ): RunAssertion | null {
   if (typeof assertion !== "string" || assertion.length === 0 || !key) {
     return null;
@@ -54,6 +62,12 @@ export function verifyRunAssertion(
     typeof claims.exp !== "number" ||
     claims.exp <= now
   ) {
+    return null;
+  }
+  if (options.expectedBotId && claims.botId !== options.expectedBotId) {
+    return null;
+  }
+  if (options.maxTtlMs !== undefined && claims.exp - now > options.maxTtlMs) {
     return null;
   }
   return {

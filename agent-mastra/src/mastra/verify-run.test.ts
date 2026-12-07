@@ -53,4 +53,30 @@ describe("OpenBot run assertion", () => {
       verifyRunAssertion(mint({ ...claims, exp: now - 1 }), KEY, now),
     ).toBeNull();
   });
+
+  test("refuses another Bot and an unbounded lifetime", () => {
+    const now = Date.now();
+    const assertion = mint({
+      botId: "another-bot",
+      actorId: "person-1",
+      runId: "run-1",
+      depth: 0,
+      exp: now + 60_000,
+    });
+    expect(
+      verifyRunAssertion(assertion, KEY, now, { expectedBotId: "ask-mde" }),
+    ).toBeNull();
+    expect(
+      verifyRunAssertion(assertion, KEY, now, {
+        expectedBotId: "another-bot",
+        maxTtlMs: 30_000,
+      }),
+    ).toBeNull();
+    expect(
+      verifyRunAssertion(assertion, KEY, now, {
+        expectedBotId: "another-bot",
+        maxTtlMs: 120_000,
+      }),
+    ).not.toBeNull();
+  });
 });

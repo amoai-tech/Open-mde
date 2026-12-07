@@ -36,7 +36,6 @@ import {
 import { progressReminder } from "./progress-reminder";
 import { withPromptCache } from "./prompt-cache";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
-import { verifyRunAssertion } from "./verify-run";
 
 /** The providers this Bot can drive: the ones whose SDK modules it loads below. */
 const SUPPORTED_PROVIDERS = new Set(["openai", "anthropic"]);
@@ -492,46 +491,6 @@ export const mastra = new Mastra({
         }
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
-        }
-        if (
-          context.req.method === "POST" &&
-          pathname.startsWith("/api/agents/")
-        ) {
-          const body = await context.req.raw
-            .clone()
-            .json()
-            .catch(() => null);
-          const forwarded =
-            body?.forwardedProps ??
-            body?.requestContext?.["ag-ui"]?.forwardedProps;
-          const run = forwarded?.openbotRun;
-          console.log(
-            "MDE native run",
-            JSON.stringify({
-              top: body && typeof body === "object" ? Object.keys(body) : [],
-              requestContext:
-                body?.requestContext && typeof body.requestContext === "object"
-                  ? Object.keys(body.requestContext)
-                  : [],
-              agUiKeys:
-                agUi && typeof agUi === "object" ? Object.keys(agUi) : [],
-              descriptions: Array.isArray(agUi?.context)
-                ? agUi.context.map((entry: unknown) =>
-                    entry && typeof entry === "object" && "description" in entry
-                      ? entry.description
-                      : null,
-                  )
-                : [],
-              found: typeof run === "string",
-              verified:
-                typeof run === "string"
-                  ? verifyRunAssertion(
-                      run,
-                      process.env.KEY_ENCRYPTION_KEY ?? "",
-                    ) !== null
-                  : false,
-            }),
-          );
         }
         if (
           privateWorkflowStorage &&
