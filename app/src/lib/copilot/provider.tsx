@@ -68,6 +68,10 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
     <CopilotKitProvider
       enableInspector={false}
       runtimeUrl={apiUrl("/api/copilotkit")}
+      // OpenBot's native runtime is mounted in multi-route mode. The SDK default is the
+      // single-route envelope, which the runtime answers 404 for POST /api/copilotkit and
+      // 500 for /info; negotiate the endpoints the server actually mounts.
+      useSingleEndpoint={false}
       credentials="include"
       headers={headers}
       properties={properties}
