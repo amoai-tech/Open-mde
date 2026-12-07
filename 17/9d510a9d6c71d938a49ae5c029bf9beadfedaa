@@ -1,0 +1,14 @@
+docs/mde/plan/01-discovery.md
+  h_19419f0c5aa8e2 1,9-20,24,26,28-59,61-101,103,105,107,109-125,160,162,178,211,241,271,300,312,314,326,328,334,352,362,364,376,378,392,394,408,410,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "179d510a9d6c71d938a49ae5c029bf9beadfedaa",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
