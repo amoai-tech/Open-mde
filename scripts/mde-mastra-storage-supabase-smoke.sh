@@ -16,7 +16,9 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$qa/supabase/migrations"
 # Allocate distinct local ports without touching other running projects.
-python3 - "$project" "$qa/supabase/config.toml" <<'PY'
+# Docker binds later, so retry on the remaining allocation/bind race.
+allocate_ports() {
+  python3 - "$project" "$qa/supabase/config.toml" <<'PY'
 import re, socket, sys
 from pathlib import Path
 sockets = []
@@ -30,6 +32,7 @@ config = re.sub(r'^project_id = .*$', f'project_id = "{sys.argv[1]}"', config, f
 config = re.sub(r'^(port|shadow_port) = \d+$', lambda m: m[1] + " = " + port(m), config, flags=re.M)
 Path(sys.argv[2]).write_text(config)
 PY
+}
 {
   # shellcheck disable=SC2016
   printf '%s\n' 'do $bootstrap$ begin if to_regprocedure('"'"'public.rls_auto_enable()'"'"') is null then'
@@ -39,10 +42,23 @@ PY
 } > "$qa/supabase/migrations/20261130205556_qa_rls_bootstrap.sql"
 cp supabase/migrations/*.sql "$qa/supabase/migrations/"
 printf '\n' > "$qa/supabase/seed.sql"
-if ! supabase --workdir "$qa" start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >"$qa/start.log" 2>&1; then
-  echo 'Isolated Supabase start failed (details withheld)'
-  exit 1
-fi
+# Only retry known port-binding conflicts. Other startup failures remain fatal.
+# Stop only our unique disposable project before allocating fresh ports.
+for attempt in 1 2 3; do
+  allocate_ports
+  if supabase --workdir "$qa" start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >"$qa/start.log" 2>&1; then
+    break
+  fi
+  if [[ "$attempt" == 3 ]] || ! grep -Eqi 'address already in use|port is already allocated|port already allocated|port [0-9]+ (is )?already in use|bind.*already in use|port conflict' "$qa/start.log"; then
+    echo 'Isolated Supabase start failed (details withheld)'
+    exit 1
+  fi
+  echo "Isolated Supabase port conflict (attempt $attempt/3); retrying with fresh ports"
+  if ! supabase --workdir "$qa" stop --project-id "$project" --no-backup >"$qa/retry-stop.log" 2>&1; then
+    echo 'Could not clean up disposable Supabase project before retry (details withheld)'
+    exit 1
+  fi
+done
 sql() { docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
 # Prove platform identity and business table count before applying the private bootstrap.
 test "$(sql -Atc "select count(*) from pg_tables where schemaname='public'")" = 12
