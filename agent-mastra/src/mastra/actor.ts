@@ -30,7 +30,7 @@ function profileDatabase(): SQL {
   }
   if (
     !url.password ||
-    !/^mde_profile_login\.[a-z0-9]{20}$/.test(
+    !/^mde_(?:profile|actor_resolver)_login\.[a-z0-9]{20}$/.test(
       decodeURIComponent(url.username),
     ) ||
     url.port !== "5432" ||
