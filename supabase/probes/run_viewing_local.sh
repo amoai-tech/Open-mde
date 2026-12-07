@@ -103,6 +103,35 @@ test "$(sql -At -c 'select count(*) from public.leads;')" = 3
 test "$(sql -At -c 'select count(*) from public.showings;')" = 3
 test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 4
 sql -c 'drop table public.qa_barrier;' >/dev/null
+
+# SAN-1783: two customers see only their own viewings; a forged token is refused.
+sql -1 <<'SQL' >/dev/null
+set session authorization mde_business_login;
+select public.qa_actor_token('22222222-2222-4222-8222-222222222222',
+                             clock_timestamp() + interval '55 seconds') as b \gset
+select mde_private.request_viewing(
+  :'b',
+  'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
+  (select future_at from public.qa_params),
+  'Isolation probe B',
+  'rv:isolation-b'
+);
+SQL
+a_expected="$(sql -At -c "select string_agg(s.id::text, ',' order by s.id) from public.leads l join public.showings s on s.lead_id = l.id where l.user_id = '11111111-1111-4111-8111-111111111111';")"
+b_expected="$(sql -At -c "select string_agg(s.id::text, ',' order by s.id) from public.leads l join public.showings s on s.lead_id = l.id where l.user_id = '22222222-2222-4222-8222-222222222222';")"
+a_listed="$(sql -At -c "select string_agg(viewing_id::text, ',' order by viewing_id) from mde_private.list_my_viewings(public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'), 50, null, null);")"
+b_listed="$(sql -At -c "select string_agg(viewing_id::text, ',' order by viewing_id) from mde_private.list_my_viewings(public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds'), 50, null, null);")"
+test -n "$a_expected"; test -n "$b_expected"
+test "$a_listed" = "$a_expected"
+test "$b_listed" = "$b_expected"
+for id in $(printf '%s' "$b_expected" | tr ',' ' '); do
+  case ",$a_listed," in *",$id,"*) echo "customer A saw B's viewing $id" >&2; exit 1;; esac
+done
+test "$(sql -At -c "select count(*) from mde_private.list_my_viewings(public.qa_actor_token('55555555-5555-4555-8555-555555555555', clock_timestamp() + interval '55 seconds'), 50, null, null);")" = 0
+if sql -c "select * from mde_private.list_my_viewings(public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x', 50, null, null)" >/dev/null 2>&1; then
+  echo 'A forged actor token was accepted' >&2; exit 1
+fi
+echo 'Cross-customer viewing isolation and forged-token rejection: PASS'
 sql -c 'revoke select on public.qa_params from mde_business_login;' >/dev/null
 
 # The runtime login is a passwordless LOGIN with one public reader membership.
@@ -192,4 +221,4 @@ test "$(sql -At -c "select rolcanlogin and rolpassword is not null from pg_authi
 echo 'Role DDL replay preserves disabled login and provisioned credential: PASS'
 echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 
-echo 'RENTAL VIEWING PROBE: PASS (token identity, owner + agency read, revocation, rollback, concurrency).'
+echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owner + agency read, revocation, rollback, concurrency).'
