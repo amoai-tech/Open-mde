@@ -1,0 +1,24 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 26-28,36-37
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 383-387
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 74,79-102
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 57-61,63-64,66,72,74,76-77
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 46,136-140,208-211
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 86,89-90,92-96,128-135,140-142,150-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "766794d135fdb299e1d8e2dbbfd940733cde664c",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
