@@ -1,14 +1,23 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  type Budgets,
-  budgetFor,
+  budgetsWithLimits,
   failingTests,
   flakyAcrossRuns,
   flakyInRun,
+  type Issue,
   type Job,
-  overBudget,
+  keeperOf,
   quiet,
 } from "./ci-watch";
 
@@ -65,6 +74,14 @@ describe("the tests a failed job's log names", () => {
     ]);
   });
 
+  test("leave out the go a retry adds, as the notes of a run name a test", () => {
+    expect(
+      failingTests(
+        "2026-12-04T10:00:00.0000000Z (fail) a group > a test (attempt 2) [12.00ms]\n",
+      ),
+    ).toEqual(["a group > a test"]);
+  });
+
   test("are none in a log with no failed test", () => {
     expect(
       failingTests(
@@ -74,44 +91,143 @@ describe("the tests a failed job's log names", () => {
   });
 });
 
-describe("budgets", () => {
-  const budgets: Budgets = {
-    CI: {
-      run: 15,
-      jobs: {
-        "app (real browser, WebKit)": 6,
-        "tests (shard N of N)": 7,
-        "component dockerfile (*)": 10,
-      },
-    },
-  };
+test("text from a log pings nobody and closes no code span", () => {
+  expect(quiet("@octocat said `hi`")).toBe("@​octocat said 'hi'");
+});
 
-  test("a job over its budget is named with how long it took", () => {
-    const over = overBudget("CI", rerun, 2, budgets);
-    expect(over.map((o) => o.job)).toEqual(["app (real browser, WebKit)"]);
-    expect(over[0]?.minutes).toBeCloseTo(7.88, 1);
+describe("one issue per title", () => {
+  // Three runs of CI Watch for the runs of 2 December each found no "CI / verify" issue and each
+  // opened one: #2740, #2741 and #2742.
+  const title = "CI over budget: CI / verify";
+  const issues: Issue[] = [
+    { number: 2742, title, state: "open" },
+    { number: 2739, title: "CI over budget: CI / native types", state: "open" },
+    { number: 2741, title, state: "open" },
+    { number: 2740, title, state: "open" },
+  ];
+
+  test("every run writes to the oldest issue with the title, so runs that raced settle on one", () => {
+    expect(keeperOf(issues, title)?.number).toBe(2740);
+    expect(keeperOf(issues.slice(0, 1), title)?.number).toBe(2742);
   });
 
-  test("the whole run is held to its budget on a first attempt only", () => {
-    const firstAttempt = rerun.filter((job) => job.run_attempt === 1);
+  test("a closed issue with the title is still the one written to, and reopened", () => {
     expect(
-      overBudget("CI", firstAttempt, 1, {
-        CI: { run: 5, jobs: {} },
-      }).map((o) => o.job),
-    ).toEqual(["(whole run)"]);
-    expect(overBudget("CI", rerun, 2, { CI: { run: 5, jobs: {} } })).toEqual(
-      [],
-    );
+      keeperOf([{ number: 12, title, state: "closed" }, ...issues], title),
+    ).toEqual({ number: 12, title, state: "closed" });
   });
 
-  test("every shard shares one budget, and a matrix read at run time shares its wildcard", () => {
-    expect(budgetFor(budgets.CI?.jobs ?? {}, "tests (shard 3 of 5)")).toBe(7);
-    expect(
-      budgetFor(budgets.CI?.jobs ?? {}, "component dockerfile (agent-adk)"),
-    ).toBe(10);
+  test("no issue with the title is none", () => {
+    expect(keeperOf(issues, "CI over budget: CI / build")).toBeUndefined();
   });
 });
 
-test("text from a log pings nobody and closes no code span", () => {
-  expect(quiet("@octocat said `hi`")).toBe("@​octocat said 'hi'");
+describe("PR workflow data boundaries", () => {
+  test("handles missing workflow directories and rejects symlinked budgets, workflow files, and directories", () => {
+    const root = mkdtempSync(join(tmpdir(), "ci-watch-paths-"));
+    try {
+      const github = join(root, ".github");
+      const outside = join(root, "outside");
+      mkdirSync(outside);
+      writeFileSync(
+        join(outside, "ci-budgets.json"),
+        JSON.stringify({ limits: {} }),
+      );
+      symlinkSync(outside, github, "dir");
+      expect(() => budgetsWithLimits(root)).toThrow(
+        "regular .github directory",
+      );
+      rmSync(github);
+      mkdirSync(github);
+      expect(budgetsWithLimits(root)).toBeUndefined();
+      const budget = join(github, "ci-budgets.json");
+      symlinkSync(join(outside, "ci-budgets.json"), budget);
+      expect(() => budgetsWithLimits(root)).toThrow("regular budget file");
+      rmSync(budget);
+      writeFileSync(budget, JSON.stringify({ limits: {} }));
+      const workflows = join(github, "workflows");
+      expect(budgetsWithLimits(root)).toBeUndefined();
+      symlinkSync(outside, workflows, "dir");
+      expect(() => budgetsWithLimits(root)).toThrow(
+        "regular workflows directory",
+      );
+      rmSync(workflows);
+      mkdirSync(workflows);
+      const workflow = join(workflows, "ci.yml");
+      symlinkSync(join(outside, "ci-budgets.json"), workflow);
+      expect(() => budgetsWithLimits(root)).toThrow("regular workflow files");
+      rmSync(workflow);
+      writeFileSync(workflow, "name: CI\n");
+      expect(budgetsWithLimits(root)?.limits).toEqual({});
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+test("manual and automatic CI watch use only the exact same-repository PR head", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(
+      join(import.meta.dir, "../.github/workflows/ci-watch.yml"),
+      "utf8",
+    ),
+  ) as {
+    jobs: { watch: { steps: { id?: string; run?: string }[] } };
+  };
+  const command = workflow.jobs.watch.steps.find(
+    (step) => step.id === "watched",
+  )?.run;
+  expect(command).toBeDefined();
+  const root = mkdtempSync(join(tmpdir(), "ci-watch-dispatch-"));
+  try {
+    const output = join(root, "output");
+    const event = join(root, "event");
+    const fake = join(root, "gh");
+    writeFileSync(
+      fake,
+      [
+        "#!/bin/sh",
+        'test "$*" = "api repos/example/repo/actions/runs/42" || exit 9',
+        'cat "$MOCK_RUN"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(fake, 0o755);
+    const sha = "a".repeat(40);
+    for (const [eventName, repository, head, runId, exit, expected] of [
+      ["workflow_dispatch", "example/repo", sha, "42", 0, `sha=${sha}\n`],
+      ["workflow_run", "example/repo", sha, "", 0, `sha=${sha}\n`],
+      ["workflow_dispatch", "fork/repo", sha, "42", 0, ""],
+      ["workflow_dispatch", "example/repo", "not-a-sha", "42", 1, ""],
+      ["workflow_dispatch", "example/repo", sha, "bad", 1, ""],
+    ] as const) {
+      writeFileSync(output, "");
+      const run = {
+        event: "pull_request",
+        head_repository: { full_name: repository },
+        head_sha: head,
+      };
+      const mock = join(root, "run");
+      writeFileSync(mock, JSON.stringify(run));
+      writeFileSync(event, JSON.stringify({ workflow_run: run }));
+      const result = Bun.spawnSync(["bash", "-c", command ?? ""], {
+        env: {
+          ...process.env,
+          PATH: `${root}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: "example/repo",
+          GITHUB_EVENT_NAME: eventName,
+          GITHUB_EVENT_PATH: event,
+          GITHUB_OUTPUT: output,
+          RUN_ID: runId,
+          MOCK_RUN: mock,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      expect(result.exitCode, result.stderr.toString()).toBe(exit);
+      expect(readFileSync(output, "utf8")).toBe(expected);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
