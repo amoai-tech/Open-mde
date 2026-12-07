@@ -68,9 +68,7 @@ function markConnectionStale(database: RentalDatabase) {
 
 type DatabaseOperation<T> = (connection: RentalDatabase) => Promise<T>;
 
-async function withDatabase<T>(
-  operation: DatabaseOperation<T>,
-): Promise<T> {
+async function withDatabase<T>(operation: DatabaseOperation<T>): Promise<T> {
   const database = rentalDatabase();
   try {
     return await operation(database);
