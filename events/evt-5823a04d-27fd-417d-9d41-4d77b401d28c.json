@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-5823a04d-27fd-417d-9d41-4d77b401d28c",
+  "task_id": "san-1807-private-mastra-workflow-storage",
+  "event_type": "updated",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T00:59:02.640Z",
+  "parent_event_ids": [],
+  "payload": {
+    "body": "Owner requests follow-up to merged PR 72, https://linear.app/amo100/issue/SAN-1807. Write set: agent-mastra/src/mastra/private-workflow-storage*.ts, agent-mastra/scripts/private-workflow-*.ts, agent-mastra/sql/mastra-private-bootstrap.sql, scripts/mde-mastra-storage*.sh, docs/mde/mastra-storage.md. Preserve dedicated mode; explicit new MDE Supabase target; private roles/schema, no business changes, effective ACL tests, only reviewed provisioning, no hosted activation before actor-aware tests. One draft PR; no automatic migration or production launch."
+  }
+}
