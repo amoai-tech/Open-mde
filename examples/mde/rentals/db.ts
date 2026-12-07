@@ -1,0 +1,425 @@
+/**
+ * The one server-side connection to the MDE business database.
+ *
+ * This adapter speaks only the reviewed rental RPCs. It owns no transaction logic: the viewing
+ * transaction is `mde_private.request_viewing`, which verifies the actor token and writes the lead,
+ * showing and idempotency receipt in one statement. Nothing here composes SQL from caller input,
+ * and no method accepts a role, actor UUID or connection string from a model or the browser.
+ *
+ * The login is `mde_business_login`: a password login whose only capability is SET
+ * `mde_rental_reader` plus EXECUTE on the two token-verified viewing functions. It cannot read the
+ * business tables, the signing key or the writer role. This module refuses a login that does not
+ * look like that one, and verifies the role's flags and memberships on every transaction so a
+ * misconfigured deployment fails closed instead of quietly writing with owner credentials.
+ *
+ * Verified TLS means the Supabase root CA is supplied and `rejectUnauthorized` is on. The URL, the
+ * CA and every raw driver error stay inside this module: callers receive a `RentalError` with a
+ * fixed code and a fixed sentence, never the DSN, a SQL statement or a PostgreSQL message.
+ */
+import { SQL } from "bun";
+
+export const BUSINESS_DATABASE_URL_VARIABLE = "MDE_BUSINESS_DATABASE_URL";
+export const BUSINESS_DATABASE_CA_VARIABLE = "MDE_BUSINESS_CA_PEM";
+/** A small pool: the pooler already multiplexes, and four is enough for one Ask MDE replica. */
+export const BUSINESS_DATABASE_POOL_SIZE = 4;
+
+/** `mde_business_login`, optionally `mde_business_login.<project-ref>` as a pooler spells it. */
+const RESTRICTED_LOGIN = /^mde_business_login(?:\.[a-z0-9]{20})?$/;
+/** Only the dedicated business project, never an arbitrary host. */
+const BUSINESS_HOST = /(?:^|\.)supabase\.(?:co|com)$/;
+
+export type BusinessDatabaseConfig = Readonly<{ url: URL; ca: string }>;
+
+function invalidConfiguration(): never {
+  // `new URL` errors can quote the input, and the input carries the password.
+  throw new Error("Invalid MDE business database configuration");
+}
+
+/**
+ * Read and pin the connection configuration.
+ *
+ * Query parameters are refused rather than merged: this adapter decides `sslmode`, and a DSN
+ * carrying `sslmode=require` (no certificate check) must not be able to weaken TLS. The role name
+ * is checked here as well as in the database, so a DSN pointing at `postgres` cannot start.
+ */
+export function businessDatabaseConfig(
+  env: Record<string, string | undefined>,
+): BusinessDatabaseConfig {
+  const raw = (env[BUSINESS_DATABASE_URL_VARIABLE] ?? "").trim();
+  const ca = (env[BUSINESS_DATABASE_CA_VARIABLE] ?? "").trim();
+  if (!raw || !ca.includes("-----BEGIN CERTIFICATE-----"))
+    invalidConfiguration();
+
+  let url: URL;
+  let username: string;
+  try {
+    url = new URL(raw);
+    username = decodeURIComponent(url.username);
+  } catch {
+    invalidConfiguration();
+  }
+  if (
+    (url.protocol !== "postgresql:" && url.protocol !== "postgres:") ||
+    url.port !== "5432" ||
+    url.pathname !== "/postgres" ||
+    url.hash !== "" ||
+    url.search !== "" ||
+    !url.password ||
+    !BUSINESS_HOST.test(url.hostname) ||
+    !RESTRICTED_LOGIN.test(username)
+  ) {
+    invalidConfiguration();
+  }
+  return Object.freeze({ url, ca });
+}
+
+/** Create the bounded pool. The caller owns `close()`. */
+export function connectBusinessDatabase(config: BusinessDatabaseConfig): SQL {
+  const url = new URL(config.url.href);
+  // Forced, not inherited: verified TLS with the supplied CA.
+  url.searchParams.set("sslmode", "verify-full");
+  return new SQL({
+    url: url.toString(),
+    tls: { ca: config.ca, rejectUnauthorized: true },
+    max: BUSINESS_DATABASE_POOL_SIZE,
+    connectionTimeout: 5,
+    idleTimeout: 30,
+    maxLifetime: 60,
+  });
+}
+
+export type RentalErrorCode =
+  | "INVALID_INPUT"
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "UNAVAILABLE"
+  | "OUTCOME_UNKNOWN";
+
+const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
+  INVALID_INPUT: "The request was not valid.",
+  UNAUTHENTICATED: "Sign in again to continue.",
+  FORBIDDEN: "You are not allowed to do that.",
+  NOT_FOUND: "The rental listing was not found.",
+  CONFLICT: "The request key was already used for a different viewing.",
+  UNAVAILABLE: "The rental service is temporarily unavailable. Try again.",
+  OUTCOME_UNKNOWN:
+    "The outcome is unknown. Retry with the same request key before assuming it failed.",
+};
+
+/** The only error shape a tool or caller may see. It holds no SQL, DSN or driver detail. */
+export class RentalError extends Error {
+  constructor(readonly code: RentalErrorCode) {
+    super(SAFE_MESSAGES[code]);
+    this.name = "RentalError";
+  }
+}
+
+function sqlState(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) return undefined;
+  for (const key of ["errno", "code"] as const) {
+    const value = (error as Record<string, unknown>)[key];
+    if (typeof value === "string" && value.length > 0 && value.length <= 12) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+const CONNECTION_STATES = new Set([
+  "08000",
+  "08003",
+  "08006",
+  "57P01",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  "ENOTFOUND",
+]);
+
+/**
+ * Map a driver error to the fixed envelope.
+ *
+ * `write: true` matters: losing the connection during a write may have committed, so the caller
+ * must reconcile with the same idempotency key instead of reporting a clean failure. A statement
+ * or transaction timeout inside our explicit transaction rolls back, so it stays UNAVAILABLE.
+ */
+export function toRentalError(
+  error: unknown,
+  options: { write?: boolean } = {},
+): RentalError {
+  if (error instanceof RentalError) return error;
+  // A cancelled pool reservation is a DOMException, not a database error.
+  if (error instanceof Error && error.name === "TimeoutError") {
+    return new RentalError("UNAVAILABLE");
+  }
+  const state = sqlState(error);
+  if (state !== undefined) {
+    if (CONNECTION_STATES.has(state)) {
+      return new RentalError(options.write ? "OUTCOME_UNKNOWN" : "UNAVAILABLE");
+    }
+    switch (state) {
+      case "28000":
+        return new RentalError("UNAUTHENTICATED");
+      case "22023":
+        return new RentalError("INVALID_INPUT");
+      case "P0002":
+        return new RentalError("NOT_FOUND");
+      case "P0001":
+      case "23505":
+        return new RentalError("CONFLICT");
+      case "MDE05":
+        return new RentalError("NOT_FOUND");
+      case "MDE06":
+        return new RentalError("UNAVAILABLE");
+      case "42501":
+        return new RentalError("FORBIDDEN");
+      case "55P03":
+      case "57014":
+      case "25P04":
+        return new RentalError("UNAVAILABLE");
+    }
+  }
+  return new RentalError("UNAVAILABLE");
+}
+
+/** Numeric columns arrive as text from PostgreSQL; `integer` columns may arrive as numbers. */
+export type RawNumeric = string | number | null;
+
+/** One row of `mde_private.search_rentals` or `mde_private.get_rental_details`, as returned. */
+export type SearchRentalRow = {
+  id: string;
+  title: string;
+  description: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  bedrooms: RawNumeric;
+  bathrooms: RawNumeric;
+  size_sqm: RawNumeric;
+  furnished: boolean | null;
+  price_monthly: RawNumeric;
+  currency: string | null;
+  amenities: string[] | null;
+  pet_friendly: boolean | null;
+  latitude: RawNumeric;
+  longitude: RawNumeric;
+  source_url: string | null;
+  image_paths: string[] | null;
+  updated_at: string | null;
+};
+
+export type MyViewingRow = {
+  viewing_id: string;
+  apartment_id: string;
+  scheduled_at: string | null;
+  showing_status: string;
+  lead_status: string;
+  requested_at: string | null;
+};
+
+export type SearchRentalsQuery = {
+  neighborhoodSlug: string | null;
+  maxMonthly: number | null;
+  currency: string;
+  minBedrooms: number | null;
+  furnished: boolean | null;
+  limit: number;
+};
+
+export type RequestViewingQuery = {
+  actorToken: string;
+  listingId: string;
+  scheduledAt: string;
+  renterNotes: string | null;
+  requestKey: string;
+};
+
+export type ListMyViewingsQuery = {
+  actorToken: string;
+  limit: number;
+  beforeAt: string | null;
+  beforeId: string | null;
+};
+
+export interface RentalDatabase {
+  searchRentals(query: SearchRentalsQuery): Promise<SearchRentalRow[]>;
+  getRentalDetails(listingId: string): Promise<SearchRentalRow | null>;
+  /** The raw `jsonb` receipt; the tool layer validates it before anything is returned. */
+  requestViewing(query: RequestViewingQuery): Promise<unknown>;
+  listMyViewings(query: ListMyViewingsQuery): Promise<MyViewingRow[]>;
+  close(): Promise<void>;
+}
+
+type TransactionMode = { readerRole: boolean; write: boolean };
+
+async function assertRestrictedLogin(tx: SQL): Promise<void> {
+  const [login] = await tx<
+    {
+      rolcanlogin: boolean;
+      rolsuper: boolean;
+      rolbypassrls: boolean;
+      rolcreaterole: boolean;
+      rolcreatedb: boolean;
+      rolreplication: boolean;
+      rolinherit: boolean;
+      reader_member: boolean;
+      writer_member: boolean;
+      verifier_member: boolean;
+      resolver_member: boolean;
+    }[]
+  >`
+    select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb,
+           rolreplication, rolinherit,
+           pg_has_role(session_user, 'mde_rental_reader', 'MEMBER') as reader_member,
+           pg_has_role(session_user, 'mde_business_writer', 'MEMBER') as writer_member,
+           pg_has_role(session_user, 'mde_token_verifier', 'MEMBER') as verifier_member,
+           pg_has_role(session_user, 'mde_listing_resolver', 'MEMBER') as resolver_member
+    from pg_roles where rolname = session_user
+  `;
+  if (
+    !login?.rolcanlogin ||
+    !login.reader_member ||
+    login.writer_member ||
+    login.verifier_member ||
+    login.resolver_member ||
+    login.rolsuper ||
+    login.rolbypassrls ||
+    login.rolcreaterole ||
+    login.rolcreatedb ||
+    login.rolreplication ||
+    login.rolinherit
+  ) {
+    throw new Error("Restricted MDE business database login required");
+  }
+}
+
+async function withTransaction<T>(
+  sql: SQL,
+  mode: TransactionMode,
+  operation: (tx: SQL) => Promise<T>,
+): Promise<T> {
+  let connection: Awaited<ReturnType<SQL["reserve"]>>;
+  try {
+    // Abort a queued reservation rather than waiting behind a saturated pool.
+    connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
+  } catch (error) {
+    throw toRentalError(error);
+  }
+  try {
+    return await connection.begin(async (tx) => {
+      await tx`set local statement_timeout = '5s'`;
+      await tx`set local lock_timeout = '2s'`;
+      await tx`set local transaction_timeout = '10s'`;
+      await assertRestrictedLogin(tx);
+      // The login has no direct EXECUTE on the public rental RPC; it SETs the reader capability.
+      if (mode.readerRole) await tx`set local role mde_rental_reader`;
+      return operation(tx);
+    });
+  } catch (error) {
+    throw toRentalError(error, { write: mode.write });
+  } finally {
+    connection.release();
+  }
+}
+
+export function createRentalDatabase(sql: SQL): RentalDatabase {
+  return {
+    async searchRentals(query) {
+      return await withTransaction(
+        sql,
+        { readerRole: true, write: false },
+        async (tx) => {
+          return await tx<SearchRentalRow[]>`
+            select s.id, s.title, s.description, s.neighborhood, s.city, s.bedrooms,
+              s.bathrooms::text as bathrooms,
+              s.size_sqm::text as size_sqm,
+              s.furnished,
+              s.price_monthly::text as price_monthly,
+              s.currency, s.amenities, s.pet_friendly,
+              s.latitude::text as latitude,
+              s.longitude::text as longitude,
+              s.source_url, s.image_paths,
+              to_char(s.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at
+            from mde_private.search_rentals(
+              ${query.neighborhoodSlug}::text,
+              ${query.maxMonthly}::numeric,
+              ${query.currency}::text,
+              ${query.minBedrooms}::integer,
+              ${query.furnished}::boolean,
+              ${query.limit}::integer
+            ) s
+          `;
+        },
+      );
+    },
+
+    async getRentalDetails(listingId) {
+      return await withTransaction(
+        sql,
+        { readerRole: true, write: false },
+        async (tx) => {
+          const rows = await tx<SearchRentalRow[]>`
+            select s.id, s.title, s.description, s.neighborhood, s.city, s.bedrooms,
+              s.bathrooms::text as bathrooms,
+              s.size_sqm::text as size_sqm,
+              s.furnished,
+              s.price_monthly::text as price_monthly,
+              s.currency, s.amenities, s.pet_friendly,
+              s.latitude::text as latitude,
+              s.longitude::text as longitude,
+              s.source_url, s.image_paths,
+              to_char(s.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as updated_at
+            from mde_private.get_rental_details(${listingId}::uuid) s
+          `;
+          return rows[0] ?? null;
+        },
+      );
+    },
+
+    async requestViewing(query) {
+      return await withTransaction(
+        sql,
+        { readerRole: false, write: true },
+        async (tx) => {
+          const rows = await tx<{ receipt: unknown }[]>`
+            select mde_private.request_viewing(
+              ${query.actorToken}::text,
+              ${query.listingId}::uuid,
+              ${query.scheduledAt}::timestamptz,
+              ${query.renterNotes}::text,
+              ${query.requestKey}::text
+            ) as receipt
+          `;
+          return rows[0]?.receipt ?? null;
+        },
+      );
+    },
+
+    async listMyViewings(query) {
+      return await withTransaction(
+        sql,
+        { readerRole: false, write: false },
+        async (tx) => {
+          return await tx<MyViewingRow[]>`
+            select v.viewing_id, v.apartment_id,
+              to_char(v.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as scheduled_at,
+              v.showing_status, v.lead_status,
+              to_char(v.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as requested_at
+            from mde_private.list_my_viewings(
+              ${query.actorToken}::text,
+              ${query.limit}::integer,
+              ${query.beforeAt}::timestamptz,
+              ${query.beforeId}::uuid
+            ) v
+          `;
+        },
+      );
+    },
+
+    async close() {
+      await sql.close({ timeout: 5 });
+    },
+  };
+}

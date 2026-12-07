@@ -1,0 +1,128 @@
+import { expect, test } from "bun:test";
+import { SQL } from "bun";
+import { createRentalDatabase, RentalError } from "../examples/mde/rentals/db";
+import {
+  type ActorAuthority,
+  mintActorToken,
+} from "../examples/mde/rentals/token";
+import { createRentalTools } from "../examples/mde/rentals/tools";
+
+/**
+ * Real disposable PostgreSQL only, and only when `MDE_RENTALS_QA_URL` names it.
+ *
+ * Setup (never hosted, never the native OpenBot database):
+ *
+ * 1. Start the pinned disposable image on loopback and choose a database and password.
+ * 2. Apply `supabase/probes/local_rls_bootstrap.sql`, the migrations in order (skipping the
+ *    hardening migration the runner applies once), then `supabase/probes/rental_viewing.sql`.
+ * 3. Give `mde_business_login` that password and export the loopback URL in `MDE_RENTALS_QA_URL`.
+ *
+ * `supabase/probes/run_viewing_local.sh` performs the same migration and fixture sequence and is
+ * the reviewed reference for it. The fixture already contains the two QA profiles, the two
+ * apartments and the synthetic actor-token key this test uses.
+ */
+const url = process.env.MDE_RENTALS_QA_URL;
+
+const QA_KEY = "qa-actor-token-secret-0123456789abcdef";
+const CUSTOMER_A = "11111111-1111-4111-8111-111111111111";
+const CUSTOMER_B = "22222222-2222-4222-8222-222222222222";
+const LISTING = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
+function authorityFor(profileId: string, now?: Date): ActorAuthority {
+  return {
+    tokenForRun: async () => mintActorToken({ profileId, key: QA_KEY, now }),
+  };
+}
+
+test.skipIf(!url)(
+  "restricted login searches, requests and reads back only its own viewings",
+  async () => {
+    const target = new URL(url!);
+    if (
+      target.protocol !== "postgresql:" ||
+      target.hostname !== "127.0.0.1" ||
+      target.pathname !== "/mde_rental_adapter_qa" ||
+      decodeURIComponent(target.username) !== "mde_business_login"
+    ) {
+      throw new Error(
+        "Only the disposable loopback rental QA database is allowed",
+      );
+    }
+    const sql = new SQL({ url: url!, max: 2, connectionTimeout: 30 });
+    const database = createRentalDatabase(sql);
+    const customerA = createRentalTools({
+      database,
+      actorAuthority: authorityFor(CUSTOMER_A),
+    });
+    const customerB = createRentalTools({
+      database,
+      actorAuthority: authorityFor(CUSTOMER_B),
+    });
+    try {
+      const page = await customerA.searchRentals({
+        neighborhoodSlug: "qa-laureles",
+        currency: "COP",
+      });
+      expect(page.returned).toBe(2);
+      expect(page.listings[0]?.currency).toBe("COP");
+      expect(typeof page.listings[0]?.priceMonthly).toBe("number");
+      expect(page.listings[0]?.updatedAt).toMatch(/Z$/);
+
+      const details = await customerA.getRentalDetails({ listingId: LISTING });
+      expect(details.found).toBe(true);
+      expect(details.listing?.listingId).toBe(LISTING);
+      await expect(
+        customerA.getRentalDetails({
+          listingId: "99999999-9999-4999-8999-999999999999",
+        }),
+      ).resolves.toEqual({ found: false, listing: null });
+
+      const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+      const first = await customerA.requestViewing({
+        listingId: LISTING,
+        scheduledAt,
+        renterNotes: "Integration receipt",
+        requestKey: "rv:integration-1",
+      });
+      expect(first.status).toBe("requested");
+      expect(first.idempotentReplay).toBe(false);
+      const replay = await customerA.requestViewing({
+        listingId: LISTING,
+        scheduledAt,
+        renterNotes: "Integration receipt",
+        requestKey: "rv:integration-1",
+      });
+      expect(replay.idempotentReplay).toBe(true);
+      expect(replay.showingId).toBe(first.showingId);
+
+      const mine = await customerA.listMyViewings({ limit: 50 });
+      expect(
+        mine.viewings.some((viewing) => viewing.viewingId === first.showingId),
+      ).toBe(true);
+      const theirs = await customerB.listMyViewings({ limit: 50 });
+      expect(
+        theirs.viewings.some(
+          (viewing) => viewing.viewingId === first.showingId,
+        ),
+      ).toBe(false);
+
+      let expired: unknown;
+      try {
+        await createRentalTools({
+          database,
+          actorAuthority: authorityFor(
+            CUSTOMER_A,
+            new Date(Date.now() - 120_000),
+          ),
+        }).listMyViewings({ limit: 1 });
+      } catch (error) {
+        expired = error;
+      }
+      expect(expired).toBeInstanceOf(RentalError);
+      expect((expired as RentalError).code).toBe("UNAUTHENTICATED");
+    } finally {
+      await database.close();
+    }
+  },
+  30_000,
+);

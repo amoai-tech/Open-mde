@@ -1,0 +1,150 @@
+import { describe, expect, test } from "bun:test";
+import {
+  BUSINESS_DATABASE_CA_VARIABLE,
+  BUSINESS_DATABASE_POOL_SIZE,
+  BUSINESS_DATABASE_URL_VARIABLE,
+  businessDatabaseConfig,
+  RentalError,
+  toRentalError,
+} from "../examples/mde/rentals/db";
+
+const CA = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----";
+const HOST = "aws-0-us-east-1.pooler.supabase.com";
+const ROLE = "mde_business_login.abcdefghijklmnopqrst";
+const PASSWORD = "sup3rsecretvalue";
+
+function url(
+  overrides: {
+    protocol?: string;
+    role?: string;
+    password?: string;
+    host?: string;
+    port?: string;
+    path?: string;
+    query?: string;
+  } = {},
+) {
+  const protocol = overrides.protocol ?? "postgresql:";
+  const role = overrides.role ?? ROLE;
+  const password = overrides.password ?? PASSWORD;
+  const host = overrides.host ?? HOST;
+  const port = overrides.port ?? "5432";
+  const path = overrides.path ?? "/postgres";
+  const query = overrides.query ?? "";
+  return `${protocol}//${role}:${password}@${host}:${port}${path}${query}`;
+}
+
+function env(
+  value: string,
+  ca: string | undefined = CA,
+): Record<string, string | undefined> {
+  return {
+    [BUSINESS_DATABASE_URL_VARIABLE]: value,
+    [BUSINESS_DATABASE_CA_VARIABLE]: ca,
+  };
+}
+
+describe("business database configuration", () => {
+  test("accepts only the restricted login on the business project with a CA", () => {
+    const config = businessDatabaseConfig(env(url()));
+    expect(config.url.hostname).toBe(HOST);
+    expect(config.ca).toContain("BEGIN CERTIFICATE");
+    expect(BUSINESS_DATABASE_POOL_SIZE).toBe(4);
+  });
+
+  test("never echoes the DSN or the password when it refuses", () => {
+    const cases = [
+      env("not a url " + PASSWORD),
+      env(url({ role: "postgres" })),
+      env(url({ role: "mde_profile_login.abcdefghijklmnopqrst" })),
+      env(url({ password: "" })),
+      env(url({ port: "6543" })),
+      env(url({ path: "/mde" })),
+      env(url({ query: "?sslmode=require" })),
+      env(url({ host: "db.example.invalid" })),
+      env(url({ host: "localhost" })),
+      env(url({ protocol: "http:" })),
+      {
+        [BUSINESS_DATABASE_URL_VARIABLE]: url(),
+        [BUSINESS_DATABASE_CA_VARIABLE]: undefined,
+      },
+      env(url(), "not a certificate"),
+    ];
+    for (const candidate of cases) {
+      let message = "";
+      try {
+        businessDatabaseConfig(candidate);
+      } catch (error) {
+        message = (error as Error).message;
+      }
+      expect(message).toBe("Invalid MDE business database configuration");
+      expect(message).not.toContain(PASSWORD);
+      expect(message).not.toContain(HOST);
+      expect(message).not.toContain("postgresql");
+    }
+  });
+});
+
+function sqlError(code: string, message: string) {
+  return Object.assign(new Error(message), { code });
+}
+
+describe("rental error sanitization", () => {
+  test("database codes become the fixed envelope", () => {
+    const expected: [string, string][] = [
+      ["28000", "UNAUTHENTICATED"],
+      ["22023", "INVALID_INPUT"],
+      ["P0002", "NOT_FOUND"],
+      ["P0001", "CONFLICT"],
+      ["23505", "CONFLICT"],
+      ["MDE05", "NOT_FOUND"],
+      ["MDE06", "UNAVAILABLE"],
+      ["42501", "FORBIDDEN"],
+      ["57014", "UNAVAILABLE"],
+      ["55P03", "UNAVAILABLE"],
+    ];
+    for (const [state, code] of expected) {
+      const error = toRentalError(sqlError(state, `raw ${state} detail`));
+      expect(error).toBeInstanceOf(RentalError);
+      expect(error.code).toBe(code);
+      expect(error.message).not.toContain(state);
+    }
+  });
+
+  test("a lost connection during a write is an unknown outcome, not a failure", () => {
+    expect(toRentalError(sqlError("08006", "connection lost")).code).toBe(
+      "UNAVAILABLE",
+    );
+    expect(
+      toRentalError(sqlError("08006", "connection lost"), { write: true }).code,
+    ).toBe("OUTCOME_UNKNOWN");
+    expect(
+      toRentalError(sqlError("ECONNRESET", "reset"), { write: true }).code,
+    ).toBe("OUTCOME_UNKNOWN");
+  });
+
+  test("a reserved-connection timeout is unavailable", () => {
+    const timeout = new Error("The operation timed out.");
+    timeout.name = "TimeoutError";
+    expect(toRentalError(timeout).code).toBe("UNAVAILABLE");
+  });
+
+  test("no driver message, SQL or DSN reaches a caller", () => {
+    const raw =
+      `postgresql://${ROLE}:${PASSWORD}@${HOST}:5432/postgres failed: ` +
+      "select mde_private.request_viewing($1,$2,$3,$4,$5)";
+    const error = toRentalError(sqlError("42601", raw), { write: true });
+    expect(error.code).toBe("UNAVAILABLE");
+    expect(error.message).not.toContain(PASSWORD);
+    expect(error.message).not.toContain(HOST);
+    expect(error.message).not.toContain("select");
+    expect(error.message).not.toContain("postgresql");
+    // The original object is not attached as a cause either.
+    expect(error.cause).toBeUndefined();
+  });
+
+  test("an existing rental error is passed through unchanged", () => {
+    const original = new RentalError("CONFLICT");
+    expect(toRentalError(original)).toBe(original);
+  });
+});

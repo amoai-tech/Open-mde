@@ -15,6 +15,7 @@
 import "./provider-env";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
+import type { ToolsInput } from "@mastra/core/agent";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
@@ -27,6 +28,7 @@ import {
   requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
+import { mdeRentalTools } from "./mde-tools";
 import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
@@ -315,10 +317,16 @@ function runPassFrom(
 // Built at start, so a provider this Bot cannot drive is refused before it serves anything.
 const deploymentModel = await buildModel();
 
-function managedAgent(id: string, tenantInstructions?: string) {
+function managedAgent(
+  id: string,
+  tenantInstructions?: string,
+  tools?: ToolsInput,
+) {
   return new Agent({
     id,
     name: id,
+    // The generic Bot keeps no business tools. The tenant Bot receives only the reviewed rentals.
+    ...(tools ? { tools } : {}),
     instructions: tenantInstructions
       ? (args) =>
           [tenantInstructions, buildOpenBotInstructions(args)].join("\n\n")
@@ -410,7 +418,14 @@ if (process.env.MDE_ASK_MDE_ENABLED === "true") {
   // Mastra's own /health is registered ahead of custom routes and middleware.
   // Refuse startup if an explicitly enabled tenant cannot register. Disabled
   // mode does not load the tenant; the stock OpenBot agent stays available.
-  agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
+  // The four rental tools are typed service calls over the business database. The two
+  // identity-bearing ones fail closed until OpenBot forwards a verified per-run actor; the
+  // tool inputs carry no actor and the harness never mints from model output.
+  agents["ask-mde"] = managedAgent(
+    "ask-mde",
+    mdeTenantPrompt(),
+    mdeRentalTools,
+  );
 }
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */

@@ -382,6 +382,12 @@ test("MDE native agent receives the versioned full prompt with a short public ro
           "const capabilities = await app.request(path, { headers });",
           "assert.equal(capabilities.status, 200);",
           'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
+          // The tenant Bot carries exactly the four reviewed rentals. The generic Bot carries none.
+          'const roster = await app.request("/api/agents", { headers });',
+          "assert.equal(roster.status, 200);",
+          "const agents = await roster.json();",
+          'assert.deepEqual(Object.keys(agents["ask-mde"].tools).sort(), ["getRentalDetails", "listMyViewings", "requestViewing", "searchRentals"]);',
+          'assert.deepEqual(Object.keys(agents["openbot"].tools), []);',
           `const context = ${JSON.stringify(context)};`,
           'for (const id of ["ask-mde", "openbot"]) {',
           '  const response = await app.request("/api/agents/" + id + "/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
@@ -442,6 +448,17 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
     symlinkSync(join(root, "shared"), join(directory, "shared"), "dir");
     const packageDir = join(directory, "examples/mde");
     mkdirSync(packageDir, { recursive: true });
+    // The harness now imports the four rental tools and the verified-person brand they mint from.
+    // The relocated fixture keeps the same relative layout as the image so each tenant failure
+    // below is still the package failure under test, not a missing module.
+    cpSync(join(root, "examples/mde/rentals"), join(packageDir, "rentals"), {
+      recursive: true,
+    });
+    mkdirSync(join(packageDir, "data"), { recursive: true });
+    cpSync(
+      join(root, "examples/mde/data/identity.ts"),
+      join(packageDir, "data/identity.ts"),
+    );
     const fixtures = [
       { reason: "missing_file", contents: null, enabled: true },
       { reason: "unreadable_file", contents: null, enabled: true },
