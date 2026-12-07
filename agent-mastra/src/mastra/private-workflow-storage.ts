@@ -167,6 +167,8 @@ async function verifySharedBoundary(pool: Pool) {
             when c.relkind in ('r','p','v','m','f') then
               has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
               or has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+              or case when current_setting('server_version_num')::int >= 170000
+                then has_table_privilege(current_user,c.oid,'MAINTAIN') else false end
             else false end) as no_other_relation_access,
       not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
         where n.nspname not in ('information_schema','mastra_private') and left(n.nspname,3) <> 'pg_'
@@ -239,8 +241,12 @@ async function verifyWorkflowTables(pool: Pool, target: StorageTarget) {
     pg_has_role(current_user,c.relowner,'MEMBER') as owns_table,
     pg_get_userbyid(c.relowner)='mde_mastra_owner' as correct_owner,
     c.relrowsecurity and c.relforcerowsecurity as forced_rls,
-    not has_table_privilege(current_user,c.oid,'TRUNCATE,REFERENCES,TRIGGER') as no_extra_privileges,
-    not has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,DELETE WITH GRANT OPTION') as no_grant_option
+    not (has_table_privilege(current_user,c.oid,'TRUNCATE,REFERENCES,TRIGGER')
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(current_user,c.oid,'MAINTAIN') else false end) as no_extra_privileges,
+    not (has_table_privilege(current_user,c.oid,'SELECT WITH GRANT OPTION,INSERT WITH GRANT OPTION,UPDATE WITH GRANT OPTION,DELETE WITH GRANT OPTION')
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(current_user,c.oid,'MAINTAIN WITH GRANT OPTION') else false end) as no_grant_option
     from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='mastra_private' and c.relkind in ('r','p') order by c.relname`);
   if (
@@ -293,7 +299,9 @@ async function verifySharedApiRoleAccess(pool: Pool) {
       where n.nspname='mastra_private' and c.relkind in ('r','p')
         and r.rolname in ('anon','authenticated','service_role')
         and (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
-          or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))) as correct
+          or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+          or case when current_setting('server_version_num')::int >= 170000
+            then has_table_privilege(r.oid,c.oid,'MAINTAIN') else false end)) as correct
   `);
   if (!acl?.correct)
     throw new Error("Private Mastra workflow API role privileges rejected");

@@ -99,6 +99,19 @@ run scripts/private-workflow-supabase-fixture.ts init
 run scripts/private-workflow-supabase-fixture.ts verify
 test "$(sql -Atc "select count(*) from pg_tables where schemaname='mastra_private' and rowsecurity")" = 4
 test "$(sql -Atc "select count(*) from pg_tables where schemaname='public'")" = 12
+test "$(sql -Atc "select count(*) from pg_roles where rolname in ('anon','authenticated','service_role')")" = 3
+# PostgreSQL 17 MAINTAIN must be rejected on unrelated tables, workflow tables
+# and API roles even though it is not part of the TRUNCATE/REFERENCES/TRIGGER set.
+business_table=$(sql -Atc "select tablename from pg_tables where schemaname='public' order by tablename limit 1")
+sql -c "grant maintain on public.\"$business_table\" to public" >/dev/null
+run scripts/private-workflow-supabase-fixture.ts deny
+sql -c "revoke maintain on public.\"$business_table\" from public" >/dev/null
+sql -c 'set role mde_mastra_owner' -c 'grant maintain on mastra_private.mastra_workflow_snapshot to mde_mastra_runtime' >/dev/null
+run scripts/private-workflow-supabase-fixture.ts deny
+sql -c 'set role mde_mastra_owner' -c 'revoke maintain on mastra_private.mastra_workflow_snapshot from mde_mastra_runtime' >/dev/null
+sql -c 'set role mde_mastra_owner' -c 'grant maintain on mastra_private.mastra_workflow_snapshot to anon' >/dev/null
+run scripts/private-workflow-supabase-fixture.ts deny
+sql -c 'set role mde_mastra_owner' -c 'revoke maintain on mastra_private.mastra_workflow_snapshot from anon' >/dev/null
 sql < "$root/supabase/probes/business_identity.sql" >/dev/null
 sql < "$root/supabase/probes/rental_business.sql" >/dev/null
 # A real suspended run must survive a process death in this platform as well.
