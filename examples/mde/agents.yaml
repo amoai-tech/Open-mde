@@ -6,7 +6,7 @@ agents:
   # Native package interpolation: keep one stable bot and opt in to the managed runtime.
   # Official picked-harness row: the kind and agent id are deployment settings, so the same
   # package runs a native Mastra server or a stock AG-UI harness without a code change.
-  type: ${PICKED_HARNESS_KIND:-remote-mastra}
+  type: ${PICKED_HARNESS_KIND:-built-in}
   endpoint: ${PICKED_HARNESS_URL:-}
   remote_agent_id: ${PICKED_HARNESS_AGENT_ID:-ask-mde}
   role_description: Discover and manage apartments, events, restaurants, local experiences and bookings.
