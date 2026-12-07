@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-6de5dbbf-d878-403b-944f-bf8865129b92",
+  "task_id": "san-1808-integrate-official-openbot-v1-2-12-into-github",
+  "event_type": "cancelled",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T08:29:16.314Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
