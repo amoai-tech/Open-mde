@@ -1,0 +1,16 @@
+agent-mastra/src/mastra/verify-run.test.ts
+  h_19419f0c5aa8e2 56-81
+agent-mastra/src/mastra/verify-run.ts
+  h_19419f0c5aa8e2 22-28,38,67-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90c330e94d3815f2238a75609b86893e5e8a42ba",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
