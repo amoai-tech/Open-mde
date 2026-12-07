@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-01ed536d-241e-4410-8072-b17b443ee538",
+  "task_id": "san-1763-activate-reviewed-development-database-package",
+  "event_type": "updated",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T11:26:54.498Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1763: Verify existing development activation receipt",
+    "body": "https://linear.app/amo100/issue/SAN-1763 — Linear Done; 7 December operator receipt and independent read-only catalog confirm nine canonical migrations, three viewing functions, both runtime login roles, 45 apartments, six profiles, 500 Storage metadata rows. Review remaining independent recovery evidence for package closure; do not reapply migrations. Downstream actor/tools/QA proceed on the existing receipt.",
+    "blocked": "Already activated; coordinator evidence-only finalization, no migration replay."
+  }
+}
