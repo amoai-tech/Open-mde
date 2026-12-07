@@ -26,14 +26,34 @@ git() {
         *) return 99 ;;
     esac
 }
-npx() { if [[ "$MODE" == invalid ]]; then return 1; fi; }
-python3() { if [[ "$MODE" == invalid-projection ]]; then return 1; fi; echo report; }
+npx() {
+    if [[ "$MODE" == invalid ]]; then return 1; fi
+    [[ "$1" == -y ]] || return 98
+    case "$2" in
+        @tasks-md/cli@0.10.2)
+            case "$3" in
+                render|doctor) [[ "$#" == 3 ]] || return 98 ;;
+                list) [[ "$#" == 4 && "$4" == --json ]] || return 98; echo '[]' ;;
+                *) return 98 ;;
+            esac
+            ;;
+        @tasks-md/lint@0.10.2)
+            [[ "$#" == 3 && "$3" == "$RUNNER_TEMP/TASKS.md" ]] || return 98
+            ;;
+        *) return 98 ;;
+    esac
+}
+python3() {
+    [[ "$#" == 3 && "$1" == scripts/mde-progress.py && "$2" == --queue-json && "$3" == "$RUNNER_TEMP/queue.json" ]] || return 98
+    if [[ "$MODE" == invalid-projection ]]; then return 1; fi
+    echo report
+}
 
 check_case() (
     mode=$1
     expected=$2
     attempts=$3
-    temp=$(mktemp -d)
+    temp=$(mktemp -d /tmp/mde-snapshot-test.XXXXXX)
     trap 'rm -rf -- "$temp"' EXIT
     export MODE="$mode" RUNNER_TEMP="$temp" GITHUB_STEP_SUMMARY="$temp/summary"
     # A separate Bash invocation preserves errexit (unlike testing a sourced
@@ -61,7 +81,7 @@ check_case invalid failure 1
 check_case invalid-projection failure 1
 
 check_missing_environment() (
-    temp=$(mktemp -d)
+    temp=$(mktemp -d /tmp/mde-snapshot-test.XXXXXX)
     trap 'rm -rf -- "$temp"' EXIT
     export -f git npx python3
     unset RUNNER_TEMP GITHUB_STEP_SUMMARY
