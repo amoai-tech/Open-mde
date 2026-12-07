@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-b30df609-d198-470b-81f3-1eac85987b03",
+  "task_id": "san-1716-reconcile-openbot-v1-2-12-integration-conflicts",
+  "event_type": "released",
+  "actor_id": "san-1808-browser-security-1796640758-3466688",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T11:23:42.883Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
