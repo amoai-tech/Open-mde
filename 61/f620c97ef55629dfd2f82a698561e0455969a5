@@ -1,0 +1,18 @@
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 337-339
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 451-453
+examples/mde/rentals/tsconfig.json
+  h_19419f0c5aa8e2 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "61f620c97ef55629dfd2f82a698561e0455969a5",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
