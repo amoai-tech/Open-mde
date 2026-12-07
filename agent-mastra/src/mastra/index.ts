@@ -536,7 +536,7 @@ export const mastra = new Mastra({
                 ...(typeof botEntry?.value === "string" && botEntry.value
                   ? { expectedBotId: botEntry.value }
                   : {}),
-                maxTtlMs: 60_000,
+                maxTtlMs: 600_000,
               },
             );
             console.log("MDE run assertion", claims ? "verified" : "rejected");
