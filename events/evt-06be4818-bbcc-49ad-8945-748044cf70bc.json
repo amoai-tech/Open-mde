@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-06be4818-bbcc-49ad-8945-748044cf70bc",
+  "task_id": "san-1808-integrate-official-openbot-v1-2-12-into-github",
+  "event_type": "created",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T08:21:28.798Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1808: Integrate official OpenBot v1.2.12 into GitHub",
+    "priority": "P1",
+    "tags": [
+      "mde-open"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1808 — Owner explicitly requests fresh official integration and ONE new PR. Keep PR76 closed, old branches and other work intact. Write set: new isolated san-1808-openbot-v1212 candidate only, official upstream merge, necessary MDE conflict resolution, matching pins and regressions. No main push, merge, Railway deploy or hosted migrations; review and full CI remain required. Supersedes older source-upgrade package for this release."
+  }
+}
