@@ -113,7 +113,7 @@ because the admin is the one who sets them. A page anybody can open may not.
 9. **Errors**: what failed, in the person's terms, and one next step. "Couldn't load your
    connections. Try again in a moment." No stack of reasons, no blame. Never "Reload the page": the
    same screens show in the OpenBot Desktop window, which has no reload button. While the person
-   is offline or OpenBot isn't answering, in a browser or in OpenBot Desktop, one line says so and
+   is offline or OpenBot isn't answering, in a browser or in OpenBot Desktop connected to a remote server, one line says so and
    the screens wait (`lib/desktop/connection-lost.ts`): "You're offline, or {host} isn't
    answering. OpenBot will reconnect by itself." A section's error is never the place to name that
    cause, and a network failure is never told as being signed out.

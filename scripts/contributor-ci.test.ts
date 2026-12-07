@@ -258,7 +258,14 @@ describe("contributor CI looks when CI starts or finishes, not on a tight timer"
       workflow_run?: { workflows: string[]; types: string[] };
       schedule?: { cron: string }[];
     };
-    jobs: Record<string, { "runs-on": string }>;
+    jobs: Record<
+      string,
+      {
+        "runs-on": string;
+        if?: string;
+        steps?: { env?: Record<string, string> }[];
+      }
+    >;
   };
   const ROOT = join(import.meta.dir, "..");
   const read = (path: string) =>
@@ -297,6 +304,14 @@ describe("contributor CI looks when CI starts or finishes, not on a tight timer"
       "completed",
       "requested",
     ]);
+  });
+
+  test("either requested or completed events run the bounded watcher, including forks", () => {
+    const job = workflow.jobs.yield;
+    expect(job?.if).toBeUndefined();
+    expect(job?.steps?.find((step) => step.env?.WATCH)?.env?.WATCH).toBe(
+      ["$", "{{ github.event_name == 'workflow_run' }}"].join(""),
+    );
   });
 
   test("its own run waiting behind another is never the team waiting", () => {

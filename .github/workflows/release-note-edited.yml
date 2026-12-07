@@ -1,14 +1,9 @@
 name: Release note edited
 
-# A pull request's release note is in its description (scripts/release-note-check.ts), and editing a
-# description starts no CI run. So when the description changes after CI's run of the pull request's
-# head has finished with its `release note` check failed or cancelled, this re-runs that run's failed
-# jobs (scripts/release-note-edited.ts): the check reads the description again, and `verify` follows
-# it. A failing check stops its own run (.github/actions/stop-on-failure), which cancels the check's
-# job too, so a failed check most often reports cancelled. Nothing else runs again, since every
-# other job of the run passed or is re-run only because it failed or was cancelled. While the run is
-# still going, nothing is needed: the check runs last and reads the description then.
-#
+# Revalidate a completed release-note check on body edits, including previously
+# successful checks. GitHub's job rerun includes the dependent verify job.
+# Failed/cancelled CI retains its existing failed-job recovery path.
+
 # Pull requests from this repository: a fork's token is read-only and cannot re-run. A maintainer
 # re-runs a fork's failed jobs by hand.
 on:
@@ -45,11 +40,12 @@ jobs:
         with:
           bun-version: 1.4.3
           no-cache: true
-      - name: Re-run CI's failed or cancelled release note on the pull request's head
+      - name: Revalidate CI's release note on the pull request's head
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ ! -f scripts/release-note-edited.ts ]; then
             echo "::notice::The trusted base does not have the release-note helper yet; rerun CI manually if needed."

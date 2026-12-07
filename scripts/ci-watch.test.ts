@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -122,7 +123,7 @@ describe("one issue per title", () => {
 });
 
 describe("PR workflow data boundaries", () => {
-  test("rejects symlinked budgets, workflow files, and directories", () => {
+  test("handles missing workflow directories and rejects symlinked budgets, workflow files, and directories", () => {
     const root = mkdtempSync(join(tmpdir(), "ci-watch-paths-"));
     try {
       const github = join(root, ".github");
@@ -145,6 +146,7 @@ describe("PR workflow data boundaries", () => {
       rmSync(budget);
       writeFileSync(budget, JSON.stringify({ limits: {} }));
       const workflows = join(github, "workflows");
+      expect(budgetsWithLimits(root)).toBeUndefined();
       symlinkSync(outside, workflows, "dir");
       expect(() => budgetsWithLimits(root)).toThrow(
         "regular workflows directory",
@@ -161,4 +163,71 @@ describe("PR workflow data boundaries", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+test("manual and automatic CI watch use only the exact same-repository PR head", () => {
+  const workflow = Bun.YAML.parse(
+    readFileSync(
+      join(import.meta.dir, "../.github/workflows/ci-watch.yml"),
+      "utf8",
+    ),
+  ) as {
+    jobs: { watch: { steps: { id?: string; run?: string }[] } };
+  };
+  const command = workflow.jobs.watch.steps.find(
+    (step) => step.id === "watched",
+  )?.run;
+  expect(command).toBeDefined();
+  const root = mkdtempSync(join(tmpdir(), "ci-watch-dispatch-"));
+  try {
+    const output = join(root, "output");
+    const event = join(root, "event");
+    const fake = join(root, "gh");
+    writeFileSync(
+      fake,
+      [
+        "#!/bin/sh",
+        'test "$*" = "api repos/example/repo/actions/runs/42" || exit 9',
+        'cat "$MOCK_RUN"',
+        "",
+      ].join("\n"),
+    );
+    chmodSync(fake, 0o755);
+    const sha = "a".repeat(40);
+    for (const [eventName, repository, head, runId, exit, expected] of [
+      ["workflow_dispatch", "example/repo", sha, "42", 0, `sha=${sha}\n`],
+      ["workflow_run", "example/repo", sha, "", 0, `sha=${sha}\n`],
+      ["workflow_dispatch", "fork/repo", sha, "42", 0, ""],
+      ["workflow_dispatch", "example/repo", "not-a-sha", "42", 1, ""],
+      ["workflow_dispatch", "example/repo", sha, "bad", 1, ""],
+    ] as const) {
+      writeFileSync(output, "");
+      const run = {
+        event: "pull_request",
+        head_repository: { full_name: repository },
+        head_sha: head,
+      };
+      const mock = join(root, "run");
+      writeFileSync(mock, JSON.stringify(run));
+      writeFileSync(event, JSON.stringify({ workflow_run: run }));
+      const result = Bun.spawnSync(["bash", "-c", command ?? ""], {
+        env: {
+          ...process.env,
+          PATH: `${root}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: "example/repo",
+          GITHUB_EVENT_NAME: eventName,
+          GITHUB_EVENT_PATH: event,
+          GITHUB_OUTPUT: output,
+          RUN_ID: runId,
+          MOCK_RUN: mock,
+        },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      expect(result.exitCode, result.stderr.toString()).toBe(exit);
+      expect(readFileSync(output, "utf8")).toBe(expected);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

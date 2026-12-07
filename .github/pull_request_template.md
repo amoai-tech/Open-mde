@@ -159,8 +159,8 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 ## Changelog
 
 <!--
-The release note. The release copies it into CHANGELOG.md; never edit CHANGELOG.md yourself, CI
-refuses a pull request that does. Write it for the person running OpenBot, deciding whether to
+The release note. The release copies it into CHANGELOG.md; ordinary PRs must not edit it. CI
+permits release-generated PRs and verified upstream changelog imports. Write it for the person running OpenBot, deciding whether to
 upgrade: what a deployment does differently afterwards. Put each line under a bold heading on a line
 of its own, the way CHANGELOG.md does (**Before upgrading.**, **API.**, **OpenBot Desktop.**, or a
 heading of your own), and name anything you deprecate in backticks with its sunset under

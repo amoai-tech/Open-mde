@@ -8,8 +8,9 @@ name: Contributor CI
 # branch, never the run's head.
 #
 # It looks when a run of CI or Desktop is requested (a job may soon be waiting for a runner, so it
-# watches for a few minutes while a contributor run is active) and when one completes (runners are
-# free, so a paused run can go again). The schedule is a slow fallback for a missed event.
+# watches for a few minutes while a contributor run is active) and when one completes. Either
+# event can supersede a pending event, so both perform the bounded watch. The schedule is a slow
+# fallback for a missed event.
 on:
   workflow_run:
     workflows: [CI, Desktop]
@@ -34,11 +35,6 @@ concurrency:
 jobs:
   yield:
     name: make way for CopilotKit's runs
-    # A contributor's run being requested never makes the team wait, so it needs no look.
-    if: >-
-      github.event_name != 'workflow_run' ||
-      github.event.action == 'completed' ||
-      github.event.workflow_run.head_repository.full_name == github.repository
     # A standard runner: it calls the API for a few seconds. On the 16-core pool it queued
     # behind the very backlog it exists to make way for. Its own job never counts as the team
     # waiting: it is in progress while it looks, and the next one is pending with no job.
@@ -64,7 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          WATCH: ${{ github.event_name == 'workflow_run' && github.event.action == 'requested' }}
+          WATCH: ${{ github.event_name == 'workflow_run' }}
         run: |
           set -euo pipefail
           args=()

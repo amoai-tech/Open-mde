@@ -39,7 +39,7 @@ These are existing v1.2.12 upstream skills, not new MDE product assistants. Sele
 | [animation-performance](animation-performance/SKILL.md) | Measure frame drops and inspect compositing/main-thread work |
 | [animation-vocabulary](animation-vocabulary/SKILL.md) | Name the motion effect without implementing it |
 | [apple-design](apple-design/SKILL.md) | Physical motion, spatial consistency and reduced motion |
-| [ask-emil](ask-emil/SKILL.md) | Route to the narrow animation-performance skill |
+| [ask-emil](ask-emil/SKILL.md) | Route design and animation requests to the appropriate Emil skill |
 | [ask-sonner](ask-sonner/SKILL.md) | Inspect existing Toaster and toast lifecycle |
 | [better-accessibility](better-accessibility/SKILL.md) | Identify WCAG criteria and verify keyboard behavior |
 | [better-colors](better-colors/SKILL.md) | Measure rendered contrast and preserve token roles |

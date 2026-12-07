@@ -46,16 +46,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      # The pull request's own workflow files and budgets, to count the jobs a push to it may start:
-      # read as data by main's script above, never run. Not a fork's: its runs are left alone.
+      # Resolve only the target run's exact same-repository PR head. Treat the
+      # checked-out workflow files as data; never execute code from run-tree.
+      - name: Resolve the watched PR revision
+        id: watched
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid run ID"; exit 1; }
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          else
+            run=$(jq -c '.workflow_run' "$GITHUB_EVENT_PATH")
+          fi
+          sha=$(jq -r --arg repo "$GITHUB_REPOSITORY" 'select(.event == "pull_request" and .head_repository.full_name == $repo) | .head_sha // empty' <<< "$run")
+          if [ -n "$sha" ]; then
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Invalid watched commit"; exit 1; }
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
       - name: The pull request's workflow files
-        if: >-
-          github.event.workflow_run.event == 'pull_request' &&
-          github.event.workflow_run.head_repository.full_name == github.repository
+        if: steps.watched.outputs.sha != ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ steps.watched.outputs.sha }}
           path: run-tree
           sparse-checkout: .github
           persist-credentials: false
@@ -71,10 +88,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          WATCHED_SHA: ${{ steps.watched.outputs.sha }}
         run: |
           set -euo pipefail
           args=()
           if [ -n "$RUN_ID" ]; then args+=(--run "$RUN_ID"); fi
           if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
-          if [ -d run-tree/.github ]; then args+=(--tree run-tree); fi
+          if [ -n "$WATCHED_SHA" ]; then args+=(--tree run-tree); fi
           bun scripts/ci-watch.ts "${args[@]}"

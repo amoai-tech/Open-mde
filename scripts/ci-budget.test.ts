@@ -195,3 +195,59 @@ describe("the budget, on real runs", () => {
     ]);
   });
 });
+
+describe("mobile publishing and scheduled security workflows", () => {
+  const workflow = (file: string) =>
+    Bun.YAML.parse(
+      readFileSync(join(ROOT, ".github/workflows", file), "utf8"),
+    ) as {
+      jobs: Record<string, { if?: string }>;
+      concurrency: {
+        group: string;
+        queue?: string;
+        "cancel-in-progress": string | boolean;
+      };
+    };
+  test("only upstream main or mobile may publish a production build or update", () => {
+    const build = workflow("mobile-build.yml").jobs.build?.if ?? "";
+    const update = workflow("mobile-update.yml").jobs.update?.if ?? "";
+    for (const [repository, ref, production, allowed] of [
+      ["CopilotKit/OpenBot", "refs/heads/main", true, true],
+      ["CopilotKit/OpenBot", "refs/heads/mobile", true, true],
+      ["CopilotKit/OpenBot", "refs/heads/topic", true, false],
+      ["CopilotKit/OpenBot", "refs/tags/v1.2.12", true, false],
+      ["CopilotKit/OpenBot", "refs/heads/topic", false, true],
+      ["amoai-tech/Open-mde", "refs/heads/main", true, false],
+    ] as const) {
+      const context = {
+        github: { repository, ref },
+        inputs: {
+          profile: production ? "production" : "preview",
+          channel: production ? "production" : "preview",
+        },
+      };
+      expect(truth(evaluate(build, context))).toBe(allowed);
+      expect(truth(evaluate(update, context))).toBe(allowed);
+    }
+  });
+  test("mobile updates keep pending publishes and scheduled scans do not share the main SHA group", () => {
+    expect(workflow("mobile-update.yml").concurrency.queue).toBe("max");
+    expect(
+      workflow("mobile-update.yml").concurrency["cancel-in-progress"],
+    ).toBe(false);
+    const scan = workflow("security_zizmor.yml").concurrency;
+    const expression =
+      scan.group.match(/github.event_name[^}]+/)?.[0]?.trim() ?? "";
+    const github = {
+      event_name: "schedule",
+      ref: "refs/heads/main",
+      sha: "same",
+    };
+    expect(evaluate(expression, { github: { ...github, run_id: "1" } })).toBe(
+      "1",
+    );
+    expect(evaluate(expression, { github: { ...github, run_id: "2" } })).toBe(
+      "2",
+    );
+  });
+});

@@ -38,6 +38,7 @@ permissions: {}
 concurrency:
   group: mobile-update-${{ inputs.channel }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   update:

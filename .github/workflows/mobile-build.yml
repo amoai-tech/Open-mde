@@ -36,7 +36,7 @@ on:
           - android
         default: all
       submit:
-        description: Upload the build to TestFlight and Google Play internal testing. Production only.
+        description: Upload to the selected platform's testing track (TestFlight or Google Play internal testing). Production only.
         type: boolean
         default: false
 
@@ -51,7 +51,7 @@ concurrency:
 jobs:
   build:
     name: Start the build on Expo
-    if: github.repository == 'CopilotKit/OpenBot'
+    if: github.repository == 'CopilotKit/OpenBot' && (inputs.profile != 'production' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/mobile')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: ${{ inputs.profile == 'production' && 'mobile-release' || 'mobile-preview' }}

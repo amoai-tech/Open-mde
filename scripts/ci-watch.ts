@@ -33,13 +33,7 @@
  * run instead of the event's. `--tree <dir>` reads the run's own workflow files and budgets from
  * there, for the job count of a pull request's run.
  */
-import {
-  appendFileSync,
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-} from "node:fs";
+import { appendFileSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   type BudgetFile,
@@ -411,7 +405,9 @@ export function budgetsWithLimits(root: string): BudgetFile | undefined {
   if (!budget.isFile())
     throw new Error("CI watch requires a regular budget file");
   const workflows = join(github, "workflows");
-  if (!lstatSync(workflows).isDirectory())
+  const workflowsStat = lstatSync(workflows, { throwIfNoEntry: false });
+  if (!workflowsStat) return undefined;
+  if (!workflowsStat.isDirectory())
     throw new Error("CI watch requires a regular workflows directory");
   for (const name of readdirSync(workflows).filter((name) =>
     /\.ya?ml$/.test(name),
@@ -638,10 +634,9 @@ async function main() {
     // The job count, on a pull request's run: no more than its workflow files allow a push.
     if (run.event === "pull_request") {
       const treeArgument = process.argv.indexOf("--tree");
-      const tree =
-        treeArgument > 0 && existsSync(process.argv[treeArgument + 1] ?? "")
-          ? (process.argv[treeArgument + 1] as string)
-          : ROOT;
+      const tree = treeArgument > 0 ? process.argv[treeArgument + 1] : ROOT;
+      if (!tree || !lstatSync(tree, { throwIfNoEntry: false })?.isDirectory())
+        throw new Error("CI watch requires the watched checkout directory");
       const treeBudgets = budgetsWithLimits(tree);
       const count = treeBudgets
         ? pullRequestJobs(
