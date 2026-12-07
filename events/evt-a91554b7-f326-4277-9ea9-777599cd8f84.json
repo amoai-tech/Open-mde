@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-a91554b7-f326-4277-9ea9-777599cd8f84",
+  "task_id": "san-1800-reconcile-existing-pr-62-roadmap-with-current-linea",
+  "event_type": "claimed",
+  "actor_id": "mde-pr62-followup-1796642543-3608942",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T11:22:43.346Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-579c7f2a-6f53-4fca-a937-c328047d572a",
+    "lease_expires_at": 1796728963346
+  }
+}
