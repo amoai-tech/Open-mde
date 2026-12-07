@@ -60,6 +60,15 @@ def string_list(task, field):
     return [item for item in value if item.strip()]
 
 
+def queue_priority(task, key):
+    priority = task.get("priority")
+    if priority is None:
+        return "Unknown"
+    if priority not in ("P0", "P1", "P2", "P3"):
+        raise ValueError(f"Invalid priority: {key}")
+    return priority
+
+
 def queue_rows(tasks, *, now_ms=None):
     if not isinstance(tasks, list):
         raise ValueError("Expected native tasks list --json array")
@@ -78,11 +87,7 @@ def queue_rows(tasks, *, now_ms=None):
             if task.get(field) is not None and not isinstance(task[field], str):
                 raise ValueError(f"Invalid {field}: {key}")
         body = task.get("body") or ""
-        priority = task.get("priority")
-        if priority is None:
-            priority = "Unknown"
-        elif priority not in ("P0", "P1", "P2", "P3"):
-            raise ValueError(f"Invalid priority: {key}")
+        priority = queue_priority(task, key)
         links = {m.upper() for m in ISSUE.findall(body)}
         fallback = re.fullmatch(r"(san-\d+)(?:-review)?", key, re.I)
         if fallback:
