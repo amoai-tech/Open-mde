@@ -122,7 +122,7 @@ run scripts/private-workflow-supabase-fixture.ts verify
 run scripts/private-workflow-supabase-fixture.ts init
 run scripts/private-workflow-supabase-fixture.ts verify
 # An unexpected extra policy must fail initialization before it commits.
-# Revoke a grant first so a partial commit of the loop is observable.
+# Revoke a grant first so a partial commit of the initializer's grant loop is observable.
 shared_sql -c 'set role mde_mastra_owner' -c 'revoke select on mastra_private.mastra_workflow_snapshot from mde_mastra_runtime' >/dev/null
 shared_sql -c "create policy qa_extra on mastra_private.mastra_workflow_snapshot for select to mde_mastra_runtime using (true)" >/dev/null
 if run scripts/private-workflow-supabase-fixture.ts init >"$scratch/extra-policy.log" 2>&1; then
