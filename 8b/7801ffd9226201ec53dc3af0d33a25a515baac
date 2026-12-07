@@ -1,0 +1,14 @@
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 407-410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b7801ffd9226201ec53dc3af0d33a25a515baac",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
