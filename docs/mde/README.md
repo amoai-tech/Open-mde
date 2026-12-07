@@ -17,7 +17,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 | 09 | [Feature delivery index](plan/README.md) | Detailed module plans and implementation phases |
 | 10 | [Roadmap](roadmap.md) · [Live Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) | Existing tasks, dependencies and live progress |
 | 11 | [Agent rules](agent-rules.md) · [Queue operations](tasks-md.md) · [AGENTS](../../AGENTS.md) | Security invariants, worktree coordination and evidence |
-| 12 | [Developer and release guides](platform/README.md) | Setup, tests, deployment, upgrades and recovery |
+| 12 | [Development](../development.md) · [Deployment](../deployment.md) · [Upstream upgrades](../upstream-upgrades.md) · [Developer tools](../mde-developer-tools.md) · [Upstream registration](../mde-upstream-registration.md) | Setup, tests, deployment, upgrades and recovery |
 
 ## Feature plan navigation
 
@@ -37,7 +37,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 ## Engineering quick start
 
 1. Read [AGENTS.md](../../AGENTS.md), the exact Linear task and [developer skills](../../.claude/skills/INDEX.md); inspect the current checkout and existing worktree. See [local quick start](../../README.md#mde-local-quick-start) and [tenant configuration](../../examples/mde/README.md).
-2. Verify the pinned OpenBot source/image and Mastra lockfile. The December 6 catalog distinguishes the v1.2.7 MDE pin from upstream v1.2.12. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
+2. Verify the pinned OpenBot source/image and Mastra lockfile (reviewed Core 1.87.0 / CLI 1.41.0); consult the [dependency audit](roadmap.md). The December 6 catalog distinguishes the v1.2.7 MDE pin from upstream v1.2.12. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
 3. Keep one native identity, one stable business profile, one canonical service per action and separate native operational data, Intelligence history, business Supabase and optional private workflow storage. Follow [business schema workflow](../../supabase/README.md) and [activation runbook](../../supabase/activation.md).
 4. Prove Rentals: search → compare → confirm viewing → atomic lead/showing → assigned broker → customer status. No commercial development gates; retain actor authorization, consent, RLS, provenance and idempotency.
 5. Run focused tests, applicable CI, real authenticated browser/API/DB checks and recovery. Preserve Fintech and legacy app; no public launch without explicit owner authorization.
