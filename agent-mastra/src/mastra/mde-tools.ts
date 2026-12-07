@@ -66,8 +66,10 @@ function markConnectionStale(database: RentalDatabase) {
   void database.close().catch(() => undefined);
 }
 
+type DatabaseOperation<T> = (connection: RentalDatabase) => Promise<T>;
+
 async function withDatabase<T>(
-  operation: (db: RentalDatabase) => Promise<T>,
+  operation: DatabaseOperation<T>,
 ): Promise<T> {
   const database = rentalDatabase();
   try {

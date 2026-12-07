@@ -52,8 +52,9 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
   const [baseline] = agentsFor();
   const endpoint = "http://mde-mastra.railway.internal:4213";
   const remote = agentsFor({
-    MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
+    PICKED_HARNESS_KIND: "remote-mastra",
     PICKED_HARNESS_URL: endpoint,
+    PICKED_HARNESS_AGENT_ID: "ask-mde",
   });
   expect(remote).toHaveLength(1);
   expect(remote[0]).toMatchObject({
@@ -73,7 +74,7 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
 test("MDE package does not declare unconnected business tools or knowledge", () => {
   const { skills } = parse(read("skills.yaml"));
   for (const skill of skills) {
-    if (["viewing", "bookings"].includes(skill.slug)) {
+    if (["rentals", "compare", "viewing", "bookings"].includes(skill.slug)) {
       expect(skill.tools).toEqual([]);
     } else {
       for (const tool of skill.tools) {
