@@ -1,0 +1,20 @@
+agent-mastra/src/mastra/actor.ts
+  h_19419f0c5aa8e2 33
+supabase/migrations/20261207164000_add_actor_resolver_login.sql
+  h_19419f0c5aa8e2 1-18
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 85,95,105,112
+supabase/schemas/mde_private/functions/add_actor_resolver_login.sql
+  h_19419f0c5aa8e2 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e9a1532e5ecc55ae310ed92c369a6cd71d5b35c",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
