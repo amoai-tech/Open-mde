@@ -29,20 +29,56 @@ function assertionShape(value: string) {
     length: value.length,
     segments: parts.length,
   };
+  const key = process.env.MANAGED_AGENT_TOKEN ?? "";
+  const decodePayload = (text: string) => {
+    for (const encoding of ["hex", "base64url"] as const) {
+      try {
+        const decoded = Buffer.from(text, encoding).toString("utf8");
+        if (!decoded.startsWith("{")) continue;
+        const payload = JSON.parse(decoded) as Record<string, unknown>;
+        shape.encoding = encoding;
+        shape.claimKeys = Object.keys(payload);
+        shape.iss = payload.iss;
+        shape.aud = payload.aud;
+        shape.exp = payload.exp;
+        shape.subLength =
+          typeof payload.sub === "string" ? payload.sub.length : undefined;
+        return { encoding, decoded };
+      } catch {}
+    }
+    return null;
+  };
+  if (parts.length === 2) {
+    shape.signatureLength = parts[1].length;
+    const decoded = decodePayload(parts[0]);
+    if (decoded && key) {
+      for (const [label, data] of [
+        ["raw", parts[0]],
+        ["decoded", decoded.decoded],
+      ] as const) {
+        for (const [encoding, digest] of [
+          [
+            "hex",
+            (d: string) => createHmac("sha256", key).update(d).digest("hex"),
+          ],
+          [
+            "base64url",
+            (d: string) =>
+              createHmac("sha256", key).update(d).digest("base64url"),
+          ],
+        ] as const) {
+          if (digest(data) === parts[1]) shape.hmac = `${label}-${encoding}`;
+        }
+      }
+    }
+  }
   if (parts.length === 3) {
     try {
       const header = JSON.parse(Buffer.from(parts[0], "base64url").toString());
       shape.headerKeys = Object.keys(header);
       shape.alg = header.alg;
     } catch {}
-    try {
-      const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
-      shape.claimKeys = Object.keys(payload);
-      shape.iss = payload.iss;
-      shape.aud = payload.aud;
-      shape.exp = payload.exp;
-    } catch {}
-    const key = process.env.MANAGED_AGENT_TOKEN ?? "";
+    decodePayload(parts[1]);
     if (key) {
       shape.hmacManaged =
         createHmac("sha256", key)
@@ -52,7 +88,6 @@ function assertionShape(value: string) {
   }
   return shape;
 }
-
 function sse(event: Event): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
 }
