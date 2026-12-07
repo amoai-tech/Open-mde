@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-2e77898c-5e19-40f5-a079-3337f1041585",
+  "task_id": "san-1808-integrate-official-openbot-v1-2-12-into-github",
+  "event_type": "claimed",
+  "actor_id": "mde-san1808-1796631691-2847414",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T08:21:33.649Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-59e9f526-7659-4d10-8ea2-b7d7cd7daf97",
+    "lease_expires_at": 1796718093649
+  }
+}
