@@ -89,6 +89,18 @@ export function createAgUiResponder(
             );
           }
         }
+        const forwarded = input.forwardedProps as
+          | Record<string, unknown>
+          | undefined;
+        const run = forwarded?.openbotRun;
+        console.log(
+          "MDE forwarded run",
+          JSON.stringify({
+            keys: forwarded ? Object.keys(forwarded) : [],
+            present: typeof run === "string",
+            shape: typeof run === "string" ? assertionShape(run) : null,
+          }),
+        );
       }
       const agent = bridge();
       const stream = new ReadableStream<Uint8Array>({
