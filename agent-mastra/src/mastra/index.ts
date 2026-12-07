@@ -512,24 +512,32 @@ export const mastra = new Mastra({
             .json()
             .catch(() => null);
           const agUi = body?.requestContext?.["ag-ui"];
-          const entry = Array.isArray(agUi?.context)
-            ? agUi.context.find(
+          const entries = Array.isArray(agUi?.context) ? agUi.context : [];
+          const valuesFor = (description: string) =>
+            entries
+              .filter(
                 (item: unknown) =>
                   item &&
                   typeof item === "object" &&
                   "description" in item &&
-                  item.description === "OpenBot signed run assertion",
+                  item.description === description &&
+                  "value" in item &&
+                  typeof item.value === "string",
               )
+              .map((item: { value: string }) => item.value);
+          const assertionValues = valuesFor("OpenBot signed run assertion");
+          const botValues = valuesFor("OpenBot Bot id");
+          // Duplicate or conflicting identity context is refused, not silently resolved by order.
+          if (
+            new Set(assertionValues).size > 1 ||
+            new Set(botValues).size > 1
+          ) {
+            return context.json({ error: "unverified_actor" }, 401);
+          }
+          const entry = assertionValues[0]
+            ? { value: assertionValues[0] }
             : undefined;
-          const botEntry = Array.isArray(agUi?.context)
-            ? agUi.context.find(
-                (item: unknown) =>
-                  item &&
-                  typeof item === "object" &&
-                  "description" in item &&
-                  item.description === "OpenBot Bot id",
-              )
-            : undefined;
+          const botEntry = botValues[0] ? { value: botValues[0] } : undefined;
           const run =
             body?.forwardedProps?.openbotRun ??
             agUi?.forwardedProps?.openbotRun ??
@@ -544,6 +552,15 @@ export const mastra = new Mastra({
                 body.memory.threadId) ||
               "";
             if (!thread || typeof botEntry?.value !== "string") {
+              return context.json({ error: "unverified_actor" }, 401);
+            }
+            const allowed = new Set(
+              (process.env.MDE_ALLOWED_BOT_IDS ?? "")
+                .split(",")
+                .map((value) => value.trim())
+                .filter(Boolean),
+            );
+            if (allowed.size === 0 || !allowed.has(botEntry.value)) {
               return context.json({ error: "unverified_actor" }, 401);
             }
             const options = {
