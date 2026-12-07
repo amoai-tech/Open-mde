@@ -79,4 +79,40 @@ describe("OpenBot run assertion", () => {
       ),
     ).toBeNull();
   });
+
+  test("rejects a wrong-size key, null payload, empty actor and fractional depth", () => {
+    const now = Date.now();
+    const assertion = mint(base(now));
+    expect(
+      verifyRunAssertion(assertion, Buffer.alloc(1, 1), { now }),
+    ).toBeNull();
+    const nullPayload = Buffer.from("null").toString("base64url");
+    const nullSig = createHmac("sha256", DERIVED)
+      .update(nullPayload)
+      .digest("base64url");
+    expect(
+      verifyRunAssertion(`${nullPayload}.${nullSig}`, DERIVED, { now }),
+    ).toBeNull();
+    expect(
+      verifyRunAssertion(mint({ ...base(now), actorId: "   " }), DERIVED, {
+        now,
+      }),
+    ).toBeNull();
+    expect(
+      verifyRunAssertion(mint({ ...base(now), depth: 0.5 }), DERIVED, { now }),
+    ).toBeNull();
+  });
+
+  test("requires a matching signed thread for a person run", () => {
+    const now = Date.now();
+    const noThread = { ...base(now) } as Record<string, unknown>;
+    delete noThread.threadId;
+    expect(
+      verifyRunAssertion(mint(noThread), DERIVED, {
+        now,
+        requirePerson: true,
+        expectedThreadId: "thread-1",
+      }),
+    ).toBeNull();
+  });
 });

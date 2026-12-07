@@ -45,7 +45,14 @@ export function verifyRunAssertion(
   derived: Buffer,
   options: VerifyRunOptions = {},
 ): RunAssertion | null {
-  if (typeof assertion !== "string" || assertion.length === 0) return null;
+  if (
+    typeof assertion !== "string" ||
+    assertion.length === 0 ||
+    !Buffer.isBuffer(derived) ||
+    derived.length !== 32
+  ) {
+    return null;
+  }
   const split = assertion.lastIndexOf(".");
   if (split <= 0) return null;
   const payload = assertion.slice(0, split);
@@ -64,23 +71,46 @@ export function verifyRunAssertion(
   } catch {
     return null;
   }
+  if (typeof claims !== "object" || claims === null || Array.isArray(claims)) {
+    return null;
+  }
   const now = options.now ?? Date.now();
   if (
     typeof claims.botId !== "string" ||
+    claims.botId.trim() === "" ||
     typeof claims.actorId !== "string" ||
+    claims.actorId.trim() === "" ||
     typeof claims.runId !== "string" ||
+    claims.runId.trim() === "" ||
     typeof claims.exp !== "number" ||
+    !Number.isFinite(claims.exp) ||
     claims.exp <= now
+  ) {
+    return null;
+  }
+  if (
+    claims.depth !== undefined &&
+    (typeof claims.depth !== "number" ||
+      !Number.isInteger(claims.depth) ||
+      claims.depth < 0)
   ) {
     return null;
   }
   if (options.expectedBotId && claims.botId !== options.expectedBotId) {
     return null;
   }
+  if (options.expectedThreadId) {
+    if (
+      typeof claims.threadId !== "string" ||
+      claims.threadId.trim() === "" ||
+      claims.threadId !== options.expectedThreadId
+    ) {
+      return null;
+    }
+  }
   if (
-    options.expectedThreadId &&
-    typeof claims.threadId === "string" &&
-    claims.threadId !== options.expectedThreadId
+    options.requirePerson &&
+    (typeof claims.threadId !== "string" || claims.threadId.trim() === "")
   ) {
     return null;
   }
@@ -105,12 +135,7 @@ export function verifyRunAssertion(
       ? { threadId: claims.threadId }
       : {}),
     exp: claims.exp,
-    depth:
-      typeof claims.depth === "number" &&
-      Number.isInteger(claims.depth) &&
-      claims.depth >= 0
-        ? claims.depth
-        : 0,
+    depth: typeof claims.depth === "number" ? claims.depth : 0,
     ...(initiator ? { initiator } : {}),
   };
 }

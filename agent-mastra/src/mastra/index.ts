@@ -497,8 +497,10 @@ export const mastra = new Mastra({
         // Every native run carries one signed assertion. Verify it before the route reads the
         // body, then bind the verified run to the tools through AsyncLocalStorage.
         if (
+          process.env.MDE_ASK_MDE_ENABLED === "true" &&
+          process.env.NODE_ENV !== "test" &&
           context.req.method === "POST" &&
-          pathname.startsWith("/api/agents/")
+          pathname.startsWith("/api/agents/ask-mde/")
         ) {
           const body = await context.req.raw
             .clone()
@@ -531,37 +533,31 @@ export const mastra = new Mastra({
             return context.json({ error: "unverified_actor" }, 401);
           }
           if (typeof run === "string") {
-            const options = {
-              ...(typeof botEntry?.value === "string" && botEntry.value
-                ? { expectedBotId: botEntry.value }
-                : {}),
-              ...(typeof agUi?.threadId === "string" && agUi.threadId
-                ? { expectedThreadId: agUi.threadId }
-                : {}),
-              maxTtlMs: 600_000,
-              requirePerson: true,
-            };
-            const derived = Buffer.from(
-              (process.env.MDE_RUN_ASSERTION_KEY ?? "")
-                .split(",")
-                .map((value) => value.trim())
-                .filter(Boolean)[0] ?? "",
-              "base64",
-            );
-            const claims =
-              derived.length > 0
-                ? verifyRunAssertion(run, derived, options)
-                : null;
             const thread =
               (typeof agUi?.threadId === "string" && agUi.threadId) ||
               (typeof body?.memory?.threadId === "string" &&
                 body.memory.threadId) ||
-              undefined;
+              "";
+            if (!thread || typeof botEntry?.value !== "string") {
+              return context.json({ error: "unverified_actor" }, 401);
+            }
+            const options = {
+              expectedBotId: botEntry.value,
+              expectedThreadId: thread,
+              maxTtlMs: 600_000,
+              requirePerson: true,
+            };
+            const rawKey = (process.env.MDE_RUN_ASSERTION_KEY ?? "").trim();
+            const derived = Buffer.from(rawKey, "base64");
+            const canonical =
+              derived.length === 32 && derived.toString("base64") === rawKey;
+            const claims = canonical
+              ? verifyRunAssertion(run, derived, options)
+              : null;
             if (
               claims &&
               typeof body?.runId === "string" &&
-              body.runId === claims.runId &&
-              (!claims.threadId || !thread || claims.threadId === thread)
+              body.runId === claims.runId
             ) {
               return verifiedRun.run(claims, next);
             }
