@@ -1,5 +1,6 @@
 ---
 name: pick-ui-library
+author: Emil Kowalski
 description: Pick the library for a frontend task from a curated list — primitives, toasts, drawers, command menus, OTP, numbers, charts, virtualization, drag and drop, state, styling.
 disable-model-invocation: true
 ---

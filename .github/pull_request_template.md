@@ -156,7 +156,7 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
       [docs/api-and-migrations.md](https://github.com/amoai-tech/Open-mde/blob/main/docs/api-and-migrations.md): nothing a released app uses is
       removed, renamed or tightened in place, and no migration breaks a running server.
 
-### Changelog
+## Changelog
 
 <!--
 The release note. The release copies it into CHANGELOG.md; never edit CHANGELOG.md yourself, CI

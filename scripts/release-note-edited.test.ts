@@ -67,6 +67,13 @@ describe("editing the description re-runs a release note check that did not pass
       jobs: Record<string, { steps: { run?: string; with?: object }[] }>;
     };
     const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+    expect(
+      steps.some(
+        (step) =>
+          (step.with as { ref?: string } | undefined)?.ref ===
+          ["$", "{{ github.event.pull_request.base.sha }}"].join(""),
+      ),
+    ).toBe(true);
     expect(steps.some((step) => step.run?.includes("gh run rerun"))).toBe(
       false,
     );

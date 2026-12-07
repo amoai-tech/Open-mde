@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acceptedChanges, check } from "./asyncapi-diff";
+import { acceptedChanges, check, differences } from "./asyncapi-diff";
 
 /**
  * The breaking-change check, held to real changes to the real file: each test edits a copy of
@@ -46,6 +46,29 @@ function failuresBetween(at: string, base: string, head: string): string[] {
 }
 
 const slow = { timeout: 120_000 };
+
+test.skipIf(!installed)(
+  "large valid CLI reports are read completely",
+  () => {
+    const folder = mkdtempSync(join(tmpdir(), "asyncapi-large-diff-"));
+    const head = join(folder, "head.yaml");
+    const original = readFileSync(SPEC, "utf8");
+    // A large description is a real non-breaking wording change; the CLI includes
+    // the full value in its report, exceeding the small pipe write buffer.
+    const changed = original.replace(
+      "  description: >-\n",
+      `  description: >-\n    ${"a".repeat(600_000)}\n`,
+    );
+    expect(changed).not.toBe(original);
+    writeFileSync(head, changed);
+    expect(
+      differences(SPEC, head).some(
+        (change) => change.path === "/info/description",
+      ),
+    ).toBe(true);
+  },
+  slow,
+);
 
 test.skipIf(!installed)(
   "the file against itself breaks nothing",

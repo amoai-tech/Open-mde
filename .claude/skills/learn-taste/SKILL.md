@@ -1,5 +1,6 @@
 ---
 name: learn-taste
+author: Emil Kowalski
 description: Turn a session's design corrections into rules, with their why, in DESIGN.md, a project skill, or a lint check.
 disable-model-invocation: true
 ---

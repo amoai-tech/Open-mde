@@ -8,7 +8,7 @@ ask-sonner, break-ui, choreograph, emil-design-eng, find-animation-opportunities
 improve-animations, learn-taste, mobile-native, pick-ui-library, prototype, remove-animations,
 review-animations, write-swift.
 
-They are copied as they are. Where one disagrees with OpenBot's own rules
+The skill bodies are copied as published; MDE adds explicit author metadata for provenance. Where one disagrees with OpenBot's own rules
 ([docs/design-system.md](../../docs/design-system.md), [docs/app-guidelines.md](../../docs/app-guidelines.md),
 the `openbot-*` skills), OpenBot's rules win: no new token without agreeing it first, no second look,
 and a change to a primitive lands in a pull request of its own.

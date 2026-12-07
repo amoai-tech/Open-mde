@@ -37,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           sparse-checkout: scripts/release-note-edited.ts
           sparse-checkout-cone-mode: false
@@ -49,4 +50,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: bun scripts/release-note-edited.ts
+        run: |
+          if [ ! -f scripts/release-note-edited.ts ]; then
+            echo "::notice::The trusted base does not have the release-note helper yet; rerun CI manually if needed."
+            exit 0
+          fi
+          bun scripts/release-note-edited.ts

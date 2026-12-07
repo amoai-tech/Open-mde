@@ -125,53 +125,55 @@ export function createEngine(options: ServerOptions = {}): Server {
     if (path !== "/" || request.method !== "POST")
       return json(response, 404, { error: "not found" });
 
-    let input: RunAgentInput;
-    try {
-      const parsed = RunAgentInputSchema.safeParse(
-        JSON.parse(await readBody(request)),
-      );
-      if (!parsed.success)
-        return json(response, 422, {
-          error: "The run is not a valid AG-UI RunAgentInput.",
-        });
-      input = parsed.data;
-    } catch (error) {
-      const status = (error as { status?: number }).status === 413 ? 413 : 400;
-      return json(response, status, {
-        error:
-          status === 413 ? "The run is too large." : "The run is not JSON.",
-      });
-    }
-
-    const encoder = new EventEncoder({
-      accept: String(request.headers.accept ?? "text/event-stream"),
-    });
-    response.writeHead(200, {
-      "content-type": encoder.getContentType(),
-      "cache-control": "no-cache",
-      connection: leaving.stopping ? "close" : "keep-alive",
-      "x-accel-buffering": "no",
-    });
-    // The caller going away stops the run and its model calls.
-    const controller = new AbortController();
-    response.on("close", () => {
-      if (!response.writableFinished) controller.abort();
-    });
-    const emit = (event: BaseEvent) => {
-      if (!response.writableEnded) response.write(encoder.encode(event));
-    };
-    // Counted, so a leaving engine waits for it (shutdown.ts).
+    // Count an accepted POST from its first body read through its last response.
+    // A rolling restart must not exit while a valid request is still uploading.
     leaving.runs += 1;
     try {
+      let input: RunAgentInput;
+      try {
+        const parsed = RunAgentInputSchema.safeParse(
+          JSON.parse(await readBody(request)),
+        );
+        if (!parsed.success)
+          return json(response, 422, {
+            error: "The run is not a valid AG-UI RunAgentInput.",
+          });
+        input = parsed.data;
+      } catch (error) {
+        const status =
+          (error as { status?: number }).status === 413 ? 413 : 400;
+        return json(response, status, {
+          error:
+            status === 413 ? "The run is too large." : "The run is not JSON.",
+        });
+      }
+
+      const encoder = new EventEncoder({
+        accept: String(request.headers.accept ?? "text/event-stream"),
+      });
+      response.writeHead(200, {
+        "content-type": encoder.getContentType(),
+        "cache-control": "no-cache",
+        connection: leaving.stopping ? "close" : "keep-alive",
+        "x-accel-buffering": "no",
+      });
+      // The caller going away stops the run and its model calls.
+      const controller = new AbortController();
+      response.on("close", () => {
+        if (!response.writableFinished) controller.abort();
+      });
+      const emit = (event: BaseEvent) => {
+        if (!response.writableEnded) response.write(encoder.encode(event));
+      };
       await runAgent(input, {
         ...options,
         env,
         emit,
         signal: controller.signal,
       });
+      response.end();
     } finally {
       leaving.runs -= 1;
     }
-    response.end();
   });
 }

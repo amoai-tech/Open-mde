@@ -20,7 +20,16 @@
  * api/accepted-live-breaking-changes.md, saying the app sends it.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
 
@@ -195,23 +204,55 @@ export function differences(base: string, head: string): Change[] {
       "The AsyncAPI CLI is not installed. Run: bun install --cwd api/asyncapi-tools --frozen-lockfile",
     );
   }
-  const run = spawnSync(
-    cli,
-    ["diff", base, head, "--type", "all", "--format", "json", "--no-error"],
-    {
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-      env: { ...process.env, ASYNCAPI_ANALYTICS: "false", CI: "true" },
-    },
-  );
-  const start = run.stdout.indexOf("{");
-  if (run.status !== 0 || start < 0) {
-    throw new Error(
-      `asyncapi diff failed (exit ${run.status}):\n${run.stdout}\n${run.stderr}`,
-    );
+  // AsyncAPI's CLI can exit before a piped large JSON report is flushed. A
+  // regular file receives synchronous stdout; never treat a partial report as a pass.
+  const folder = mkdtempSync(join(tmpdir(), "openbot-asyncapi-report-"));
+  const reportPath = join(folder, "report.json");
+  try {
+    const fd = openSync(reportPath, "wx", 0o600);
+    const run = (() => {
+      try {
+        return spawnSync(
+          cli,
+          [
+            "diff",
+            base,
+            head,
+            "--type",
+            "all",
+            "--format",
+            "json",
+            "--no-error",
+          ],
+          {
+            stdio: ["ignore", fd, "pipe"],
+            encoding: "utf8",
+            maxBuffer: 256 * 1024 * 1024,
+            env: { ...process.env, ASYNCAPI_ANALYTICS: "false", CI: "true" },
+          },
+        );
+      } finally {
+        closeSync(fd);
+      }
+    })();
+    if (run.error) throw run.error;
+    if (run.status !== 0)
+      throw new Error(
+        `asyncapi diff failed (exit ${run.status}): ${run.stderr}`,
+      );
+    if (statSync(reportPath).size > 256 * 1024 * 1024)
+      throw new Error("AsyncAPI diff report exceeds size limit");
+    const stdout = readFileSync(reportPath, "utf8");
+    const start = stdout.indexOf("{");
+    if (start < 0)
+      throw new Error("AsyncAPI diff did not return a JSON report");
+    const report = JSON.parse(stdout.slice(start)) as { changes: Change[] };
+    if (!Array.isArray(report.changes))
+      throw new Error("AsyncAPI diff report lacks changes");
+    return report.changes;
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
   }
-  const report = JSON.parse(run.stdout.slice(start)) as { changes: Change[] };
-  return report.changes;
 }
 
 if (import.meta.main) {

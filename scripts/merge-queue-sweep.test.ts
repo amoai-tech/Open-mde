@@ -67,6 +67,16 @@ describe("the merge queue's abandoned runs are cancelled, and nothing else", () 
       "workflow_dispatch",
     ]);
     expect(workflow.permissions).toEqual({ contents: "read" });
+    const sweep = workflow.jobs.sweep as typeof workflow.jobs.sweep & {
+      if?: string;
+      steps?: { with?: { ref?: string } }[];
+    };
+    expect(sweep.if).toBe(
+      "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)",
+    );
+    expect(sweep.steps?.[0]?.with?.ref).toBe(
+      ["$", "{{ github.event.repository.default_branch }}"].join(""),
+    );
     expect(workflow.jobs.sweep["runs-on"]).toBe("ubuntu-latest");
     expect(workflow.jobs.sweep.permissions).toEqual({
       contents: "read",

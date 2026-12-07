@@ -50,6 +50,11 @@
       "MDE Mastra Docker runtime": 5,
       "release note": 1,
       "verify": 1
+    },
+    "limits": {
+      "time limit": 60,
+      "slowest job": 12,
+      "why": "MDE runs the full upstream browser shards on standard GitHub-hosted runners; preserve the existing WebKit timeout and 12-minute browser budgets rather than losing coverage. All job budgets and global job-count limits remain enforced."
     }
   },
   "Desktop": {
@@ -66,6 +71,24 @@
       "live (images)": 8,
       "live (engines)": 8,
       "app / app (*)": 17
+    }
+  },
+  "Desktop upgrade": {
+    "limits": {
+      "time limit": 60,
+      "why": "End-to-end installer upgrade and recovery tests use the existing bounded 60-minute timeout."
+    }
+  },
+  "Model lock": {
+    "limits": {
+      "time limit": 60,
+      "why": "Live model certification builds source images and compares them with published images using the existing bounded timeout."
+    }
+  },
+  "OpenCodeReview (NVIDIA advisory)": {
+    "limits": {
+      "time limit": 90,
+      "why": "Existing advisory provider review has a bounded 90-minute timeout; not part of product runtime tests."
     }
   }
 }

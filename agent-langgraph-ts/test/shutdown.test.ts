@@ -168,6 +168,45 @@ test("Told to stop part way through a run, the engine finishes the run, then lea
   }
 });
 
+test("a slow authenticated POST is counted during upload and released on invalid JSON", async () => {
+  const { server, leaving, base } = await engineOn("http://127.0.0.1:1");
+  try {
+    const done = new Promise<number>((resolve, reject) => {
+      const request = httpRequest(
+        base,
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-openbot-agent-token": TOKEN,
+          },
+        },
+        (response) => {
+          response.resume();
+          response.on("end", () => resolve(response.statusCode ?? 0));
+        },
+      );
+      request.on("error", reject);
+      request.write("{");
+      // The HTTP listener receives headers and starts reading the incomplete body.
+      server.once("request", () => {
+        try {
+          assert.equal(leaving.runs, 1);
+          request.end("invalid");
+        } catch (error) {
+          request.destroy();
+          reject(error);
+        }
+      });
+    });
+    assert.equal(await done, 400);
+    assert.equal(leaving.runs, 0);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 /** A port nothing listens on now. */
 async function freePort(): Promise<number> {
   const probe = createServer();

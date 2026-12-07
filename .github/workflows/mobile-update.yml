@@ -42,7 +42,7 @@ concurrency:
 jobs:
   update:
     name: Publish the update on Expo
-    if: github.repository == 'CopilotKit/OpenBot'
+    if: github.repository == 'CopilotKit/OpenBot' && (inputs.channel != 'production' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/mobile')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ${{ inputs.channel == 'production' && 'mobile-release' || 'mobile-preview' }}
