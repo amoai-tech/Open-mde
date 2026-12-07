@@ -79,9 +79,9 @@ for mode in enabled disabled invalid; do
           if(result.ok&&(await result.json()).custom?.["openbot.runGuidance"]?.version!==1)throw Error("Missing guidance contract");
         }
       }
-      const expected=await Bun.file("/app/package.json").json();
+      const manifest=await Bun.file("/app/package.json").json();
       const installed=await Bun.file("/app/.mastra/output/node_modules/@mastra/core/package.json").json();
-      if(installed.version!==expected.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
+      if(installed.version!==manifest.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
       console.log("Core "+installed.version+" "+(enabled?"enabled":"disabled")+": health, roster, authentication and guidance PASS");
     '
   fi
