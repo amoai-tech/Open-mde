@@ -2,7 +2,7 @@
 
 [Back to MDE](../README.md) · [Platform](../platform/README.md) · [Data](../data/README.md)
 
-Start with the existing [master engineering plan](../plan.md), [PRD](../prd.md), and [roadmap](../roadmap.md). Linear owns live status, scope and formal dependencies. These are execution companions, not extra epics or release evidence.
+Start with [00 — OpenBot adoption: core and advanced](00-openbot-adoption.md) for version-aware native reuse and existing task impact. Continue with the existing [master engineering plan](../plan.md), [PRD](../prd.md), and [roadmap](../roadmap.md). Linear owns live status, scope and formal dependencies. These are execution companions, not extra epics or release evidence.
 
 | Feature | Plan | Existing task ownership | Documentation depth |
 | --- | --- | --- | --- |
