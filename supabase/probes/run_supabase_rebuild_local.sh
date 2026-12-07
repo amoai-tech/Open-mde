@@ -56,8 +56,14 @@ if [[ -n "$generate" ]]; then
   exit 0
 fi
 supabase --workdir "$qa" db schema declarative sync -f verify_no_drift --no-apply --strict-coverage --agent no >"$qa/drift.log" 2>&1 || { tail -20 "$qa/drift.log" >&2; exit 1; }
+if ! grep -Fq 'No schema changes found' "$qa/drift.log"; then
+  echo 'Declarative schema drift detail:' >&2
+  cat "$qa/drift.log" >&2
+  echo 'Generated migration files:' >&2
+  find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort >&2
+  exit 1
+fi
 test "$before" = "$(find "$qa/supabase/migrations" -maxdepth 1 -type f -name '*.sql' | sort)"
-grep -F 'No schema changes found' "$qa/drift.log"
 echo 'Declarative schema / generated migration drift: PASS'
 cp supabase/seed.sql "$qa/supabase/seed.sql"
 # Database-only stack: native auth and public service integrations are not in this proof.
