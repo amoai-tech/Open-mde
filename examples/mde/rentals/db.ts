@@ -190,8 +190,12 @@ export function toRentalError(
   options: { write?: boolean } = {},
 ): RentalError {
   if (error instanceof RentalError) return error;
-  // A cancelled pool reservation is a DOMException, not a database error.
-  if (error instanceof Error && error.name === "TimeoutError") {
+  // A cancelled pool reservation is a DOMException, not a database error. Bun may report the
+  // 5-second reservation abort as either `TimeoutError` or `AbortError`.
+  if (
+    error instanceof Error &&
+    (error.name === "TimeoutError" || error.name === "AbortError")
+  ) {
     return new RentalError("UNAVAILABLE");
   }
   const state = sqlState(error);

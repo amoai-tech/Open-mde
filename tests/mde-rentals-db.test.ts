@@ -141,9 +141,11 @@ describe("rental error sanitization", () => {
   });
 
   test("a reserved-connection timeout is unavailable", () => {
-    const timeout = new Error("The operation timed out.");
-    timeout.name = "TimeoutError";
-    expect(toRentalError(timeout).code).toBe("UNAVAILABLE");
+    for (const name of ["TimeoutError", "AbortError"]) {
+      const timeout = new Error("The operation timed out.");
+      timeout.name = name;
+      expect(toRentalError(timeout).code).toBe("UNAVAILABLE");
+    }
   });
 
   test("no driver message, SQL or DSN reaches a caller", () => {

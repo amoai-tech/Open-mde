@@ -509,7 +509,8 @@ export function createRentalTools({
           actorToken: token,
           listingId: input.listingId,
           scheduledAt: input.scheduledAt,
-          renterNotes: input.renterNotes?.trim() ? input.renterNotes : null,
+          // Zod already trimmed it; an empty note is absent, not an empty string.
+          renterNotes: input.renterNotes ? input.renterNotes : null,
           requestKey: input.requestKey,
         });
         return mapViewingReceipt(receipt);
