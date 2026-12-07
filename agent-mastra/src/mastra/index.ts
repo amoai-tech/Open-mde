@@ -562,7 +562,23 @@ export const mastra = new Mastra({
             ) {
               return verifiedRun.run(claims, next);
             }
-            console.warn("MDE run assertion rejected");
+            try {
+              const payload = run.slice(0, run.lastIndexOf("."));
+              const claims = JSON.parse(
+                Buffer.from(payload, "base64url").toString("utf8"),
+              );
+              console.warn(
+                "MDE run assertion rejected",
+                JSON.stringify({
+                  exp: claims.exp,
+                  now: Date.now(),
+                  bot: claims.botId,
+                  keys: scoped.length,
+                }),
+              );
+            } catch {
+              console.warn("MDE run assertion rejected", "unparseable");
+            }
           }
         }
         if (
