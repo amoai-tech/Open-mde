@@ -432,7 +432,7 @@ if (process.env.MDE_ASK_MDE_ENABLED === "true") {
     mdeRentalTools,
   );
 } else {
-  agents["openbot"] = managedAgent("openbot");
+  agents.openbot = managedAgent("openbot");
 }
 
 /**

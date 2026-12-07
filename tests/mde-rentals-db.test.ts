@@ -62,7 +62,7 @@ describe("business database configuration", () => {
 
   test("never echoes the DSN or the password when it refuses", () => {
     const cases = [
-      env("not a url " + DSN_VALUE),
+      env(`not a url ${DSN_VALUE}`),
       env(url({ role: "postgres" })),
       env(url({ role: "mde_profile_login.abcdefghijklmnopqrst" })),
       env(url({ password: "" })),

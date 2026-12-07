@@ -43,7 +43,7 @@ describe("OpenBot run assertion", () => {
       exp: now + 60_000,
     };
     const assertion = mint(claims);
-    const [payload, signature] = assertion.split(".");
+    const [, signature] = assertion.split(".");
     const tampered = Buffer.from(
       JSON.stringify({ ...claims, actorId: "person-2" }),
     ).toString("base64url");
