@@ -505,9 +505,19 @@ export const mastra = new Mastra({
             .json()
             .catch(() => null);
           const agUi = body?.requestContext?.["ag-ui"];
+          const entry = Array.isArray(agUi?.context)
+            ? agUi.context.find(
+                (item: unknown) =>
+                  item &&
+                  typeof item === "object" &&
+                  "description" in item &&
+                  item.description === "OpenBot signed run assertion",
+              )
+            : undefined;
           const run =
             body?.forwardedProps?.openbotRun ??
-            agUi?.forwardedProps?.openbotRun;
+            agUi?.forwardedProps?.openbotRun ??
+            entry?.value;
           if (typeof run === "string") {
             const claims = verifyRunAssertion(
               run,
