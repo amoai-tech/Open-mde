@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-cc7b1b2d-7218-4d8f-9570-c960e5ef2714",
+  "task_id": "san-1809-roll-out-accepted-openbot-release-to-existing-railw",
+  "event_type": "created",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:52:08.762Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1809: Roll out accepted OpenBot release to existing Railway",
+    "priority": "P1",
+    "tags": [
+      "railway"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1809 — Read-only inventory/recovery preparation can run alongside #77 review. Reuse existing isolated MDE deployment; verify native migration, rollback, tenant, history and shared QA evidence. No automatic deploy or public launch.",
+    "blocked": "Existing deployment owner; exact accepted main revision, controlled auto-deploy boundary and protected native recovery proof required.",
+    "blocked_by": [
+      "san-1716-reconcile-openbot-v1-2-12-integration-conflicts"
+    ]
+  }
+}
