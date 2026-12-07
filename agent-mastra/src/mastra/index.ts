@@ -562,30 +562,7 @@ export const mastra = new Mastra({
             ) {
               return verifiedRun.run(claims, next);
             }
-            try {
-              const payload = run.slice(0, run.lastIndexOf("."));
-              const claims = JSON.parse(
-                Buffer.from(payload, "base64url").toString("utf8"),
-              );
-              console.warn(
-                "MDE run assertion rejected",
-                JSON.stringify({
-                  exp: claims.exp,
-                  now: Date.now(),
-                  bot: claims.botId,
-                  keys: scoped.length,
-                  sig: scoped.map((key) => {
-                    const derived = require("node:crypto")
-                      .createHmac("sha256", key)
-                      .update(payload)
-                      .digest("base64url");
-                    return derived === run.slice(run.lastIndexOf(".") + 1);
-                  }),
-                }),
-              );
-            } catch {
-              console.warn("MDE run assertion rejected", "unparseable");
-            }
+            console.warn("MDE run assertion rejected");
           }
         }
         if (

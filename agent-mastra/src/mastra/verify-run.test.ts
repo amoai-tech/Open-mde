@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { verifyRunAssertion } from "./verify-run";
+import {
+  deriveRunAssertionKey,
+  verifyRunAssertion,
+  verifyRunAssertionWithDerived,
+} from "./verify-run";
 
 const KEY = "fixture-key-encryption-value-0123456789";
 function mint(claims: Record<string, unknown>, key = KEY): string {
@@ -76,6 +80,26 @@ describe("OpenBot run assertion", () => {
       verifyRunAssertion(assertion, KEY, now, {
         expectedBotId: "another-bot",
         maxTtlMs: 120_000,
+      }),
+    ).not.toBeNull();
+  });
+
+  test("a scoped derived key verifies without the root key", () => {
+    const now = Date.now();
+    const root = Buffer.alloc(32, 7).toString("base64");
+    const assertion = mint(
+      {
+        botId: "ask-mde",
+        actorId: "person-1",
+        runId: "run-1",
+        exp: now + 60_000,
+      },
+      root,
+    );
+    const derived = deriveRunAssertionKey(root);
+    expect(
+      verifyRunAssertionWithDerived(assertion, derived, now, {
+        expectedBotId: "ask-mde",
       }),
     ).not.toBeNull();
   });
