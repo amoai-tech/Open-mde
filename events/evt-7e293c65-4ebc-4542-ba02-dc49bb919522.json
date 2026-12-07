@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-7e293c65-4ebc-4542-ba02-dc49bb919522",
+  "task_id": "san-1763-activate-reviewed-development-database-package",
+  "event_type": "created",
+  "actor_id": "coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:52:02.623Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1763: Activate reviewed development database package",
+    "priority": "P0",
+    "tags": [
+      "supabase"
+    ],
+    "body": "https://linear.app/amo100/issue/SAN-1763 — Reuse merged #71 runbook and #61 schema; source handoff only prerequisite. Read-only preparation may proceed; development activation before hosted tools. No final marketplace or public launch gate; preserve security and rollback.",
+    "blocked": "Existing release owner; verify exact target, protected backup/restore, current ledger and operator authorization before any hosted mutation.",
+    "blocked_by": [
+      "san-1761"
+    ]
+  }
+}
