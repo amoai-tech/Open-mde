@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-56120975-061a-46a7-85da-dbf53c7815b4",
+  "task_id": "san-1716-reconcile-openbot-v1-2-12-integration-conflicts",
+  "event_type": "claimed",
+  "actor_id": "san-1808-resume-1796636994-3183073",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T09:49:57.703Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-ad07bceb-2f0a-48e3-84bd-bcff2dbc2aae",
+    "lease_expires_at": 1796723397703
+  }
+}
