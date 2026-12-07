@@ -106,8 +106,9 @@ export const searchRentalsTool = createTool({
     "bedrooms, size, amenities and a location only when the listing has both coordinates. " +
     "`returned` counts this page, not a total. An empty list is a real empty result, not an error. " +
     "A requested budget filters only listings priced in that currency; it does not convert prices. " +
-    "When the person states a monthly budget, always pass maxMonthly and currency COP for Medellín; " +
-    "omitting maxMonthly returns listings above their budget. " +
+    "When the person states a monthly budget, always pass maxMonthly with the currency they stated " +
+    "(COP for pesos, USD for dollars; never convert between them); omitting maxMonthly returns " +
+    "listings above their budget. " +
     "Availability is never implied.",
   inputSchema: SearchRentalsInputSchema,
   outputSchema: SearchRentalsOutputSchema,

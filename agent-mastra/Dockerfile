@@ -26,7 +26,8 @@ COPY examples/mde/rentals /app/examples/mde/rentals
 COPY examples/mde/data/identity.ts /app/examples/mde/data/identity.ts
 # A build uploaded from an archive can keep restrictive ownership; the image runs as the
 # unprivileged `bun` user, so give that user the copied tree instead of widening it to everyone.
-RUN chown -R bun:bun /app/agent-mastra /app/examples /app/shared
+RUN chown -R root:bun /app/agent-mastra /app/examples /app/shared \
+  && chmod -R g+rX /app/agent-mastra /app/examples /app/shared
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.
@@ -35,7 +36,7 @@ RUN /app/node_modules/.bin/mastra build --dir agent-mastra/src/mastra
 ENV PORT=4213
 EXPOSE 4213
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD bun -e "fetch('http://127.0.0.1:4213/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+  CMD bun -e "fetch('http://127.0.0.1:' + (process.env.PORT ?? 4213) + '/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 # The built harness only needs read access to its bundle and tenant package.
 USER bun
 # CLI imports its bundled provider clients before it loads the agent entry.
