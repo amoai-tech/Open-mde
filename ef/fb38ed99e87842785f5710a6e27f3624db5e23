@@ -1,0 +1,14 @@
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "effb38ed99e87842785f5710a6e27f3624db5e23",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
