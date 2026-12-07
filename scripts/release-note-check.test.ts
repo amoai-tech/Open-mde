@@ -100,6 +100,19 @@ function as2654LeftIt(): unknown {
   });
 }
 
+test("the PR template uses the heading the release-note parser recognizes", () => {
+  const template = readFileSync(
+    join(ROOT, ".github/pull_request_template.md"),
+    "utf8",
+  );
+  expect(template).toMatch(/^## Changelog$/m);
+  expect(
+    parseNote(
+      template.replace(/^## Changelog$/m, `## Changelog\n\n${NOTE_2654}`),
+    ).kind,
+  ).toBe("notes");
+});
+
 describe("a release note", () => {
   test("is read from under ## Changelog, comments and Windows line ends taken out", () => {
     const body = `## What this changes\r\n\r\nA fix.\r\n\r\n## Changelog\r\n\r\n<!-- Template help. -->\r\n${NOTE_2654.replace(/\n/g, "\r\n")}\r\n## Proof\r\n\r\nRan it.`;
