@@ -61,9 +61,19 @@ async function assertProfilePermissions(tx: SQL): Promise<void> {
       ), expected_rpc as (
         select p.oid from pg_proc p
         join pg_namespace n on n.oid = p.pronamespace join pg_roles owner on owner.oid = p.proowner
-        where n.nspname = 'mde_private' and p.proname = 'ensure_profile'
-          and p.pronargs = 4 and oidvectortypes(p.proargtypes) = 'text, text, text, text'
-          and p.prokind = 'f' and p.prorettype = 'uuid'::regtype
+        where n.nspname = 'mde_private'
+          and (
+            (p.proname = 'ensure_profile'
+              and p.pronargs = 4
+              and oidvectortypes(p.proargtypes) = 'text, text, text, text'
+              and p.prorettype = 'uuid'::regtype)
+            or
+            (p.proname = 'resolve_profile_actor'
+              and p.pronargs = 1
+              and oidvectortypes(p.proargtypes) = 'text'
+              and p.prorettype = 'uuid'::regtype)
+          )
+          and p.prokind = 'f'
           and p.prosecdef and p.proconfig = array['search_path=""']::text[]
           and owner.rolname = 'mde_profile_writer'
           and not (owner.rolcanlogin or owner.rolinherit or owner.rolsuper
