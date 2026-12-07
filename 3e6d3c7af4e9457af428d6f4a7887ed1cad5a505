@@ -1,0 +1,36 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 9-18,21-25,29,38
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 385-390,451-461
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 18,30,245-249,253-254,346-353
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 1-128
+examples/mde/README.md
+  h_19419f0c5aa8e2 15,17
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 1-425
+examples/mde/rentals/token.ts
+  h_19419f0c5aa8e2 1-146
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 1-528
+examples/mde/rentals/tsconfig.json
+  h_19419f0c5aa8e2 1-18
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 1-150
+tests/mde-rentals-postgres.integration.test.ts
+  h_19419f0c5aa8e2 1-128
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 1-468
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3e6d3c7af4e9457af428d6f4a7887ed1cad5a505",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

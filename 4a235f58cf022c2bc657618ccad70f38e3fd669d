@@ -1,0 +1,16 @@
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 47,57,104
+scripts/test-mde-tasks-snapshot.sh
+  h_19419f0c5aa8e2 29-50,56,84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a235f58cf022c2bc657618ccad70f38e3fd669d",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
