@@ -204,7 +204,7 @@ test("workflow pins deep review and preserves existing security boundaries", () 
     step.uses?.startsWith("alibaba/open-code-review@"),
   );
   expect(review?.uses).toBe(
-    "alibaba/open-code-review@c445fb4e377d7ece749468c0c80870deb60fe473",
+    "alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f",
   );
   expect(review?.if).toBe("steps.freshness.outputs.current == 'true'");
   expect(review?.with).toMatchObject({

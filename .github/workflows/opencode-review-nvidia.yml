@@ -65,7 +65,7 @@ jobs:
 
       - name: Review pull request with NVIDIA Nemotron
         if: steps.freshness.outputs.current == 'true'
-        uses: alibaba/open-code-review@c445fb4e377d7ece749468c0c80870deb60fe473 # v1.14.7
+        uses: alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f # v1.14.9
         with:
           llm_url: https://integrate.api.nvidia.com/v1
           llm_auth_token: ${{ secrets.NVIDIA_API_KEY }}
