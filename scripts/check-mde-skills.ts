@@ -113,7 +113,17 @@ export function checkMdeSkills(rootPath: string): string[] {
   }
 
   for (const entry of readdirSync(canonical, { withFileTypes: true })) {
-    if (entry.isFile() && ["INDEX.md", "evals.json"].includes(entry.name))
+    if (
+      entry.isFile() &&
+      [
+        "INDEX.md",
+        "evals.json",
+        "EMIL-SKILLS-LICENSE",
+        "EMIL-SKILLS-README.md",
+        "JAKUB-SKILLS-LICENSE",
+        "JAKUB-SKILLS-README.md",
+      ].includes(entry.name)
+    )
       continue;
     const folder = join(canonical, entry.name);
     if (!entry.isDirectory() || !validSkillName(entry.name)) {
