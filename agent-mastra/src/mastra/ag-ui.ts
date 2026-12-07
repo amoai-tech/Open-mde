@@ -7,6 +7,7 @@
  * official bridge; this module only turns its Observable into an SSE response.
  */
 
+import { createHmac } from "node:crypto";
 import type { RunAgentInput } from "@ag-ui/core";
 import { MastraAgent } from "@ag-ui/mastra";
 import type { Agent } from "@mastra/core/agent";
@@ -17,6 +18,40 @@ export type AgUiResponder = {
   run(request: Request): Promise<Response>;
   capabilities(): Promise<unknown>;
 };
+
+/**
+ * The shape of the signed run assertion, never its value: length, segment count, header and claim
+ * names, and whether it is an HMAC of the managed token. Enabled only by MDE_DEBUG_ASSERTION.
+ */
+function assertionShape(value: string) {
+  const parts = value.split(".");
+  const shape: Record<string, unknown> = {
+    length: value.length,
+    segments: parts.length,
+  };
+  if (parts.length === 3) {
+    try {
+      const header = JSON.parse(Buffer.from(parts[0], "base64url").toString());
+      shape.headerKeys = Object.keys(header);
+      shape.alg = header.alg;
+    } catch {}
+    try {
+      const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString());
+      shape.claimKeys = Object.keys(payload);
+      shape.iss = payload.iss;
+      shape.aud = payload.aud;
+      shape.exp = payload.exp;
+    } catch {}
+    const key = process.env.MANAGED_AGENT_TOKEN ?? "";
+    if (key) {
+      shape.hmacManaged =
+        createHmac("sha256", key)
+          .update(`${parts[0]}.${parts[1]}`)
+          .digest("base64url") === parts[2];
+    }
+  }
+  return shape;
+}
 
 function sse(event: Event): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`);
@@ -44,6 +79,16 @@ export function createAgUiResponder(
         input = (await request.json()) as RunAgentInput;
       } catch {
         return Response.json({ error: "invalid_run_input" }, { status: 400 });
+      }
+      if (process.env.MDE_DEBUG_ASSERTION === "1") {
+        for (const entry of input.context ?? []) {
+          if (entry.description === "OpenBot signed run assertion") {
+            console.log(
+              "MDE assertion shape",
+              JSON.stringify(assertionShape(entry.value)),
+            );
+          }
+        }
       }
       const agent = bridge();
       const stream = new ReadableStream<Uint8Array>({
