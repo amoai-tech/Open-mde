@@ -104,33 +104,65 @@ test "$(sql -At -c 'select count(*) from public.showings;')" = 3
 test "$(sql -At -c 'select count(*) from public.idempotency_keys;')" = 4
 sql -c 'drop table public.qa_barrier;' >/dev/null
 
-# SAN-1783: two customers see only their own viewings; a forged token is refused.
-sql -1 <<'SQL' >/dev/null
-set session authorization mde_business_login;
-select public.qa_actor_token('22222222-2222-4222-8222-222222222222',
-                             clock_timestamp() + interval '55 seconds') as b \gset
+# SAN-1783: exercise the same restricted login used by the business runtime.
+runtime_sql() {
+  docker exec -i "$name" psql -X -Atq -v ON_ERROR_STOP=1 -U mde_business_login -d mde_viewing_qa "$@"
+}
+runtime_sql <<'SQL' >/dev/null
 select mde_private.request_viewing(
-  :'b',
+  public.qa_actor_token('22222222-2222-4222-8222-222222222222',
+                         clock_timestamp() + interval '55 seconds'),
   'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'::uuid,
   (select future_at from public.qa_params),
   'Isolation probe B',
   'rv:isolation-b'
 );
 SQL
+# Privileged fixture truth is independent of the restricted RPC results.
 a_expected="$(sql -At -c "select string_agg(s.id::text, ',' order by s.id) from public.leads l join public.showings s on s.lead_id = l.id where l.user_id = '11111111-1111-4111-8111-111111111111';")"
 b_expected="$(sql -At -c "select string_agg(s.id::text, ',' order by s.id) from public.leads l join public.showings s on s.lead_id = l.id where l.user_id = '22222222-2222-4222-8222-222222222222';")"
-a_listed="$(sql -At -c "select string_agg(viewing_id::text, ',' order by viewing_id) from mde_private.list_my_viewings(public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'), 50, null, null);")"
-b_listed="$(sql -At -c "select string_agg(viewing_id::text, ',' order by viewing_id) from mde_private.list_my_viewings(public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds'), 50, null, null);")"
 test -n "$a_expected"; test -n "$b_expected"
-test "$a_listed" = "$a_expected"
-test "$b_listed" = "$b_expected"
-for id in $(printf '%s' "$b_expected" | tr ',' ' '); do
-  case ",$a_listed," in *",$id,"*) echo "customer A saw B's viewing $id" >&2; exit 1;; esac
-done
-test "$(sql -At -c "select count(*) from mde_private.list_my_viewings(public.qa_actor_token('55555555-5555-4555-8555-555555555555', clock_timestamp() + interval '55 seconds'), 50, null, null);")" = 0
-if sql -c "select * from mde_private.list_my_viewings(public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds') || 'x', 50, null, null)" >/dev/null 2>&1; then
-  echo 'A forged actor token was accepted' >&2; exit 1
-fi
+actual="$(runtime_sql <<'SQL'
+do $$
+begin
+  if session_user <> 'mde_business_login' or current_user <> 'mde_business_login' then
+    raise exception 'isolation probe requires the restricted runtime login';
+  end if;
+end $$;
+select string_agg(viewing_id::text, ',' order by viewing_id)
+from mde_private.list_my_viewings(public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds'), 50, null, null);
+select string_agg(viewing_id::text, ',' order by viewing_id)
+from mde_private.list_my_viewings(public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds'), 50, null, null);
+select count(*)
+from mde_private.list_my_viewings(public.qa_actor_token('55555555-5555-4555-8555-555555555555', clock_timestamp() + interval '55 seconds'), 50, null, null);
+
+-- A valid bearer token identifies its signed subject. Changing the subject
+-- while retaining A's signature is forgery, not a legitimately signed B token.
+do $$
+declare
+  a text := public.qa_actor_token('11111111-1111-4111-8111-111111111111', clock_timestamp() + interval '55 seconds');
+  b text := public.qa_actor_token('22222222-2222-4222-8222-222222222222', clock_timestamp() + interval '55 seconds');
+  invalid_token text;
+  rejected boolean;
+begin
+  foreach invalid_token in array array[
+    a || 'x',
+    split_part(b, '.', 1) || '.' || split_part(a, '.', 2)
+  ] loop
+    rejected := false;
+    begin
+      perform 1 from mde_private.list_my_viewings(invalid_token, 50, null, null);
+    exception when sqlstate '28000' then
+      rejected := true;
+    end;
+    if not rejected then
+      raise exception 'forged actor token was accepted';
+    end if;
+  end loop;
+end $$;
+SQL
+)"
+test "$actual" = "$(printf '%s\n%s\n0' "$a_expected" "$b_expected")"
 echo 'Cross-customer viewing isolation and forged-token rejection: PASS'
 sql -c 'revoke select on public.qa_params from mde_business_login;' >/dev/null
 
