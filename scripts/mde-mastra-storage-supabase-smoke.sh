@@ -109,6 +109,9 @@ sql -c "revoke maintain on public.\"$business_table\" from public" >/dev/null
 sql -c 'set role mde_mastra_owner' -c 'grant maintain on mastra_private.mastra_workflow_snapshot to mde_mastra_runtime' >/dev/null
 run scripts/private-workflow-supabase-fixture.ts deny
 sql -c 'set role mde_mastra_owner' -c 'revoke maintain on mastra_private.mastra_workflow_snapshot from mde_mastra_runtime' >/dev/null
+sql -c 'set role mde_mastra_owner' -c 'grant maintain on mastra_private.mastra_workflow_snapshot to mde_mastra_runtime with grant option' >/dev/null
+run scripts/private-workflow-supabase-fixture.ts deny
+sql -c 'set role mde_mastra_owner' -c 'revoke maintain on mastra_private.mastra_workflow_snapshot from mde_mastra_runtime' >/dev/null
 sql -c 'set role mde_mastra_owner' -c 'grant maintain on mastra_private.mastra_workflow_snapshot to anon' >/dev/null
 run scripts/private-workflow-supabase-fixture.ts deny
 sql -c 'set role mde_mastra_owner' -c 'revoke maintain on mastra_private.mastra_workflow_snapshot from anon' >/dev/null
