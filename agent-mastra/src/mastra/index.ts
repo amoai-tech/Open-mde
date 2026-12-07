@@ -27,7 +27,6 @@ import {
   providerSpec,
   requiresResponsesApi,
 } from "../../../shared/model-providers";
-import { createAgUiResponder } from "./ag-ui";
 import { signingFetch } from "./gemini-signatures";
 import { mdeRentalTools } from "./mde-tools";
 import {
@@ -413,12 +412,17 @@ function mdeTenantPrompt(): string {
   return prompt.trim();
 }
 
-const openbot = managedAgent("openbot");
-const agents: Record<string, Agent> = { openbot };
+const agents: Record<string, Agent> = {};
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
   // Mastra's own /health is registered ahead of custom routes and middleware.
   // Refuse startup if an explicitly enabled tenant cannot register. Disabled
   // mode does not load the tenant; the stock OpenBot agent stays available.
+  //
+  // A native Mastra connection is a server that runs exactly one agent: OpenBot
+  // refuses a server that lists two ("It runs 2 agents. OpenBot connects to a
+  // Mastra server that runs one."). The MDE deployment therefore serves Ask MDE
+  // only; the stock harness, with its `openbot` agent, is the other mode.
+  //
   // The four rental tools are typed service calls over the business database. The two
   // identity-bearing ones fail closed until OpenBot forwards a verified per-run actor; the
   // tool inputs carry no actor and the harness never mints from model output.
@@ -427,6 +431,8 @@ if (process.env.MDE_ASK_MDE_ENABLED === "true") {
     mdeTenantPrompt(),
     mdeRentalTools,
   );
+} else {
+  agents["openbot"] = managedAgent("openbot");
 }
 
 /**
@@ -462,13 +468,6 @@ function timingSafeEqual(offered: string, expected: string): boolean {
 }
 
 const privateWorkflowStorage = await openPrivateWorkflowStorage();
-// The Ask MDE Bot's endpoint is an AG-UI address. Serve that protocol at the root and at
-// `/ag-ui`, beside Mastra's own `/api/agents/...` routes, using the official `@ag-ui/mastra`
-// bridge. Without it OpenBot discovers the agent and falls back to its built-in runner.
-const agui =
-  agents["ask-mde"] !== undefined
-    ? createAgUiResponder("ask-mde", () => agents["ask-mde"] as Agent)
-    : null;
 
 export const mastra = new Mastra({
   agents,
@@ -506,32 +505,6 @@ export const mastra = new Mastra({
         handler: async (context) =>
           context.json({ ok: true, harness: "mastra" }),
       }),
-      ...(agui
-        ? [
-            registerApiRoute("/ag-ui", {
-              method: "POST",
-              requiresAuth: true,
-              handler: async (context) => agui.run(context.req.raw),
-            }),
-            registerApiRoute("/ag-ui/capabilities", {
-              method: "GET",
-              requiresAuth: true,
-              handler: async (context) =>
-                context.json(await agui.capabilities()),
-            }),
-            registerApiRoute("/", {
-              method: "POST",
-              requiresAuth: true,
-              handler: async (context) => agui.run(context.req.raw),
-            }),
-            registerApiRoute("/capabilities", {
-              method: "GET",
-              requiresAuth: true,
-              handler: async (context) =>
-                context.json(await agui.capabilities()),
-            }),
-          ]
-        : []),
       // Native Mastra discovery uses a per-agent route outside the built-in `/api` namespace.
       ...Object.values(agents).map((agent) =>
         registerApiRoute(`/${encodeURIComponent(agent.id)}/capabilities`, {

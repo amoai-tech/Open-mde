@@ -390,9 +390,11 @@ test("MDE native agent receives the versioned full prompt with a short public ro
           "assert.equal(roster.status, 200);",
           "const agents = await roster.json();",
           'assert.deepEqual(Object.keys(agents["ask-mde"].tools).sort(), ["getRentalDetails", "listMyViewings", "requestViewing", "searchRentals"]);',
-          'assert.deepEqual(Object.keys(agents["openbot"].tools), []);',
+          // A native Mastra connection rejects a server with more than one agent, so the
+          // tenant deployment serves only Ask MDE.
+          'assert.equal(agents["openbot"], undefined);',
           `const context = ${JSON.stringify(context)};`,
-          'for (const id of ["ask-mde", "openbot"]) {',
+          'for (const id of ["ask-mde"]) {',
           '  const response = await app.request("/api/agents/" + id + "/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
           "  assert.equal(response.status, 200);",
           '  assert.equal((await response.json()).text, "hello");',
@@ -414,7 +416,7 @@ test("MDE native agent receives the versioned full prompt with a short public ro
     );
     if (exitCode !== 0)
       throw new Error(`MDE native probe failed: ${stdout}${stderr}`);
-    expect(prompts).toHaveLength(2);
+    expect(prompts).toHaveLength(1);
     const expected = [
       openbotBaseInstructions,
       definition.role_description,
@@ -424,7 +426,6 @@ test("MDE native agent receives the versioned full prompt with a short public ro
     expect(prompts[0]).toBe(
       [definition.system_prompt.trim(), expected].join("\n\n"),
     );
-    expect(prompts[1]).toBe(expected);
   } finally {
     await provider.stop(true);
   }
@@ -1509,7 +1510,7 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             // The real Mastra Agent streams the run, with the tool a caller hands it, as OpenBot's
             // run reaches it through `@ag-ui/mastra`.
             'const { mastra } = await import("./agent-mastra/src/mastra/index.ts");',
-            'const output = await mastra.getAgent("openbot").stream("List the folders", {',
+            'const output = await mastra.getAgent("ask-mde").stream("List the folders", {',
             '  clientTools: { host_list_folders: { id: "host_list_folders", description: "List the folders", inputSchema: { type: "object", properties: {} } } },',
             "});",
             "const parts = [];",

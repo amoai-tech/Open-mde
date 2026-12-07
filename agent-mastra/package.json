@@ -3,12 +3,8 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@ag-ui/client": "^1.0.5",
-    "@ag-ui/core": "^1.0.5",
-    "@ag-ui/mastra": "2.1.0",
     "@ai-sdk/anthropic": "4.0.97",
     "@ai-sdk/openai": "4.0.109",
-    "@mastra/client-js": "^1.63.0",
     "@mastra/core": "1.87.0",
     "@mastra/pg": "1.39.0",
     "mastra": "1.41.0",
