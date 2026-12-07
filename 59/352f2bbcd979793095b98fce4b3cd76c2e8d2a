@@ -1,0 +1,18 @@
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 385-388,390-392,410,1493
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 407,409-410,412-414
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 71-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "59352f2bbcd979793095b98fce4b3cd76c2e8d2a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
