@@ -1,0 +1,14 @@
+examples/mde/data/provision.ts
+  h_19419f0c5aa8e2 64-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5a97557228ea5fab450bfbe61d354a301360d131",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
