@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-1b1e75e7-e8b1-4a04-b118-95671b6af3e3",
+  "task_id": "san-1807-private-mastra-workflow-storage",
+  "event_type": "updated",
+  "actor_id": "tasks-md",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T10:56:39.786Z",
+  "parent_event_ids": [],
+  "payload": {
+    "body": "https://linear.app/amo100/issue/SAN-1807\nOwner requests complete post-merge PR 73 direct IPv6/TLS and reviewed private Mastra operational bootstrap/initializer on new Supabase only. No source edits, business migrations or legacy changes. Read-only connectivity proof; scoped hosted schema/role initialization and durable backup verification, restricted runtime validation. Preserve actor-aware activation boundary, no owner secret persisted on Railway, no public endpoints. Keep storage disabled pending actual actor-aware integration and two-user proof."
+  }
+}
