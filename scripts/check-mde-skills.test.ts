@@ -65,6 +65,23 @@ test("current repository has one canonical skill library with valid mirrors and 
   expect(checkMdeSkills(join(import.meta.dir, ".."))).toEqual([]);
 });
 
+test("accepts only known upstream attribution files beside canonical skills", () => {
+  const { root } = fixture();
+  const canonical = join(root, ".claude/skills");
+  for (const file of [
+    "EMIL-SKILLS-LICENSE",
+    "EMIL-SKILLS-README.md",
+    "JAKUB-SKILLS-LICENSE",
+    "JAKUB-SKILLS-README.md",
+  ])
+    writeFileSync(join(canonical, file), "upstream attribution");
+  expect(checkMdeSkills(root)).toEqual([]);
+  writeFileSync(join(canonical, "unexpected.txt"), "not a skill");
+  expect(checkMdeSkills(root).join("\n")).toContain(
+    "unexpected.txt: invalid canonical skill directory",
+  );
+});
+
 test("accepts a valid miniature library", () => {
   expect(checkMdeSkills(fixture().root)).toEqual([]);
 });
