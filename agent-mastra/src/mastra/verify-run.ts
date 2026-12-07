@@ -26,7 +26,16 @@ export type VerifyRunOptions = {
   maxTtlMs?: number;
 };
 
-function sign(payload: string, key: string): string {
+function keyCandidates(key: string): (string | Buffer)[] {
+  const candidates: (string | Buffer)[] = [key];
+  try {
+    const decoded = Buffer.from(key, "base64");
+    if (decoded.length === 32) candidates.push(decoded);
+  } catch {}
+  return candidates;
+}
+
+function sign(payload: string, key: string | Buffer): string {
   const derived = createHmac("sha256", key).update(CONTEXT).digest();
   return createHmac("sha256", derived).update(payload).digest("base64url");
 }
@@ -43,12 +52,12 @@ export function verifyRunAssertion(
   const split = assertion.lastIndexOf(".");
   if (split <= 0) return null;
   const payload = assertion.slice(0, split);
-  const expected = `${payload}.${sign(payload, key)}`;
   const offered = Buffer.from(assertion);
-  const wanted = Buffer.from(expected);
-  if (offered.length !== wanted.length || !timingSafeEqual(offered, wanted)) {
-    return null;
-  }
+  const matches = keyCandidates(key).some((candidate) => {
+    const wanted = Buffer.from(`${payload}.${sign(payload, candidate)}`);
+    return offered.length === wanted.length && timingSafeEqual(offered, wanted);
+  });
+  if (!matches) return null;
   let claims: Record<string, unknown>;
   try {
     claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
