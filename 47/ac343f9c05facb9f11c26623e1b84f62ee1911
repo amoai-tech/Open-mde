@@ -1,0 +1,20 @@
+supabase/migrations/20261207163000_consolidate_profile_writer_select.sql
+  h_19419f0c5aa8e2 1-14
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 79,89,99,106
+supabase/schemas/mde_private/functions/grant_profile_resolver_read.sql
+  h_19419f0c5aa8e2 6
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47ac343f9c05facb9f11c26623e1b84f62ee1911",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
