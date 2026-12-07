@@ -9,6 +9,8 @@ import {
   privateWorkflowPool,
 } from "../src/mastra/private-workflow-storage";
 
+import { openSharedFixture } from "./private-workflow-supabase-fixture";
+
 const actor = "qa-actor-a";
 const runId = "san-1807-recovery";
 const input = z.object({ operationKey: z.string() });
@@ -39,7 +41,10 @@ if (mode === "reject-boundary") {
   console.log("Unsafe runtime boundary rejected");
   process.exit(0);
 }
-const privateStorage = await openPrivateWorkflowStorage();
+const privateStorage =
+  process.argv[3] === "shared"
+    ? await openSharedFixture()
+    : await openPrivateWorkflowStorage();
 assert(privateStorage);
 const { storage, pool } = privateStorage;
 try {

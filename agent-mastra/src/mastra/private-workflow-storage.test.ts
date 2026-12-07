@@ -3,6 +3,7 @@ import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
   privateWorkflowPool,
+  privateWorkflowTarget,
 } from "./private-workflow-storage";
 
 const runtimeUrl =
@@ -119,4 +120,43 @@ test("private server-to-server contract denies other HTTP methods", () => {
       expect(isPrivateWorkflowRoute(path, method)).toBe(true);
     }
   }
+});
+
+test("Supabase target is explicit and limited to the new project", async () => {
+  const project = "gczueoawsjyockieqqqg";
+  const direct = `postgresql://mde_mastra_runtime:fixture@db.${project}.supabase.co:5432/postgres`;
+  const session = `postgresql://mde_mastra_runtime.${project}:fixture@aws-0-us-east-1.pooler.supabase.com:5432/postgres`;
+  const env = {
+    MDE_MASTRA_STORAGE_TARGET: "supabase",
+    MDE_MASTRA_STORAGE_URL: direct,
+  };
+  expect(privateWorkflowTarget({})).toBe("dedicated");
+  expect(() =>
+    privateWorkflowTarget({ MDE_MASTRA_STORAGE_TARGET: "unknown" }),
+  ).toThrow();
+  for (const url of [direct, session]) {
+    const pool = privateWorkflowPool(
+      { ...env, MDE_MASTRA_STORAGE_URL: url },
+      "runtime",
+    );
+    await pool.end();
+  }
+  for (const url of [
+    direct.replace(project, "zkwcbyxiwklihegjhuql"),
+    direct.replace("supabase.co", "supabase.co.invalid"),
+    direct.replace("mde_mastra_runtime", "postgres"),
+    direct.replace("mde_mastra_runtime", "mde_mastra_owner"),
+    direct.replace("/postgres", "/mde_mastra"),
+    session.replace(":5432", ":6543"),
+    session.replace(project, "zkwcbyxiwklihegjhuql"),
+    `${direct}?sslmode=disable`,
+  ]) {
+    expect(() =>
+      privateWorkflowPool({ ...env, MDE_MASTRA_STORAGE_URL: url }, "runtime"),
+    ).toThrow("Invalid private Mastra storage connection configuration");
+  }
+  expect(() =>
+    privateWorkflowPool({ MDE_MASTRA_STORAGE_URL: direct }, "runtime"),
+  ).toThrow();
+  expect(await openPrivateWorkflowStorage(env)).toBeUndefined();
 });

@@ -77,7 +77,7 @@ printf 'Runtime DDL and unrelated data access denied\n'
 sql -c 'revoke usage on schema mastra_private from mde_mastra_runtime' >/dev/null
 run scripts/private-workflow-recovery.ts reject-boundary
 sql -c 'grant usage on schema mastra_private to mde_mastra_runtime' >/dev/null
-MDE_MASTRA_STORAGE_CA= run scripts/private-workflow-recovery.ts reject-boundary
+MDE_MASTRA_STORAGE_CA='' run scripts/private-workflow-recovery.ts reject-boundary
 run scripts/private-workflow-recovery.ts idle-disconnect
 # Force termination after the real persisted suspension (not a reused JS instance).
 # The shell may report SIGKILL; 137 is the only expected exit.
@@ -98,6 +98,56 @@ docker exec "$name" pg_restore -U postgres -d mde_mastra_restore --exit-on-error
 docker exec "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'alter database mde_mastra rename to mde_mastra_original' -c 'alter database mde_mastra_restore rename to mde_mastra' -c 'revoke all on database mde_mastra from public' -c 'grant connect on database mde_mastra to mde_mastra_runtime' >/dev/null
 run scripts/private-workflow-recovery.ts resume
 test "$(inventory)" = "$expected"
+# Test the shared database profile against actual PostgreSQL, with Supabase-like
+# inherited PUBLIC defaults and unrelated schema/table/function privileges.
+# The hosted project is never contacted. This is not hosted Supabase acceptance.
+shared_sql() { docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+shared_sql >/dev/null <<'SQL'
+create role anon nologin;
+create role authenticated nologin;
+create role service_role nologin bypassrls;
+grant usage on schema public to public;
+grant temporary on database postgres to public;
+create table public.qa_unrelated(id integer);
+create sequence public.qa_sequence;
+create function public.qa_rpc() returns integer language sql as 'select 1';
+revoke all on function public.qa_rpc() from public;
+create schema qa_hidden;
+create function qa_hidden.qa_rpc() returns integer language sql as 'select 1';
+SQL
+shared_sql < sql/mastra-private-bootstrap.sql >/dev/null
+shared_sql < sql/mastra-private-bootstrap.sql >/dev/null
+run scripts/private-workflow-supabase-fixture.ts init
+run scripts/private-workflow-supabase-fixture.ts verify
+run scripts/private-workflow-supabase-fixture.ts init
+run scripts/private-workflow-supabase-fixture.ts verify
+for pair in \
+  'grant select on public.qa_unrelated to public|revoke select on public.qa_unrelated from public' \
+  'grant select(id) on public.qa_unrelated to public|revoke select(id) on public.qa_unrelated from public' \
+  'grant usage on sequence public.qa_sequence to public|revoke usage on sequence public.qa_sequence from public' \
+  'grant execute on function public.qa_rpc() to public|revoke execute on function public.qa_rpc() from public' \
+  'grant usage on schema qa_hidden to public|revoke usage on schema qa_hidden from public' \
+  'grant usage on schema mastra_private to authenticated|revoke usage on schema mastra_private from authenticated' \
+  'grant select on mastra_private.mastra_workflow_snapshot to anon|revoke select on mastra_private.mastra_workflow_snapshot from anon' \
+  'alter role mde_mastra_runtime inherit|alter role mde_mastra_runtime noinherit' \
+  'alter schema mastra_private owner to postgres|alter schema mastra_private owner to mde_mastra_owner' \
+  'grant truncate on mastra_private.mastra_workflow_snapshot to mde_mastra_runtime|revoke truncate on mastra_private.mastra_workflow_snapshot from mde_mastra_runtime' \
+  'alter table mastra_private.mastra_workflow_snapshot no force row level security|alter table mastra_private.mastra_workflow_snapshot force row level security'; do
+  shared_sql -c "${pair%%|*}" >/dev/null
+  run scripts/private-workflow-supabase-fixture.ts deny
+  shared_sql -c "${pair#*|}" >/dev/null
+done
+run scripts/private-workflow-supabase-fixture.ts verify
+set +e
+run scripts/private-workflow-recovery.ts crash shared
+crash_status=$?
+set -e
+test "$crash_status" = 137
+run scripts/private-workflow-recovery.ts deny shared
+run scripts/private-workflow-recovery.ts revoked shared
+run scripts/private-workflow-recovery.ts missing shared
+run scripts/private-workflow-recovery.ts resume shared
+echo 'Shared database profile: inherited grants, RLS, init and restart/resume PASS'
 if [[ -n "$harness_image" ]]; then
   # Validate the built managed Mastra image with actual storage enabled on a
   # disposable, internal Docker network. No provider, hosted database or user secrets.
