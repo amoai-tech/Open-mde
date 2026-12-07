@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-ab2d7065-da17-4292-9548-a8f16dec8417",
+  "task_id": "san-1716-reconcile-openbot-v1-2-12-integration-conflicts",
+  "event_type": "released",
+  "actor_id": "mde-upgrade-ci-1796625855-2478121",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-07T06:46:14.794Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
