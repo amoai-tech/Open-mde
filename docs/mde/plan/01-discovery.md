@@ -1,4 +1,4 @@
-# 01 — Discovery pages: native OpenBot roadmap
+# 01 — Discovery pages: delivery roadmap
 
 > **Stage:** prelaunch development · **Baseline:** 7 December 2026, main `f690426c9`. **Status:** implementation plan, not delivery evidence.
 >
@@ -6,43 +6,123 @@
 
 ## Table of contents
 
-1. [Goal and current truth](#1-goal-and-current-truth)
-2. [Shared three-panel experience](#2-shared-three-panel-experience)
-3. [Discover home](#3-discover-home)
-4. [Rentals](#4-rentals)
-5. [Events and ticketing](#5-events-and-ticketing)
-6. [Restaurants, cafés and nightlife](#6-restaurants-cafés-and-nightlife)
-7. [Explore attractions](#7-explore-attractions)
-8. [Trips and saved places](#8-trips-and-saved-places)
-9. [Native components and features](#9-native-components-and-features)
-10. [Frontend and backend setup](#10-frontend-and-backend-setup)
-11. [Agents, workflows and data](#11-agents-workflows-and-data)
-12. [Ordered implementation roadmap](#12-ordered-implementation-roadmap)
+1. [Goal, current truth and blockers](#1-goal-current-truth-and-blockers)
+2. [Fast execution plan — five customer milestones](#2-fast-execution-plan--five-customer-milestones)
+3. [Shared three-panel experience](#3-shared-three-panel-experience)
+4. [Discover home](#4-discover-home)
+5. [Rentals](#5-rentals)
+6. [Events and ticketing](#6-events-and-ticketing)
+7. [Restaurants, cafés and nightlife](#7-restaurants-cafés-and-nightlife)
+8. [Explore attractions](#8-explore-attractions)
+9. [Trips and saved places](#9-trips-and-saved-places)
+10. [Native components and features](#10-native-components-and-features)
+11. [Frontend and backend setup](#11-frontend-and-backend-setup)
+12. [Agents, workflows and data](#12-agents-workflows-and-data)
 13. [Testing and acceptance](#13-testing-and-acceptance)
 14. [Reference and reuse guide](#14-reference-and-reuse-guide)
 
-## 1. Goal and current truth
+## 1. Goal, current truth and blockers
 
-One Ask MDE helps a customer **find → refine → compare → explore → save or book** real apartments, events, restaurants and attractions in Medellín. Deliver the first rental vertical; reuse it for the other three. Trips combine those same records rather than create another catalog. Do not require a model call for normal browsing, selection, filters, maps or details. Use AI when it adds value.
+**Goal:** Ask MDE finds real apartments, events, restaurants and attractions, then lets customers refine, compare, open details, save or complete a supported transaction. Build one shared discovery system; prove Rentals first and reuse it. Trips combine existing records.
 
-| Evidence | Verified or remaining work |
+**First useful release:** a signed-in customer asks “Find furnished two-bedroom apartments in Laureles under COP 3M,” sees actual Supabase-backed cards with real authorized photos or an honest placeholder, opens the exact property, and refreshes without another search. No need to finish every map, booking or advanced feature first.
+
+| Priority | Current evidence / next action |
 | --- | --- |
-| Repository | Main at `f690426c9` (PR #80 merged). Native Discover/composer, DetailPanel, A2UI and shared discovery contract exist. No dedicated customer domain routes were observed in the inspected source. |
-| OpenBot | v1.2.12 released December 6; MDE upgrade PR #77 merged, deployment evidence recorded under SAN-1809. Reuse; verify exact live revision and grants rather than upgrade again. |
-| SDK | `@copilotkit/react-core` 1.88.0, `@ag-ui/core` 1.0.2; 69 installed standard components, 65 retained plus native Breakdown in catalog when enabled (previous installed-package audit). |
-| Mastra | Core 1.87.0, CLI 1.41.0, pg 1.39.0 pinned in agent-mastra/package.json. Direct native discovery and streaming previously proved; actual default customer tool-to-card run remains unproven. |
-| Business database | Read-only hosted check: 45 apartments, 500 rental_listing_images records, 24 listings with photo records, 21 without. No vector extension installed. Actual media delivery is not proven. |
-| Schema | Current hosted public tables include apartments, neighborhoods, rental_listing_images, rental_listing_sources, leads, showings, profiles, partners, partner_members, landlord_profiles, user_roles and idempotency_keys. No event, venue catalog, ticket, favorite or trip tables observed; verify again before migrations. |
-| Blockers | [#78](https://github.com/amoai-tech/Open-mde/pull/78) previously verified open/conflicting; [#47](https://github.com/amoai-tech/Open-mde/pull/47) open shared-contract work; [#51](https://github.com/amoai-tech/Open-mde/pull/51) hosted QA open. Real visual search, photo decoding, customer isolation and persisted transaction still need proof. |
-| Documentation | Older native feature/adoption snapshots reference v1.2.7; use the pinned current source and [v1.2.12 release](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12), not an obsolete upgrade instruction. |
+| P0 | [PR #78](https://github.com/amoai-tech/Open-mde/pull/78) open with merge conflicts; prior unchanged-head checks failed. SAN-1811 coordinates repairs; SAN-1762 owns real rental tools. |
+| P0 | [PR #47](https://github.com/amoai-tech/Open-mde/pull/47) open and mergeable; SAN-1725 owns the shared contract and actual-shaped fixture. |
+| P0 | Native Mastra discovery/streaming previously worked; normal Ask MDE tool-to-card journey remains unproved. SAN-1780/1742/1810 verify actor, minimum direct-tool handoff and configured model. |
+| P0 | Prior read-only database audit: 45 apartments, 500 photo metadata rows, 24 listings with photos, 21 without; actual image bytes/delivery unverified. Largest gallery: 76 photos. SAN-1768 resolves trusted covers. |
+| P1 | [PR #40](https://github.com/amoai-tech/Open-mde/pull/40) localization conflicts/Codacy and [PR #51](https://github.com/amoai-tech/Open-mde/pull/51) QA findings at last audit. SAN-1791/1766 repair existing PRs. |
+| P1 | SAN-1727 recorded Done although SAN-1721 full rental proof remains open. Reconcile with evidence, not another implementation. |
 
-**MVP definition:** all four domain pages share the native experience, real data, truthful source links, optional missing-photo fallback, exact selection, filters, maps where supported, and real supported transactions. A first visual rental slice can ship to development without waiting for Maps, other domains, advanced UI or new schema modules. Keep public-launch certification separate. No commercial approval, eligibility, ownership-paperwork, publication or freshness gate during development; preserve lawful provenance, authentication, actor authorization, RLS, consent, capacity, atomicity and idempotency.
+**Reuse what exists:** main `f690426c9`; OpenBot v1.2.12 deployed in development per SAN-1809; CopilotKit React Core 1.88.0, AG-UI Core 1.0.2, Mastra Core 1.87.0/CLI 1.41.0/pg 1.39.0. Native composer, DetailPanel, A2UI and shared contract exist. Earlier installed-package audit counted 69 standard components, 65 retained plus Breakdown when enabled. No new provider, agent, UI library or upgrade for discovery.
 
-Linear owns live status and dependencies. Do not duplicate the 62-task tracker or the 15-row UI acceptance ledger here. This document defines the page content and handoffs; existing tasks own execution.
+**Scope:** structured SQL search first; pgvector optional (not installed in prior hosted audit). Canonical business data is separate from OpenBot operational PostgreSQL. Event/venue/ticket/favorite/trip tables were not observed in the prior hosted audit; verify before domain migrations. Existing database includes apartments, neighborhoods, rental_listing_images, rental_listing_sources, leads, showings, profiles, partners, partner_members, landlord_profiles, user_roles and idempotency_keys. PR states rechecked for this rewrite; historical runtime/database evidence is not a fresh live test.
 
-## 2. Shared three-panel experience
+**Development rules:** no commercial eligibility, verification paperwork, publication, moderation or booking approval gates. Keep authentication, actor/record authorization, lawful provenance, RLS, explicit action consent, capacity, atomicity and idempotency. Public launch is separate and requires explicit owner authorization. Linear owns the live 65-task inventory, statuses and 15 UI acceptance requirements; this document is the execution guide, not another tracker.
 
-Global OpenBot navigation stays outside the three content panels. A full-width discovery workspace is justified by side-by-side chat, results and map/detail; retain native tokens and layout conventions.
+## 2. Fast execution plan — five customer milestones
+
+Do not execute 65 tasks in a single queue. Keep [SAN-1798](https://linear.app/amo100/issue/SAN-1798) as the complete six-stage/21-package tracker; use these five delivery milestones to decide what to build next. The milestone numbers are not new Linear stages or formal blockers.
+
+| Milestone | Customer outcome | Existing epic groups |
+| --- | --- | --- |
+| M1 — First visual Rentals (P0) | Real search, cards, photos, details and refresh | 1B + 2A/2B/2C + 3A + 5B |
+| M2 — Shared discovery (P0) | One responsive three-panel page, filters, compare, maps and favorites | 2B–2F + 5A |
+| M3 — Actual viewing (P0) | One consented viewing request, receipt and private history | 2F + 3B/3C + 5B |
+| M4 — All four pages (P0) | Real Events, Restaurants and Explore; supported ticket/reservation/save actions | 4A–4C + 5A/5B |
+| M5 — Advanced concierge | Trips, memory, artifacts, routines and measured search improvements | 6A–6D |
+
+### 2.1 Start M1 now — four parallel workstreams
+
+| Stream / owner tasks | Implementation order and handoff |
+| --- | --- |
+| A — Real backend: [SAN-1811](https://linear.app/amo100/issue/SAN-1811), [SAN-1780](https://linear.app/amo100/issue/SAN-1780), [SAN-1742](https://linear.app/amo100/issue/SAN-1742), [SAN-1762](https://linear.app/amo100/issue/SAN-1762) | Coordinate existing #78 worktree; verify actual provider SAN-1810 and canonical actor SAN-1719/1780. Prove normal Ask MDE reaches managed Mastra, minimum direct-tool handoff then real read-only search/details. Confirm deployed RPCs/grants SAN-1763. Resolve conflicts/reviews/CI once. Keep unfinished writes fail-closed; do not bypass authorization. |
+| B — Contract: [SAN-1725](https://linear.app/amo100/issue/SAN-1725) | Finish #47; publish one validated actual-backend-shaped fixture to A/C/D. Preserve composite identity, price/period, nullable facts, coordinates/precision, source, allowed actions, revision, bounded photo preview and full count. Test duplicate titles, stale results, 0/76 photos, actual tool envelope. No second DTO. |
+| C — Visual UI: [SAN-1792](https://linear.app/amo100/issue/SAN-1792), [SAN-1768](https://linear.app/amo100/issue/SAN-1768), [SAN-1778](https://linear.app/amo100/issue/SAN-1778) | Use B fixture immediately. Reuse existing native renderer/Records pattern (SAN-1723); adapt stale card worktree selectively after sync. Implement one card renderer and authorized cover resolver in parallel; join native DetailPanel/three panels and existing home context SAN-1743. Full gallery/map not needed for first proof. |
+| D — QA: [SAN-1766](https://linear.app/amo100/issue/SAN-1766) | Reuse #51 and browser harness now; prepare authorized account, actual target and second independent customer. Test A/B/C outputs as they land. One evidence set; no second QA framework. |
+
+**Exact implementation references in order:** [Mastra entry](../../../agent-mastra/src/mastra/index.ts) and [#78 files](https://github.com/amoai-tech/Open-mde/pull/78/files) → inspect actual routing and tool schemas; [shared contract](../../../app/src/lib/mde/discovery-contract.ts) → adapt existing validation in #47; [transcript](../../../app/src/components/channels/chat-transcript.tsx), [catalog](../../../app/src/lib/copilot/a2ui.ts), [DetailPanel](../../../app/src/components/layout/detail-panel.tsx) → reuse native UI; [private Storage guidance](https://supabase.com/docs/guides/storage/security/access-control) → authorize exact media references; [browser harness](../../../scripts/mde-qa-browser.mjs) → verify actual signed-in journey. Existing worktrees `san-1762-rental-tools` and `san-1762-rental-cards` are reuse candidates under `/home/sk/mde-open-wt/`; verify current claims, branches and changes before editing. One coordinator per shared file/PR; independent work in separate worktrees.
+
+**M1 success:** normal signed-in search calls actual rental tool; card facts match SQL; authorized real cover decodes, no-photo listing remains discoverable; selected details match exact ID; refresh restores result without a new model call; desktop/390px and scoped denial pass. Show the owner the real product. A fixture or green CI alone is not acceptance.
+
+```mermaid
+flowchart TD
+  A[2.1 A: Real rental reads] --> J[Join actual typed result]
+  B[2.1 B: Shared fixture and contract] --> A
+  B --> C[2.1 C: Cards and trusted media]
+  C --> J
+  J --> V[Native details and first live visual proof]
+  D[2.1 D: Authenticated QA] --> V
+  V --> M[2.2 Shared controls]
+  V --> T[2.3 Actual viewing]
+  V --> R[2.4 Other domains]
+  M --> Q[Full customer MVP acceptance]
+  T --> Q
+  R --> Q
+  Q --> X[2.5 Advanced concierge]
+```
+
+### 2.2 M2 — finish shared discovery
+
+Example: change the maximum rent to COP 2.5M, compare two matches, select a map pin, and save the selected apartment without asking the model again.
+
+| Order | Existing tasks | Output |
+| --- | --- | --- |
+| 2.2a | [SAN-1743](https://linear.app/amo100/issue/SAN-1743), [SAN-1791](https://linear.app/amo100/issue/SAN-1791) | Finish native homepage/context and existing EN/ES starters; join actual results from M1. |
+| 2.2b | [SAN-1793](https://linear.app/amo100/issue/SAN-1793), [SAN-1794](https://linear.app/amo100/issue/SAN-1794) | One filter/sort handler and exact selected-record comparison. |
+| 2.2c | [SAN-1789](https://linear.app/amo100/issue/SAN-1789), [SAN-1785](https://linear.app/amo100/issue/SAN-1785) | Shared Places client and one Google Maps adapter; card/pin/detail sync. |
+| 2.2d | [SAN-1726](https://linear.app/amo100/issue/SAN-1726), [SAN-1805](https://linear.app/amo100/issue/SAN-1805), [SAN-1795](https://linear.app/amo100/issue/SAN-1795) | Minimum authorized account/action contract then needed schema and persisted favorites. No duplicate wishlist. |
+| 2.2e | [SAN-1740](https://linear.app/amo100/issue/SAN-1740), [SAN-1796](https://linear.app/amo100/issue/SAN-1796), [SAN-1797](https://linear.app/amo100/issue/SAN-1797), [SAN-1767](https://linear.app/amo100/issue/SAN-1767) | Native history, recovery, responsive UI and diagnostics. Start during M1, verify continuously. |
+
+Use [standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog), [Maps markers](https://developers.google.com/maps/documentation/javascript/advanced-markers/add-marker) and the existing shared contract; implement controls against actual backend state. Independent controls can run concurrently after contract handoff. M3 can begin once its required action/actor path is ready; it need not wait for every map enhancement.
+
+### 2.3 M3 — actual rental viewing
+
+Example: select a real listing, choose a time, confirm once, see the saved requested status; the correct broker sees the same showing.
+
+[SAN-1726](https://linear.app/amo100/issue/SAN-1726) supplies the common action contract; [SAN-1779](https://linear.app/amo100/issue/SAN-1779) coordinates existing children (not another implementation). [SAN-1781](https://linear.app/amo100/issue/SAN-1781) scoped own-viewings read → [SAN-1782](https://linear.app/amo100/issue/SAN-1782) consented transaction adapter → [SAN-1783](https://linear.app/amo100/issue/SAN-1783) two-user denial → [SAN-1784](https://linear.app/amo100/issue/SAN-1784) architecture handoff. [SAN-1721](https://linear.app/amo100/issue/SAN-1721) proves the complete vertical with SAN-1766; reconcile [SAN-1727](https://linear.app/amo100/issue/SAN-1727) status. Use existing SQL/RPCs and [rental plan](rental/README.md); no second transaction engine. Same-key retry must produce one lead/showing, not another appointment. Requested is not confirmed.
+
+### 2.4 M4 — reuse on Events, Restaurants and Explore
+
+Prepare domain schemas/data in parallel while M1 runs. Reuse proven cards, media, filter/map state, account/action contract and layout; only implement domain-specific queries, facts and transactions.
+
+- [SAN-1729](https://linear.app/amo100/issue/SAN-1729) → [SAN-1731](https://linear.app/amo100/issue/SAN-1731): real event/tier → Stripe TEST checkout → signed webhook → ticket.
+- [SAN-1730](https://linear.app/amo100/issue/SAN-1730) → [SAN-1732](https://linear.app/amo100/issue/SAN-1732): actual venue → supported reservation request → persisted status.
+- [SAN-1744](https://linear.app/amo100/issue/SAN-1744): grounded attraction → same place details/map → scoped save.
+
+Full customer MVP = M1–M4 and the existing 15 UI acceptance requirements; SAN-1766 records evidence, SAN-1798 tracks acceptance. [SAN-1734](https://linear.app/amo100/issue/SAN-1734) is the broader marketplace handoff with business dashboard dependencies, not a reason to postpone customer-only proof.
+
+### 2.5 M5 — advanced, only after core proof
+
+Use existing owners: SAN-1775/1804 external research and enrichment, SAN-1806/1765 measured pgvector ranking, SAN-1786–1788 advanced maps, SAN-1745 trips, SAN-1735 native skills/collaboration, SAN-1737 memory, SAN-1774 artifacts, SAN-1736 routines, SAN-1739 investment. One optional experimental named Surface belongs to SAN-1778. Follow existing formal dependencies; no new issues or optional features blocking M1–M4.
+
+**Efficiency rules:** reuse → configure → adapt → minimal build. Give agents one workstream and one shared contract, not the entire tracker. Focused regression tests before full required CI; never remove checks. Keep the exact deployed revision and evidence in Linear. No duplicate provider, agent, media proxy, map or state store.
+
+## 3. Shared three-panel experience
+
+Keep native global navigation outside the three panels. Reuse OpenBot layout and theme.
 
 | Panel | Core MVP | Advanced |
 | --- | --- | --- |
@@ -77,9 +157,9 @@ flowchart LR
   R --> A
 ```
 
-One deterministic result renderer consumes structured data. The existing A2UI chat catalog is for flexible explanations, comparisons or small interactive answers, not for inventing primary records. Avoid a Card wrapping a whole chat surface: existing OpenBot guidance starts it with Column. Keep the Gallery grant path distinct from the standard A2UI catalog.
+Typed records drive one deterministic renderer. A2UI handles flexible explanations, not primary records. Use Column as chat root; keep native Gallery grants separate.
 
-## 3. Discover home
+## 4. Discover home
 
 **Owner:** [SAN-1743](https://linear.app/amo100/issue/SAN-1743), [SAN-1791](https://linear.app/amo100/issue/SAN-1791). Existing home route: [index.tsx](../../../app/src/routes/_authed/_app/index.tsx); [starter and bot routing](../../../app/src/lib/mde-discovery.ts). Six editable starters already exist; don't rebuild them.
 
@@ -95,7 +175,7 @@ One deterministic result renderer consumes structured data. The existing A2UI ch
 
 Journey: open Discover → select/edit starter (no auto-submit) → send once → route to caller-visible Ask MDE → show typed domain results. Core components: Card, Grid, Title, Text, Button, native composer. Advanced: FollowUp suggestions, preference memory and named recommendation surface only after proof. Reuse native thread creation and same-key recovery; no extra bot.
 
-## 4. Rentals
+## 5. Rentals
 
 **Owners:** [SAN-1727](https://linear.app/amo100/issue/SAN-1727), [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1782](https://linear.app/amo100/issue/SAN-1782), [SAN-1721](https://linear.app/amo100/issue/SAN-1721). Detailed [rentals plan](rental/README.md). Prompt: “Find furnished 2-bedroom apartments in Laureles under COP 3M.”
 
@@ -128,7 +208,7 @@ flowchart LR
 
 Acceptance: real SQL matches, correct card photo and price, filter changes reflect actual result, requested receipt is not confirmed appointment, broker/customer read-back and same-key retry produces one transaction. First release may omit map/actions until their owners connect them; full rental journey requires actual action.
 
-## 5. Events and ticketing
+## 6. Events and ticketing
 
 **Owners:** [SAN-1729](https://linear.app/amo100/issue/SAN-1729), [SAN-1731](https://linear.app/amo100/issue/SAN-1731); [event plan](events/README.md). Prompt: “Find salsa concerts this weekend under COP 100,000.”
 
@@ -158,7 +238,7 @@ flowchart LR
 
 Acceptance: real event and local date, correct tier and total, canceled/failed checkout honest, signed webhook and exactly one ticket/QR; customer reads own ticket and organizer scope remains separate.
 
-## 6. Restaurants, cafés and nightlife
+## 7. Restaurants, cafés and nightlife
 
 **Owners:** [SAN-1730](https://linear.app/amo100/issue/SAN-1730), [SAN-1732](https://linear.app/amo100/issue/SAN-1732); [venues plan](venues/README.md). Prompt: “Find romantic Italian restaurants in El Poblado for two.”
 
@@ -188,7 +268,7 @@ flowchart TD
 
 Acceptance: accurate place/source, photo attribution, known hours, no booking promise for external-only venue; one scoped request on retry, read-back of requested/confirmed/declined status from actual owner.
 
-## 7. Explore attractions
+## 8. Explore attractions
 
 **Owner:** [SAN-1744](https://linear.app/amo100/issue/SAN-1744); [trips plan](trips/README.md). Prompt: “Find museums and viewpoints near Laureles.”
 
@@ -217,7 +297,7 @@ flowchart LR
 
 Acceptance: same place across card, map, details and save; no invented facts; missing coordinates stay list-only; saved record reloads under its own customer.
 
-## 8. Trips and saved places
+## 9. Trips and saved places
 
 **Owners:** [SAN-1745](https://linear.app/amo100/issue/SAN-1745), [SAN-1795](https://linear.app/amo100/issue/SAN-1795), [SAN-1788](https://linear.app/amo100/issue/SAN-1788), [SAN-1774](https://linear.app/amo100/issue/SAN-1774). Advanced after first discovery slices, not a blocker. Prompt: “Plan a three-day trip with museums, restaurants and a salsa night.”
 
@@ -229,9 +309,9 @@ Acceptance: same place across card, map, details and save; no invented facts; mi
 
 Reuse Tabs, List, Card, Image, Form, Breakdown, Table and actual Routes API. Keep day order and revision in authorized canonical trip data; editing one day preserves the rest. Native artifact is an optional dated export, not trip persistence or booking. Unknown costs are not zero; itinerary is a proposal, not a reservation. Verify save/reorder/reopen and sharing permissions.
 
-## 9. Native components and features
+## 10. Native components and features
 
-### 9.1 Core and advanced CopilotKit
+### 10.1 Core and advanced CopilotKit
 
 [Official standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog) · [Pinned catalog integration](../../../app/src/lib/copilot/a2ui.ts) · [Existing native guidance](../../../app/src/lib/copilot/a2ui-guidance.ts).
 
@@ -243,15 +323,15 @@ Reuse Tabs, List, Card, Image, Form, Breakdown, Table and actual Routes API. Kee
 | Inputs | Button, Pressable, Select, CheckBox, Slider | ChoicePicker, RadioGroup, SegmentedControl, TextField/TextArea, Form, DateTimeInput (SAN-1793/1782/1731/1732) |
 | Feedback | Native tool activity, pending/empty/error | FollowUp, native PlanTool, retry and reconnect (SAN-1796) |
 
-Check actual catalog names, props and renderer types before use. The existing catalog overrides Code, Markdown, Table, TableCell and TextField and adds Breakdown. It intentionally excludes Map (maplibre dependency) and Favicon, LinkCard, Citation (external icon privacy). Keep exclusions; use source Link and native Google Maps adapter. Do not enable HtmlView/sandboxed HTML for ordinary records. Native gallery components are separately published/granted; inspect [gallery-registry.ts](../../../app/src/lib/copilot/gallery-registry.ts) and [provider.tsx](../../../app/src/lib/copilot/provider.tsx). No grant implied by component registration.
+Verify pinned props and renderer types. Overrides: Code, Markdown, Table, TableCell, TextField; custom Breakdown. Keep Map (maplibre) and Favicon/LinkCard/Citation (privacy) excluded. Use source Link and Google Maps; no HtmlView for ordinary records. Separate Gallery grants: inspect [gallery-registry.ts](../../../app/src/lib/copilot/gallery-registry.ts) and [provider.tsx](../../../app/src/lib/copilot/provider.tsx). No grant implied by component registration.
 
-### 9.2 Surfaces — core chat, advanced named page target
+### 10.2 Surfaces — core chat, advanced named page target
 
 [Surfaces documentation](https://docs.copilotkit.ai/generative-ui/components/surfaces) · [pinned example](https://github.com/CopilotKit/CopilotKit/blob/v1.88.0/showcase/shell-docs/src/content/docs/generative-ui/components/surfaces.mdx). Context7 returned the 1.88.0 React example and prior installed SDK probe confirmed exports `GenerativeUISurface`, `useGenerativeUIState`, `useGenerativeUIFunction`. Current app source does not use these hooks; existing guidance targets chat. Experimental, not an MVP dependency.
 
 SAN-1778: after core shared workspace works, test **one** proposed target named `discovery-insight` in Panel 3. Reuse same provider/catalog; restrict to Column, Text, List, Badge, Link only if actual installed types support them, fallback to deterministic facts. Give concise context for current domain and selected ref, validate model writes and reject stale run/route/thread results. Keep results, filters, map and booking outside model-owned UI. Test disabled capability, unmount, target replacement/deletion and account switch; use a second target only if measured benefit. Keep current chat renderer and no duplicate surface. Web mobile first; verify native mobile separately.
 
-### 9.3 OpenBot feature adoption
+### 10.3 OpenBot feature adoption
 
 | Capability | MVP / advanced | MDE use and owning task |
 | --- | --- | --- |
@@ -269,7 +349,7 @@ SAN-1778: after core shared workspace works, test **one** proposed target named 
 | Computer, browser, skill learning, handoff | Advanced | Authorized external research or complicated concierge; SAN-1775/1742; never shared session as identity boundary |
 | Native image generation | Optional | Original poster concept, labelled illustration; never fake property/venue photos; SAN-1729 |
 
-### 9.4 Recent releases — reuse, not reinstall
+### 10.4 Recent releases — reuse, not reinstall
 
 | Official release | Use / verification |
 | --- | --- |
@@ -279,9 +359,9 @@ SAN-1778: after core shared workspace works, test **one** proposed target named 
 | [1.2.11](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.11) | Incremental replay; test refresh and thread switching. |
 | [1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12) | Make this an artifact, queue, join-run state, reconnect events, timezone, multipart attachments and clickable tables. Verify native behavior in current development. Built-in/LangGraph automatic retries do not establish Mastra retries; lastTurnInitiator spec-only, not required. |
 
-## 10. Frontend and backend setup
+## 11. Frontend and backend setup
 
-### 10.1 Frontend — reuse existing files
+### 11.1 Frontend — reuse existing files
 
 | Existing source | Change owner / expected use |
 | --- | --- |
@@ -293,9 +373,9 @@ SAN-1778: after core shared workspace works, test **one** proposed target named 
 | [Native card](../../../app/src/components/ui/card.tsx), [theme/design](../../design-system.md) | SAN-1792/1768: cover, facts, buttons, accessible fallback; no additional library or invented tokens. |
 | [Tests](../../../app/tests/) | SAN-1766/1797: existing discovery-contract, mde-discovery and detail-panel tests; extend real behavior, not duplicate fixture suites. |
 
-Use React/Vite/TanStack Router and native query/access patterns. One accepted query/page revision, exact composite identity and filter state; manual and AI intent converge on same validated handler. Selection and display are local/navigation state, not a new DB table. On query change reject stale results, distinguish loading/error/empty/stale, keep last good results labelled, reset or reconcile missing selected record. Authenticated manual navigation must work even if AI fails. No global state library or second CopilotKit provider unless demonstrated need.
+Reuse React/Vite/TanStack and native data access. One accepted revision, composite identity and filter state; manual and AI actions share a validated handler. Reject stale responses, label loading/error/empty/stale, reconcile selection and preserve last good results. Manual browsing works when AI fails. No new state library, selection table or provider.
 
-### 10.2 Backend — existing native architecture
+### 11.2 Backend — existing native architecture
 
 | Layer | Technology and responsibility |
 | --- | --- |
@@ -309,9 +389,9 @@ Use React/Vite/TanStack Router and native query/access patterns. One accepted qu
 
 No schema changes in this document. Current database lacks the vector extension and non-rental modules; domain owners add only needed declarations in [supabase/schemas](../../../supabase/schemas/) with pinned CLI and pg-delta workflow in [supabase/README.md](../../../supabase/README.md). Generate reviewed migration in disposable local environment, test grants/RLS/constraints, preserve applied migrations and promote through dedicated activation PR. No direct hosted DDL. Native Google/Better Auth verified issuer + subject maps to one canonical profile; don't presume native identity is a Supabase JWT. No client service-role key, unscoped proxy or model-provided actor trust.
 
-## 11. Agents, workflows and data
+## 12. Agents, workflows and data
 
-### 11.1 One Ask MDE and existing skills
+### 12.1 One Ask MDE and existing skills
 
 [agents.yaml](../../../examples/mde/agents.yaml) · [skills.yaml](../../../examples/mde/skills.yaml) · [managed Mastra entry](../../../agent-mastra/src/mastra/index.ts). Skills describe behavior; tool grants and runtime binding must be proved. Current tenant skills advertise Exa/Firecrawl research for most domains; viewing/bookings tool lists are empty. A skill description alone cannot prove a transaction.
 
@@ -325,9 +405,9 @@ No schema changes in this document. Current database lacks the vector extension 
 | investment | Sourced investment comparisons | SAN-1739, optional |
 | bookings | Read own receipts/status | SAN-1726 and domain transaction owners |
 
-Direct domain tools first; optional bounded specialist delegation SAN-1742 only for complex work. No new customer-facing agent. Validate actual inputs/outputs and request context using installed Mastra types. Current Context7 Mastra results are current docs rather than indexed 1.87.0; the [Core 1.87.0 tag](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.87.0) and local lockfile/types remain authoritative.
+Direct domain tools first. SAN-1742's minimum verified direct-tool handoff formally precedes SAN-1762; complex specialist delegation is optional. No new customer-facing agent. Validate actual inputs/outputs and request context using installed Mastra types. Current Context7 Mastra results are current docs rather than indexed 1.87.0; the [Core 1.87.0 tag](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.87.0) and local lockfile/types remain authoritative.
 
-### 11.2 Shared search and action sequence
+### 12.2 Shared search and action sequence
 
 ```mermaid
 sequenceDiagram
@@ -357,52 +437,6 @@ sequenceDiagram
 
 **Writes:** action handler validates session, actor, record, inputs, authorization, capacity where applicable and explicit consent. One idempotency key tied to actor/action/payload, conflict if changed; actual transaction and receipt read-back. Native approvals may express genuine user consent, never commercial development gates. Do not auto-submit from model-generated UI, routines or retry. Preserve cancellation/unknown outcome, reconcile receipt before reissuing.
 
-## 12. Ordered implementation roadmap
-
-These are handoffs, not new Linear issues. Keep existing dependencies and owners; parallelize work that does not require an upstream result. The two epics own progress counts and live status.
-
-| Stage | Existing tasks | Output consumed by next stage |
-| --- | --- | --- |
-| 1. Foundation | [SAN-1719](https://linear.app/amo100/issue/SAN-1719), [SAN-1780](https://linear.app/amo100/issue/SAN-1780), [SAN-1720](https://linear.app/amo100/issue/SAN-1720), [SAN-1809](https://linear.app/amo100/issue/SAN-1809) | Verified actor, native runtime, pinned capability baseline. |
-| 2. Real data contract | [SAN-1725](https://linear.app/amo100/issue/SAN-1725), [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1811](https://linear.app/amo100/issue/SAN-1811) | Resolve #47/#78, one actual wire fixture and bounded media count. |
-| 3. Parallel core UI | [SAN-1792](https://linear.app/amo100/issue/SAN-1792), [SAN-1768](https://linear.app/amo100/issue/SAN-1768), [SAN-1778](https://linear.app/amo100/issue/SAN-1778), [SAN-1743](https://linear.app/amo100/issue/SAN-1743) | One renderer, real cover, three-panel selection, one native composer. Start fixture work now. |
-| 4. First visual proof | [SAN-1766](https://linear.app/amo100/issue/SAN-1766), [SAN-1797](https://linear.app/amo100/issue/SAN-1797) | Actual signed-in rental query → card → photo/details → refresh, desktop and mobile. |
-| 5. Core discovery & rental transaction | [SAN-1793](https://linear.app/amo100/issue/SAN-1793), [SAN-1794](https://linear.app/amo100/issue/SAN-1794), [SAN-1785](https://linear.app/amo100/issue/SAN-1785), [SAN-1789](https://linear.app/amo100/issue/SAN-1789), [SAN-1795](https://linear.app/amo100/issue/SAN-1795), [SAN-1782](https://linear.app/amo100/issue/SAN-1782), [SAN-1783](https://linear.app/amo100/issue/SAN-1783), [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Real filters, compare, map, favorite and consented viewing receipt. Existing identity, action and recovery owners join. |
-| 6. Reuse four domains | [SAN-1729](https://linear.app/amo100/issue/SAN-1729) → [SAN-1731](https://linear.app/amo100/issue/SAN-1731); [SAN-1730](https://linear.app/amo100/issue/SAN-1730) → [SAN-1732](https://linear.app/amo100/issue/SAN-1732); [SAN-1744](https://linear.app/amo100/issue/SAN-1744) | Event and venue schema/tools, actual Stripe TEST ticket, actual reservation, grounded attractions. Domain data prep may start in parallel. |
-| 7. Advanced | [SAN-1775](https://linear.app/amo100/issue/SAN-1775), [SAN-1765](https://linear.app/amo100/issue/SAN-1765), [SAN-1786](https://linear.app/amo100/issue/SAN-1786)–[SAN-1788](https://linear.app/amo100/issue/SAN-1788), [SAN-1745](https://linear.app/amo100/issue/SAN-1745), [SAN-1737](https://linear.app/amo100/issue/SAN-1737), [SAN-1774](https://linear.app/amo100/issue/SAN-1774), [SAN-1736](https://linear.app/amo100/issue/SAN-1736) | External leads, measured ranking, map enhancements, trips, memory, artifacts, proactive alerts; one experimental surface under SAN-1778. |
-| 8. Verify full MVP | [SAN-1798](https://linear.app/amo100/issue/SAN-1798), [SAN-1766](https://linear.app/amo100/issue/SAN-1766), [SAN-1734](https://linear.app/amo100/issue/SAN-1734) | Existing 15 acceptance requirements, domain receipts, isolated users, exact development deployment. Advanced features not required unless explicitly scoped. |
-
-```mermaid
-flowchart TD
-  A[1 Native identity and runtime] --> B[2 Actual typed contract]
-  B --> C[3 Native cards]
-  B --> D[3 Trusted media]
-  C --> E[3 Shared workspace]
-  D --> E
-  E --> F[4 Real rental visual proof]
-  F --> G[5 Full rental and map actions]
-  F --> H[6 Events Restaurants Explore reuse]
-  G --> I[8 MVP acceptance]
-  H --> I
-  F --> J[7 Optional advanced capabilities]
-```
-
-### 12.1 Minimal execution steps
-
-1.1 Read current Linear issue, existing PR, AGENTS, relevant native skills and task ownership. Verify source SHA, package lockfile, worktree, current Railway environment and actual canonical schema. No business gates.
-
-1.2 SAN-1725/1762: publish actual wire fixture from existing tool result. Correct aliases, price periods, missing values, media count and stale result handling. Verify #47/#78 owners, no duplicate DTO.
-
-2.1 SAN-1792 + SAN-1768: in parallel build one controlled native renderer and scoped cover resolution; reuse existing tested work. Initial screen requests covers only. Test 0 and 76 images, valid record identity and actual decoded cover.
-
-2.2 SAN-1778 + SAN-1743: compose native three panels, one composer, selection/back/refresh and fallback. Add manual filters/compare/map/save as owners are ready. Keep simple query and selection possible with AI off.
-
-3.1 SAN-1766: prove first real rental visual slice on development, use actual account and source, screenshot desktop/390px. Then request actual viewing with consent under SAN-1782 and verify one persisted receipt and second customer denial. No action can be simulated as success.
-
-3.2 Domain owners implement Events/Restaurants/Explore with same contract and layout. Add schema only where required, verified data sources, real supported actions and truthful external fallback. Parallelize domain preparation; do not copy Rental cards.
-
-4.1 After core proof, evaluate one named surface, measured hybrid search, trip editor, native memory/artifact/routine features using their existing tasks. No new task required unless existing owners prove a genuine scope gap.
-
 ## 13. Testing and acceptance
 
 Use existing [UI acceptance matrix](uiux/08-uiux-plan.md) as the single ledger (UI-01–14 plus UI-08b); [SAN-1766](https://linear.app/amo100/issue/SAN-1766) owns hosted proof. Do not treat this checklist as a competing status ledger.
@@ -422,7 +456,7 @@ Run focused existing Bun tests, lint/typecheck and the native browser harness; v
 
 ## 14. Reference and reuse guide
 
-Use official docs as reference, not blindly copied code. Read [AGENTS](../../../AGENTS.md), [app guidelines](../../app-guidelines.md), [design system](../../design-system.md), [API/migrations](../../api-and-migrations.md) and [skill index](../../../.claude/skills/INDEX.md). Load implement, copilotkit, openbot-screen-layout, openbot-data-access, mastra, supabase, testing, task-verifier and Railway as applicable; coordinate one worktree per task, preserve existing claims/PRs.
+Use official docs and pinned source. Read [AGENTS](../../../AGENTS.md), [app guidelines](../../app-guidelines.md), [design system](../../design-system.md), [API/migrations](../../api-and-migrations.md) and [skill index](../../../.claude/skills/INDEX.md). Load implement, copilotkit, openbot-screen-layout, openbot-data-access, mastra, supabase, testing, task-verifier and Railway as applicable; coordinate one worktree per task, preserve existing claims/PRs.
 
 | Source | What to reuse or model → destination → verification |
 | --- | --- |
