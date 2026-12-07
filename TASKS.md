@@ -10,7 +10,7 @@
 - [ ] Secure rental viewing transaction
   - **ID**: san-1761
   - **Tags**: supabase
-  - **Details**: https://linear.app/amo100/issue/SAN-1761 — Reuse PR #61. Verify local transaction probes and separate hosted activation.
+  - **Details**: https://linear.app/amo100/issue/SAN-1761 — PR #61 merged; #75 merged SQL isolation regression; #71 restored-target runbook. Verify existing local transaction/ACL evidence and hand off reviewed schema to SAN-1763; no new migration without proven defect.
   - **Blocked**: Coordinator approval required; existing implementation owner and PR.
 
 - [ ] Verify trusted actor transport
@@ -53,7 +53,7 @@
 - [ ] Connect real rentals tools
   - **ID**: san-1762
   - **Tags**: mastra, integration
-  - **Details**: https://linear.app/amo100/issue/SAN-1762 — Search, detail, compare and consented viewing with durable receipt.
+  - **Details**: https://linear.app/amo100/issue/SAN-1762 — Direct search/details first, consented atomic viewing/own history second. Verify existing local SQL and shared contract; hosted proof requires native actor and SAN-1763 activation receipt. Reciprocal relation reads disagree on profile/schema, preserve technical joins conservatively.
   - **Blocked by**: san-1742, san-1720, san-1761
   - **Blocked**: Coordinator must verify current Linear dependencies and authorize implementation.
 
@@ -63,6 +63,18 @@
   - **Details**: https://linear.app/amo100/issue/SAN-1782 — Bind renter-only read to verified actor.
   - **Blocked by**: san-1761, san-1781, san-1780
   - **Blocked**: Coordinator must verify current Linear dependencies and authorize implementation.
+
+- [ ] SAN-1803: Fix and verify Renovate PR #70
+  - **ID**: san-1803-fix-and-verify-renovate-pr-70
+  - **Tags**: ci, renovate
+  - **Details**: https://linear.app/amo100/issue/SAN-1803 — Owner-authorized PR #70 follow-up only. Write set: scripts/ocr-rules.test.ts, .github/workflows/desktop-macos-signing.yml, .github/workflows/ci-watch.yml, renovate.json on the existing renovate/github-actions branch. Verify action SHA and unchanged security checks, retain prior runner labels, disable inherited automerge, exclude routine runner updates; focused tests and strict repo-config validation before push; keep PR unmerged and draft until human review. Verify exact-head CI and reply to actual review. No deploy, main push or unrelated changes.
+
+- [ ] SAN-1763: Activate reviewed development database package
+  - **ID**: san-1763-activate-reviewed-development-database-package
+  - **Tags**: supabase
+  - **Details**: https://linear.app/amo100/issue/SAN-1763 — Reuse merged #71 runbook and #61 schema; source handoff only prerequisite. Read-only preparation may proceed; development activation before hosted tools. No final marketplace or public launch gate; preserve security and rollback.
+  - **Blocked by**: san-1761
+  - **Blocked**: Existing release owner; verify exact target, protected backup/restore, current ledger and operator authorization before any hosted mutation.
 
 ## P1
 
@@ -87,8 +99,8 @@
 - [ ] Prove complete Rentals journey
   - **ID**: san-1721
   - **Tags**: qa, integration
-  - **Details**: https://linear.app/amo100/issue/SAN-1721 — Search, compare, consent, receipt and scoped readback.
-  - **Blocked by**: san-1768, san-1723, san-1762, san-1719, san-1720
+  - **Details**: https://linear.app/amo100/issue/SAN-1721 — Reuse SAN-1766 shared authenticated evidence; prove core list/search/detail and consented viewing first; full applicable map/media/mobile acceptance remains. All five templates are not a hard blocker.
+  - **Blocked by**: san-1768, san-1762, san-1719, san-1720
   - **Blocked**: Coordinator must verify current Linear dependencies and authorize integration.
 
 - [ ] Build core synchronized map
@@ -96,6 +108,34 @@
   - **Tags**: ui, maps
   - **Details**: https://linear.app/amo100/issue/SAN-1785 — Verify real pins, selected record IDs and unknown coordinates.
   - **Blocked**: Coordinator must verify current Linear dependencies and authorize implementation.
+
+- [ ] SAN-1807: Private Mastra workflow storage
+  - **ID**: san-1807-private-mastra-workflow-storage
+  - **Tags**: mastra, storage
+  - **Details**: https://linear.app/amo100/issue/SAN-1807
+    Owner requests complete post-merge PR 73 direct IPv6/TLS and reviewed private Mastra operational bootstrap/initializer on new Supabase only. No source edits, business migrations or legacy changes. Read-only connectivity proof; scoped hosted schema/role initialization and durable backup verification, restricted runtime validation. Preserve actor-aware activation boundary, no owner secret persisted on Railway, no public endpoints. Keep storage disabled pending actual actor-aware integration and two-user proof.
+
+- [ ] SAN-1808: Integrate official OpenBot v1.2.12 from current main (@san-1808-browser-security-1796640758-3466688)
+  - **ID**: san-1716-reconcile-openbot-v1-2-12-integration-conflicts
+  - **Tags**: mde-open
+  - **Details**: https://linear.app/amo100/issue/SAN-1808 — Continue existing open PR #77 and owning branch/worktree; do not create another candidate. Preserve #76 closed/unmerged. Verify exact-head required CI, signed upstream ancestry/pins and controlled rollout boundary. No automatic main merge or Railway deployment.
+
+- [ ] SAN-1746: Correct existing PR 67 progress projection and queue snapshot (@mde-pr67-1796640283-3436528)
+  - **ID**: san-1746-correct-existing-pr-67-progress-projection-and-queu
+  - **Tags**: ci
+  - **Details**: https://linear.app/amo100/issue/SAN-1746 — Owner-requested scoped correction of existing PR #67 only. Write-set: existing progress worktree, queue projection, snapshot tests and docs; no application, hosted changes, merge or bulk-sync. Exact-head tests and review.
+
+- [ ] SAN-1800: Reconcile existing PR 62 roadmap with current Linear (@mde-pr62-1796640305-3436528)
+  - **ID**: san-1800-reconcile-existing-pr-62-roadmap-with-current-linea
+  - **Tags**: docs
+  - **Details**: https://linear.app/amo100/issue/SAN-1800 — Owner-requested scoped correction of PR #62 roadmap only. Write-set docs/mde/roadmap.md; preserve dated evidence, current 84-task register, formal edges and source/runtime distinction; no merge or hosted changes.
+
+- [ ] SAN-1809: Roll out accepted OpenBot release to existing Railway
+  - **ID**: san-1809-roll-out-accepted-openbot-release-to-existing-railw
+  - **Tags**: railway
+  - **Details**: https://linear.app/amo100/issue/SAN-1809 — Read-only inventory/recovery preparation can run alongside #77 review. Reuse existing isolated MDE deployment; verify native migration, rollback, tenant, history and shared QA evidence. No automatic deploy or public launch.
+  - **Blocked by**: san-1716-reconcile-openbot-v1-2-12-integration-conflicts
+  - **Blocked**: Existing deployment owner; exact accepted main revision, controlled auto-deploy boundary and protected native recovery proof required.
 
 ## P2
 
