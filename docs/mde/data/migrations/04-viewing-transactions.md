@@ -16,7 +16,7 @@
 
 ```mermaid
 flowchart TD
-    A["Confirmed viewing and verified actor"] --> B["Verify scoped DB token"]
+    A["User-confirmed viewing request and verified actor"] --> B["Verify scoped DB token"]
     B --> C["Reserve actor-scoped receipt"]
     C --> D{"Existing matching receipt?"}
     D -->|Yes| E["Return committed outcome"]

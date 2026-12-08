@@ -47,7 +47,8 @@ flowchart TD
     L --> M["M13 consolidated policy"]
     M --> N["M14 resolver login"]
     N --> P["A: forward ACL correction"]
-    P --> Q["B/C: scoped owner and role guards if needed"]
+    P --> Q["B: required scoped owner and actor reads"]
+    Q -.-> R["C: role guards if needed"]
 ```
 
 M10–M14 already exist hosted, not on current main. A/B/C are proposed forward corrections; actual timestamps allocated by the pinned CLI. Preserve historical statements.
@@ -57,10 +58,9 @@ M10–M14 already exist hosted, not on current main. A/B/C are proposed forward 
 ```mermaid
 flowchart TD
     A["SAN-1763 reconcile ledger and restore ACL"] --> B["SAN-1816 profile readiness and route"]
-    A --> C["SAN-1817 read-only rental adapter"]
+    C["SAN-1817 read-only rental adapter (parallel)"] --> E
     D["SAN-1780 trusted native actor"] --> E["Private viewing and history tools"]
     B --> E
-    C --> E
     E --> F["SAN-1766 independent A/B journey"]
 ```
 

@@ -20,7 +20,7 @@ flowchart TD
     B --> C{"Conflict?"}
     C -->|Yes| X["Abort without overwrite"]
     C -->|No| D["Insert missing rows"]
-    D --> E["Verify source match and foreign keys"]
+    D --> E["Verify all 13 snapshot rows match after import"]
 ```
 
 

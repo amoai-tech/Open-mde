@@ -111,7 +111,7 @@ flowchart TD
 
 ## Correct one behavior at a time
 
-The 20 recorded hosted SQL statements for M10–M14 matched the original PR #78 files, now preserved byte-for-byte in an independent recovery commit after restoring terminators and normalizing blank lines/trailing whitespace. All fourteen files replayed successfully in disposable PostgreSQL. The current main ledger has nine files; the five exact versions must be restored to Git, not re-executed on hosted. See [release workflow](07-release-and-verification.md).
+The earlier SAN-1763 audit recorded that the 20 hosted SQL statements for M10–M14 matched the original PR #78 files, now preserved byte-for-byte in an independent recovery commit after restoring terminators and normalizing blank lines/trailing whitespace, and that all fourteen files replayed successfully in disposable PostgreSQL. This documentation PR attributes those results to that audit; it does not repeat the comparison or replay. The current main ledger has nine files; the five exact versions must be restored to Git, not re-executed on hosted. See [release workflow](07-release-and-verification.md).
 
 ### A — Restore readiness first (P0)
 
