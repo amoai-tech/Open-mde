@@ -229,7 +229,13 @@ describe("out-of-order replies", () => {
  * Rows shaped exactly like `mde_private.search_rentals(...)` returns them: numerics as strings,
  * `neighborhood`/`city` as text, `image_paths` as storage paths, and optional `updated_at` during rollout.
  */
-const row = RENTAL_RPC_ROW;
+const row = Object.freeze({
+  ...RENTAL_RPC_ROW,
+  amenities: [...RENTAL_RPC_ROW.amenities],
+  image_paths: [...RENTAL_RPC_ROW.image_paths],
+});
+Object.freeze(row.amenities);
+Object.freeze(row.image_paths);
 
 describe("search_rentals row mapping", () => {
   test("a row mapped without an override carries its own updated_at", () => {
@@ -780,6 +786,9 @@ describe("audited photo count and data quality", () => {
     expect(mapped.media).toEqual([
       { url: "https://example.com/good.webp", provenance: "owner" },
     ]);
+    expect(mapped.facts.bedrooms).toBeUndefined();
+    expect(mapped.facts.bathrooms).toBeUndefined();
+    // One diagnostic count per invalid non-null dimension.
     expect(diagnostics).toEqual([
       {
         invalidPrice: 1,
@@ -790,6 +799,26 @@ describe("audited photo count and data quality", () => {
         invalidSourceUrl: 1,
       },
     ]);
+  });
+
+  test("missing coordinate pairs are unknown, but malformed present values are invalid", () => {
+    for (const [latitude, longitude, invalid] of [
+      ["6.2", null, false],
+      [null, "-75.5", false],
+      ["91", "-75.5", true],
+      ["bad", null, true],
+      [null, "181", true],
+    ] as const) {
+      const diagnostics: unknown[] = [];
+      const mapped = searchRentalToResult(
+        SearchRentalRowSchema.parse({ ...row, latitude, longitude }),
+        { onDiagnostic: (event) => diagnostics.push(event) },
+      );
+      expect(mapped.location).toBeUndefined();
+      expect(diagnostics).toEqual(
+        invalid ? [expect.objectContaining({ invalidLocation: 1 })] : [],
+      );
+    }
   });
 
   test("unknown optional facts are not reported as invalid", () => {
@@ -838,9 +867,9 @@ test("shared RPC fixture agrees with the pinned PR #78 wire snapshot", () => {
   expect(RENTAL_TOOL_SEARCH_OUTPUT.returned).toBe(
     RENTAL_TOOL_SEARCH_OUTPUT.listings.length,
   );
-  expect(JSON.stringify(RENTAL_TOOL_SEARCH_OUTPUT)).not.toContain(
-    RENTAL_RPC_ROW.image_paths[0],
-  );
+  expect(wire).not.toHaveProperty("imagePaths");
+  expect(wire).not.toHaveProperty("image_paths");
+  expect(wire).not.toHaveProperty("media");
 });
 
 test("producer deduplication boundary validates malformed records before deduplicating", () => {

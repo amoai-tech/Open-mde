@@ -507,9 +507,17 @@ function rentalLocation(
   row: SearchRentalRow,
   report: ReportInvalid,
 ): GeoPoint | undefined {
-  if (row.latitude === null && row.longitude === null) return undefined;
   const lat = toNumber(row.latitude);
   const lng = toNumber(row.longitude);
+  // Missing coordinates are unknown; malformed supplied coordinates are invalid.
+  if (
+    (row.latitude !== null && (lat === undefined || Math.abs(lat) > 90)) ||
+    (row.longitude !== null && (lng === undefined || Math.abs(lng) > 180))
+  ) {
+    report("invalidLocation");
+    return undefined;
+  }
+  if (lat === undefined || lng === undefined) return undefined;
   const parsed = GeoPointSchema.safeParse({ lat, lng, precision: "unknown" });
   if (parsed.success) return parsed.data;
   report("invalidLocation");
