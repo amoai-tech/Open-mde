@@ -167,8 +167,8 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
 - Deliver the smallest working customer journey or requested fix. Read the existing Linear plan,
   choose the next observable outcome and start implementation when the necessary evidence is
   available. Keep research and planning proportional to the risk while completing the required
-  pre-fix web research and PR citations in "How we work"; update the existing task steps instead
-  of creating another roadmap for the same work.
+  pre-fix web research and PR citations in "How we work"; propose updates to the existing task
+  steps through the coordinator instead of creating another roadmap for the same work.
 - Prefer one focused, reviewable PR per delivery slice. Keep the implementation, relevant
   regression tests and necessary documentation together. Test-first development within that
   branch is encouraged; a separate test, audit, planning or documentation PR is not the default
