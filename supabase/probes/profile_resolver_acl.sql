@@ -34,4 +34,20 @@ begin
   end;
 end $$;
 reset role;
+
+-- Verify the writer policy itself, not only the resolver's WHERE clause.
+set local role mde_profile_writer;
+do $$
+begin
+  if (select count(*) from public.profiles where identity_issuer = 'mde-native-development') <> 0 then
+    raise exception 'Unset actor settings exposed native profiles';
+  end if;
+  perform set_config('mde.actor_issuer', 'mde-native-development', true);
+  perform set_config('mde.actor_subject', 'acl-probe-a', true);
+  if (select count(*) from public.profiles) <> 1
+    or (select identity_subject from public.profiles) <> 'acl-probe-a' then
+    raise exception 'Writer actor scope exposed the wrong profile';
+  end if;
+end $$;
+reset role;
 rollback;
