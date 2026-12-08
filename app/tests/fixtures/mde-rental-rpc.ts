@@ -1,0 +1,21 @@
+/** Synthetic fixture matching mde_private.search_rentals, including PostgreSQL decimal strings and updated_at. No live private data. */
+export const RENTAL_RPC_ROW = {
+  id: "8f1a6f3e-0000-4000-8000-000000000001",
+  title: "Furnished two-bedroom in Laureles",
+  description: "Tercer piso, ascensor.",
+  neighborhood: "Laureles",
+  city: "Medellín",
+  bedrooms: 2,
+  bathrooms: "1.5",
+  size_sqm: "78.00",
+  furnished: true,
+  price_monthly: "3000000.00",
+  currency: "COP",
+  amenities: ["balcony", "gym"],
+  pet_friendly: true,
+  latitude: "6.2442000",
+  longitude: "-75.5911000",
+  source_url: "https://example.com/listing/abc-123",
+  image_paths: ["source-review/fincaraiz/8f1a6f3e/1-abc.webp"],
+  updated_at: "2026-12-02T17:00:00+00:00",
+};

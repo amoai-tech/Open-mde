@@ -6,6 +6,7 @@ import {
   SearchRentalRowSchema,
   searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
+import { RENTAL_RPC_ROW } from "./fixtures/mde-rental-rpc";
 
 const page = (overrides: Record<string, unknown> = {}) => {
   const merged: Record<string, unknown> = {
@@ -222,28 +223,9 @@ describe("out-of-order replies", () => {
 
 /**
  * Rows shaped exactly like `mde_private.search_rentals(...)` returns them: numerics as strings,
- * `neighborhood`/`city` as text, `image_paths` as storage paths, and no `updated_at`.
+ * `neighborhood`/`city` as text, `image_paths` as storage paths, and optional `updated_at` during rollout.
  */
-const row = {
-  id: "8f1a6f3e-0000-4000-8000-000000000001",
-  title: "Furnished two-bedroom in Laureles",
-  description: "Tercer piso, ascensor.",
-  neighborhood: "Laureles",
-  city: "Medellín",
-  bedrooms: 2,
-  bathrooms: "1.5",
-  size_sqm: "78.00",
-  furnished: true,
-  price_monthly: "3000000.00",
-  currency: "COP",
-  amenities: ["balcony", "gym"],
-  pet_friendly: true,
-  latitude: "6.2442000",
-  longitude: "-75.5911000",
-  source_url: "https://example.com/listing/abc-123",
-  image_paths: ["source-review/fincaraiz/8f1a6f3e/1-abc.webp"],
-  updated_at: "2026-12-02T17:00:00+00:00",
-};
+const row = RENTAL_RPC_ROW;
 
 describe("search_rentals row mapping", () => {
   test("a row mapped without an override carries its own updated_at", () => {
@@ -598,5 +580,114 @@ describe("fractional version normalization", () => {
       .recordVersion;
     expect(left).toBe("2026-12-02T17:00:00.123456Z");
     expect(left).not.toBe(right);
+  });
+});
+
+describe("optional field and boundary hardening", () => {
+  const map = (patch: Partial<typeof row>) =>
+    searchRentalToResult(SearchRentalRowSchema.parse({ ...row, ...patch }), {});
+
+  test("invalid price and currency preserve the listing", () => {
+    for (const patch of [{ price_monthly: "-1" }, { currency: "cop" }]) {
+      const item = map(patch);
+      expect(item.price).toBeUndefined();
+      expect(item.ref.recordId).toBe(row.id);
+    }
+  });
+
+  test("invalid coordinates preserve the listing without a pin", () => {
+    for (const patch of [{ latitude: "91" }, { longitude: "-181" }]) {
+      const item = map(patch);
+      expect(item.location).toBeUndefined();
+      expect(item.ref.recordId).toBe(row.id);
+    }
+  });
+
+  test("non-decimal numeric strings are not silently converted", () => {
+    for (const price_monthly of ["0x10", "0b11", "0o17", "Infinity", "1,000"]) {
+      expect(map({ price_monthly }).price).toBeUndefined();
+    }
+    expect(map({ price_monthly: "0" }).price?.value?.amount).toBe(0);
+  });
+
+  test("negative dimensions are unknown, not facts", () => {
+    const item = map({ bedrooms: -1, bathrooms: "-1", size_sqm: "-10" });
+    expect(item.facts.bedrooms).toBeUndefined();
+    expect(item.facts.bathrooms).toBeUndefined();
+    expect(item.facts.sizeSqm).toBeUndefined();
+  });
+
+  test("long city and neighborhood preserve valid Unicode", () => {
+    const item = map({
+      city: `${"x".repeat(499)}🏠`,
+      neighborhood: "y".repeat(501),
+    });
+    expect(item.facts.city?.value).toBe("x".repeat(499));
+    expect(item.facts.neighborhood?.value).toBe("y".repeat(500));
+    expect(
+      map({ neighborhood: " Location pending verification " }).facts
+        .neighborhood,
+    ).toBeUndefined();
+  });
+
+  test("duplicate identity is rejected even with a different version or UUID case", () => {
+    const first = map({});
+    const second = {
+      ...first,
+      ref: {
+        ...first.ref,
+        recordId: first.ref.recordId.toUpperCase(),
+        recordVersion: "v2",
+      },
+    };
+    expect(() =>
+      parseDiscoveryPage(page({ results: [first, second] })),
+    ).toThrow(/duplicate record identity/);
+  });
+
+  test("malformed MDE rental identity is rejected", () => {
+    expect(() =>
+      parseDiscoveryPage(
+        page({
+          results: [
+            result({ ref: { ...result().ref, recordId: "not-a-uuid" } }),
+          ],
+        }),
+      ),
+    ).toThrow();
+  });
+
+  test("unsafe storage references are dropped by the mapper and rejected in forwarded data", () => {
+    const bad = [
+      "../secret",
+      "/absolute",
+      "a/../secret",
+      "https://example.com/a",
+      "a/%2e%2e/b",
+      "a//b",
+      "a\\b",
+      "a?token=x",
+      " a.jpg",
+    ];
+    const item = map({ image_paths: [...bad, "a/valid.webp"] });
+    expect(item.imagePaths).toEqual(["a/valid.webp"]);
+    for (const path of bad) {
+      expect(() =>
+        parseDiscoveryPage(page({ results: [result({ imagePaths: [path] })] })),
+      ).toThrow();
+    }
+  });
+
+  test("ambiguous or credential-bearing URLs are not exposed as source actions", () => {
+    for (const source_url of [
+      "https://user:pass@example.com/x",
+      "https:example.com/x",
+      "https://example.com/a b",
+      "https://example.com/\\x",
+    ]) {
+      const item = map({ source_url });
+      expect(item.sourceUrl).toBeUndefined();
+      expect(item.actions).not.toContain("source");
+    }
   });
 });

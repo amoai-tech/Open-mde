@@ -34,10 +34,16 @@ export const RECORD_KINDS = [
 export type RecordKind = (typeof RECORD_KINDS)[number];
 
 const nonEmpty = z.string().trim().min(1, "must not be empty");
+const hasControlCharacters = (value: string) =>
+  Array.from(value).some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
 
-/** An https URL with no embedded credentials, which is the only shape we will render or fetch. */
+/** HTTPS navigation/media syntax only; this is not authorization or an SSRF-safe fetch policy. */
 const httpsUrl = z.string().refine((value) => {
   try {
+    if (!/^https:\/\//i.test(value) || /[\s\\]/.test(value)) return false;
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password;
   } catch {
@@ -86,7 +92,9 @@ export const RecordRefSchema = z
     provider: z.enum(RECORD_PROVIDERS),
     kind: z.enum(RECORD_KINDS),
     /** Stable within provider + kind. Never an array index and never a display position. */
-    recordId: nonEmpty,
+    recordId: nonEmpty
+      .max(512)
+      .refine((id) => !hasControlCharacters(id), "invalid record identity"),
     /**
      * The record's own version, when the source can supply one. Optional, because inventing one is
      * worse than having none: a fetch time makes the same listing a new record on every search,
@@ -97,7 +105,20 @@ export const RecordRefSchema = z
      */
     recordVersion: recordVersion.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((ref, ctx) => {
+    if (
+      ref.provider === "mde" &&
+      ref.kind === "rental" &&
+      !z.string().uuid().safeParse(ref.recordId).success
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["recordId"],
+        message: "MDE rental identity must be a UUID",
+      });
+    }
+  });
 export type RecordRef = z.infer<typeof RecordRefSchema>;
 
 /** A value that may be unknown, with where and when it came from. */
@@ -112,7 +133,7 @@ export const factSchema = <T extends z.ZodType>(value: T) =>
 
 export const MONEY_CURRENCIES = z
   .string()
-  .regex(/^[A-Z]{3}$/, "ISO 4217, three uppercase letters");
+  .regex(/^[A-Z]{3}$/, "currency must be three uppercase letters");
 
 export const PRICE_PERIODS = ["month", "night", "ticket", "event"] as const;
 
@@ -168,6 +189,23 @@ export type Media = z.infer<typeof MediaSchema>;
 
 export const RESULT_ACTIONS = ["details", "compare", "save", "source"] as const;
 
+// A storage reference is an opaque relative object key, not a URL or a filesystem path.
+// Authorization against the listing and actor still belongs to the server resolver (SAN-1768).
+const imagePath = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine(
+    (path) =>
+      path === path.trim() &&
+      !/[\\:%?#]/.test(path) &&
+      !hasControlCharacters(path) &&
+      path
+        .split("/")
+        .every((part) => part !== "" && part !== "." && part !== ".."),
+    "invalid private storage reference",
+  );
+
 export const DiscoveryResultSchema = z
   .object({
     ref: RecordRefSchema,
@@ -177,7 +215,7 @@ export const DiscoveryResultSchema = z
      * Storage references from a **private** bucket (`listing-photos`). They are not URLs and must
      * never be rendered directly; a resolver turns them into signed URLs (SAN-1768).
      */
-    imagePaths: z.array(nonEmpty).max(50).optional(),
+    imagePaths: z.array(imagePath).max(50).optional(),
     /** Where an external listing lives, so the `source` action has a destination. */
     sourceUrl: httpsUrl.optional(),
     /** Amenities stay a list; a joined string loses which comma separated which item. */
@@ -225,6 +263,25 @@ export const DiscoveryPageSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
+    const identities = new Set<string>();
+    for (const [index, result] of value.results.entries()) {
+      const { provider, kind, recordId } = result.ref;
+      const identity = JSON.stringify([
+        provider,
+        kind,
+        provider === "mde" && kind === "rental"
+          ? recordId.toLowerCase()
+          : recordId,
+      ]);
+      if (identities.has(identity)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "duplicate record identity",
+          path: ["results", index, "ref"],
+        });
+      }
+      identities.add(identity);
+    }
     // A page cannot report fewer totals than the results it actually carries.
     if (value.total < value.results.length) {
       ctx.addIssue({
@@ -314,8 +371,12 @@ const UNKNOWN_NEIGHBORHOOD = /^location pending/i;
 
 const toNumber = (value: number | string | null): number | undefined => {
   if (value === null) return undefined;
-  // Number("") is 0, which would turn an unknown price into a free one.
-  if (typeof value === "string" && value.trim() === "") return undefined;
+  // PostgreSQL numerics are decimal, not JavaScript hex/binary/octal literals.
+  if (
+    typeof value === "string" &&
+    !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim())
+  )
+    return undefined;
   const parsed = typeof value === "number" ? value : Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 };
@@ -330,11 +391,13 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   const facts: DiscoveryResult["facts"] = {};
   if (
     row.neighborhood !== null &&
-    !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood)
+    row.neighborhood.trim() !== "" &&
+    !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood.trim())
   ) {
-    facts.neighborhood = { value: row.neighborhood };
+    facts.neighborhood = { value: boundedText(row.neighborhood.trim(), 500) };
   }
-  if (row.city !== null) facts.city = { value: row.city };
+  if (row.city !== null && row.city.trim() !== "")
+    facts.city = { value: boundedText(row.city.trim(), 500) };
 
   const numbers: [string, number | undefined][] = [
     ["bedrooms", toNumber(row.bedrooms)],
@@ -342,7 +405,7 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
     ["sizeSqm", toNumber(row.size_sqm)],
   ];
   for (const [key, value] of numbers) {
-    if (value !== undefined) facts[key] = { value };
+    if (value !== undefined && value >= 0) facts[key] = { value };
   }
 
   if (row.furnished !== null) facts.furnished = { value: row.furnished };
@@ -367,7 +430,12 @@ function rentalSourceUrl(row: SearchRentalRow): string | undefined {
 function rentalPrice(row: SearchRentalRow): Price | undefined {
   const amount = toNumber(row.price_monthly);
   if (amount === undefined || row.currency === null) return undefined;
-  return { amount, currency: row.currency, period: "month" };
+  const parsed = PriceSchema.safeParse({
+    amount,
+    currency: row.currency,
+    period: "month",
+  });
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** Both coordinates or neither; the row carries no accuracy, so the pin is never `exact`. */
@@ -375,7 +443,8 @@ function rentalLocation(row: SearchRentalRow): GeoPoint | undefined {
   const lat = toNumber(row.latitude);
   const lng = toNumber(row.longitude);
   if (lat === undefined || lng === undefined) return undefined;
-  return { lat, lng, precision: "unknown" };
+  const parsed = GeoPointSchema.safeParse({ lat, lng, precision: "unknown" });
+  return parsed.success ? parsed.data : undefined;
 }
 
 /**
@@ -412,7 +481,7 @@ export function searchRentalToResult(
   if (price !== undefined) result.price = { value: price };
   if (location !== undefined) result.location = { value: location };
   const imagePaths = row.image_paths
-    .filter((path) => path.trim() !== "")
+    .filter((path) => imagePath.safeParse(path).success)
     .slice(0, 50);
   if (imagePaths.length > 0) result.imagePaths = imagePaths;
   if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
