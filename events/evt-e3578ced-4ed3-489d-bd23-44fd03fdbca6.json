@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-e3578ced-4ed3-489d-bd23-44fd03fdbca6",
+  "task_id": "san-1725",
+  "event_type": "released",
+  "actor_id": "mde-contract-review-1796692924-4082622",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T01:24:23.267Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
