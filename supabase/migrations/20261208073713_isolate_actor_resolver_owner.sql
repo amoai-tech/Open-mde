@@ -11,7 +11,6 @@ REVOKE CREATE ON SCHEMA mde_private FROM mde_actor_resolver_owner;
 
 SET LOCAL ROLE mde_actor_resolver_owner;
 REVOKE ALL ON FUNCTION mde_private.resolve_profile_actor(text) FROM mde_profile_writer;
-GRANT EXECUTE ON FUNCTION mde_private.resolve_profile_actor(text) TO mde_actor_resolver_owner;
 RESET ROLE;
 
 DROP POLICY "profile_writer_select" ON "public"."profiles";
