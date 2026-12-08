@@ -3,9 +3,29 @@
 Owner: SAN-1761 / SAN-1763. This is schema-only activation, not public launch,
 data import, a native OpenBot migration or a runtime credential grant.
 
-**Current release:** use the SAN-1763 reconciliation procedure below for the
-existing six-receipt hosted database. The original baseline activation notes
-are historical; do not rerun them on this populated target.
+**Current release (SAN-1763 ACL reconciliation):** the hosted development
+database has fourteen already-applied versions through
+`20261207164000_add_actor_resolver_login.sql`. Recover those five historical
+files verbatim; do not apply them again or repair valid history receipts.
+The only expected pending file for this slice is
+`20261208051203_restrict_profile_runtime_resolver.sql`.
+All six-/nine-receipt instructions below are historical evidence, not a
+release plan for the current target.
+
+Before release, use the verified session-pooler URI and existing protected
+operator procedure below. Compare all fourteen versions and stored SQL to
+the reviewed files, inspect actual effective grants, and require a dry run
+listing only the one corrective file. Review the existing backup/recovery
+evidence and independent verifier result. After applying the reviewed file,
+require exactly fifteen receipts, no pending migrations, unchanged business
+record counts (account for legitimate concurrent writes), profile runtime
+EXECUTE only on ensure_profile, and resolver capability EXECUTE only on
+resolve_profile_actor. Confirm the corrective function is the plpgsql body
+that sets and clears the actor settings transaction-locally, and the profile
+SELECT policy has no native-issuer disjunct. Verify private profile readiness on Railway with its
+actual restricted connection. Do not enable profile sync or change routing
+here; SAN-1816 owns the separate public route. Do not run disposable SQL
+probes against hosted. A merge does not authorize or perform activation.
 
 ## Exact release package
 
