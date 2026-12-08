@@ -7,7 +7,7 @@ Claude Code and Codex follow the same [AGENTS.md](../../AGENTS.md) rules.
 
 ## Start work without a coordinator
 
-1. Choose an existing in-scope Linear task (or resume the requested one). Check current status,
+1. Choose an existing in-scope Linear task when asked to select one (or resume the requested one). Check current status,
    actual prerequisites, linked PRs, remote branches and local worktrees. A generic coordinator
    approval message, absent claim, stale snapshot or unrelated failing PR is not a blocker.
 2. Declare the session and write-set in the existing Linear issue; set In Progress when starting
@@ -32,7 +32,7 @@ Claude Code and Codex follow the same [AGENTS.md](../../AGENTS.md) rules.
    in Linear. This is an ownership mechanism, not an approval step. Preserve existing branches
    and worktrees; do not create a second reservation branch for a task with an owning PR.
 4. Implement independent portions immediately. Use typed fixtures for unfinished integrations;
-   keep fixture and live proof distinct. Record actual blockers and continue safe independent work.
+   keep fixture and live proof distinct. Record actual blockers and continue safe independent work within the requested scope. Select another task only when the person directing the session explicitly authorized ongoing task selection.
    A shared file needs an agreed write-set or a split; integration/security dependencies still apply.
 5. Run relevant tests, commit/push the feature branch, open/update its PR and record evidence in
    Linear. Review, required CI, merge protections, applicable real-journey proof and authorized
@@ -40,8 +40,10 @@ Claude Code and Codex follow the same [AGENTS.md](../../AGENTS.md) rules.
 
 ## Transition from coordinator claims
 
-Before using this policy across sessions, reconcile existing active claims and record their owners
-in Linear and the owning PR/branch; restart or refresh old sessions so all agents use one protocol.
+Refresh old agent sessions before they select new tasks under this policy; do not let old and new
+reservation mechanisms compete. Reconcile active legacy claims for affected tasks and record their
+owners in Linear and the owning PR/branch. Reconciliation of unrelated claims is not a prerequisite
+for work on a verified, independently owned task.
 Retain the protected tasks-claims branch and history. Do not start new queue leases as a prerequisite
 or competing reservation mechanism. Existing active leases must be respected until released,
 completed with evidence, or explicitly handed off through their original fencing receipt.

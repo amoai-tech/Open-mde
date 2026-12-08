@@ -210,15 +210,16 @@ For explicit Ponytail or Graphify requests, follow the [developer tooling guide]
 ## Task Management
 
 - Linear is authoritative for product scope, assignment, status and formal dependencies. Existing
-  in-scope development tasks may be selected and started independently unless explicitly paused,
-  assigned to another active implementer, or technically unsafe. No coordinator approval,
+  in-scope development tasks may be selected and started independently within the user-authorized
+  session scope unless explicitly paused, assigned to another active implementer, or technically unsafe. No coordinator approval,
   Tasks.md claim, or snapshot refresh is required to start, edit, test or push a feature PR.
 - Before editing, check the exact Linear issue, current GitHub branches/PRs, local worktrees and
   intended write-set. Record the session, scope and branch in Linear. Reuse the owning branch/PR
   with an agreed handoff; do not treat a shared human assignee as proof of session ownership.
   For new independent work reserve the deterministic remote branch `san-NNNN/work` by creating
   the ref only if absent, then create a separate local worktree. If another session owns the task
-  or the files overlap, select a non-overlapping slice or another task. Never overwrite active work.
+  or the files overlap, select a non-overlapping slice within the authorized scope or report the conflict.
+  Never overwrite active work.
 - Tasks.md is a generated, advisory snapshot, not a second backlog or an authorization system.
   Existing active claims remain respected until released or handed off. New work uses Linear and
   GitHub ownership rather than new claims. If the queue cannot be reached, follow the fallback
@@ -226,8 +227,10 @@ For explicit Ponytail or Graphify requests, follow the [developer tooling guide]
   or invent a verified reservation. No repeated claim checks before file edits.
 - Verify actual technical dependencies once at the start and at integration. If a prerequisite
   is incomplete, build independent portions against typed test fixtures, then prove the real
-  integration before marking Done. Record actual blockers and move to another independent task
-  when no safe portion remains. Do not erase real dependency edges or explicit owner holds.
+  integration before marking Done. Record actual blockers; if no safe portion remains, stop after
+  the requested task unless the person directing the session explicitly authorized ongoing task
+  selection. Only then select another independent task within scope. Do not drain queues, erase
+  real dependency edges or ignore explicit owner holds.
 - Agents can update existing Linear steps and progress, commit, push their feature branch and
   open/update its PR without extra permission. Propose material scope changes, new tasks or
   priority/dependency changes to the owner; they do not block already authorized work.
