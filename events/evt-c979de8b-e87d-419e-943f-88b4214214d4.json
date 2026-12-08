@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-c979de8b-e87d-419e-943f-88b4214214d4",
+  "task_id": "san-1768",
+  "event_type": "updated",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T01:50:01.320Z",
+  "parent_event_ids": [],
+  "payload": {
+    "priority": "P0",
+    "body": "https://linear.app/amo100/issue/SAN-1768 — Stage 2C/M1: prepare exact record/photo authorization, bounded cover and private-storage tests independently against SAN-1725 fixture. Live integration must prove trusted actor via SAN-1780/1762; no broad grants, public bucket or arbitrary path proxy. No hosted writes.",
+    "blocked": ""
+  }
+}
