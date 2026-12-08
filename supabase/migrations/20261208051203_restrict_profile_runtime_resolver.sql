@@ -1,5 +1,3 @@
-SET local check_function_bodies = off;
-
 -- The migration operator has SET, not INHERIT, on the existing owner.
 SET LOCAL ROLE mde_profile_writer;
 REVOKE ALL ON FUNCTION "mde_private"."resolve_profile_actor"(text) FROM "mde_profile_runtime";

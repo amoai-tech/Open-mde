@@ -9,6 +9,7 @@ begin
     or has_any_column_privilege('mde_actor_resolver','public.profiles','SELECT,INSERT,UPDATE,REFERENCES')
     or has_function_privilege('mde_actor_resolver_login','mde_private.resolve_profile_actor(text)','EXECUTE')
     or not pg_has_role('mde_actor_resolver_login','mde_actor_resolver','SET')
+    -- USAGE means immediately inherited privileges, unlike SET.
     or pg_has_role('mde_actor_resolver_login','mde_actor_resolver','USAGE')
     or has_function_privilege('anon','mde_private.resolve_profile_actor(text)','EXECUTE')
     or has_function_privilege('authenticated','mde_private.resolve_profile_actor(text)','EXECUTE')

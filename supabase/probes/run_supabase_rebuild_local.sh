@@ -122,6 +122,7 @@ test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') an
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-plan.log" 2>&1
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-plan.log")" = 20261208051203_restrict_profile_runtime_resolver.sql
 supabase --workdir "$qa" migration up --agent no >"$qa/acl-upgrade.log" 2>&1 || { echo 'ACL corrective upgrade failed' >&2; tail -12 "$qa/acl-upgrade.log" >&2; exit 1; }
+{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null
 sql < supabase/probes/profile_resolver_acl.sql >/dev/null
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-repeat.log" 2>&1
 if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-repeat.log"; then

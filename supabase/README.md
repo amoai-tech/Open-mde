@@ -32,6 +32,20 @@ explicit SET LOCAL ROLE / RESET ROLE around the generated revoke is a
 reviewed owner-order exception for the managed migration operator (SET,
 not INHERIT). Do not edit the historical files or weaken profile readiness.
 
+Historical role prerequisites (never rewrite the applied SQL): M02 establishes
+the operator's SET membership in mde_profile_writer; M10 transfers the resolver
+to that owner after temporary schema CREATE; M14 assumes the owner to grant
+EXECUTE, then grants the resolver capability using the operator's ADMIN
+authority on the resolver role (normally its creator). The managed predecessor
+upgrade and the fresh replay exercise these dependencies. A different operator
+must prove the same privileges before any release. See PostgreSQL 17
+[ALTER FUNCTION](https://www.postgresql.org/docs/17/sql-alterfunction.html)
+and [role membership](https://www.postgresql.org/docs/17/role-membership.html).
+The temporary broader M11–M13 predicates and M10 grant are historical defects;
+they are never replayed on a live target. The remaining shared-owner predicate
+is intentionally addressed in the subsequent security slice, not by editing
+the historical files or adding a second role to the provisioner.
+
 The runner rehearses the exact fourteen-version predecessor, asserts only
 the correction is pending, applies it in disposable managed PostgreSQL
 and checks the separated capabilities and repeat dry run. The existing
