@@ -12,6 +12,7 @@ import {
 import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
+const BUSINESS_NAMESPACE = PROFILE_PATH.replace(/\/[^/]+$/, "");
 
 test.skipIf(!url)(
   "restricted database login provisions two stable profiles across concurrent replicas",
@@ -285,7 +286,7 @@ test.skipIf(!url)(
               new ReadableStream({
                 async start(controller) {
                   controller.enqueue(encoder.encode("data: first\n\n"));
-                  await Bun.sleep(100);
+                  await Bun.sleep(200);
                   controller.enqueue(encoder.encode("data: second\n\n"));
                   controller.close();
                 },
@@ -459,7 +460,25 @@ test.skipIf(!url)(
         expect(stream.headers.get("Content-Type")).toContain(
           "text/event-stream",
         );
-        expect(await stream.text()).toBe("data: first\n\ndata: second\n\n");
+        const reader = stream.body?.getReader();
+        expect(reader).toBeDefined();
+        const decoder = new TextDecoder();
+        // A buffered proxy returns the first chunk only after the stream
+        // closes at 200 ms. Read one chunk before that to prove passthrough.
+        const first = await Promise.race([
+          reader!.read(),
+          Bun.sleep(100).then(() => null),
+        ]);
+        if (!first) throw new Error("Native SSE response was buffered");
+        expect(first.done).toBe(false);
+        let streamed = decoder.decode(first.value, { stream: true });
+        for (;;) {
+          const next = await reader!.read();
+          if (next.done) break;
+          streamed += decoder.decode(next.value, { stream: true });
+        }
+        streamed += decoder.decode();
+        expect(streamed).toBe("data: first\n\ndata: second\n\n");
         const socketUrl = new URL("/qa-native-socket", proxy);
         socketUrl.protocol = "ws:";
         const socket = new WebSocket(socketUrl);
@@ -615,7 +634,9 @@ test.skipIf(!url)(
         expect(await unsupported.json()).toEqual({
           error: "method_not_allowed",
         });
-        expect((await fetch(new URL("/mde/business", proxy))).status).toBe(404);
+        expect((await fetch(new URL(BUSINESS_NAMESPACE, proxy))).status).toBe(
+          404,
+        );
         expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
         expect((await call("a", {}, "/other")).status).toBe(404);
         expect(
@@ -720,7 +741,11 @@ test.skipIf(!url)(
       } finally {
         if (started) Bun.spawnSync(["docker", "stop", ingress]);
         await nativeUpstream.stop(true);
-        await server.stop(true);
+        try {
+          await server.stop(true);
+        } catch {
+          // The profile server is already stopped by the outage test.
+        }
       }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
