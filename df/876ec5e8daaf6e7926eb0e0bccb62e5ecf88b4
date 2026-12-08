@@ -1,0 +1,16 @@
+app/src/lib/mde/discovery-contract.ts
+  h_19419f0c5aa8e2 246-267,287-292
+app/tests/discovery-contract.test.ts
+  h_19419f0c5aa8e2 633,635,637,644-659,661-662
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df876ec5e8daaf6e7926eb0e0bccb62e5ecf88b4",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
