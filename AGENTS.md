@@ -120,6 +120,35 @@ Always, without exception:
 - **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Claim Done, merged or deployed only with evidence. If checks are unavailable, incomplete or failing, report the actual status, missing proof and next action; leave completion unverified. Keep Railway Fintech volumes and the existing MDE app intact.
 - **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
 
+### Feature-first delivery
+
+- Deliver the smallest working customer journey or requested fix. Read the existing Linear plan,
+  choose the next observable outcome and start implementation when the necessary evidence is
+  available. Keep research and planning proportional to the risk; update the existing task steps
+  instead of creating another roadmap for the same work.
+- Prefer one focused, reviewable PR per delivery slice. Keep the implementation, relevant
+  regression tests and necessary documentation together. Test-first development within that
+  branch is encouraged; a separate test, audit, planning or documentation PR is not the default
+  outcome of a feature assignment.
+- Reuse the owning PR, worktree, native components, contracts, fixtures and test harness.
+  Fix verified in-scope review findings there. Before proposing a separate supporting PR, state
+  which feature it unblocks and why the change cannot belong to its implementation PR.
+  Exceptions include explicitly requested supporting work, an independently needed prerequisite,
+  security fixes, and the required separate schema/migration review and activation workflow.
+  Coordinate separate work through the existing task-management process.
+- Run focused local checks before pushing, then all applicable required CI checks. Reuse evidence
+  from the same tested revision and environment; rerun affected cases when either changes.
+  Do not trade away security, independent verification, compatibility or real-journey proof for speed.
+- Prefer finishing or handing off an active slice over opening more unrelated work. If blocked,
+  record the exact technical dependency, owner and smallest next action in Linear; continue only
+  with independent authorized work. Measure progress by demonstrated outcomes, not PR count,
+  document length or tests written. A support-only PR does not complete a feature task.
+- Example: implement real rental cards with the shared discovery contract, native renderer and
+  authorized photo resolver. Include focused regression tests and proof in the owning PR.
+  Reuse that frame for Events, Restaurants and Explore; do not create separate frontend engines
+  or planning PRs for each page. Real viewing/payment actions retain their own authorization
+  and transaction tests.
+
 For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md).
 
 ## Task Management
