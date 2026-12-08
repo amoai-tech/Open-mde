@@ -6,7 +6,7 @@
 
 ## M10 — `20261207160000_add_actor_profile_resolver.sql`
 
-[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/b53e5f9290bf37e2c7490b56f9309359ca033601/supabase/migrations/20261207160000_add_actor_profile_resolver.sql)
+[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations/20261207160000_add_actor_profile_resolver.sql)
 
 **Intent and effect:** Adds SECURITY DEFINER resolve_profile_actor(text) returning only the UUID for the supplied subject under hard-coded mde-native-development issuer. Owner mde_profile_writer; PUBLIC denied; temporarily grants owner schema CREATE and revokes it after transfer. Grants EXECUTE to mde_profile_runtime.
 
@@ -28,7 +28,7 @@ flowchart TD
 
 ## M11 — `20261207161000_grant_profile_resolver_read.sql`
 
-[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/b53e5f9290bf37e2c7490b56f9309359ca033601/supabase/migrations/20261207161000_grant_profile_resolver_read.sql)
+[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations/20261207161000_grant_profile_resolver_read.sql)
 
 **Intent and effect:** Grants SELECT on id, identity_issuer and identity_subject to mde_profile_writer (these columns already occur in original core declaration). Adds a second permissive SELECT policy using true, enabling lookup across all profiles available to this internal owner.
 
@@ -49,7 +49,7 @@ flowchart TD
 
 ## M12 — `20261207162000_scope_profile_resolver_policy.sql`
 
-[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/b53e5f9290bf37e2c7490b56f9309359ca033601/supabase/migrations/20261207162000_scope_profile_resolver_policy.sql)
+[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations/20261207162000_scope_profile_resolver_policy.sql)
 
 **Intent and effect:** Replaces second policy with identity_issuer = mde-native-development. Limits lookup to native issuer, not to one subject for the internal owner.
 
@@ -69,7 +69,7 @@ flowchart TD
 
 ## M13 — `20261207163000_consolidate_profile_writer_select.sql`
 
-[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/b53e5f9290bf37e2c7490b56f9309359ca033601/supabase/migrations/20261207163000_consolidate_profile_writer_select.sql)
+[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations/20261207163000_consolidate_profile_writer_select.sql)
 
 **Intent and effect:** Drops original and secondary SELECT policies; creates one policy with actor-specific predicate OR native issuer. Removes multiple permissive policy warning but retains broad native-issuer visibility. Removes original scalar SELECT wrappers around current_setting.
 
@@ -91,7 +91,7 @@ flowchart TD
 
 ## M14 — `20261207164000_add_actor_resolver_login.sql`
 
-[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/b53e5f9290bf37e2c7490b56f9309359ca033601/supabase/migrations/20261207164000_add_actor_resolver_login.sql)
+[Exact SQL at inspected revision](https://github.com/amoai-tech/Open-mde/blob/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations/20261207164000_add_actor_resolver_login.sql)
 
 **Intent and effect:** Creates NOLOGIN mde_actor_resolver capability and NOINHERIT LOGIN mde_actor_resolver_login if absent; grants private schema USAGE and resolver EXECUTE; grants SET (not INHERIT) membership. Temporarily switches to profile writer for function grant. Does not remove M10 grant or change shared owner.
 
@@ -111,11 +111,11 @@ flowchart TD
 
 ## Correct one behavior at a time
 
-The 20 recorded hosted SQL statements for M10–M14 matched the archived branch files after restoring terminators and normalizing blank lines/trailing whitespace. All fourteen files replayed successfully in disposable PostgreSQL. The current main ledger has nine files; the five exact versions must be restored to Git, not re-executed on hosted. See [release workflow](07-release-and-verification.md).
+The 20 recorded hosted SQL statements for M10–M14 matched the original PR #78 files, now preserved byte-for-byte in an independent recovery commit after restoring terminators and normalizing blank lines/trailing whitespace. All fourteen files replayed successfully in disposable PostgreSQL. The current main ledger has nine files; the five exact versions must be restored to Git, not re-executed on hosted. See [release workflow](07-release-and-verification.md).
 
 ### A — Restore readiness first (P0)
 
-The previous audit created an uncommitted candidate in the local worktree `/home/sk/mde-open-wt/san-1763-reconcile-actor-acl`. It contains the recovered historical files and generated candidate `20261208043148_restrict_profile_runtime_resolver.sql`; check current worktree status before reuse. The SQL below shows the reviewed **proposed** effect, including the explicit ownership transition. The generated migration already exists locally; do not generate a second competing file without checking it.
+All five historical files are now independently preserved in [recovery commit 1684e005e](https://github.com/amoai-tech/Open-mde/tree/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations) on the existing SAN-1763 implementation branch. This is a **history-only checkpoint, not a mergeable schema repair**. The corrective SQL below is the portable specification. Generate the reviewed delta from the recovered history and corrected declarations with the existing strict runner; reuse a local candidate only if it matches, otherwise regenerate. No workstation-only file or timestamp is a dependency.
 
 ```sql
 -- Apply through the reviewed migration runner, in a transaction.
@@ -125,7 +125,7 @@ FROM mde_profile_runtime;
 RESET ROLE;
 ```
 
-The managed postgres role has SET, not inherited ownership, on mde_profile_writer. The generated candidate uses REVOKE ALL on this exact function; its only callable privilege is EXECUTE. Confirm exact ACL and role transition under the managed runner. The actual readiness function failed before targeted revocation and passed afterward in isolated PostgreSQL; dedicated resolver still worked. This does **not** prove hosted /ready or the separate public route.
+The managed postgres role has SET, not inherited ownership, on mde_profile_writer. A generated REVOKE ALL is equivalent only for this exact function privilege; inspect the diff and preserve the dedicated resolver grant. Confirm SET LOCAL ROLE executes inside the same transaction as the revoke and test the actual non-superuser migration operator, including reset on success and rollback on failure. At source main, [provision.ts lines 54–102](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/provision.ts#L54-L102) enumerates effective routine grants at lines 87–91 and throws at lines 100–102. Live recheck on December 8 UTC: runtime has ensure_profile AND resolve_profile_actor; dedicated resolver has resolve_profile_actor only; anon/authenticated have neither; operator SET=true, INHERIT/USAGE=false. The actual readiness function failed before targeted revocation and passed afterward in isolated PostgreSQL; dedicated resolver still worked. This does **not** prove hosted /ready or the separate public route.
 
 ### B — Separate function ownership and restore actor-scoped writer reads (P0 security hardening, independent slice)
 

@@ -4,12 +4,12 @@
 
 ## Executive summary
 
-Keep the database. All 14 migration files replayed successfully in isolated PostgreSQL; 9 exist on main, 14 have receipts on hosted. The 5 historical missing files match 20 recorded SQL statements after whitespace/terminator normalization. The confirmed regression is the extra resolver grant given to the profile runtime, making the exact existing readiness check fail; removing that grant in a disposable database restored it. The dedicated resolver still worked. The shared profile-writer policy is wider than needed and the hosted advisor flags per-row current_setting evaluation. No evidence of anonymous/public profile access. A separate public POST route 404 remains. A generated local corrective migration exists, uncommitted and not deployed. Full managed rebuild and real two-account proof are pending.
+Keep the database. All 14 migration files replayed successfully in isolated PostgreSQL; 9 exist on main, 14 have receipts on hosted. The 5 historical missing files match 20 recorded SQL statements after whitespace/terminator normalization. The confirmed regression is the extra resolver grant given to the profile runtime, making the exact existing readiness check fail; removing that grant in a disposable database restored it. The dedicated resolver still worked. The shared profile-writer policy is wider than needed and the hosted advisor flags per-row current_setting evaluation. No evidence of anonymous/public profile access. A separate public POST route 404 remains. The five historical files are now preserved on an independent [recovery commit](https://github.com/amoai-tech/Open-mde/tree/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations). This checkpoint is not mergeable on its own. The proposed forward correction remains uncommitted/not deployed; no workstation-only artifact is required. Full managed rebuild and real two-account proof are pending.
 
 | Area | Current evidence |
 | --- | --- |
 | GitHub | [Inspected main](https://github.com/amoai-tech/Open-mde/tree/f690426c9ef9b0874ebaf479f77fc0af90681209) |
-| Hosted migration ledger | 14 versions, five absent from main |
+| Hosted migration ledger | 14 versions, five absent from main; recovery commit preserved all five |
 | Supabase | [Development project](https://supabase.com/dashboard/project/gczueoawsjyockieqqqg), PostgreSQL 17.12 |
 | Business records | 45 apartments, 500 image references, 14 neighborhoods, 6 profiles, 5 leads, 5 showings, 5 completed receipts |
 | Advisors | Two warnings: profile_writer_select initplan and leaked password protection; no critical findings in the observed advisor response |
