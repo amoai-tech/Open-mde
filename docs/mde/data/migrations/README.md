@@ -51,7 +51,7 @@ flowchart TD
     Q -.-> R["C: role guards if needed"]
 ```
 
-M10–M14 already exist hosted, not on current main. A/B/C are proposed forward corrections; actual timestamps allocated by the pinned CLI. Preserve historical statements.
+M10–M14 already exist hosted, not on current main. A is the P0 readiness correction; B is required for the confirmed broad reads; C is conditional. Actual timestamps are allocated by the pinned CLI. Preserve historical statements.
 
 ## Ownership and execution order
 
