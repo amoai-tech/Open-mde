@@ -106,7 +106,7 @@ Example: select a real listing, choose a time, confirm once, see the saved reque
 
 ### 2.4 M4 — reuse on Events, Restaurants and Explore
 
-Prepare domain schemas/data in parallel while M1 runs. Reuse proven cards, media, filter/map state, account/action contract and layout; only implement domain-specific queries, facts and transactions.
+Prepare domain schemas/data in parallel while M1 runs. Before writing non-rental domain data, each owner must add reviewed schema, restricted grants and actor/record-scoped RLS for its tables, adapting the existing [leads](../../../supabase/schemas/public/tables/leads.sql) and [showings](../../../supabase/schemas/public/tables/showings.sql) policies to actual event, venue, ticket, favorite or trip ownership. Test customer A/B reads and cross-actor writes with the [business RLS probe](../../../supabase/probes/business_rls.sql). Keep authorized public discovery readable while private records stay scoped. Reuse proven cards, media, filter/map state, account/action contract and layout; only implement domain-specific queries, facts and transactions.
 
 - [SAN-1729](https://linear.app/amo100/issue/SAN-1729) → [SAN-1731](https://linear.app/amo100/issue/SAN-1731): real event/tier → Stripe TEST checkout → signed webhook → ticket.
 - [SAN-1730](https://linear.app/amo100/issue/SAN-1730) → [SAN-1732](https://linear.app/amo100/issue/SAN-1732): actual venue → supported reservation request → persisted status.
@@ -381,11 +381,11 @@ Reuse React/Vite/TanStack and native data access. One accepted revision, composi
 | --- | --- |
 | Runtime | OpenBot on Railway; native conversations, grants, tools and AG-UI translation. Separate native operational PostgreSQL; no migrations against business DB. |
 | Agent | Existing `agent-mastra` managed harness; Mastra 1.87.0; actual tools and workflows, not a new API gateway. |
-| Business data | Fresh MDE Supabase Postgres, canonical profiles and records, reviewed declarative schema, scoped SQL/RPCs, private Storage. |
+| Business data | Fresh MDE Supabase Postgres; scoped SQL/RPCs and RLS exist for rentals. Non-rental domain tables, grants and policies are planned under their owners, not available for writes yet. |
 | Retrieval | SQL hard filters first; pgvector/hybrid ranking later under SAN-1765/1806, only with measured benefit and matching embedding model/dimension. |
 | Place data | Google Maps JavaScript, Places, Routes through existing owning tasks; bounded calls, accurate source and attribution. |
 | Research | Granted Exa/Firecrawl supplementary research; no private customer data or invented internal inventory. |
-| Payments | Existing Stripe TEST path under SAN-1731; server-authoritative quote, signed webhook, exactly-once logical fulfillment. |
+| Payments | Stripe TEST checkout, signed webhook and idempotent ticket issuance are planned under SAN-1731; server-authoritative quote and exactly-once logical fulfillment must be proved. |
 
 No schema changes in this document. Current database lacks the vector extension and non-rental modules; domain owners add only needed declarations in [supabase/schemas](../../../supabase/schemas/) with pinned CLI and pg-delta workflow in [supabase/README.md](../../../supabase/README.md). Generate reviewed migration in disposable local environment, test grants/RLS/constraints, preserve applied migrations and promote through dedicated activation PR. No direct hosted DDL. Native Google/Better Auth verified issuer + subject maps to one canonical profile; don't presume native identity is a Supabase JWT. No client service-role key, unscoped proxy or model-provided actor trust.
 
@@ -431,7 +431,7 @@ sequenceDiagram
   O-->>U: Receipt and read-back
 ```
 
-**Media:** contract currently caps imagePaths at 50 and media at 20; prior audit max 76. SAN-1725/1768 hand off stable IDs/count and bounded preview; private paths remain server-side where possible. Resolve exact photo after authorization, no expiring bearer links in durable chat, show honest placeholder, gallery lazy/paged. Validate external destinations; do not fetch arbitrary URLs or copy restricted Places media.
+**Media:** contract currently caps imagePaths at 50 and media at 20; prior audit max 76. SAN-1725/1768 must bound each result before contract parsing and page the full gallery on demand, at most 20 photos per page (76 → 20/20/20/16), without raising the existing caps. SAN-1725 must define and test total count and pagination metadata, which the current contract lacks; a 76-path result cannot parse today. Keep stable IDs, private paths server-side where possible, authorized photo resolution, no expiring bearer links in durable chat and an honest placeholder. Validate external destinations; do not fetch arbitrary URLs or copy restricted Places media.
 
 **Search:** normalize filters once and verify SQL parity. Keep unknown values unknown. Vector search is optional reranking under hard filter and authorization constraints, not a second inventory or authorization boundary. External leads have provider/kind identity and original source, not internal bookings.
 
@@ -439,7 +439,7 @@ sequenceDiagram
 
 ## 13. Testing and acceptance
 
-Use existing [UI acceptance matrix](uiux/08-uiux-plan.md) as the single ledger (UI-01–14 plus UI-08b); [SAN-1766](https://linear.app/amo100/issue/SAN-1766) owns hosted proof. Do not treat this checklist as a competing status ledger.
+Use existing [UI acceptance matrix](uiux/08-uiux-plan.md) as the single ledger (UI-01–14 plus UI-08b); [SAN-1766](https://linear.app/amo100/issue/SAN-1766) owns hosted proof. UI-08 requires real Google Maps tiles and grounded markers; UI-08b is the honest list fallback and never counts as UI-08 success. Do not treat this checklist as a competing status ledger.
 
 - [ ] Real native Ask MDE request produces typed records and one visual presentation; no extra model call for selection; stock AG-UI agent parity.
 - [ ] Real authorized photo decodes (`naturalWidth > 0`), missing photo placeholder, bounded 76-photo gallery, no leaked tokens/unsafe URLs.
@@ -472,7 +472,7 @@ Use official docs and pinned source. Read [AGENTS](../../../AGENTS.md), [app gui
 | https://developers.google.com/maps/documentation/javascript/advanced-markers/add-marker | MODEL one map adapter → SAN-1785 → real tiles/pins and selection. |
 | https://developers.google.com/maps/documentation/places/web-service/place-photos | MODEL trusted place media and attribution → SAN-1789/1768 → correct photo and compliant delivery. |
 | https://developers.google.com/maps/documentation/places/web-service/policies | REFERENCE data and caching rules → shared Places client → attribution and bounded calls. |
-| https://docs.stripe.com/webhooks | MODEL signed payment event → SAN-1731 existing checkout → duplicate delivery yields one ticket. |
+| https://docs.stripe.com/webhooks | MODEL signed payment event → SAN-1731 planned checkout → duplicate delivery yields one ticket. |
 | https://playwright.dev/docs/best-practices | MODEL visible-state assertions → existing browser suites → actual desktop/mobile and negative proof. |
 
 Research: GitHub source and Linear trackers; Firecrawl official catalog, surfaces and release; CopilotKit Docs; Context7 pinned CopilotKit and current Mastra docs (version limitation noted); read-only Supabase schema/count/extension inspection. No application code, hosted data, runtime or task status changed by this plan. Keep detailed feature plans and live task status in their existing owners.
