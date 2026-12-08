@@ -39,7 +39,7 @@ jobs:
             if [ "$status" -ne 1 ]; then
               exit "$status"
             fi
-            echo "::warning::Committed TASKS.md is stale; coordinator must refresh the snapshot through a PR."
+            echo "::warning::Committed TASKS.md is stale; refresh the advisory snapshot through a PR when useful."
           fi
       - name: Report committed progress drift
         run: |
@@ -50,5 +50,5 @@ jobs:
             if [ "$status" -ne 1 ]; then
               exit "$status"
             fi
-            echo "::warning::Progress snapshot is stale; refresh through a coordinator-reviewed PR."
+            echo "::warning::Progress snapshot is stale; refresh the advisory report through a reviewed PR when useful."
           fi

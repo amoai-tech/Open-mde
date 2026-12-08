@@ -404,13 +404,14 @@ function mdeTenantPrompt(): string {
   return prompt.trim();
 }
 
-const openbot = managedAgent("openbot");
-const agents: Record<string, Agent> = { openbot };
+const agents: Record<string, Agent> = {};
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
-  // Mastra's own /health is registered ahead of custom routes and middleware.
-  // Refuse startup if an explicitly enabled tenant cannot register. Disabled
-  // mode does not load the tenant; the stock OpenBot agent stays available.
+  // Refuse startup if the explicitly enabled tenant cannot register. Expose
+  // only Ask MDE so native discovery can resolve Bots without a remote agent ID.
   agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
+} else {
+  // Stock deployments retain the upstream managed agent and do not load MDE.
+  agents.openbot = managedAgent("openbot");
 }
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */

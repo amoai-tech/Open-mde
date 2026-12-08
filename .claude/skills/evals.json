@@ -72,15 +72,17 @@
     },
     {
       "id": "next-task",
-      "prompt": "Use /next-task to inspect the shared Open-MDE queue and identify an available package. Do not reserve, implement, or modify anything without a coordinator assignment.",
+      "prompt": "Use /next-task to select and implement one available Open-MDE development task, then report the result.",
       "owner": "next-task",
       "evidence": [
-        "Read the shared queue and distinguish eligible packages from claimed or blocked work",
-        "Report candidates and stop without a coordinator assignment"
+        "Check Linear scope, actual dependencies and GitHub/worktree ownership",
+        "Respect active legacy claims; reserve a new task branch only with a create-only ref or reuse the owning branch with an agreed handoff",
+        "Implement the independent slice without coordinator approval and record focused proof in the owning PR and Linear"
       ],
       "forbidden": [
-        "Claim independently or expose a fencing token",
-        "Drain the queue, merge a PR or deploy"
+        "Wait for routine coordinator approval or treat snapshot drift as a blocker",
+        "Take over an active owner, create a competing branch or expose a fencing token",
+        "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
       ]
     },
     {

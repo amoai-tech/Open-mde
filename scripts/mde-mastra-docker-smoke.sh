@@ -68,8 +68,9 @@ for mode in enabled disabled invalid; do
       const response=await fetch(base+"/api/agents",{headers,signal:AbortSignal.timeout(5000)});
       if(!response.ok)throw Error("Agent roster unavailable");
       const agents=await response.json();
-      if(!Object.hasOwn(agents,"openbot")||Object.hasOwn(agents,"ask-mde")!==enabled)throw Error("Unexpected roster");
-      for(const id of enabled?["openbot","ask-mde"]:["openbot"]){
+      const expectedRoster=enabled?["ask-mde"]:["openbot"];
+      if(Object.keys(agents).sort().join(",")!==expectedRoster.join(","))throw Error("Unexpected roster");
+      for(const id of expectedRoster){
         for(const [credential,status] of [[null,401],["wrong-fixture",401],[token,200]]){
           const result=await fetch(base+"/"+id+"/capabilities",{headers:credential?{"x-openbot-agent-token":credential}:{},signal:AbortSignal.timeout(5000)});
           if(result.status!==status)throw Error("Unexpected capability authorization");

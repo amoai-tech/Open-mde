@@ -1,14 +1,71 @@
-# MDE shared agent queue
+# MDE development coordination
 
-Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) for product work and [roadmap.md](roadmap.md) for sequencing. The git-native execution log lives on the dedicated protected branch `tasks-claims`; `TASKS.md` is a generated snapshot, not a second editable backlog. Claude Code and Codex share the same queue. CLI and linter pinned to 0.10.2. From the repository root, install once per checkout with `npm ci --prefix tools/tasks-md --ignore-scripts --no-audit --no-fund`. The committed lockfile pins the resolved transitive dependencies and tarball integrity hashes; review lockfile changes before upgrades. npm retries registry fetch failures during installation; deterministic lint/projection errors fail closed. Do not invoke unpinned or remote-executed queue tools.
+[Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) owns scope, priority, assignments,
+dependencies and status. [Roadmap](roadmap.md) owns sequencing. GitHub branches and PRs establish
+implementation ownership; TASKS.md is a generated advisory view of the existing git-native log.
+Claude Code and Codex follow the same [AGENTS.md](../../AGENTS.md) rules.
 
-## Initial scope
+## Start work without a coordinator
 
-The native queue contains selected implementation and read-only review packages derived from current Linear issues; consult the generated snapshot for the count. The coordinator keeps implementation packages blocked until ownership and acceptance are verified. No existing Linear assignments or statuses were changed. Direct unresolved Linear prerequisites are reconciled against the current roadmap, including SAN-1763 and SAN-1809; preserve explicit ownership holds. Completed Linear prerequisites (SAN-1759, SAN-1760, SAN-1717, SAN-1722, SAN-1741) were omitted as queue dependencies, but evidence must be rechecked before release. Other roadmap items remain in Linear. Every coding agent reads TASKS.md and [PROGRESS.md](../../PROGRESS.md) before substantial work; the live queue and Linear take precedence over both snapshots.
+1. Choose an existing in-scope Linear task when asked to select one (or resume the requested one). Check current status,
+   actual prerequisites, linked PRs, remote branches and local worktrees. A generic coordinator
+   approval message, absent claim, stale snapshot or unrelated failing PR is not a blocker.
+2. Declare the session and write-set in the existing Linear issue; set In Progress when starting
+   implementation if appropriate. Reuse the owning branch/PR with an agreed handoff. A branch
+   already owned by a different session is not available merely because its queue claim is absent.
+3. For a new task with no existing implementation branch, reserve a single deterministic remote
+   branch using GitHub's create-reference operation (not an upsert or force push). Example after
+   verifying current scope/ownership, with the actual task ID and current main revision:
 
-## Daily workflow
+   ```bash
+   task=san-1723
+   branch="$task/work"
+   git fetch origin main
+   base=$(git rev-parse origin/main)
+   gh api --method POST repos/amoai-tech/Open-mde/git/refs \
+     -f "ref=refs/heads/$branch" -f "sha=$base"
+   ```
 
-Read the live queue with the pinned CLI:
+   Only a successful create reserves new work. If the ref exists or the result is uncertain,
+   inspect the remote, Linear and existing owner; do not overwrite or start a competing branch.
+   Fetch the new branch, create an isolated worktree in sibling mde-open-wt and record the branch
+   in Linear. This is an ownership mechanism, not an approval step. Preserve existing branches
+   and worktrees; do not create a second reservation branch for a task with an owning PR.
+4. Implement independent portions immediately. Use typed fixtures for unfinished integrations;
+   keep fixture and live proof distinct. Record actual blockers and continue safe independent work within the requested scope. Select another task only when the person directing the session explicitly authorized ongoing task selection.
+   A shared file needs an agreed write-set or a split; integration/security dependencies still apply.
+5. Run relevant tests, commit/push the feature branch, open/update its PR and record evidence in
+   Linear. Review, required CI, merge protections, applicable real-journey proof and authorized
+   deployments remain unchanged. Do not mark Done from a plan, fixture or docs-only PR.
+
+## Transition from coordinator claims
+
+Refresh old agent sessions before they select new tasks under this policy; do not let old and new
+reservation mechanisms compete. Reconcile active legacy claims for affected tasks and record their
+owners in Linear and the owning PR/branch. Reconciliation of unrelated claims is not a prerequisite
+for work on a verified, independently owned task.
+Retain the protected tasks-claims branch and history. Do not start new queue leases as a prerequisite
+or competing reservation mechanism. Existing active leases must be respected until released,
+completed with evidence, or explicitly handed off through their original fencing receipt.
+If an active legacy lease cannot be reconciled, avoid that task, not the entire project.
+
+After transition, a failed queue fetch/list must not stop otherwise verified Linear/GitHub work.
+When remote ownership itself cannot be verified, use an already owned, known branch for safe
+local work or do read-only investigation; do not publish competing changes or claim new ownership.
+If Linear is unavailable, continue only already authorized, owned scope and report the status gap;
+do not guess at new scope or dependencies. Reconcile when access returns.
+
+## Optional queue maintenance
+
+For optional maintenance only, install the locked CLI and linter (0.10.2) once per checkout:
+
+```bash
+npm ci --prefix tools/tasks-md --ignore-scripts --no-audit --no-fund
+```
+
+Use DO_NOT_TRACK=1; the committed lockfile pins transitive dependencies and integrity hashes.
+Do not install queue tooling as an implementation prerequisite.
+Refresh the live ref without force when available. Do not bulk-sync Linear or hand-edit TASKS.md.
 
 ```bash
 export DO_NOT_TRACK=1
@@ -16,100 +73,80 @@ git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
 ./tools/tasks-md/node_modules/.bin/tasks list --json
 ```
 
-Filter list output explicitly by assignee, blocked reason and open blockedBy IDs: the 0.10.2 git-native list flags returned blocked rows in the live test. Claim itself correctly rejected SAN-1762. Claim only coordinator-authorized work. Use a separate worktree per implementation package. Review packages only inspect existing PRs.
+The 0.10.2 list flags are unreliable with the git-native backend; inspect JSON explicitly.
+For an unclaimed task with a verified obsolete administrative blocker, clear only that reason
+through the supported operation. Preserve actual dependency IDs, owner holds and completion evidence.
 
-### Coordinator-owned claims and handoff
+```bash
+./tools/tasks-md/node_modules/.bin/tasks update san-1723 --as mde-queue-maintenance --blocked "" --json
+```
 
-The coordinator, not the worker agent, reserves the approved task with a unique actor for that agent session. This avoids transferring a fencing token between sessions. On the coordinator's trusted local machine, use a private receipt directory outside the repository. Example (Bash; choose a fresh actor and approved task each time):
+Refresh and verify the remote log after mutations. On a conflict, refresh and reconcile; do not
+force-push or use an unfenced override. For legacy active claims, the original receipt holder may
+complete or unclaim using the original actor and token after checking live ownership and expiry;
+keep the receipt outside the repo until confirmed. Missing receipt or changed ownership requires
+safe reconciliation, never a takeover.
+
+For a quick queue-only inspection, render to a private temporary file rather than hand-editing the committed snapshot:
+
+```bash
+tmp=$(mktemp -d)
+./tools/tasks-md/node_modules/.bin/tasks render > "$tmp/TASKS.md"
+./tools/tasks-md/node_modules/.bin/tasks-lint "$tmp/TASKS.md"
+```
+
+Snapshot drift is advisory; fix it in a reviewed PR when useful. A snapshot is not a permission
+check. The existing PR lint validates syntax; do not enable mandatory claim enforcement.
+Agents can report verified progress directly on existing Linear issues. New scope and material
+priority/dependency changes are owner decisions; proposing them does not stop existing work.
+
+## Optional progress reporting
+
+[PROGRESS.md](../../PROGRESS.md) and TASKS.md are generated views, not admission or ownership gates.
+Agents record verified progress in their existing Linear issue and owning PR without extra approval.
+Update roadmap evidence through a focused reviewed PR, keeping the existing 0/25/50/75/100 rubric,
+evidence and missing checks together. 100% requires applicable acceptance and live proof; a merged
+docs PR or queue review alone never completes a feature. No hand-edited percentages in PROGRESS.md.
+
+When maintaining the reports, generate both from the same verified queue revision with the existing
+read-only snapshot script:
 
 ```bash
 umask 077
-receipt_dir=$(mktemp -d /tmp/mde-claim.XXXXXX)
-task=san-1766-review
-actor="mde-qa-$(date +%s)-$$"
-./tools/tasks-md/node_modules/.bin/tasks claim "$task" --as "$actor" --json > "$receipt_dir/claim.json"
-```
-
-Check the receipt locally for status `claimed`, matching task and actor, and a nonempty claimId. If the command fails or loses contention, do not dispatch; fetch again and select approved work. Keep the receipt path with the coordinator until finalization. Send the agent only the task ID, actor and current lease expiry from the refreshed live queue (not the receipt or token). The agent verifies live ownership and lease before starting and before each write, and stops if the claim expires or changes. The fencing token is a concurrency identifier, not an authentication secret: the public Git log contains claim events. Do not unnecessarily copy it into chat, PRs, reports or committed files; GitHub write permissions remain the security boundary.
-
-At handoff, the agent reports task ID, actor, test evidence and blockers. The coordinator refreshes the queue and confirms the live actor, claimId and unexpired lease match its local receipt. Only then, after acceptance, run the following on the trusted machine (use `unclaim` instead of `complete` for unfinished or interrupted work):
-
-```bash
-token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["claimId"])' "$receipt_dir/claim.json")
-./tools/tasks-md/node_modules/.bin/tasks complete "$task" --as "$actor" --claim "$token" --json > "$receipt_dir/result.json"
-unset token
-```
-
-Confirm status `ok` and the expected state in a refreshed live queue before removing the local receipts. If finalization fails, keep the receipt and reconcile; if the receipt is missing, lease expires or owner/token changes, stop and use normal coordinator reassignment after verifying expiry. Never use an unfenced override, force-push, or complete unfinished implementation. Do not run these commands with shell tracing.
-
-## Linear connection and reconciliation
-
-The native `./tools/tasks-md/node_modules/.bin/tasks sync linear` imports titles, priorities and labels but not formal dependencies or owners. Do not run it into TASKS.md. Use the connected Linear issue view and issue relations (or Linear API with an authorized local credential) to refresh each selected issue. Read status, assignee, delegate and blockedBy relations. Keep assigned work blocked; include each unresolved dependency in the queue or retain an explicit external blocker. Never clear blockers solely because an issue says Done; verify linked evidence. Coordinator updates execution packages through pinned `./tools/tasks-md/node_modules/.bin/tasks update` / `./tools/tasks-md/node_modules/.bin/tasks create` after confirming current Linear state. No automated or two-way synchronization is installed.
-
-### Propose missing work and approve additions
-
-Any worker may submit a proposal in its handoff (or the existing Linear issue/PR if authorized). Include:
-
-- Existing Linear issue link, or proposed title if none exists; intended user outcome and why current work does not cover it.
-- Evidence and exact source/PR; priority suggestion; direct blockers and existing owner; intended write-set and measurable acceptance checks.
-- For new scope, coordinator searches Linear and existing PRs first, then creates or updates the canonical Linear issue if approved. Never create parallel tickets for the same outcome.
-
-The coordinator refreshes the saved view, individual issue relations, queue and claims history; checks completion/cancellation history (do not re-add closed packages), active and completed work, existing PRs and owner/delegate; resolves duplicate scope; retains unresolved dependencies as queue IDs or explicit external blockers. Admission is separate from starting work. Use the pinned native `./tools/tasks-md/node_modules/.bin/tasks create` / `./tools/tasks-md/node_modules/.bin/tasks update` only after approval; for a new package include exactly one canonical primary Linear issue URL in its body (the native create command generates a queue ID). Put dependency IDs in `--blocked-by` and explicit external/approval holds in `--blocked`. Do not bulk-import or automatically remove blockers. Refresh and inspect the result before generating snapshots.
-
-To find potential additions without changing the remote queue or Linear (the fetch refreshes a local Git ref), use a fresh private directory outside Git. From the repository root, run this Bash sequence:
-
-```bash
-umask 077
-tmp=$(mktemp -d /tmp/mde-tasks.XXXXXX) &&
+tmp=$(mktemp -d /tmp/mde-tasks.XXXXXX)
 DO_NOT_TRACK=1 RUNNER_TEMP="$tmp" GITHUB_STEP_SUMMARY="$tmp/summary.md" \
-  bash scripts/mde-tasks-snapshot.sh &&
-printf 'Verified queue export: %s/queue.json\nSave the Linear export to: %s/linear.json\n' "$tmp" "$tmp"
+  bash scripts/mde-tasks-snapshot.sh
 ```
 
-Continue only after the command succeeds. Using the authorized Linear connector/API, export the **complete current saved-view issue array** with id (SAN identifier), statusType (API categories `unstarted` / `backlog`, not display names such as Todo), assignee and delegate fields. Save that JSON array to the printed `linear.json` path; the queue file was generated by the snapshot script. Do not include credentials or private issue descriptions. In the same shell, run:
+Use outputs only on success. The script checks the local/remote claims ref, retries transient
+fetch/ref drift up to three times and rejects deterministic lint/projection errors. Review the
+summary and copy both generated files into the report-maintenance PR when useful. Do not delay
+feature work for volatile drift; reviewed roadmap-derived evidence must still match PROGRESS.md
+when changed. Daily/manual reporting remains read-only and may fail without blocking feature work.
+No scheduled writes or automatic scope changes.
+
+For optional missing-work discovery, export the complete current Linear saved view to a private
+`linear.json` file alongside the verified `queue.json`, including id, statusType, assignee and
+delegate. Then run:
 
 ```bash
-test -n "${tmp:-}" &&
-test -s "$tmp/queue.json" &&
-test -s "$tmp/linear.json" &&
 python3 scripts/mde-progress.py --queue-json "$tmp/queue.json" --linear-json "$tmp/linear.json"
 ```
 
-Refresh the exports before each reconciliation; keep the private temporary directory out of Git and remove it when finished.
+Candidates are advisory, not proof of ownership, dependencies, or authorization. Check duplicates,
+active/completed work and actual Linear status; propose new scope to the owner. Do not pipe
+candidates into task creation or bulk-sync Linear. Keep exports private and remove them when done.
+Run the existing Python and shell regression tests when changing tracker tooling.
 
-This lists unassigned/undelegated Todo/Backlog issues not already represented by an implementation package, excluding known non-delivery and verified-complete roadmap records. It is a candidate list, not an authorization or dependency/closed-history check. Unknown roadmap issues need manual scope classification. Never pipe results into a create command.
+## Example: SAN-1723
 
-### Evidence-based progress and handoff
+The native Records template can be built and tested against the existing typed discovery contract
+while the live fetcher is being finished. Check SAN-1722, PR #47 and overlapping UI owners, reserve
+the task branch, implement Rentals and Events with honest loading/error states, and verify desktop
+and mobile. Real search/viewing integration remains pending until its actual dependencies pass.
 
-Report: Linear issue, existing PR/revision, completed acceptance checks, actual test commands/results, missing checks/blockers, suggested stage (0/25/50/75/100), and next action. Include no secret, claim receipt or private customer data. A review task does not advance product completion.
-
-Only the coordinator approves evidence corrections in the roadmap execution register through a reviewed PR. Keep the existing stage rubric and update the evidence and missing-check columns together; do not infer a score from Linear status or PR merge alone. 100% requires all applicable acceptance checks, including independent review and live proof where required. Correct a score downward if evidence regresses. Epics, canceled and reference records are not counted again.
-
-Generate the two GitHub snapshots from one refreshed local queue view (no write to claims). Use the same fail-closed script as CI; run from the repository root in Bash:
-
-```bash
-umask 077
-tmp=$(mktemp -d /tmp/mde-tasks.XXXXXX) &&
-DO_NOT_TRACK=1 RUNNER_TEMP="$tmp" GITHUB_STEP_SUMMARY="$tmp/summary.md" \
-  bash scripts/mde-tasks-snapshot.sh &&
-printf 'Verified snapshots are in %s\n' "$tmp"
-```
-
-Proceed only on exit status zero. The script stops on render, lint, doctor, list or progress failure; it verifies the local and remote claims revision and retries up to three times for fetch/remote-ref failures or drift. Do not use files from a failed attempt. Review `summary.md` for the checked revision; refresh if it has advanced.
-
-Compare both generated files with the committed snapshots, then copy the reviewed results to TASKS.md and PROGRESS.md on a feature branch and commit via PR. The report derives scores from roadmap rows, never guesses unknown scores, separates review packages, shows active claims independently of blockers (a blocked package can still have a live claim), and calculates an unweighted delivery average and separately reports the percentage of fully verified delivery tasks. Its checked-in status reflects the reviewed roadmap, not current Linear state. Run `python3 scripts/test_mde_progress.py` and `bash scripts/test-mde-tasks-snapshot.sh` before submitting a tracker change.
-
-## Snapshot and CI
-
-After coordination, refresh the display with `./tools/tasks-md/node_modules/.bin/tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. The same read-only workflow runs daily and publishes a progress report labeled with the checked claims revision and UTC timestamp. It checks that the claims ref has not advanced during generation, retries up to three times (including failed claims fetch or remote-ref verification), and fails without publishing if a stable snapshot cannot be obtained. The lockfile installation runs before the snapshot and retries registry fetches (bounded by the job timeout). No registry downloads occur during queue commands. Deterministic lint or projection errors still fail immediately; do not retry validation failures. It warns on committed progress drift. PR validation fails on stale roadmap-derived sections (including the headline and delivery tables); volatile queue state remains advisory. Run `python3 scripts/mde-progress.py --check-progress PROGRESS.md` locally. Both workflows use the pinned setup-python action with Python 3.12 and cancel overlapping runs. It never pushes, changes Linear, refreshes evidence automatically, compacts logs or auto-merges. A coordinator reviews and commits snapshot changes through a PR. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
-
-## Verification
-
-- Two installed coding agents completed independent read-only review packages on the live shared queue: Claude Code reviewed PR #61 (open, Codacy action required, several checks pending, author-reported local PostgreSQL probes only); Codex reviewed PR #47 (open, approved, applicable checks passed, verify mergeability and skipped checks). Both review claims were completed with their original actor and token. Underlying implementation issues remain open.
-- Migration preserves title, tags, details and blockers but drops standalone Acceptance metadata. The acceptance rule is in AGENTS.md and this guide; future package-specific criteria must be included in the Details body before import.
-
-- Disposable Git remote: exactly one winner for concurrent same-task claims; dependent claim rejected.
-- Open-MDE shared remote: same real review-task claim race produced one winner; dependent SAN-1762 claim rejected. Refresh a stale local ref without force before retrying.
-- A queue review is not feature implementation or production acceptance. No hosted changes or deployment are authorized by this setup.
-
-References: [official spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md), [fleet coordination](https://github.com/tasksmd/tasks.md/blob/main/spec.md#fleet-coordination), [Linear sync](https://github.com/tasksmd/tasks.md/blob/main/docs/user-stories/06-issue-tracker-flows-to-agents.md).
+References:
+- [Claude Code development loop](https://code.claude.com/docs/en/how-claude-code-works)
+- [GitHub create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference)
+- [Tasks.md spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md)
+- [Git worktrees](https://git-scm.com/docs/git-worktree)

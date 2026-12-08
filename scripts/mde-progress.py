@@ -155,7 +155,7 @@ def report(roadmap, queue):
         f"{len(roadmap) - len(scored)} coordination/history/reference records excluded.",
         f"**Verified complete: {complete}/{len(scored)} ({complete / len(scored):.0%})**.",
         "This is an unweighted stage estimate, not hours, test coverage or production readiness.",
-        "0 / 25 / 50 / 75 / 100% follow the roadmap rubric. Only coordinator-reviewed evidence changes scores.",
+        "0 / 25 / 50 / 75 / 100% follow the roadmap rubric. Only reviewed roadmap evidence changes scores.",
         "",
     ]
     lines.extend(queue_section(scored, queue))
@@ -173,7 +173,7 @@ def queue_section(scored, queue):
         f"Claimed: **{claimed}** · Blocked: **{states['Blocked']}**.",
         "Active claims can overlap blocked packages; counts are not mutually exclusive.",
         "Review packages are not product implementation and receive no feature progress score.",
-        "Available means queue-unblocked, not approval to start.",
+        "Queue state and legacy claims are advisory; verify actual ownership and dependencies in Linear and GitHub.",
         "",
         "| Package | Linear task | Queue state | Active claim | Feature evidence |",
         "| --- | --- | --- | --- | ---: |",

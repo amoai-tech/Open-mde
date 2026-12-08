@@ -1,14 +1,16 @@
 ---
 name: next-task
-description: Select one coordinator-approved Open-MDE task from the shared git-native queue.
+description: Select or resume one in-scope Open-MDE task independently using Linear and GitHub ownership.
 ---
 
 # MDE next-task
 
-Read AGENTS.md, TASKS.md, PROGRESS.md and docs/mde/tasks-md.md. Use the locked local CLI and this repository only. If missing, install from the committed lockfile with `npm ci --prefix tools/tasks-md --ignore-scripts --no-audit --no-fund` before use.
+Read [AGENTS.md](../../../AGENTS.md) and [queue operations](../../../docs/mde/tasks-md.md).
 
-1. Fetch the claims ref without force: `git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims`. Stop if fetch fails. Run `DO_NOT_TRACK=1 ./tools/tasks-md/node_modules/.bin/tasks list --json`. Filter the returned JSON explicitly: no assignee, no nonempty blocked reason, and no blockedBy ID that is still present. Version 0.10.2 list flags are unreliable with the git-native backend. The claim operation is the final authority. Without an explicit assigned task ID, report candidates and stop.
-2. Verify the current Linear issue, owner, dependencies, existing PR and write-set. For implementation obtain coordinator approval. Read-only review packages do not authorize changes to existing PRs or Linear.
-3. The coordinator reserves the assigned ID using a unique actor for this agent session and stores the claim response privately as described in the queue guide. The agent receives only the task ID, actor and lease expiry; never claim independently or request the fencing token in chat. Refresh the queue and verify the assigned actor owns the live, unexpired claim before starting or writing. If missing, expired or reassigned, stop and contact the coordinator.
-4. Follow domain skills, run focused tests and report evidence and blockers. No automatic merges, deployments, worktree removal, cross-repo roaming or task draining. Stop after this task.
-5. Report task ID, actor, evidence, blockers, a proposed evidence stage and any missing-work proposals using the queue guide. The coordinator approves additions and progress corrections; workers never modify the shared queue or roadmap scores independently. Coordinator revalidates the live claim against its stored receipt and runs `complete` after acceptance or `unclaim` if interrupted/rejected, using the original actor and token. Coordinator retains the receipt until the mutation is confirmed. No override or takeover if the receipt is missing or the claim changed; stop and reconcile safely. Never edit generated TASKS.md manually.
+1. Use the explicitly requested Linear issue, or, when asked to select a task, choose the highest-priority actionable in-scope issue. Check its current status, dependencies, owner, open PRs, remote branches and local worktrees. The generated TASKS.md is advisory; a missing or stale claim is not an approval gate.
+2. Declare the intended write-set and session in Linear. Reuse an existing owning branch/PR only with an agreed handoff. For new independent work, create the deterministic remote task ref only if absent, then create the isolated worktree as described in queue operations. If ownership conflicts, choose a non-overlapping slice within scope, or another issue only when the person directing the session has authorized task selection; otherwise report the conflict. Preserve active legacy claims and explicit owner holds.
+3. Start implementation without coordinator approval. Use the matching domain skill, native components and existing tests. Unfinished technical dependencies block only the affected integration; build independent portions with clearly labeled test fixtures. Do not use fixtures as live inventory or evidence of a real transaction.
+4. Run focused checks, commit/push the owning feature branch, open/update the PR and record evidence in the existing Linear issue. Follow required CI, review and high-risk verification; no automatic merge, deploy, main push or destructive hosted changes.
+5. Finish the selected slice and report the outcome, tests, actual blockers and next action. If no safe work remains in it, select another independent task only when the person directing the session explicitly authorized ongoing task selection; otherwise stop after the requested task. Do not wait for a coordinator to acknowledge progress.
+
+A read-only review assignment remains read-only. For an unavailable queue or a legacy claim, follow the documented transition/fallback; never invent ownership or steal an active reservation.

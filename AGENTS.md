@@ -120,13 +120,126 @@ Always, without exception:
 - **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Claim Done, merged or deployed only with evidence. If checks are unavailable, incomplete or failing, report the actual status, missing proof and next action; leave completion unverified. Keep Railway Fintech volumes and the existing MDE app intact.
 - **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
 
+### Native-first implementation and verified references
+
+Before custom work, use this order: inspect existing → reuse native → configure → adapt a proven
+example → build only the missing domain behavior. Choose the most efficient safe steps in the
+existing Linear task; eliminate repeated work and unnecessary dependencies, not required proof.
+
+- **OpenBot first.** Read the [feature catalog](docs/mde/openbot-features.md), [OpenBot skill](.claude/skills/openbot/SKILL.md),
+  [official documentation in source](https://github.com/CopilotKit/OpenBot) and current pinned
+  release, tenant configuration and native grants. Prefer existing workspace, chat/composer,
+  bots, skills, tools, apps, channels, history, memory, routines, artifacts and recovery.
+  The catalog is a reference, not proof a feature is enabled; verify actual support and access.
+- **CopilotKit and AG-UI first.** Read the [CopilotKit skill](.claude/skills/copilotkit/SKILL.md),
+  [standard component catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog)
+  and [official repository](https://github.com/CopilotKit/CopilotKit). Inspect installed exports,
+  renderer/registry and native layout/data-access skills. Reuse supported core and advanced
+  components, state/actions and the existing provider before custom UI or transport.
+- **Mastra first.** Read the [Mastra skill](.claude/skills/mastra/SKILL.md),
+  [official docs](https://mastra.ai/docs/agents/overview) and [repository](https://github.com/mastra-ai/mastra).
+  Reuse existing agents, typed tools, workflows, context, streaming and evals in the native
+  managed adapter; use a direct tool when sufficient. Do not add orchestration or a second runtime
+  just to reproduce an existing capability.
+- **Supabase first.** Read the [Supabase skill](.claude/skills/supabase/SKILL.md),
+  [official docs](https://supabase.com/docs) and [repository](https://github.com/supabase/supabase).
+  Reuse canonical schemas, scoped SQL/RPCs, constraints, Storage and supported database features;
+  verify current target, grants, RLS and types. Keep existing identity and migration boundaries.
+- **MCP and skills.** For substantial work select one primary local skill from the skill index
+  and relevant specialists. Use GitHub/Linear MCP for source and task evidence; CopilotKit Docs,
+  Mastra Docs, Supabase MCP and Context7 for affected contracts, supported APIs or authorized
+  read-only inspection; use public research tools for official docs when needed. If a relevant
+  MCP is unavailable, use pinned source, official docs or authorized local CLI and report the
+  gap. Do not require irrelevant calls, expose secrets or bypass the reviewed database workflow.
+- **References in the steps.** Verify the owning lockfile/installed versions and official source
+  at the matching tag/commit. In the existing numbered Linear steps, link the exact docs and
+  GitHub example/file, specify COPY / ADAPT / MODEL / REFERENCE ONLY, destination and focused
+  verification. Use the [linear-task skill](.claude/skills/linear-task/SKILL.md) and one acceptance
+  ledger. For meaningful workflows/architecture, include a real fenced Mermaid flow, sequence or
+  ER diagram in the relevant step/PR; follow [Mermaid syntax](https://mermaid.js.org/syntax/flowchart.html),
+  match dependencies to steps and validate with an available parser or renderer. State limitations.
+  Keep simple fixes lightweight; no decorative diagrams, repeated research or separate docs PR
+  just to record this preflight. If custom work remains necessary, record the gap and why the
+  smallest compatible change is required, then implement and test in the owning feature PR.
+
+### Feature-first delivery
+
+- Deliver the smallest working customer journey or requested fix. Read the existing Linear plan,
+  choose the next observable outcome and start implementation when the necessary evidence is
+  available. Keep research and planning proportional to the risk while completing the required
+  pre-fix web research and PR citations in "How we work"; propose updates to the existing task
+  steps directly within authorized scope instead of creating another roadmap for the same work.
+- Prefer one focused, reviewable PR per delivery slice. Keep the implementation, relevant
+  regression tests and necessary documentation together. Test-first development within that
+  branch is encouraged; a separate test, audit, planning or documentation PR is not the default
+  outcome of a feature assignment.
+- **Keep Linear tasks and PRs small and simple.** Give each delivery slice one clear outcome,
+  one owner, a bounded write-set and focused acceptance criteria. If independent schema, identity,
+  runtime or UI changes become coupled only by the plan, propose ordered, independently
+  reviewable and testable slices in the existing Linear hierarchy. Keep
+  required atomic changes together; avoid arbitrary file or line limits. If a PR grows beyond its
+  original outcome, stop expanding scope, preserve the work and coordinate a smaller follow-up
+  before continuing.
+  Do not mix unrelated fixes, migrations, refactors or features. For a necessary larger change,
+  explain the dependency, review boundaries, verification and recovery plan.
+  Example: reconcile applied Supabase migrations first, repair the profile connection next, and
+  connect Mastra rental tools separately; prepare independent reads in parallel and join only
+  where verified identity is required. Preserve applied migration history and security checks.
+- Reuse the owning PR, worktree, native components, contracts, fixtures and test harness.
+  Fix verified in-scope review findings there. Before proposing a separate supporting PR, state
+  which feature it unblocks and why the change cannot belong to its implementation PR.
+  Exceptions include explicitly requested supporting work, an independently needed prerequisite,
+  security fixes, and the required separate schema/migration review and activation workflow.
+  Coordinate separate work through the existing task-management process.
+- Run focused local checks before pushing, then all applicable required CI checks. Reuse evidence
+  from the same tested revision and environment; rerun affected cases when either changes.
+  Do not trade away security, independent verification, compatibility or real-journey proof for speed.
+- Prefer finishing or handing off an active slice over opening more unrelated work. If blocked,
+  record the exact technical dependency, owner and smallest next action in Linear; continue
+  independent in-scope work without waiting for coordinator permission.
+  Measure progress by demonstrated outcomes, not PR count, document length or tests written.
+  A support-only PR does not complete a feature task.
+- Example: implement real rental cards with the shared discovery contract, native renderer and
+  authorized photo resolver. Include focused regression tests and proof in the owning PR.
+  Reuse that frame for Events, Restaurants and Explore; do not create separate frontend engines
+  or planning PRs for each page. Real viewing/payment actions retain their own authorization
+  and transaction tests.
+
 For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md).
 
 ## Task Management
 
-- Linear is authoritative for product scope, assignment, status and formal dependencies. Before substantial repository work, read TASKS.md, the current Linear issue, existing PR, roadmap and PROGRESS.md; refresh the live queue before selecting or executing work. This applies to every coding agent, not just /next-task. If queue or Linear access is unavailable, report that limitation and do not take unverified ownership. TASKS.md is a generated execution snapshot; never hand-edit or bulk-sync it into the live queue.
-- Use the lockfile-installed Tasks.md CLI 0.10.2 with DO_NOT_TRACK=1; bootstrap from the repository root with `npm ci --prefix tools/tasks-md --ignore-scripts --no-audit --no-fund`. The protected tasks-claims branch is the shared execution log. Fetch it without force before selecting or claiming. The coordinator reserves each task with a unique actor per agent session and retains the claim receipt outside the repository; agents receive only assignment metadata. On contention, refresh and retry only if still unclaimed; never steal or bypass an active claim.
-- Use a separate worktree per task and declare the intended write-set. Reuse existing PRs. Only coordinator-approved tasks may be started; do not clear blockers without current Linear and code evidence. Existing owners keep their work. Read-only review packages are separate from implementation.
-- The local next-task skill is single-task only. Never roam, drain queues, auto-merge/close PRs, delete worktrees, deploy, push main, rewrite the claims branch or change hosted data. Keep queue and PR updates separate. Verify test results and current claim before any permitted write.
-- Coordinator alone completes implementation packages after accepted evidence, required CI and applicable deployment verification; release claims if interrupted using the original receipt; no unfenced override. Never infer completion from a merged docs PR. Update Linear through its existing workflow. See [queue operations](docs/mde/tasks-md.md).
-- Agents may propose missing work and progress corrections using [queue operations](docs/mde/tasks-md.md). Queue additions, score changes and dependency clearance require coordinator approval and execution. If approval or evidence is unavailable, submit the proposal and stop the affected change. The coordinator checks duplicates, current Linear ownership and dependencies, and updates the reviewed roadmap; regenerate PROGRESS.md rather than editing percentages there.
+- Linear is authoritative for product scope, assignment, status and formal dependencies. Existing
+  in-scope development tasks may be selected and started independently within the user-authorized
+  session scope unless explicitly paused, assigned to another active implementer, or technically unsafe. No coordinator approval,
+  Tasks.md claim, or snapshot refresh is required to start, edit, test or push a feature PR.
+- Before editing, check the exact Linear issue, current GitHub branches/PRs, local worktrees and
+  intended write-set. Record the session, scope and branch in Linear. Reuse the owning branch/PR
+  with an agreed handoff; do not treat a shared human assignee as proof of session ownership.
+  For new independent work reserve the deterministic remote branch `san-NNNN/work` by creating
+  the ref only if absent, then create a separate local worktree. If another session owns the task
+  or the files overlap, select a non-overlapping slice within the authorized scope or report the conflict.
+  Never overwrite active work.
+- Tasks.md is a generated, advisory snapshot, not a second backlog or an authorization system.
+  Existing active claims remain respected until released or handed off. New work uses Linear and
+  GitHub ownership rather than new claims. If the queue cannot be reached, follow the fallback
+  and transition rules in [queue operations](docs/mde/tasks-md.md); never bypass known ownership
+  or invent a verified reservation. No repeated claim checks before file edits.
+- Verify actual technical dependencies once at the start and at integration. If a prerequisite
+  is incomplete, build independent portions against typed test fixtures, then prove the real
+  integration before marking Done. Record actual blockers; if no safe portion remains, stop after
+  the requested task unless the person directing the session explicitly authorized ongoing task
+  selection. Only then select another independent task within scope. Do not drain queues, erase
+  real dependency edges or ignore explicit owner holds.
+- Agents can update existing Linear steps and progress, commit, push their feature branch and
+  open/update its PR without extra permission. Propose material scope changes, new tasks or
+  priority/dependency changes to the owner; they do not block already authorized work.
+  The coordinator handles priorities and real ownership conflicts, not routine implementation.
+  Keep read-only reviews read-only; no automatic merge, deployment, main push, branch rewrite,
+  destructive hosted change or unauthorized worktree cleanup.
+- Mark implementation complete only with the applicable tests, required CI and actual journey
+  evidence; distinguish PR ready, merged and deployed. Do not infer completion from a docs PR.
+  Keep snapshots generated via supported CLI operations, never hand-edit or bulk-sync them.
+  PROGRESS.md is advisory; reviewed roadmap evidence changes through a focused PR, not as a
+  prerequisite for starting or continuing implementation.
+- Keep Linear issues concise and organized: update existing numbered steps, remove repetition, and record only material evidence, blockers and next actions. Preserve epic tracker groups, task order and table format; put short status, percentage and PR updates inside the existing rows. Keep detailed reports in the owning issue or PR, not the epic; avoid duplicate notes and tasks.
