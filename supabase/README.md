@@ -24,10 +24,11 @@ Next: tenant identity, membership and per-table RLS under SAN-1760/SAN-1761. Zer
 The five versions dated 20261207160000 through 20261207164000 were already
 applied on hosted development; their exact SQL is preserved in Git. The
 new forward migration `20261208051203_restrict_profile_runtime_resolver.sql`
-revokes the obsolete resolver EXECUTE from mde_profile_runtime and wraps
-current_setting calls in scalar SELECTs in the existing SELECT policy.
-The policy's access predicate is unchanged; separating the shared owner
-and tightening its issuer-wide visibility are a subsequent slice. The
+revokes the obsolete resolver EXECUTE from mde_profile_runtime, replaces
+the resolver body so it sets and clears transaction-local actor issuer/subject
+around the lookup, and restores the actor-scoped SELECT predicate while keeping
+the scalar current_setting wrappers. The broad native-issuer disjunct is
+removed. Separating the shared owner remains a subsequent slice. The
 explicit SET LOCAL ROLE / RESET ROLE around the generated revoke is a
 reviewed owner-order exception for the managed migration operator (SET,
 not INHERIT). Do not edit the historical files or weaken profile readiness.
@@ -42,9 +43,10 @@ must prove the same privileges before any release. See PostgreSQL 17
 [ALTER FUNCTION](https://www.postgresql.org/docs/17/sql-alterfunction.html)
 and [role membership](https://www.postgresql.org/docs/17/role-membership.html).
 The temporary broader M11–M13 predicates and M10 grant are historical defects;
-they are never replayed on a live target. The remaining shared-owner predicate
+they are never replayed on a live target. The remaining shared-owner separation
 is intentionally addressed in the subsequent security slice, not by editing
-the historical files or adding a second role to the provisioner.
+the historical files or adding a second role to the provisioner. The broad
+native-issuer read is removed by this correction.
 
 The runner rehearses the exact fourteen-version predecessor, asserts only
 the correction is pending, applies it in disposable managed PostgreSQL

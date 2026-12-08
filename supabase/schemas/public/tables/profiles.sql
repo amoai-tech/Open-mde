@@ -29,8 +29,7 @@ CREATE POLICY "profile_writer_select" ON "public"."profiles"
   FOR SELECT
   TO "mde_profile_writer"
   USING
-    (((identity_issuer = (SELECT current_setting('mde.actor_issuer'::text, true)))
-    AND (identity_subject = (SELECT current_setting('mde.actor_subject'::text, true)))));
+    (((identity_issuer = (SELECT current_setting('mde.actor_issuer'::text, true))) AND (identity_subject = (SELECT current_setting('mde.actor_subject'::text, true)))));
 
 CREATE POLICY "profile_resolver_select" ON "public"."profiles"
   FOR SELECT

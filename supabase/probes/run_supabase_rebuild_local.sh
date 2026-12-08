@@ -118,14 +118,14 @@ echo 'Upgrade from deployed core schema: 13 source neighborhoods match exactly, 
 
 # Rehearse the actual fourteen-receipt predecessor, including the extra grant.
 supabase --workdir "$qa" db reset --version 20261207164000 --no-seed >"$qa/acl-reset.log" 2>&1 || { echo 'ACL predecessor reset failed' >&2; tail -12 "$qa/acl-reset.log" >&2; exit 1; }
-test "$(sql -At -c "select has_function_privilege('mde_profile_runtime','mde_private.resolve_profile_actor(text)','EXECUTE');")" = t
-test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') and not pg_has_role('postgres','mde_profile_writer','USAGE');")" = t
+test "$(sql -At -c "select has_function_privilege('mde_profile_runtime','mde_private.resolve_profile_actor(text)','EXECUTE');")" = t || { echo 'Runtime resolver privilege assertion failed' >&2; exit 1; }
+test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') and not pg_has_role('postgres','mde_profile_writer','USAGE');")" = t || { echo 'Profile writer role membership assertion failed' >&2; exit 1; }
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-plan.log" 2>&1
 expected_acl="$(printf '%s\n' 20261208051203_restrict_profile_runtime_resolver.sql 20261208073613_actor_resolver_owner_role.sql 20261208073713_isolate_actor_resolver_owner.sql)"
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-plan.log")" = "$expected_acl"
 supabase --workdir "$qa" migration up --agent no >"$qa/acl-upgrade.log" 2>&1 || { echo 'ACL corrective upgrade failed' >&2; tail -12 "$qa/acl-upgrade.log" >&2; exit 1; }
-{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null
-sql < supabase/probes/profile_resolver_acl.sql >/dev/null
+{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null || { echo 'Actor resolver roles idempotency check failed' >&2; exit 1; }
+sql < supabase/probes/profile_resolver_acl.sql >/dev/null || { echo 'ACL probe failed' >&2; exit 1; }
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-repeat.log" 2>&1
 if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-repeat.log"; then
   echo 'Unexpected pending migration after ACL correction' >&2; exit 1
@@ -135,7 +135,8 @@ echo 'Fourteen-receipt upgrade, exact ACL correction and repeat dry-run: PASS'
 # Rehearse PR 2 independently from the exact PR 1 predecessor.
 supabase --workdir "$qa" db reset --version 20261208051203 --no-seed >"$qa/owner-reset.log" 2>&1 || { echo 'Owner predecessor reset failed' >&2; tail -12 "$qa/owner-reset.log" >&2; exit 1; }
 test "$(sql -At -c "select pg_get_userbyid(proowner) from pg_proc where oid='mde_private.resolve_profile_actor(text)'::regprocedure;")" = mde_profile_writer
-# The existing policy demonstrably permits a second native profile without actor settings.
+# PR #85 already made the writer actor-scoped at 15 receipts; this predecessor must hide
+# native profiles without actor settings and expose only the current actor with them.
 sql <<'SQL'
 begin;
 insert into public.profiles(identity_issuer,identity_subject,email) values
@@ -143,8 +144,14 @@ insert into public.profiles(identity_issuer,identity_subject,email) values
 ('mde-native-development','before-b','b@example.invalid');
 set local role mde_profile_writer;
 do $$ begin
-  if (select count(id) from public.profiles) <> 2 then
-    raise exception 'Expected shared-owner predecessor exposure';
+  if exists (select id from public.profiles) then
+    raise exception 'Expected actor-scoped predecessor to hide native profiles';
+  end if;
+  perform set_config('mde.actor_issuer','mde-native-development',true);
+  perform set_config('mde.actor_subject','before-a',true);
+  if (select count(id) from public.profiles) <> 1
+    or exists (select id from public.profiles where identity_subject <> 'before-a') then
+    raise exception 'Expected actor-scoped predecessor to expose only the current actor';
   end if;
 end $$;
 rollback;
