@@ -166,18 +166,20 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
 
 - Deliver the smallest working customer journey or requested fix. Read the existing Linear plan,
   choose the next observable outcome and start implementation when the necessary evidence is
-  available. Keep research and planning proportional to the risk; update the existing task steps
-  instead of creating another roadmap for the same work.
+  available. Keep research and planning proportional to the risk while completing the required
+  pre-fix web research and PR citations in "How we work"; update the existing task steps instead
+  of creating another roadmap for the same work.
 - Prefer one focused, reviewable PR per delivery slice. Keep the implementation, relevant
   regression tests and necessary documentation together. Test-first development within that
   branch is encouraged; a separate test, audit, planning or documentation PR is not the default
   outcome of a feature assignment.
 - **Keep Linear tasks and PRs small and simple.** Give each delivery slice one clear outcome,
   one owner, a bounded write-set and focused acceptance criteria. If independent schema, identity,
-  runtime or UI changes become coupled only by the plan, split them into ordered, independently
-  reviewable and testable slices in the existing Linear hierarchy. Keep required atomic changes
-  together; avoid arbitrary file or line limits. If a PR grows beyond its original outcome, stop
-  expanding scope, preserve the work and coordinate a smaller follow-up before continuing.
+  runtime or UI changes become coupled only by the plan, propose ordered, independently
+  reviewable and testable slices to the coordinator for the existing Linear hierarchy. Keep
+  required atomic changes together; avoid arbitrary file or line limits. If a PR grows beyond its
+  original outcome, stop expanding scope, preserve the work and coordinate a smaller follow-up
+  before continuing.
   Do not mix unrelated fixes, migrations, refactors or features. For a necessary larger change,
   explain the dependency, review boundaries, verification and recovery plan.
   Example: reconcile applied Supabase migrations first, repair the profile connection next, and
@@ -193,9 +195,10 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
   from the same tested revision and environment; rerun affected cases when either changes.
   Do not trade away security, independent verification, compatibility or real-journey proof for speed.
 - Prefer finishing or handing off an active slice over opening more unrelated work. If blocked,
-  record the exact technical dependency, owner and smallest next action in Linear; continue only
-  with independent authorized work. Measure progress by demonstrated outcomes, not PR count,
-  document length or tests written. A support-only PR does not complete a feature task.
+  give the coordinator the exact technical dependency, owner and smallest next action to record
+  in Linear through the existing workflow; continue only with independent authorized work.
+  Measure progress by demonstrated outcomes, not PR count, document length or tests written.
+  A support-only PR does not complete a feature task.
 - Example: implement real rental cards with the shared discovery contract, native renderer and
   authorized photo resolver. Include focused regression tests and proof in the owning PR.
   Reuse that frame for Events, Restaurants and Explore; do not create separate frontend engines
