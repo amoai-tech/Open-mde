@@ -120,6 +120,48 @@ Always, without exception:
 - **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Claim Done, merged or deployed only with evidence. If checks are unavailable, incomplete or failing, report the actual status, missing proof and next action; leave completion unverified. Keep Railway Fintech volumes and the existing MDE app intact.
 - **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
 
+### Native-first implementation and verified references
+
+Before custom work, use this order: inspect existing → reuse native → configure → adapt a proven
+example → build only the missing domain behavior. Choose the most efficient safe steps in the
+existing Linear task; eliminate repeated work and unnecessary dependencies, not required proof.
+
+- **OpenBot first.** Read the [feature catalog](docs/mde/openbot-features.md), [OpenBot skill](.claude/skills/openbot/SKILL.md),
+  [official documentation in source](https://github.com/CopilotKit/OpenBot) and current pinned
+  release, tenant configuration and native grants. Prefer existing workspace, chat/composer,
+  bots, skills, tools, apps, channels, history, memory, routines, artifacts and recovery.
+  The catalog is a reference, not proof a feature is enabled; verify actual support and access.
+- **CopilotKit and AG-UI first.** Read the [CopilotKit skill](.claude/skills/copilotkit/SKILL.md),
+  [standard component catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog)
+  and [official repository](https://github.com/CopilotKit/CopilotKit). Inspect installed exports,
+  renderer/registry and native layout/data-access skills. Reuse supported core and advanced
+  components, state/actions and the existing provider before custom UI or transport.
+- **Mastra first.** Read the [Mastra skill](.claude/skills/mastra/SKILL.md),
+  [official docs](https://mastra.ai/docs/agents/overview) and [repository](https://github.com/mastra-ai/mastra).
+  Reuse existing agents, typed tools, workflows, context, streaming and evals in the native
+  managed adapter; use a direct tool when sufficient. Do not add orchestration or a second runtime
+  just to reproduce an existing capability.
+- **Supabase first.** Read the [Supabase skill](.claude/skills/supabase/SKILL.md),
+  [official docs](https://supabase.com/docs) and [repository](https://github.com/supabase/supabase).
+  Reuse canonical schemas, scoped SQL/RPCs, constraints, Storage and supported database features;
+  verify current target, grants, RLS and types. Keep existing identity and migration boundaries.
+- **MCP and skills.** For substantial work select one primary local skill from the skill index
+  and relevant specialists. Use GitHub/Linear MCP for source and task evidence; CopilotKit Docs,
+  Mastra Docs, Supabase MCP and Context7 for affected contracts, supported APIs or authorized
+  read-only inspection; use public research tools for official docs when needed. If a relevant
+  MCP is unavailable, use pinned source, official docs or authorized local CLI and report the
+  gap. Do not require irrelevant calls, expose secrets or bypass the reviewed database workflow.
+- **References in the steps.** Verify the owning lockfile/installed versions and official source
+  at the matching tag/commit. In the existing numbered Linear steps, link the exact docs and
+  GitHub example/file, specify COPY / ADAPT / MODEL / REFERENCE ONLY, destination and focused
+  verification. Use the [linear-task skill](.claude/skills/linear-task/SKILL.md) and one acceptance
+  ledger. For meaningful workflows/architecture, include a real fenced Mermaid flow, sequence or
+  ER diagram in the relevant step/PR; follow [Mermaid syntax](https://mermaid.js.org/syntax/flowchart.html),
+  match dependencies to steps and validate with an available parser or renderer. State limitations.
+  Keep simple fixes lightweight; no decorative diagrams, repeated research or separate docs PR
+  just to record this preflight. If custom work remains necessary, record the gap and why the
+  smallest compatible change is required, then implement and test in the owning feature PR.
+
 ### Feature-first delivery
 
 - Deliver the smallest working customer journey or requested fix. Read the existing Linear plan,
