@@ -19,11 +19,11 @@ type QueryKeyOnly = { queryKey: readonly unknown[] };
  * domain or an account, or one person's results would flash on another's screen.
  */
 function previousPageInScope(
-  previous: DiscoveryPage | undefined,
-  previousQuery: QueryKeyOnly | undefined,
   domainId: DiscoveryDomain["id"],
   actor: string | undefined,
-): DiscoveryPage | undefined {
+  previous?: DiscoveryPage,
+  previousQuery?: QueryKeyOnly,
+) {
   if (previous === undefined || previousQuery === undefined) return undefined;
   const [scope, id, who] = previousQuery.queryKey;
   return scope === "discovery" && id === domainId && who === actor
@@ -54,7 +54,7 @@ export function useDiscoveryResults(
     enabled: actor !== undefined,
     // Keep the last page on screen while new filters load, but never across domains or people.
     placeholderData: (previous, previousQuery) =>
-      previousPageInScope(previous, previousQuery, domain.id, actor),
+      previousPageInScope(domain.id, actor, previous, previousQuery),
     queryFn: async ({ signal }) => {
       const page = parseDiscoveryPage(await domain.fetchPage(filters, signal));
       if (page.results.some((result) => result.ref.kind !== domain.kind)) {

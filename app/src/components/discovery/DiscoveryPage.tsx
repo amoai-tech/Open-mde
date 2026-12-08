@@ -109,7 +109,7 @@ function useDiscoveryState(domain: DiscoveryDomain) {
   const close = useCallback(() => {
     change({ selected: undefined });
   }, [change]);
-  const open = useSelectionEffects(search, query, selected, close);
+  const open = useSelectionEffects(search, query, close, selected);
   useDiscoveryAgentContext(domain, filters, selected);
 
   return {
@@ -134,8 +134,8 @@ function useDiscoveryState(domain: DiscoveryDomain) {
 function useSelectionEffects(
   search: DiscoverySearch,
   query: { isPlaceholderData: boolean; isSuccess: boolean },
-  selected: DiscoveryResult | undefined,
   close: () => void,
+  selected?: DiscoveryResult,
 ) {
   const stale =
     query.isSuccess &&
@@ -165,7 +165,7 @@ function useSelectionEffects(
 function useDiscoveryAgentContext(
   domain: DiscoveryDomain,
   filters: { max?: number; sort?: DiscoverySort },
-  selected: DiscoveryResult | undefined,
+  selected?: DiscoveryResult,
 ) {
   useAgentContext({
     description:
