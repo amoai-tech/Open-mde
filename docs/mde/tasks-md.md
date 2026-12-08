@@ -1,14 +1,63 @@
-# MDE shared agent queue
+# MDE development coordination
 
-Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) for product work and [roadmap.md](roadmap.md) for sequencing. The git-native execution log lives on the dedicated protected branch `tasks-claims`; `TASKS.md` is a generated snapshot, not a second editable backlog. Claude Code and Codex share the same queue. CLI and linter pinned to 0.10.2.
+[Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) owns scope, priority, assignments,
+dependencies and status. [Roadmap](roadmap.md) owns sequencing. GitHub branches and PRs establish
+implementation ownership; TASKS.md is a generated advisory view of the existing git-native log.
+Claude Code and Codex follow the same [AGENTS.md](../../AGENTS.md) rules.
 
-## Initial scope
+## Start work without a coordinator
 
-14 implementation packages and three read-only PR review packages derived from current Linear issues. The coordinator keeps implementation packages blocked until ownership and acceptance are verified. No existing Linear assignments or statuses were changed. Direct unresolved Linear prerequisites are carried as queue dependencies for SAN-1742, SAN-1762, SAN-1782 and SAN-1721. Completed Linear prerequisites (SAN-1759, SAN-1760, SAN-1717, SAN-1722, SAN-1741) were omitted as queue dependencies, but evidence must be rechecked before release. Other roadmap items remain in Linear.
+1. Choose an existing in-scope Linear task (or resume the requested one). Check current status,
+   actual prerequisites, linked PRs, remote branches and local worktrees. A generic coordinator
+   approval message, absent claim, stale snapshot or unrelated failing PR is not a blocker.
+2. Declare the session and write-set in the existing Linear issue; set In Progress when starting
+   implementation if appropriate. Reuse the owning branch/PR with an agreed handoff. A branch
+   already owned by a different session is not available merely because its queue claim is absent.
+3. For a new task with no existing implementation branch, reserve a single deterministic remote
+   branch using GitHub's create-reference operation (not an upsert or force push). Example after
+   verifying current scope/ownership, with the actual task ID and current main revision:
 
-## Daily workflow
+   ```bash
+   task=san-1723
+   branch="$task/work"
+   git fetch origin main
+   base=$(git rev-parse origin/main)
+   gh api --method POST repos/amoai-tech/Open-mde/git/refs \
+     -f "ref=refs/heads/$branch" -f "sha=$base"
+   ```
 
-Read the live queue with the pinned CLI:
+   Only a successful create reserves new work. If the ref exists or the result is uncertain,
+   inspect the remote, Linear and existing owner; do not overwrite or start a competing branch.
+   Fetch the new branch, create an isolated worktree in sibling mde-open-wt and record the branch
+   in Linear. This is an ownership mechanism, not an approval step. Preserve existing branches
+   and worktrees; do not create a second reservation branch for a task with an owning PR.
+4. Implement independent portions immediately. Use typed fixtures for unfinished integrations;
+   keep fixture and live proof distinct. Record actual blockers and continue safe independent work.
+   A shared file needs an agreed write-set or a split; integration/security dependencies still apply.
+5. Run relevant tests, commit/push the feature branch, open/update its PR and record evidence in
+   Linear. Review, required CI, merge protections, applicable real-journey proof and authorized
+   deployments remain unchanged. Do not mark Done from a plan, fixture or docs-only PR.
+
+## Transition from coordinator claims
+
+Before using this policy across sessions, reconcile existing active claims and record their owners
+in Linear and the owning PR/branch; restart or refresh old sessions so all agents use one protocol.
+Retain the protected tasks-claims branch and history. Do not start new queue leases as a prerequisite
+or competing reservation mechanism. Existing active leases must be respected until released,
+completed with evidence, or explicitly handed off through their original fencing receipt.
+If an active legacy lease cannot be reconciled, avoid that task, not the entire project.
+
+After transition, a failed queue fetch/list must not stop otherwise verified Linear/GitHub work.
+When remote ownership itself cannot be verified, use an already owned, known branch for safe
+local work or do read-only investigation; do not publish competing changes or claim new ownership.
+If Linear is unavailable, continue only already authorized, owned scope and report the status gap;
+do not guess at new scope or dependencies. Reconcile when access returns.
+
+## Optional queue maintenance
+
+Use the existing pinned CLI and linter (0.10.2) with DO_NOT_TRACK=1. Install/use the lockfile-backed
+CLI if provided by the repository; otherwise use the existing pinned npx commands below.
+Refresh the live ref without force when available. Do not bulk-sync Linear or hand-edit TASKS.md.
 
 ```bash
 export DO_NOT_TRACK=1
@@ -16,47 +65,41 @@ git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
 npx -y @tasks-md/cli@0.10.2 list --json
 ```
 
-Filter list output explicitly by assignee, blocked reason and open blockedBy IDs: the 0.10.2 git-native list flags returned blocked rows in the live test. Claim itself correctly rejected SAN-1762. Claim only coordinator-authorized work. Use a separate worktree per implementation package. Review packages only inspect existing PRs.
-
-### Coordinator-owned claims and handoff
-
-The coordinator, not the worker agent, reserves the approved task with a unique actor for that agent session. This avoids transferring a fencing token between sessions. On the coordinator's trusted local machine, use a private receipt directory outside the repository. Example (Bash; choose a fresh actor and approved task each time):
+The 0.10.2 list flags are unreliable with the git-native backend; inspect JSON explicitly.
+For an unclaimed task with a verified obsolete administrative blocker, clear only that reason
+through the supported operation. Preserve actual dependency IDs, owner holds and completion evidence.
 
 ```bash
-umask 077
-receipt_dir=$(mktemp -d)
-task=san-1766-review
-actor="mde-qa-$(date +%s)-$$"
-npx -y @tasks-md/cli@0.10.2 claim "$task" --as "$actor" --json > "$receipt_dir/claim.json"
+npx -y @tasks-md/cli@0.10.2 update san-1723 --as mde-queue-maintenance --blocked "" --json
 ```
 
-Check the receipt locally for status `claimed`, matching task and actor, and a nonempty claimId. If the command fails or loses contention, do not dispatch; fetch again and select approved work. Keep the receipt path with the coordinator until finalization. Send the agent only the task ID, actor and current lease expiry from the refreshed live queue (not the receipt or token). The agent verifies live ownership and lease before starting and before each write, and stops if the claim expires or changes. The fencing token is a concurrency identifier, not an authentication secret: the public Git log contains claim events. Do not unnecessarily copy it into chat, PRs, reports or committed files; GitHub write permissions remain the security boundary.
+Refresh and verify the remote log after mutations. On a conflict, refresh and reconcile; do not
+force-push or use an unfenced override. For legacy active claims, the original receipt holder may
+complete or unclaim using the original actor and token after checking live ownership and expiry;
+keep the receipt outside the repo until confirmed. Missing receipt or changed ownership requires
+safe reconciliation, never a takeover.
 
-At handoff, the agent reports task ID, actor, test evidence and blockers. The coordinator refreshes the queue and confirms the live actor, claimId and unexpired lease match its local receipt. Only then, after acceptance, run the following on the trusted machine (use `unclaim` instead of `complete` for unfinished or interrupted work):
+Generate the snapshot and lint it through the pinned commands:
 
 ```bash
-token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["claimId"])' "$receipt_dir/claim.json")
-npx -y @tasks-md/cli@0.10.2 complete "$task" --as "$actor" --claim "$token" --json > "$receipt_dir/result.json"
-unset token
+npx -y @tasks-md/cli@0.10.2 render > TASKS.md
+npx -y @tasks-md/lint@0.10.2 TASKS.md
 ```
 
-Confirm status `ok` and the expected state in a refreshed live queue before removing the local receipts. If finalization fails, keep the receipt and reconcile; if the receipt is missing, lease expires or owner/token changes, stop and use normal coordinator reassignment after verifying expiry. Never use an unfenced override, force-push, or complete unfinished implementation. Do not run these commands with shell tracing.
+Snapshot drift is advisory; fix it in a reviewed PR when useful. A snapshot is not a permission
+check. The existing PR lint validates syntax; do not enable mandatory claim enforcement.
+Agents can report verified progress directly on existing Linear issues. New scope and material
+priority/dependency changes are owner decisions; proposing them does not stop existing work.
 
-## Linear connection and reconciliation
+## Example: SAN-1723
 
-The native `tasks sync linear` imports titles, priorities and labels but not formal dependencies or owners. Do not run it into TASKS.md. Use the connected Linear issue view and issue relations (or Linear API with an authorized local credential) to refresh each selected issue. Read status, assignee, delegate and blockedBy relations. Keep assigned work blocked; include each unresolved dependency in the queue or retain an explicit external blocker. Never clear blockers solely because an issue says Done; verify linked evidence. Coordinator updates execution packages through pinned `tasks update` / `tasks create` after confirming current Linear state. No automated or two-way synchronization is installed.
+The native Records template can be built and tested against the existing typed discovery contract
+while the live fetcher is being finished. Check SAN-1722, PR #47 and overlapping UI owners, reserve
+the task branch, implement Rentals and Events with honest loading/error states, and verify desktop
+and mobile. Real search/viewing integration remains pending until its actual dependencies pass.
 
-## Snapshot and CI
-
-After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. No scheduled push, force-push, log compaction or auto-merge. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
-
-## Verification
-
-- Two installed coding agents completed independent read-only review packages on the live shared queue: Claude Code reviewed PR #61 (open, Codacy action required, several checks pending, author-reported local PostgreSQL probes only); Codex reviewed PR #47 (open, approved, applicable checks passed, verify mergeability and skipped checks). Both review claims were completed with their original actor and token. Underlying implementation issues remain open.
-- Migration preserves title, tags, details and blockers but drops standalone Acceptance metadata. The acceptance rule is in AGENTS.md and this guide; future package-specific criteria must be included in the Details body before import.
-
-- Disposable Git remote: exactly one winner for concurrent same-task claims; dependent claim rejected.
-- Open-MDE shared remote: same real review-task claim race produced one winner; dependent SAN-1762 claim rejected. Refresh a stale local ref without force before retrying.
-- A queue review is not feature implementation or production acceptance. No hosted changes or deployment are authorized by this setup.
-
-References: [official spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md), [fleet coordination](https://github.com/tasksmd/tasks.md/blob/main/spec.md#fleet-coordination), [Linear sync](https://github.com/tasksmd/tasks.md/blob/main/docs/user-stories/06-issue-tracker-flows-to-agents.md).
+References:
+- [Claude Code development loop](https://code.claude.com/docs/en/how-claude-code-works)
+- [GitHub create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference)
+- [Tasks.md spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md)
+- [Git worktrees](https://git-scm.com/docs/git-worktree)

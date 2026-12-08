@@ -168,7 +168,7 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
   choose the next observable outcome and start implementation when the necessary evidence is
   available. Keep research and planning proportional to the risk while completing the required
   pre-fix web research and PR citations in "How we work"; propose updates to the existing task
-  steps through the coordinator instead of creating another roadmap for the same work.
+  steps directly within authorized scope instead of creating another roadmap for the same work.
 - Prefer one focused, reviewable PR per delivery slice. Keep the implementation, relevant
   regression tests and necessary documentation together. Test-first development within that
   branch is encouraged; a separate test, audit, planning or documentation PR is not the default
@@ -176,7 +176,7 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
 - **Keep Linear tasks and PRs small and simple.** Give each delivery slice one clear outcome,
   one owner, a bounded write-set and focused acceptance criteria. If independent schema, identity,
   runtime or UI changes become coupled only by the plan, propose ordered, independently
-  reviewable and testable slices to the coordinator for the existing Linear hierarchy. Keep
+  reviewable and testable slices in the existing Linear hierarchy. Keep
   required atomic changes together; avoid arbitrary file or line limits. If a PR grows beyond its
   original outcome, stop expanding scope, preserve the work and coordinate a smaller follow-up
   before continuing.
@@ -195,8 +195,8 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
   from the same tested revision and environment; rerun affected cases when either changes.
   Do not trade away security, independent verification, compatibility or real-journey proof for speed.
 - Prefer finishing or handing off an active slice over opening more unrelated work. If blocked,
-  give the coordinator the exact technical dependency, owner and smallest next action to record
-  in Linear through the existing workflow; continue only with independent authorized work.
+  record the exact technical dependency, owner and smallest next action in Linear; continue
+  independent in-scope work without waiting for coordinator permission.
   Measure progress by demonstrated outcomes, not PR count, document length or tests written.
   A support-only PR does not complete a feature task.
 - Example: implement real rental cards with the shared discovery contract, native renderer and
@@ -209,9 +209,32 @@ For explicit Ponytail or Graphify requests, follow the [developer tooling guide]
 
 ## Task Management
 
-- Linear is authoritative for product scope, assignment, status and formal dependencies. Read the current issue, existing PR and MDE roadmap before starting. TASKS.md is a generated execution snapshot; never hand-edit or bulk-sync it into the live queue.
-- Use the pinned Tasks.md CLI 0.10.2 with DO_NOT_TRACK=1. The protected tasks-claims branch is the shared execution log. Fetch it without force before selecting or claiming. The coordinator reserves each task with a unique actor per agent session and retains the claim receipt outside the repository; agents receive only assignment metadata. On contention, refresh and retry only if still unclaimed; never steal or bypass an active claim.
-- Use a separate worktree per task and declare the intended write-set. Reuse existing PRs. Only coordinator-approved tasks may be started; do not clear blockers without current Linear and code evidence. Existing owners keep their work. Read-only review packages are separate from implementation.
-- The local next-task skill is single-task only. Never roam, drain queues, auto-merge/close PRs, delete worktrees, deploy, push main, rewrite the claims branch or change hosted data. Keep queue and PR updates separate. Verify test results and current claim before any permitted write.
-- Coordinator alone completes implementation packages after accepted evidence, required CI and applicable deployment verification; release claims if interrupted using the original receipt; no unfenced override. Never infer completion from a merged docs PR. Update Linear through its existing workflow. See [queue operations](docs/mde/tasks-md.md).
+- Linear is authoritative for product scope, assignment, status and formal dependencies. Existing
+  in-scope development tasks may be selected and started independently unless explicitly paused,
+  assigned to another active implementer, or technically unsafe. No coordinator approval,
+  Tasks.md claim, or snapshot refresh is required to start, edit, test or push a feature PR.
+- Before editing, check the exact Linear issue, current GitHub branches/PRs, local worktrees and
+  intended write-set. Record the session, scope and branch in Linear. Reuse the owning branch/PR
+  with an agreed handoff; do not treat a shared human assignee as proof of session ownership.
+  For new independent work reserve the deterministic remote branch `san-NNNN/work` by creating
+  the ref only if absent, then create a separate local worktree. If another session owns the task
+  or the files overlap, select a non-overlapping slice or another task. Never overwrite active work.
+- Tasks.md is a generated, advisory snapshot, not a second backlog or an authorization system.
+  Existing active claims remain respected until released or handed off. New work uses Linear and
+  GitHub ownership rather than new claims. If the queue cannot be reached, follow the fallback
+  and transition rules in [queue operations](docs/mde/tasks-md.md); never bypass known ownership
+  or invent a verified reservation. No repeated claim checks before file edits.
+- Verify actual technical dependencies once at the start and at integration. If a prerequisite
+  is incomplete, build independent portions against typed test fixtures, then prove the real
+  integration before marking Done. Record actual blockers and move to another independent task
+  when no safe portion remains. Do not erase real dependency edges or explicit owner holds.
+- Agents can update existing Linear steps and progress, commit, push their feature branch and
+  open/update its PR without extra permission. Propose material scope changes, new tasks or
+  priority/dependency changes to the owner; they do not block already authorized work.
+  The coordinator handles priorities and real ownership conflicts, not routine implementation.
+  Keep read-only reviews read-only; no automatic merge, deployment, main push, branch rewrite,
+  destructive hosted change or unauthorized worktree cleanup.
+- Mark implementation complete only with the applicable tests, required CI and actual journey
+  evidence; distinguish PR ready, merged and deployed. Do not infer completion from a docs PR.
+  Keep snapshots generated via supported CLI operations, never hand-edit or bulk-sync them.
 - Keep Linear issues concise and organized: update existing numbered steps, remove repetition, and record only material evidence, blockers and next actions. Preserve epic tracker groups, task order and table format; put short status, percentage and PR updates inside the existing rows. Keep detailed reports in the owning issue or PR, not the epic; avoid duplicate notes and tasks.
