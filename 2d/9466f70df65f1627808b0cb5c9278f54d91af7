@@ -1,0 +1,19 @@
+AGENTS.md
+  s_8103c45867328f::t_4b7c26cd694043 170-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d9466f70df65f1627808b0cb5c9278f54d91af7",
+  "prompts": {},
+  "sessions": {
+    "s_8103c45867328f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2543a-e338-7180-b2f5-029ad091cea6",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
