@@ -1,0 +1,40 @@
+app/src/routes/_authed/_app/events.tsx
+  s_c41eab0a3ae4cc::t_199360b48d77fb 1-20
+app/src/lib/mde/discovery-domains.ts
+  s_c41eab0a3ae4cc::t_07e759529569ac 1-91,93
+  s_c41eab0a3ae4cc::t_c442b9e3919f05 92,94-100,102
+  s_c41eab0a3ae4cc::t_ada9a26f93c5da 101,103-109
+app/src/routes/_authed/_app/rentals.tsx
+  s_c41eab0a3ae4cc::t_ffd49d2f8cefc8 1-20
+app/src/components/discovery/use-discovery-results.ts
+  s_c41eab0a3ae4cc::t_6bf39853cfc2a0 1-38
+app/src/lib/navigation.ts
+  s_c41eab0a3ae4cc::t_5d340bcb3a4edd 4-5,16-19,47-48,59-60,165-169,185,187-208
+app/src/components/discovery/DiscoveryPage.tsx
+  s_c41eab0a3ae4cc::t_52c6cc22f72a5f 1-254
+  s_c41eab0a3ae4cc::t_a3dd9b28616ca5 255-266
+app/src/routeTree.gen.ts
+  s_c41eab0a3ae4cc::t_5fd076e06b8e1a 29,33,252-256,272-276,1034,1038,1187,1191,1344,1348,1503,1507,1656,1660,1812,1816,2085-2091,2113-2119,3258,3262,3327,3331
+app/src/components/discovery/discovery-fixture.ts
+  s_c41eab0a3ae4cc::t_81ada0fb494665 1-103
+app/tests/discovery-page.test.tsx
+  s_c41eab0a3ae4cc::t_2cabb7beb1919f 1-179,184
+  s_c41eab0a3ae4cc::t_7a1879228f1a50 180-183
+  s_c41eab0a3ae4cc::t_44df2b186d5458 185-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e13896279fb7a12e9ee39651418328cd7727cde1",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
