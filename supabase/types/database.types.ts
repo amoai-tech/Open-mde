@@ -174,6 +174,7 @@ export type Database = {
           landlord_id: string;
         }[];
       };
+      resolve_profile_actor: { Args: { p_actor_id: string }; Returns: string };
       search_rentals: {
         Args: {
           p_currency?: string;
