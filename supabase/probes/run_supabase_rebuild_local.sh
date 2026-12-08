@@ -117,13 +117,13 @@ echo 'Upgrade from deployed core schema: 13 source neighborhoods match exactly, 
 
 # Rehearse the actual fourteen-receipt predecessor, including the extra grant.
 supabase --workdir "$qa" db reset --version 20261207164000 --no-seed >"$qa/acl-reset.log" 2>&1 || { echo 'ACL predecessor reset failed' >&2; tail -12 "$qa/acl-reset.log" >&2; exit 1; }
-test "$(sql -At -c "select has_function_privilege('mde_profile_runtime','mde_private.resolve_profile_actor(text)','EXECUTE');")" = t
-test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') and not pg_has_role('postgres','mde_profile_writer','USAGE');")" = t
+test "$(sql -At -c "select has_function_privilege('mde_profile_runtime','mde_private.resolve_profile_actor(text)','EXECUTE');")" = t || { echo 'Runtime resolver privilege assertion failed' >&2; exit 1; }
+test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') and not pg_has_role('postgres','mde_profile_writer','USAGE');")" = t || { echo 'Profile writer role membership assertion failed' >&2; exit 1; }
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-plan.log" 2>&1
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-plan.log")" = 20261208051203_restrict_profile_runtime_resolver.sql
 supabase --workdir "$qa" migration up --agent no >"$qa/acl-upgrade.log" 2>&1 || { echo 'ACL corrective upgrade failed' >&2; tail -12 "$qa/acl-upgrade.log" >&2; exit 1; }
-{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null
-sql < supabase/probes/profile_resolver_acl.sql >/dev/null
+{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null || { echo 'Actor resolver roles idempotency check failed' >&2; exit 1; }
+sql < supabase/probes/profile_resolver_acl.sql >/dev/null || { echo 'ACL probe failed' >&2; exit 1; }
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-repeat.log" 2>&1
 if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-repeat.log"; then
   echo 'Unexpected pending migration after ACL correction' >&2; exit 1
