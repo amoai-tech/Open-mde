@@ -1,0 +1,191 @@
+import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { CopilotKitContext } from "@copilotkit/react-core/v2/context";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { DiscoveryPage } from "@/components/discovery/DiscoveryPage";
+import { samplePage } from "@/components/discovery/discovery-fixture";
+import { currentUserQueryOptions } from "@/lib/auth/queries";
+import {
+  DISCOVERY_DOMAINS,
+  type DiscoveryDomain,
+  discoverySearchSchema,
+} from "@/lib/mde/discovery-domains";
+import { navigationFor } from "@/lib/navigation";
+
+beforeAll(() => {
+  GlobalRegistrator.register();
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
+afterEach(cleanup);
+afterAll(() => GlobalRegistrator.unregister());
+
+type Context = { description: string; value: string };
+
+function mount(
+  href: string,
+  fetchPage: DiscoveryDomain["fetchPage"] = async (filters) =>
+    samplePage("rentals", filters),
+) {
+  const domain: DiscoveryDomain = {
+    ...DISCOVERY_DOMAINS.rentals,
+    enabled: true,
+    fetchPage,
+  };
+  const root = createRootRoute({ component: Outlet });
+  const rentals = createRoute({
+    getParentRoute: () => root,
+    path: "/rentals",
+    validateSearch: discoverySearchSchema,
+    component: () => <DiscoveryPage domain={domain} />,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([rentals]),
+    history: createMemoryHistory({ initialEntries: [href] }),
+  });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  queryClient.setQueryData(currentUserQueryOptions().queryKey, {
+    id: "user-1",
+  } as never);
+  const contexts: Context[] = [];
+  const copilotkit = {
+    addContext: (context: Context) => {
+      contexts.push(context);
+      return String(contexts.length);
+    },
+    removeContext: () => {},
+    subscribe: () => ({ unsubscribe() {} }),
+  };
+  render(
+    <CopilotKitContext.Provider
+      value={
+        { copilotkit } as unknown as ComponentProps<
+          typeof CopilotKitContext.Provider
+        >["value"]
+      }
+    >
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router as never} />
+      </QueryClientProvider>
+    </CopilotKitContext.Provider>,
+  );
+  return { router, contexts };
+}
+
+const screen = {
+  get body() {
+    return within(document.body);
+  },
+};
+const openRecord = () =>
+  document.querySelector("[data-record]")?.getAttribute("data-record");
+
+test("filters, sort and the chosen record round-trip through the address", async () => {
+  const href = "/rentals?max=3500000&selected=mde:rental:sample-rental-1";
+  const { router, contexts } = mount(href);
+
+  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-1"));
+  // 3.8M is over the limit; an unknown price stays, since it is not known to be over.
+  expect(screen.body.getAllByText("Sample loft in Laureles")).toHaveLength(2); // row + sheet title
+  expect(screen.body.getByText("Sample studio in El Poblado")).toBeTruthy();
+  expect(screen.body.queryByText(/3,800,000/)).toBeNull();
+
+  await act(() =>
+    router.navigate({
+      to: ".",
+      search: (previous: object) => ({
+        ...previous,
+        sort: "price-desc" as const,
+      }),
+    }),
+  );
+  expect(router.state.location.search).toEqual({
+    max: 3_500_000,
+    sort: "price-desc",
+    selected: "mde:rental:sample-rental-1",
+  });
+
+  // A reload of that address opens the same record, with the same safe page context.
+  const reloaded = router.state.location.href;
+  cleanup();
+  const again = mount(reloaded);
+  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-1"));
+  for (const seen of [contexts, again.contexts]) {
+    expect(JSON.parse(seen.at(-1)?.value ?? "{}")).toEqual({
+      domain: "rentals",
+      maxPrice: 3_500_000,
+      sort: "price-desc",
+      selected: {
+        provider: "mde",
+        kind: "rental",
+        recordId: "sample-rental-1",
+      },
+    });
+  }
+});
+
+test("two records with the same title select by id, and Escape closes", async () => {
+  const { router } = mount("/rentals");
+  const rows = await screen.body.findAllByRole("button", {
+    name: /Sample loft in Laureles/,
+  });
+  expect(rows).toHaveLength(2);
+
+  fireEvent.click(rows[1] as HTMLElement);
+  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-2"));
+  expect(router.state.location.search).toEqual({
+    selected: "mde:rental:sample-rental-2",
+  });
+  expect(screen.body.getAllByText(/3,800,000/).length).toBeGreaterThan(0);
+
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+});
+
+test("an empty page says so, and a malformed page is an error, not results", async () => {
+  mount("/rentals", async (filters) => samplePage("rentals", filters, []));
+  expect(await screen.body.findByText("No rentals match")).toBeTruthy();
+
+  cleanup();
+  mount("/rentals", async () => ({ results: "not a page" }));
+  expect((await screen.body.findByRole("alert")).textContent).toContain(
+    "Rentals could not load",
+  );
+  expect(screen.body.queryByRole("button", { name: /Sample/ })).toBeNull();
+});
+
+test("a disabled domain is hidden from the menu, and other tenants get none", () => {
+  const domains = {
+    rentals: { ...DISCOVERY_DOMAINS.rentals, enabled: true },
+    events: { ...DISCOVERY_DOMAINS.events, enabled: false },
+  };
+  const ids = (tenant: string) =>
+    navigationFor("member", "team", false, tenant, domains).map(
+      (item) => item.id,
+    );
+  expect(ids("mde").slice(0, 1)).toEqual(["rentals"]);
+  expect(ids("mde")).not.toContain("events");
+  expect(ids("openbot")).not.toContain("rentals");
+});

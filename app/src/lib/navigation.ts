@@ -1,6 +1,8 @@
 import {
   type Icon,
   IconBolt,
+  IconBuilding,
+  IconCalendarTime,
   IconLayoutCollage,
   IconPlug,
   IconSettings,
@@ -11,6 +13,10 @@ import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
 import { appConfig } from "@/lib/generated/application-config";
+import {
+  DISCOVERY_DOMAINS,
+  type DiscoveryDomain,
+} from "@/lib/mde/discovery-domains";
 import {
   deploymentCapabilitiesQueryOptions,
   offersMemory,
@@ -38,6 +44,8 @@ export type NavigationItem =
   | {
       kind?: undefined;
       id:
+        | "rentals"
+        | "events"
         | "artifacts"
         | "bots"
         | "routines"
@@ -48,6 +56,8 @@ export type NavigationItem =
         | "settings";
       label: string;
       to:
+        | "/rentals"
+        | "/events"
         | "/artifacts"
         | "/bots"
         | "/routines"
@@ -152,6 +162,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
 ];
 
+const DISCOVERY_ICONS: Record<DiscoveryDomain["id"], Icon> = {
+  rentals: IconBuilding,
+  events: IconCalendarTime,
+};
+
 /**
  * The destinations this person may open, in order. Admin is in every edition, for an admin: in the
  * personal edition that is the one person, whom single-user mode makes the admin. The personal
@@ -167,14 +182,30 @@ export function navigationFor(
   edition: "team" | "personal" = "team",
   cloud = false,
   tenantId = appConfig.brand.tenantId,
+  domains: Record<DiscoveryDomain["id"], DiscoveryDomain> = DISCOVERY_DOMAINS,
 ): readonly NavigationItem[] {
-  const allowed = NAVIGATION.filter(
-    (item) =>
-      item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
-  ).filter(
-    (item) =>
-      item.kind === "dialog" || !item.adminOnly || isOrganizationAdmin(role),
-  );
+  // MDE's discovery pages lead, and only those enabled: a hidden domain has no entry.
+  const discovery: NavigationItem[] =
+    tenantId === "mde"
+      ? Object.values(domains)
+          .filter((domain) => domain.enabled)
+          .map((domain) => ({
+            id: domain.id,
+            label: domain.label,
+            to: `/${domain.id}`,
+            icon: DISCOVERY_ICONS[domain.id],
+            section: "primary",
+          }))
+      : [];
+  const allowed = [...discovery, ...NAVIGATION]
+    .filter(
+      (item) =>
+        item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
+    )
+    .filter(
+      (item) =>
+        item.kind === "dialog" || !item.adminOnly || isOrganizationAdmin(role),
+    );
   // This is presentation only: native route and server authorization are unchanged.
   // Keep the assistant panel, chat and memory accessible; place advanced setup
   // alongside the account for MDE team members, not for organization admins.
