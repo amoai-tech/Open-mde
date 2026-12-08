@@ -20,7 +20,9 @@ export const RENTAL_RPC_ROW = {
   updated_at: "2026-12-02T17:00:00+00:00",
 };
 
-// Synthetic wire fixture matching PR #78's SearchRentalsOutputSchema at b53e5f929.
+// Synthetic snapshot of PR #78 SearchRentalsOutputSchema at b53e5f929.
+// Checked against that exact schema during audit; not automatic drift detection.
+// Once the tool lands, its owner should validate this fixture using the imported schema.
 // The tool returns a page count, not a global total, and never returns private object keys.
 export const RENTAL_TOOL_SEARCH_OUTPUT = {
   listings: [

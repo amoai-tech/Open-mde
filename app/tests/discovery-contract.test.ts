@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   acceptPage,
   DiscoveryPageSchema,
+  deduplicateDiscoveryResults,
   parseDiscoveryPage,
   SearchRentalRowSchema,
   searchRentalToResult,
@@ -814,7 +815,7 @@ describe("audited photo count and data quality", () => {
   });
 });
 
-test("shared RPC fixture agrees with the inspected rental tool wire fixture", () => {
+test("shared RPC fixture agrees with the pinned PR #78 wire snapshot", () => {
   const mapped = searchRentalToResult(
     SearchRentalRowSchema.parse(RENTAL_RPC_ROW),
     {},
@@ -840,4 +841,21 @@ test("shared RPC fixture agrees with the inspected rental tool wire fixture", ()
   expect(JSON.stringify(RENTAL_TOOL_SEARCH_OUTPUT)).not.toContain(
     RENTAL_RPC_ROW.image_paths[0],
   );
+});
+
+test("producer deduplication boundary validates malformed records before deduplicating", () => {
+  const mapped = searchRentalToResult(
+    SearchRentalRowSchema.parse(RENTAL_RPC_ROW),
+    {},
+  );
+  expect(deduplicateDiscoveryResults([mapped, mapped])).toEqual([mapped]);
+  expect(() =>
+    deduplicateDiscoveryResults([mapped, { ...mapped, ref: null }]),
+  ).toThrow("ref");
+  expect(() =>
+    deduplicateDiscoveryResults([
+      mapped,
+      { ...mapped, ref: { ...mapped.ref, recordId: null } },
+    ]),
+  ).toThrow("recordId");
 });

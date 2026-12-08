@@ -255,10 +255,10 @@ export const DiscoveryResultSchema = z
   });
 export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
 
-/** Keep the first result in producer order for each canonical identity, not display title.
- * Call after validation: an invalid duplicate must not bypass schema checks.
- */
-export function deduplicateDiscoveryResults(
+const DiscoveryResultsSchema = z.array(DiscoveryResultSchema).max(100);
+
+/** Internal helper: individual records have already passed DiscoveryResultsSchema. */
+function deduplicateValidatedResults(
   results: DiscoveryResult[],
 ): DiscoveryResult[] {
   const identities = new Set<string>();
@@ -277,6 +277,13 @@ export function deduplicateDiscoveryResults(
   });
 }
 
+/** Validate every record before keeping the first occurrence of each canonical identity.
+ * Producers may use this boundary independently; malformed records throw a Zod error.
+ */
+export function deduplicateDiscoveryResults(input: unknown): DiscoveryResult[] {
+  return deduplicateValidatedResults(DiscoveryResultsSchema.parse(input));
+}
+
 export const DiscoveryPageSchema = z
   .object({
     /**
@@ -288,7 +295,7 @@ export const DiscoveryPageSchema = z
     requestSeq: z.number().int().nonnegative(),
     /** Identifies the accepted result set; bumped only when a page is accepted. */
     resultRevision: nonEmpty,
-    results: z.array(DiscoveryResultSchema).max(100),
+    results: DiscoveryResultsSchema,
     total: z.number().int().nonnegative(),
     appliedFilters: z.record(z.string(), z.unknown()),
     /** A newer request is in flight; the results on screen are the last safe ones. */
@@ -296,11 +303,12 @@ export const DiscoveryPageSchema = z
     asOf: z.string().datetime({ offset: true }),
   })
   .strict()
-  // Validate every raw result before removing duplicates. Keep upstream total unchanged:
-  // a single page cannot establish the total number of distinct records across all pages.
+  // Every individual result has passed its schema; deduplicate before checking the
+  // page-level count invariant. Keep upstream total unchanged: a single page cannot
+  // establish the total number of distinct records across all pages.
   .transform((value) => ({
     ...value,
-    results: deduplicateDiscoveryResults(value.results),
+    results: deduplicateValidatedResults(value.results),
   }))
   .superRefine((value, ctx) => {
     // A page cannot report fewer totals than the results it actually carries.
