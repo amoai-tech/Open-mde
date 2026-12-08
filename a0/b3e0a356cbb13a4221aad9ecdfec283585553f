@@ -1,0 +1,34 @@
+supabase/README.md
+  h_19419f0c5aa8e2 22-43
+supabase/activation.md
+  h_19419f0c5aa8e2 6-26
+supabase/migrations/20261208051203_restrict_profile_runtime_resolver.sql
+  h_19419f0c5aa8e2 1-17
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 1-36
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 79,89,99,106,118-131
+supabase/schemas/_custom/actor_resolver_roles.sql
+  h_19419f0c5aa8e2 1-13
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_19419f0c5aa8e2 1-21
+supabase/schemas/mde_private/schema.sql
+  h_19419f0c5aa8e2 4-5
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 32-33
+supabase/types/database.types.ts
+  h_19419f0c5aa8e2 177
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 86-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a0b3e0a356cbb13a4221aad9ecdfec283585553f",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
