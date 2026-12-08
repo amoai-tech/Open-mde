@@ -1,0 +1,24 @@
+.claude/skills/INDEX.md
+  h_19419f0c5aa8e2 14
+.claude/skills/next-task/SKILL.md
+  h_19419f0c5aa8e2 3,8-12
+AGENTS.md
+  h_19419f0c5aa8e2 3-6,80-91
+docs/mde/agent-rules.md
+  h_19419f0c5aa8e2 5,17
+docs/mde/roadmap.md
+  h_19419f0c5aa8e2 296
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 1,3,5,7,10,13,15,17,19,21,23,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "29bdaa6e1b811594cde6d95b8fba3ff04724571d",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
