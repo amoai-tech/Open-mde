@@ -216,6 +216,8 @@ export const DiscoveryResultSchema = z
      * never be rendered directly; a resolver turns them into signed URLs (SAN-1768).
      */
     imagePaths: z.array(imagePath).max(50).optional(),
+    /** Full source-recorded photo count, not a count of authorized or loadable images. */
+    photoCount: z.number().int().nonnegative().optional(),
     /** Where an external listing lives, so the `source` action has a destination. */
     sourceUrl: httpsUrl.optional(),
     /** Amenities stay a list; a joined string loses which comma separated which item. */
@@ -232,6 +234,16 @@ export const DiscoveryResultSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
+    if (
+      value.photoCount !== undefined &&
+      value.photoCount < (value.imagePaths?.length ?? 0)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["photoCount"],
+        message: "photoCount cannot be smaller than the preview",
+      });
+    }
     // A `source` button with nowhere to go is a dead control.
     if (value.actions.includes("source") && value.sourceUrl === undefined) {
       ctx.addIssue({
@@ -395,8 +407,28 @@ function boundedText(value: string, limit: number): string {
   return value.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
 }
 
+/** No identifiers, field values, coordinates, URLs or storage paths leave this diagnostic. */
+export type RentalMappingDiagnostics = Partial<
+  Record<
+    | "invalidPrice"
+    | "invalidLocation"
+    | "invalidDimensions"
+    | "invalidImagePaths"
+    | "invalidMedia"
+    | "invalidSourceUrl",
+    number
+  >
+>;
+type ReportInvalid = (
+  field: keyof RentalMappingDiagnostics,
+  count?: number,
+) => void;
+
 /** The facts a rental row contributes, each present only when the row actually has it. */
-function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
+function rentalFacts(
+  row: SearchRentalRow,
+  report: ReportInvalid,
+): DiscoveryResult["facts"] {
   const facts: DiscoveryResult["facts"] = {};
   if (
     row.neighborhood !== null &&
@@ -408,13 +440,16 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
   if (row.city !== null && row.city.trim() !== "")
     facts.city = { value: boundedText(row.city.trim(), 500) };
 
-  const numbers: [string, number | undefined][] = [
-    ["bedrooms", toNumber(row.bedrooms)],
-    ["bathrooms", toNumber(row.bathrooms)],
-    ["sizeSqm", toNumber(row.size_sqm)],
-  ];
-  for (const [key, value] of numbers) {
+  const numbers = [
+    ["bedrooms", row.bedrooms],
+    ["bathrooms", row.bathrooms],
+    ["sizeSqm", row.size_sqm],
+  ] as const;
+  for (const [key, raw] of numbers) {
+    if (raw === null) continue;
+    const value = toNumber(raw);
     if (value !== undefined && value >= 0) facts[key] = { value };
+    else report("invalidDimensions");
   }
 
   if (row.furnished !== null) facts.furnished = { value: row.furnished };
@@ -428,32 +463,49 @@ function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
 }
 
 /** The row's link, only when it is an https destination worth opening. */
-function rentalSourceUrl(row: SearchRentalRow): string | undefined {
+function rentalSourceUrl(
+  row: SearchRentalRow,
+  report: ReportInvalid,
+): string | undefined {
   if (row.source_url === null) return undefined;
-  return HTTPS_ONLY.safeParse(row.source_url).success
-    ? row.source_url
-    : undefined;
+  if (HTTPS_ONLY.safeParse(row.source_url).success) return row.source_url;
+  report("invalidSourceUrl");
+  return undefined;
 }
 
 /** Price and currency arrive together; a half price is not representable. */
-function rentalPrice(row: SearchRentalRow): Price | undefined {
+function rentalPrice(
+  row: SearchRentalRow,
+  report: ReportInvalid,
+): Price | undefined {
+  if (row.price_monthly === null) return undefined;
   const amount = toNumber(row.price_monthly);
-  if (amount === undefined || row.currency === null) return undefined;
+  if (amount === undefined || row.currency === null) {
+    report("invalidPrice");
+    return undefined;
+  }
   const parsed = PriceSchema.safeParse({
     amount,
     currency: row.currency,
     period: "month",
   });
-  return parsed.success ? parsed.data : undefined;
+  if (parsed.success) return parsed.data;
+  report("invalidPrice");
+  return undefined;
 }
 
 /** Both coordinates or neither; the row carries no accuracy, so the pin is never `exact`. */
-function rentalLocation(row: SearchRentalRow): GeoPoint | undefined {
+function rentalLocation(
+  row: SearchRentalRow,
+  report: ReportInvalid,
+): GeoPoint | undefined {
+  if (row.latitude === null && row.longitude === null) return undefined;
   const lat = toNumber(row.latitude);
   const lng = toNumber(row.longitude);
-  if (lat === undefined || lng === undefined) return undefined;
   const parsed = GeoPointSchema.safeParse({ lat, lng, precision: "unknown" });
-  return parsed.success ? parsed.data : undefined;
+  if (parsed.success) return parsed.data;
+  report("invalidLocation");
+  return undefined;
 }
 
 /**
@@ -465,7 +517,12 @@ function rentalLocation(row: SearchRentalRow): GeoPoint | undefined {
  */
 export function searchRentalToResult(
   row: SearchRentalRow,
-  options: { recordVersion?: string | Date; media?: Media[] },
+  options: {
+    recordVersion?: string | Date;
+    media?: Media[];
+    /** Server adapter can route this bounded, value-free event to its existing telemetry. */
+    onDiagnostic?: (diagnostics: RentalMappingDiagnostics) => void;
+  },
 ): DiscoveryResult {
   const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
   // Only a version the caller or the row actually has; never a fetch time or a constant.
@@ -473,14 +530,25 @@ export function searchRentalToResult(
   if (version !== undefined)
     ref.recordVersion = normalizeRecordVersion(version);
 
-  const sourceUrl = rentalSourceUrl(row);
-  const price = rentalPrice(row);
-  const location = rentalLocation(row);
+  const diagnostics: RentalMappingDiagnostics = {};
+  const report: ReportInvalid = (field, count = 1) => {
+    diagnostics[field] = (diagnostics[field] ?? 0) + count;
+  };
+  const sourceUrl = rentalSourceUrl(row, report);
+  const price = rentalPrice(row, report);
+  const location = rentalLocation(row, report);
+  const media: Media[] = [];
+  for (const item of options.media ?? []) {
+    const parsed = MediaSchema.safeParse(item);
+    if (!parsed.success) report("invalidMedia");
+    else if (media.length < 20) media.push(parsed.data);
+  }
   const result: DiscoveryResult = {
     ref,
     title: boundedText(row.title, 300),
-    media: options.media ?? [],
-    facts: rentalFacts(row),
+    media,
+    photoCount: row.image_paths.length,
+    facts: rentalFacts(row, report),
     actions:
       sourceUrl !== undefined
         ? ["details", "compare", "save", "source"]
@@ -489,10 +557,13 @@ export function searchRentalToResult(
 
   if (price !== undefined) result.price = { value: price };
   if (location !== undefined) result.location = { value: location };
-  const imagePaths = row.image_paths
-    .filter((path) => imagePath.safeParse(path).success)
-    .slice(0, 50);
-  if (imagePaths.length > 0) result.imagePaths = imagePaths;
+  const imagePaths = row.image_paths.filter(
+    (path) => imagePath.safeParse(path).success,
+  );
+  const invalidPathCount = row.image_paths.length - imagePaths.length;
+  if (invalidPathCount > 0) report("invalidImagePaths", invalidPathCount);
+  const previewPaths = imagePaths.slice(0, 50);
+  if (previewPaths.length > 0) result.imagePaths = previewPaths;
   if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
   if (row.amenities !== null) {
     const amenities = row.amenities
@@ -501,5 +572,10 @@ export function searchRentalToResult(
       .slice(0, 50);
     if (amenities.length > 0) result.amenities = amenities;
   }
-  return DiscoveryResultSchema.parse(result);
+  const mapped = DiscoveryResultSchema.parse(result);
+  if (Object.keys(diagnostics).length > 0) {
+    if (options.onDiagnostic) options.onDiagnostic(diagnostics);
+    else console.warn("mde.discovery.invalid_fields", diagnostics);
+  }
+  return mapped;
 }

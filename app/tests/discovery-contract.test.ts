@@ -6,7 +6,10 @@ import {
   SearchRentalRowSchema,
   searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
-import { RENTAL_RPC_ROW } from "./fixtures/mde-rental-rpc";
+import {
+  RENTAL_RPC_ROW,
+  RENTAL_TOOL_SEARCH_OUTPUT,
+} from "./fixtures/mde-rental-rpc";
 
 const page = (overrides: Record<string, unknown> = {}) => {
   const merged: Record<string, unknown> = {
@@ -707,4 +710,134 @@ describe("optional field and boundary hardening", () => {
       expect(item.actions).not.toContain("source");
     }
   });
+});
+
+describe("audited photo count and data quality", () => {
+  test("76 stored references retain full count and first 50 ordered preview references", () => {
+    const paths = Array.from({ length: 76 }, (_, index) => `qa/${index}.webp`);
+    const diagnostics: unknown[] = [];
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, image_paths: paths }),
+      {
+        onDiagnostic: (event) => diagnostics.push(event),
+      },
+    );
+    expect(mapped.photoCount).toBe(76);
+    expect(mapped.imagePaths).toEqual(paths.slice(0, 50));
+    expect(mapped.media).toEqual([]);
+    expect(diagnostics).toEqual([]);
+    expect(
+      parseDiscoveryPage(page({ results: [mapped] })).results[0].photoCount,
+    ).toBe(76);
+  });
+
+  test("zero recorded photos is explicit without invented media", () => {
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({ ...row, image_paths: [] }),
+      {},
+    );
+    expect(mapped.photoCount).toBe(0);
+    expect(mapped.imagePaths).toBeUndefined();
+    expect(mapped.media).toEqual([]);
+  });
+
+  test("forwarded photo count cannot be smaller than preview", () => {
+    expect(() =>
+      parseDiscoveryPage(
+        page({
+          results: [result({ photoCount: 0, imagePaths: ["qa/1.webp"] })],
+        }),
+      ),
+    ).toThrow(/photoCount/);
+  });
+
+  test("one value-free diagnostic counts malformed optional fields and preserves the listing", () => {
+    const diagnostics: unknown[] = [];
+    const mapped = searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        price_monthly: "0x10",
+        latitude: "91",
+        bedrooms: -1,
+        bathrooms: "-1",
+        image_paths: ["../private", "qa/valid.webp"],
+        source_url: "https://user:password@example.com",
+      }),
+      {
+        media: [
+          { url: "http://invalid.example/a", provenance: "owner" },
+          { url: "https://example.com/good.webp", provenance: "owner" },
+        ],
+        onDiagnostic: (event) => diagnostics.push(event),
+      },
+    );
+    expect(mapped.ref.recordId).toBe(row.id);
+    expect(mapped.price).toBeUndefined();
+    expect(mapped.location).toBeUndefined();
+    expect(mapped.photoCount).toBe(2);
+    expect(mapped.imagePaths).toEqual(["qa/valid.webp"]);
+    expect(mapped.media).toEqual([
+      { url: "https://example.com/good.webp", provenance: "owner" },
+    ]);
+    expect(diagnostics).toEqual([
+      {
+        invalidPrice: 1,
+        invalidLocation: 1,
+        invalidDimensions: 2,
+        invalidImagePaths: 1,
+        invalidMedia: 1,
+        invalidSourceUrl: 1,
+      },
+    ]);
+  });
+
+  test("unknown optional facts are not reported as invalid", () => {
+    const diagnostics: unknown[] = [];
+    searchRentalToResult(
+      SearchRentalRowSchema.parse({
+        ...row,
+        price_monthly: null,
+        currency: null,
+        latitude: null,
+        longitude: null,
+        bedrooms: null,
+        bathrooms: null,
+        size_sqm: null,
+        source_url: null,
+        image_paths: [],
+      }),
+      {
+        onDiagnostic: (event) => diagnostics.push(event),
+      },
+    );
+    expect(diagnostics).toEqual([]);
+  });
+});
+
+test("shared RPC fixture agrees with the inspected rental tool wire fixture", () => {
+  const mapped = searchRentalToResult(
+    SearchRentalRowSchema.parse(RENTAL_RPC_ROW),
+    {},
+  );
+  const wire = RENTAL_TOOL_SEARCH_OUTPUT.listings[0];
+  expect(mapped.ref.recordId).toBe(wire.listingId);
+  expect(mapped.ref.recordId).toBe(wire.ref.recordId);
+  expect(mapped.price?.value).toEqual({
+    amount: wire.priceMonthly,
+    currency: wire.currency,
+    period: "month",
+  });
+  expect(mapped.location?.value).toEqual({
+    lat: wire.location.latitude,
+    lng: wire.location.longitude,
+    precision: wire.location.accuracy,
+  });
+  expect(mapped.photoCount).toBe(wire.photoCount);
+  expect(mapped.ref.recordVersion).toBe("2026-12-02T17:00:00Z");
+  expect(RENTAL_TOOL_SEARCH_OUTPUT.returned).toBe(
+    RENTAL_TOOL_SEARCH_OUTPUT.listings.length,
+  );
+  expect(JSON.stringify(RENTAL_TOOL_SEARCH_OUTPUT)).not.toContain(
+    RENTAL_RPC_ROW.image_paths[0],
+  );
 });
