@@ -1,0 +1,88 @@
+# Current Railway setup and the two connection workflows
+
+[Migration repair index](README.md) · [Data index](../README.md) · [SAN-1763](https://linear.app/amo100/issue/SAN-1763)
+
+**Evidence:** December 7, 2026 (Colombia). Source main `f690426c9`; PostgreSQL 17.12; Supabase CLI 3.2.0. Observed findings and proposed repairs are distinguished below. No hosted changes are authorized by this document.
+
+## 1 — Current truth and boundaries
+
+| Component | Last verified state / purpose |
+| --- | --- |
+| Native OpenBot v1.2.12 on Railway | Default Ask MDE native response and reload passed after merged [PR #80](https://github.com/amoai-tech/Open-mde/pull/80); live browser-to-harness correlation pending |
+| Native PostgreSQL | Accounts, organizations, session and platform records; separate migration owner |
+| CopilotKit Intelligence | Native conversation/replay and supported memory; not business tables |
+| Mastra 1.87.0 | Native authenticated streaming works; real rental business tool path not proven |
+| MDE Profile | Process /health 200, private /ready 503 and public POST /mde/business/profile 404 in latest profile examination; 3 native profiles and 4 historical provisioning audit records |
+| New Supabase | PostgreSQL 17.12; 12 public, 4 mde_private, 4 mastra_private tables; 45 apartments, 14 neighborhoods, 500 listing image references, 6 profiles, 5 leads, 5 showings, 5 completed receipts; vector absent |
+| Legacy Supabase | Independent, read-only import source for this work |
+
+```mermaid
+flowchart TD
+    U["Customer"] --> O["OpenBot native login and chat"]
+    O --> N[("Native PostgreSQL")]
+    O <--> I["CopilotKit Intelligence"]
+    O -->|POST route 404| P["Private MDE Profile"]
+    P -->|Readiness 503| S[("New business Supabase")]
+    O <-->|Native AG-UI working| M["Mastra"]
+    M -.->|Rental tools need proof| S
+    M -.-> W[("Private workflow checkpoint schema")]
+    L[("Legacy Supabase")] -.->|Selective historical import only| S
+```
+
+The open rental adapter PR is not an implementation prerequisite. Preserve its history and the already-applied database migrations. No new auth, database, gateway or public profile service. Do not copy native PostgreSQL or workflow storage schemas into the business ledger.
+
+## 2 — SAN-1816: customer identity through MDE Profile
+
+**2.1** After the targeted ACL correction, verify `examples/mde/data/provision.ts` checkProfileReadiness and assertProfilePermissions with actual restricted login. Do not loosen exact RPC allowance. `server.ts` owns TLS/session pooler config and private liveness/readiness; `identity.ts` validates native secure session via the configured organization people/me endpoint; `profile-http.ts` validates same-origin POST, header and cookie, rejects untrusted body/query. Keep `profile-limits.ts` and existing tests. The native person identifier must match the persisted issuer/subject mapping; no second login or email-only lookup.
+
+**2.2** Verify existing ingress before activating automatic sync. Inspect `examples/mde/data/Caddyfile`, `Ingress.Dockerfile`, `ingress-entrypoint.sh`, `runtime.md`, and `examples/mde/Dockerfile`. Railway domain targets a service/port, not a path. Prefer supported native same-origin integration, existing Caddy candidate only if necessary and trusted edge/proxy behavior is verified. Public POST path must route privately; public GET 405, unrelated paths 404, anonymous valid-shape POST 401, invalid origin/body denied. No public /ready. Verify OAuth/chat streaming, WebSocket/SSE and rollback.
+
+**2.3** Once backend route passes, enable build-time `VITE_MDE_PROFILE_SYNC=1` in the actual web image build, not simply a runtime environment variable. Reuse `app/src/routes/_authed.tsx`, `app/src/components/mde/profile-sync.tsx`, `app/src/lib/mde/profile-sync.ts`. Test reload/relogin, retries, logout/revocation and two genuinely authenticated ordinary QA customers. Browser hook is not authorization for server-side tools.
+
+Profile service configuration names: `MDE_PROFILE_DATABASE_URL` (mde_profile_login, verified session pooler), `MDE_PROFILE_CA_PEM`, `MDE_IDENTITY_ISSUER` (current development issuer), `MDE_OPENBOT_ORGANIZATION_ID`, `MDE_OPENBOT_ORIGIN`, `PORT`, `RAILWAY_DOCKERFILE_PATH`. Verify actual configured values privately, exact host/project/role and TLS; no secrets in docs, client or model. Confirm one replica while rate limiter is process-local.
+
+```mermaid
+sequenceDiagram
+    actor U as Customer
+    participant O as OpenBot
+    participant P as Profile service
+    participant S as Supabase
+    U->>O: Native sign in
+    O->>P: Same-origin POST and session
+    P->>O: Verify people/me
+    O-->>P: Verified subject
+    P->>S: SET LOCAL ROLE profile runtime
+    P->>S: ensure_profile with issuer and subject
+    S-->>P: Stable UUID and audit receipt
+    P-->>O: HTTP 200
+    Note over O,S: Retry returns same profile
+```
+
+## 3 — SAN-1817: Mastra business connection
+
+**3.1** Preserve native harness and existing guidance receiver: `agent-mastra/src/mastra/index.ts`, `index.test.ts`, `agent-mastra/package.json`, `bun.lock`, `agent-mastra/Dockerfile`, `examples/mde/agents.yaml`, `skills.yaml`. Verify bundled AG-UI adapter version, capability discovery and guidance once including continuation. Never add duplicate runtime. Native transport uses the service token; a service token alone is not user identity.
+
+**3.2** Read-only slice first: proposed new `examples/mde/rentals/db.ts`, `tools.ts` and `agent-mastra/src/mastra/mde-tools.ts` if no equivalent at implementation time. Reuse typed parameterized SQL, strict input schemas, short bounded transaction, SET LOCAL ROLE mde_rental_reader; exact listing ID, nulls, prices and photo paths. Register searchRentals and getRentalDetails on existing Ask MDE. No arbitrary SQL tool. Compare normal browser chat result with live SQL (last fixture: two furnished two-plus-bedroom Laureles apartments at COP 2.4M under COP 3M). Source data can change; query again. Map/cards may follow separate UI owners.
+
+**3.3** Private operations join SAN-1816 and [SAN-1780](https://linear.app/amo100/issue/SAN-1780). Verify native signed assertion contract, actor/scope/run binding and freshness, resolve canonical UUID via dedicated resolver capability; use separate restricted session connection. Mint scoped DB token in trusted server only using verified actor; enforce actual SQL signature/TTL. Add requestViewing/listMyViewings after search proof; explicit customer consent and stable idempotency key; use existing request_viewing and list_my_viewings, no duplicate writes. Never accept actor, role, raw token or SQL from tool arguments.
+
+Mastra variables already identified in prior Railway inspection: `MDE_BUSINESS_DATABASE_URL`, `MDE_BUSINESS_CA_PEM`, `MDE_ASK_MDE_ENABLED`, `MANAGED_AGENT_TOKEN`, `MDE_RUN_ASSERTION_KEY`, `MDE_ACTOR_TOKEN_KEY`, `MDE_ALLOWED_BOT_IDS`, `MDE_PROFILE_DATABASE_URL`. Confirm actual role for last variable; proposed `MDE_ACTOR_RESOLVER_DATABASE_URL` and CA only if required to make resolver separation explicit. Don't reuse profile writer secret. Preserve native provider and private workflow storage config. OpenBot's `MDE_ASK_MDE_AGENT_TYPE`, `PICKED_HARNESS_KIND`, `PICKED_HARNESS_AGENT_ID`, `PICKED_HARNESS_URL`, `MANAGED_AGENT_TOKEN`, `AGENT_ENDPOINT_ALLOWED_HOSTS` remain the native integration contract; verify deployed names/values. No Supabase service-role key to clients.
+
+```mermaid
+flowchart TD
+    O["Authenticated native OpenBot run"] --> M["Mastra typed tools"]
+    M -->|Public inventory read| B["Business login"]
+    B -->|SET LOCAL ROLE rental reader| R["Search and detail RPCs"]
+    M -->|Verified signed actor| A["Resolver login"]
+    A -->|SET LOCAL ROLE actor resolver| L["Resolve canonical profile UUID"]
+    L --> T["Mint scoped DB actor token"]
+    T -->|Confirmed request| B
+    B -->|Direct permitted RPC| V["Viewing and history"]
+    R --> S[("Supabase business tables")]
+    V --> S
+    L --> P[("Profiles")]
+```
+
+**4 — Real end-to-end proof:** Two separate QA sessions, native prompt → exact returned listings → refine → exact detail → explicit consent → one persisted lead/showing/receipt → history isolation → reload. Verify wrong, missing, expired actor fails private writes/read history without blocking inventory reads. Run `scripts/mde-qa-browser.mjs`, existing native Mastra smoke and identity/viewing probes. Capture sanitized correlated run/tool and DB read-back, no credentials or personal data. [SAN-1766](https://linear.app/amo100/issue/SAN-1766) owns independent QA; earlier second real account state was missing, not fixed by a synthetic test.
+
+Official contracts to REFERENCE (not copy a new framework): [OpenBot pinned architecture](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/architecture.md) → native identity separation; [agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/agent-frameworks.md) → existing index.ts and native guidance test; [Mastra tools](https://mastra.ai/docs/agents/tools) and [request context](https://mastra.ai/docs/server/request-context) → typed tools and verified server context; [Supabase PostgreSQL connections](https://supabase.com/docs/guides/database/connecting-to-postgres) → exact TLS/session pooler; [Railway private networking](https://docs.railway.com/networking/private-networking) → existing private service routing. Check installed version/types before adapting any example.

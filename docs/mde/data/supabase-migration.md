@@ -1,5 +1,7 @@
 # Legacy Supabase audit and improved migration design
 
+**Current migration repair companion (December 7, 2026):** [Forensic ledger review, corrective plan and integration workflows](migrations/README.md). The dated evidence below remains historical; the companion records the current 14-receipt audit and proposed repairs.
+
 **Reported read-only catalog observations: 2026-11-29.** Source: existing MDE Supabase; target: new mdeai open Supabase. Related [SAN-1759](https://linear.app/amo100/issue/SAN-1759), [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1765](https://linear.app/amo100/issue/SAN-1765). This is a historical candidate migration inventory, not authorization to import records or an applied schema. For the current Rentals dependency manifest and source reconciliation, use the merged [SAN-1759 inventory](san-1759-rentals-inventory.md); this table is not a new implementation backlog.
 
 ## 1. Reported source and target observations
