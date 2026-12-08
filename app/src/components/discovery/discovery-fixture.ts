@@ -69,11 +69,16 @@ export const SAMPLE_RESULTS: Record<DiscoveryDomain["id"], DiscoveryResult[]> =
 
 const price = (result: DiscoveryResult) => result.price?.value?.amount;
 
+/** The sample records of one domain, without a computed lookup on the id. */
+function resultsFor(id: DiscoveryDomain["id"]): DiscoveryResult[] {
+  return id === "rentals" ? SAMPLE_RESULTS.rentals : SAMPLE_RESULTS.events;
+}
+
 /** A page as a fetcher would return it, with the filters and sort applied. */
 export function samplePage(
   id: DiscoveryDomain["id"],
   filters: DiscoveryFilters,
-  results: DiscoveryResult[] = SAMPLE_RESULTS[id],
+  results: DiscoveryResult[] = resultsFor(id),
 ) {
   const { max, sort } = filters;
   // An unknown price stays in the list: it is not known to be over the limit.

@@ -1,20 +1,7 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
-import { DiscoveryPage } from "@/components/discovery/DiscoveryPage";
-import { appConfig } from "@/lib/generated/application-config";
-import {
-  DISCOVERY_DOMAINS,
-  discoverySearchSchema,
-} from "@/lib/mde/discovery-domains";
+import { createFileRoute } from "@tanstack/react-router";
+import { DISCOVERY_DOMAINS } from "@/lib/mde/discovery-domains";
+import { discoveryRouteOptions } from "@/lib/mde/discovery-route";
 
-const domain = DISCOVERY_DOMAINS.events;
-
-export const Route = createFileRoute("/_authed/_app/events")({
-  validateSearch: discoverySearchSchema,
-  // No placeholder page: a domain that is not enabled, or another tenant, goes home.
-  beforeLoad: () => {
-    if (!domain.enabled || appConfig.brand.tenantId !== "mde") {
-      throw redirect({ to: "/", replace: true });
-    }
-  },
-  component: () => <DiscoveryPage domain={domain} />,
-});
+export const Route = createFileRoute("/_authed/_app/events")(
+  discoveryRouteOptions(DISCOVERY_DOMAINS.events),
+);

@@ -9,6 +9,28 @@ import type {
   DiscoveryFilters,
 } from "@/lib/mde/discovery-domains";
 
+/** The part of a query the placeholder rule needs: its cache key. */
+type QueryKeyOnly = { queryKey: readonly unknown[] };
+
+/**
+ * The previous page, but only from the same domain and the same signed-in person.
+ *
+ * A placeholder page may be shown while new filters load; it must never cross a
+ * domain or an account, or one person's results would flash on another's screen.
+ */
+function previousPageInScope(
+  previous: DiscoveryPage | undefined,
+  previousQuery: QueryKeyOnly | undefined,
+  domainId: DiscoveryDomain["id"],
+  actor: string | undefined,
+): DiscoveryPage | undefined {
+  if (previous === undefined || previousQuery === undefined) return undefined;
+  const [scope, id, who] = previousQuery.queryKey;
+  return scope === "discovery" && id === domainId && who === actor
+    ? previous
+    : undefined;
+}
+
 /**
  * One domain's results for these filters, parsed against the discovery contract.
  *
@@ -22,7 +44,7 @@ export function useDiscoveryResults(
 ) {
   const { data: user } = useQuery(currentUserQueryOptions());
   const actor = user?.id;
-  return useQuery({
+  return useQuery<DiscoveryPage, Error, DiscoveryPage, readonly unknown[]>({
     queryKey: [
       "discovery",
       domain.id,
@@ -31,11 +53,8 @@ export function useDiscoveryResults(
     ],
     enabled: actor !== undefined,
     // Keep the last page on screen while new filters load, but never across domains or people.
-    placeholderData: (previous: DiscoveryPage | undefined, previousQuery) =>
-      previousQuery?.queryKey[1] === domain.id &&
-      previousQuery.queryKey[2] === actor
-        ? previous
-        : undefined,
+    placeholderData: (previous, previousQuery) =>
+      previousPageInScope(previous, previousQuery, domain.id, actor),
     queryFn: async ({ signal }) => {
       const page = parseDiscoveryPage(await domain.fetchPage(filters, signal));
       if (page.results.some((result) => result.ref.kind !== domain.kind)) {

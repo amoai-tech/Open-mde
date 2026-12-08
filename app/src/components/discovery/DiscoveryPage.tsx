@@ -1,10 +1,11 @@
 import { useAgentContext } from "@copilotkit/react-core/v2";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { Fragment, useCallback, useEffect } from "react";
 import { IconSearch } from "@/components/icons";
 import { DetailPanel } from "@/components/layout/detail-panel";
 import { PageEmpty, PageRows, PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DiscoveryResult, Price } from "@/lib/mde/discovery-contract";
 import {
@@ -48,12 +50,18 @@ const PERIOD_WORDS: Record<Price["period"], string> = {
 function priceText(result: DiscoveryResult): string {
   const price = result.price?.value;
   if (!price) return "Price unknown";
-  const amount = new Intl.NumberFormat("en", {
-    style: "currency",
-    currency: price.currency,
-    maximumFractionDigits: 0,
-  }).format(price.amount);
-  return `${amount}${PERIOD_WORDS[price.period]}`;
+  try {
+    const amount = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency: price.currency,
+      maximumFractionDigits: 0,
+    }).format(price.amount);
+    return `${amount}${PERIOD_WORDS[price.period]}`;
+  } catch {
+    // A well-formed three-letter code the platform does not know: show the
+    // unknown label rather than take the page down.
+    return "Price unknown";
+  }
 }
 
 /** The record's known facts, in the order the source gave them; unknown ones are left out. */
@@ -70,6 +78,14 @@ function factRows(result: DiscoveryResult) {
  * only what is on screen: the domain, the filters and the chosen record's identity.
  */
 export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
+  const state = useDiscoveryState(domain);
+  return <DiscoveryView domain={domain} state={state} />;
+}
+
+type DiscoveryState = ReturnType<typeof useDiscoveryState>;
+
+/** The page's state: URL-backed filters and selection, the query, and the two effects they need. */
+function useDiscoveryState(domain: DiscoveryDomain) {
   const search: DiscoverySearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const filters = { max: search.max, sort: search.sort };
@@ -80,26 +96,47 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
     ? results.find((result) => sameRecord(result.ref, selectedRef))
     : undefined;
 
-  const change = (next: Partial<DiscoverySearch>, replace = true) => {
-    void navigate({
-      to: ".",
-      replace,
-      search: (previous: DiscoverySearch) => ({ ...previous, ...next }),
-    });
-  };
+  const change = useCallback(
+    (next: Partial<DiscoverySearch>, replace = true) => {
+      void navigate({
+        to: ".",
+        replace,
+        search: (previous: DiscoverySearch) => ({ ...previous, ...next }),
+      });
+    },
+    [navigate],
+  );
   const close = useCallback(() => {
-    void navigate({
-      to: ".",
-      replace: true,
-      search: (previous: DiscoverySearch) => ({
-        ...previous,
-        selected: undefined,
-      }),
-    });
-  }, [navigate]);
+    change({ selected: undefined });
+  }, [change]);
+  const open = useSelectionEffects(search, query, selected, close);
+  useDiscoveryAgentContext(domain, filters, selected);
 
-  // A chosen record the loaded results don't hold (filtered out, or another domain's) is dropped
-  // from the address, so it can't reopen later. Only once results are in, never while loading.
+  return {
+    change,
+    close,
+    filters,
+    open,
+    query,
+    results,
+    search,
+    selected,
+    selectedRef,
+  };
+}
+
+/**
+ * Drop a selected record the results do not hold, and let Escape close the pane.
+ *
+ * The address is the source of selection, so a record filtered out of the current
+ * results is removed from it once results are in. Never while loading.
+ */
+function useSelectionEffects(
+  search: DiscoverySearch,
+  query: { isPlaceholderData: boolean; isSuccess: boolean },
+  selected: DiscoveryResult | undefined,
+  close: () => void,
+) {
   const stale =
     query.isSuccess &&
     !query.isPlaceholderData &&
@@ -108,24 +145,6 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
   useEffect(() => {
     if (stale) close();
   }, [stale, close]);
-
-  useAgentContext({
-    description:
-      "The MDE discovery page the person has open: its domain, filters and the record they chose, if any.",
-    value: {
-      domain: domain.id,
-      maxPrice: filters.max ?? null,
-      sort: filters.sort ?? "relevance",
-      // What is on screen, not what the address claims.
-      selected: selected
-        ? {
-            provider: selected.ref.provider,
-            kind: selected.ref.kind,
-            recordId: selected.ref.recordId,
-          }
-        : null,
-    },
-  });
 
   // The sheet closes itself on Escape; the pane beside the results does not, so this does.
   const open = selected !== undefined;
@@ -139,15 +158,51 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open, close]);
+  return open;
+}
 
+/** What Ask MDE is told about this page. Only what is on screen, never the address's claim. */
+function useDiscoveryAgentContext(
+  domain: DiscoveryDomain,
+  filters: { max?: number; sort?: DiscoverySort },
+  selected: DiscoveryResult | undefined,
+) {
+  useAgentContext({
+    description:
+      "The MDE discovery page the person has open: its domain, filters and the record they chose, if any.",
+    value: {
+      domain: domain.id,
+      maxPrice: filters.max ?? null,
+      sort: filters.sort ?? "relevance",
+      selected: selected
+        ? {
+            provider: selected.ref.provider,
+            kind: selected.ref.kind,
+            recordId: selected.ref.recordId,
+          }
+        : null,
+    },
+  });
+}
+
+/** The native page around one domain's results: header, filters, list and details. */
+function DiscoveryView({
+  domain,
+  state,
+}: {
+  domain: DiscoveryDomain;
+  state: DiscoveryState;
+}) {
   return (
     <DetailPanel
-      open={open}
-      onClose={close}
+      open={state.open}
+      onClose={state.close}
       title={
-        <span className="truncate text-sm font-medium">{selected?.title}</span>
+        <span className="truncate text-sm font-medium">
+          {state.selected?.title}
+        </span>
       }
-      detail={selected ? <ResultDetail result={selected} /> : null}
+      detail={state.selected ? <ResultDetail result={state.selected} /> : null}
     >
       <PageShell
         title={domain.label}
@@ -160,103 +215,200 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
         }
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6">
-          <div className="flex flex-wrap items-end gap-3">
-            <Field className="w-48">
-              <FieldLabel htmlFor={`${domain.id}-max`}>Max price</FieldLabel>
-              <Input
-                id={`${domain.id}-max`}
-                inputMode="numeric"
-                placeholder="Any"
-                value={search.max ?? ""}
-                onChange={(event) => {
-                  const value = Number(event.target.value.replace(/\D/g, ""));
-                  change({ max: value > 0 ? value : undefined });
-                }}
-              />
-            </Field>
-            <Field className="w-56">
-              <FieldLabel htmlFor={`${domain.id}-sort`}>Sort</FieldLabel>
-              <Select
-                items={SORT_LABELS}
-                value={search.sort ?? "relevance"}
-                onValueChange={(next) => {
-                  change({
-                    sort:
-                      next === "relevance" || next === null
-                        ? undefined
-                        : (next as DiscoverySort),
-                  });
-                }}
-              >
-                <SelectTrigger className="w-full" id={`${domain.id}-sort`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(SORT_LABELS).map(([value, label]) => (
-                    <SelectItem key={value} value={value}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-
-          {query.isError ? (
-            <div role="alert">
-              <PageEmpty title={`${domain.label} could not load`}>
-                Nothing is shown rather than results that may be wrong. Try
-                again in a moment.
-              </PageEmpty>
-            </div>
-          ) : query.isPending ? (
-            <div aria-busy className="mt-4 flex flex-col gap-3">
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
-              <Skeleton className="h-12" />
-            </div>
-          ) : results.length === 0 ? (
-            <PageEmpty
-              icon={IconSearch}
-              title={`No ${domain.label.toLowerCase()} match`}
-            >
-              Try a higher max price or clear the filters.
-            </PageEmpty>
-          ) : (
-            <PageRows className="mt-4">
-              {results.map((result) => {
-                const current =
-                  selectedRef !== undefined &&
-                  sameRecord(result.ref, selectedRef);
-                return (
-                  <Item
-                    key={formatSelected(result.ref)}
-                    aria-current={current ? "true" : undefined}
-                    className="w-full text-left aria-[current=true]:bg-muted"
-                    render={
-                      <button
-                        type="button"
-                        onClick={() => {
-                          change(
-                            { selected: formatSelected(result.ref) },
-                            false,
-                          );
-                        }}
-                      />
-                    }
-                  >
-                    <ItemContent>
-                      <ItemTitle>{result.title}</ItemTitle>
-                      <ItemDescription>{priceText(result)}</ItemDescription>
-                    </ItemContent>
-                  </Item>
-                );
-              })}
-            </PageRows>
-          )}
+          <DiscoveryFilters domain={domain} state={state} />
+          <DiscoveryList domain={domain} state={state} />
         </div>
       </PageShell>
     </DetailPanel>
+  );
+}
+
+function DiscoveryFilters({
+  domain,
+  state,
+}: {
+  domain: DiscoveryDomain;
+  state: DiscoveryState;
+}) {
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Field className="w-48">
+        <FieldLabel htmlFor={`${domain.id}-max`}>Max price</FieldLabel>
+        <Input
+          id={`${domain.id}-max`}
+          inputMode="numeric"
+          placeholder="Any"
+          value={state.search.max ?? ""}
+          onChange={(event) => {
+            const value = Number(event.target.value.replace(/\D/g, ""));
+            state.change({ max: value > 0 ? value : undefined });
+          }}
+        />
+      </Field>
+      <DiscoverySortField domain={domain} state={state} />
+    </div>
+  );
+}
+
+function DiscoverySortField({
+  domain,
+  state,
+}: {
+  domain: DiscoveryDomain;
+  state: DiscoveryState;
+}) {
+  return (
+    <Field className="w-56">
+      <FieldLabel htmlFor={`${domain.id}-sort`}>Sort</FieldLabel>
+      <Select
+        items={SORT_LABELS}
+        value={state.search.sort ?? "relevance"}
+        onValueChange={(next) => {
+          state.change({
+            sort:
+              next === "relevance" || next === null
+                ? undefined
+                : (next as DiscoverySort),
+          });
+        }}
+      >
+        <SelectTrigger className="w-full" id={`${domain.id}-sort`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {Object.entries(SORT_LABELS).map(([value, label]) => (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+function DiscoveryList({
+  domain,
+  state,
+}: {
+  domain: DiscoveryDomain;
+  state: DiscoveryState;
+}) {
+  const { query, results, selectedRef } = state;
+  if (query.isError && query.data === undefined) {
+    return (
+      <DiscoveryError
+        domain={domain}
+        onRetry={() => {
+          void query.refetch();
+        }}
+      />
+    );
+  }
+  if (query.isPending) return <DiscoveryLoading />;
+  if (results.length === 0) return <DiscoveryEmpty domain={domain} />;
+  return (
+    <>
+      {query.isError ? (
+        <DiscoveryNotice>
+          Could not refresh. Showing the last results.
+        </DiscoveryNotice>
+      ) : query.isFetching ? (
+        <DiscoveryNotice>Updating…</DiscoveryNotice>
+      ) : null}
+      <PageRows className="mt-4">
+        {results.map((result, index) => (
+          <Fragment key={formatSelected(result.ref)}>
+            {index > 0 ? <Separator /> : null}
+            <DiscoveryRow
+              current={
+                selectedRef !== undefined && sameRecord(result.ref, selectedRef)
+              }
+              onSelect={() => {
+                state.change({ selected: formatSelected(result.ref) }, false);
+              }}
+              result={result}
+            />
+          </Fragment>
+        ))}
+      </PageRows>
+    </>
+  );
+}
+
+function DiscoveryRow({
+  current,
+  onSelect,
+  result,
+}: {
+  current: boolean;
+  onSelect: () => void;
+  result: DiscoveryResult;
+}) {
+  return (
+    <Item
+      aria-current={current ? "true" : undefined}
+      className="w-full text-left aria-[current=true]:bg-muted"
+      render={<button type="button" onClick={onSelect} />}
+      size="sm"
+    >
+      <ItemContent>
+        <ItemTitle>{result.title}</ItemTitle>
+        <ItemDescription>{priceText(result)}</ItemDescription>
+      </ItemContent>
+    </Item>
+  );
+}
+
+function DiscoveryError({
+  domain,
+  onRetry,
+}: {
+  domain: DiscoveryDomain;
+  onRetry: () => void;
+}) {
+  return (
+    <div role="alert">
+      <PageEmpty
+        action={
+          <Button onClick={onRetry} size="sm" variant="outline">
+            Try again
+          </Button>
+        }
+        title={`${domain.label} could not load`}
+      >
+        Nothing is shown rather than results that may be wrong.
+      </PageEmpty>
+    </div>
+  );
+}
+
+function DiscoveryLoading() {
+  return (
+    <div aria-busy className="mt-4 flex flex-col gap-3">
+      <Skeleton className="h-12" />
+      <Skeleton className="h-12" />
+      <Skeleton className="h-12" />
+    </div>
+  );
+}
+
+function DiscoveryEmpty({ domain }: { domain: DiscoveryDomain }) {
+  return (
+    <PageEmpty
+      icon={IconSearch}
+      title={`No ${domain.label.toLowerCase()} match`}
+    >
+      Try a higher max price or clear the filters.
+    </PageEmpty>
+  );
+}
+
+function DiscoveryNotice({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mt-4 text-muted-foreground text-sm" role="status">
+      {children}
+    </p>
   );
 }
 
