@@ -29,8 +29,13 @@ CREATE POLICY "profile_writer_select" ON "public"."profiles"
   FOR SELECT
   TO "mde_profile_writer"
   USING
-    (((identity_issuer = (SELECT current_setting('mde.actor_issuer'::text, true))) AND (identity_subject = (SELECT current_setting('mde.actor_subject'::text, true))))
-    OR (identity_issuer = 'mde-native-development'::text));
+    (((identity_issuer = (SELECT current_setting('mde.actor_issuer'::text, true)))
+    AND (identity_subject = (SELECT current_setting('mde.actor_subject'::text, true)))));
+
+CREATE POLICY "profile_resolver_select" ON "public"."profiles"
+  FOR SELECT
+  TO "mde_actor_resolver_owner"
+  USING (identity_issuer = 'mde-native-development'::text);
 
 CREATE POLICY "profile_writer_update" ON "public"."profiles"
   FOR UPDATE
@@ -67,3 +72,5 @@ GRANT SELECT ("updated_at"), UPDATE ("updated_at") ON TABLE "public"."profiles" 
 COMMENT ON TABLE "public"."profiles" IS 'Canonical native OpenBot customer identity.';
 
 REVOKE ALL ON TABLE "public"."profiles" FROM "anon", "authenticated", "service_role";
+
+GRANT SELECT ("id", "identity_issuer", "identity_subject") ON TABLE "public"."profiles" TO "mde_actor_resolver_owner";

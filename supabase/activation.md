@@ -25,6 +25,22 @@ actual restricted connection. Do not enable profile sync or change routing
 here; SAN-1816 owns the separate public route. Do not run disposable SQL
 probes against hosted. A merge does not authorize or perform activation.
 
+## Next release: resolver owner isolation (PR 2, after ACL correction)
+
+Require the reviewed fifteen-receipt predecessor through
+`20261208051203` before applying the next two files in order. Confirm a
+dry run lists only `20261208073613_actor_resolver_owner_role.sql` and
+`20261208073713_isolate_actor_resolver_owner.sql`. The first establishes
+a restricted owner, the second changes the function owner and policies.
+If the second fails, preserve the first receipt; diagnose and retry only
+the pending migration after review. Do not revert or rewrite applied
+history. Verify seventeen receipts, zero pending migrations, the resolver
+owner's three-column read-only grant and absence of runtime membership
+or schema CREATE. Verify the profile writer's SELECT/INSERT/UPDATE
+remain actor-scoped, resolver output unchanged, and provisioning readiness.
+No secrets, customer records or runtime configuration should change.
+Retain existing recovery and independent verification requirements.
+
 ## Exact release package
 
 Historical baseline (already applied): use Supabase CLI 3.2.0, PostgreSQL 17, and the declarative files in
