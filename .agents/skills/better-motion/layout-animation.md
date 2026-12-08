@@ -1,0 +1,1 @@
+../../../.claude/skills/better-motion/layout-animation.md

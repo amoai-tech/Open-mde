@@ -19,6 +19,7 @@ import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
 import { listenPort } from "../../../shared/listen-port";
+import { passFetch, RunPass } from "../../../shared/model-pass";
 import {
   apiKeyOrPlaceholder,
   botSettings,
@@ -26,7 +27,12 @@ import {
   requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
+import {
+  isPrivateWorkflowRoute,
+  openPrivateWorkflowStorage,
+} from "./private-workflow-storage";
 import { progressReminder } from "./progress-reminder";
+import { withPromptCache } from "./prompt-cache";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
 
 /** The providers this Bot can drive: the ones whose SDK modules it loads below. */
@@ -42,7 +48,7 @@ const SUPPORTED_PROVIDERS = new Set(["openai", "anthropic"]);
  * and one it has that this harness has no module for, used to fall through to the OpenAI branch
  * below and answer with a model the deployment never chose.
  */
-async function buildModel(runKey?: string) {
+async function buildModel(runPass?: RunPass) {
   const settings = botSettings("agent-mastra");
   const providerName = settings.provider;
   const spec = providerSpec(providerName);
@@ -63,17 +69,28 @@ async function buildModel(runKey?: string) {
   // Provider modules create default clients at import, which reject Compose's empty overrides.
   if (!baseURL) delete process.env[baseVariable];
 
-  // The run's own gateway token, only where the address is OpenBot's model gateway.
-  const key = runKey && baseURL && onTheGateway(baseURL) ? runKey : undefined;
+  // The run's own gateway pass, only where the address is OpenBot's model gateway. Its fetch sends
+  // each call on the run's newest pass, and renews it once when the gateway says it ran out
+  // (shared/model-pass.ts).
+  const pass =
+    runPass && baseURL && onTheGateway(baseURL) ? runPass : undefined;
+  const key = pass?.token;
+  const passing = pass ? passFetch(pass) : undefined;
 
   if (spec.id === "anthropic") {
     const { createAnthropic } = await import("@ai-sdk/anthropic");
     // Other harnesses accept an Anthropic origin; AI SDK expects the /v1 API prefix.
     const origin = (baseURL || "https://api.anthropic.com").replace(/\/+$/, "");
-    return createAnthropic({
-      baseURL: origin.endsWith("/v1") ? origin : `${origin}/v1`,
-      ...(key ? { apiKey: key } : {}),
-    })(model);
+    // Each step reads the prefix the step before it wrote from Anthropic's prompt cache
+    // (prompt-cache.ts).
+    return withPromptCache(
+      createAnthropic({
+        baseURL: origin.endsWith("/v1") ? origin : `${origin}/v1`,
+        ...(key ? { apiKey: key } : {}),
+        ...(passing ? { fetch: passing } : {}),
+      })(model),
+      origin,
+    );
   }
   const { createOpenAI } = await import("@ai-sdk/openai");
   const compatible =
@@ -93,8 +110,13 @@ async function buildModel(runKey?: string) {
         : undefined),
     // A compatible address may stream tool calls without the index the SDK requires
     // (tool-call-index.ts), and may serve Gemini, which refuses a handed-back call without its
-    // thought signature (gemini-signatures.ts). OpenAI's own Responses path needs neither.
-    ...(useChat ? { fetch: withDefaultToolCallIndexes(signingFetch()) } : {}),
+    // thought signature (gemini-signatures.ts). OpenAI's own Responses path needs neither. The
+    // run's pass is the innermost, so a call sent again after a renewal is the signed one.
+    ...(useChat
+      ? { fetch: withDefaultToolCallIndexes(signingFetch(passing)) }
+      : passing
+        ? { fetch: passing }
+        : {}),
   });
   // Preserve Chat Completions on other compatible endpoints and Gemini routes.
   return useChat ? openai.chat(model) : openai(model);
@@ -148,7 +170,7 @@ function isContextEntry(entry: unknown): entry is ContextEntry {
 }
 
 /**
- * What the model is told: the base line, OpenBot's three model-visible entries in a fixed order,
+ * What the model is told: the base line, OpenBot's four model-visible entries in a fixed order,
  * then whatever the calling surface sent, as `description: value`.
  * Role and tool guidance come from this request only. Blank or duplicate entries add no guidance.
  *
@@ -183,6 +205,10 @@ export function buildOpenBotInstructions({
   const learnedSkills = nonBlankContext
     .filter((entry) => entry.description === "OpenBot learned skills")
     .map((entry) => entry.value.trim());
+  // Who the person is, which every Bot is told so it calls them "you" (`PERSON_CONTEXT`).
+  const person = nonBlankContext
+    .filter((entry) => entry.description === "OpenBot person")
+    .map((entry) => entry.value.trim());
   const callerInstructions = nonBlankContext
     .filter((entry) => !entry.description.startsWith("OpenBot "))
     .map((entry) =>
@@ -191,7 +217,12 @@ export function buildOpenBotInstructions({
         : entry.value.trim(),
     );
 
-  const instructions = [...guidance, ...learnedSkills, ...callerInstructions];
+  const instructions = [
+    ...guidance,
+    ...learnedSkills,
+    ...person,
+    ...callerInstructions,
+  ];
   if (instructions.length === 0) return openbotBaseInstructions;
   return [openbotBaseInstructions, ...instructions].join("\n\n");
 }
@@ -219,6 +250,15 @@ function onTheGateway(baseURL: string): boolean {
 export function runKeyFrom(
   requestContext?: OpenBotInstructionArgs["requestContext"],
 ): string | undefined {
+  return runRouteFrom(requestContext)?.token;
+}
+
+/**
+ * The route's pass and, when the server sent one, the credential that renews it (`"refresh"`).
+ */
+function runRouteFrom(
+  requestContext?: OpenBotInstructionArgs["requestContext"],
+): { token: string; refresh: string } | undefined {
   const entry = agUiContextEntries(requestContext).find(
     (candidate): candidate is ContextEntry =>
       isContextEntry(candidate) &&
@@ -227,14 +267,49 @@ export function runKeyFrom(
   );
   if (!entry) return undefined;
   try {
-    const route = JSON.parse(entry.value) as { via?: unknown; token?: unknown };
+    const route = JSON.parse(entry.value) as {
+      via?: unknown;
+      token?: unknown;
+      refresh?: unknown;
+    };
     if (route.via !== "openai" && route.via !== "anthropic") return undefined;
-    return typeof route.token === "string" && route.token.trim()
-      ? route.token.trim()
-      : undefined;
+    if (typeof route.token !== "string" || !route.token.trim())
+      return undefined;
+    return {
+      token: route.token.trim(),
+      refresh: typeof route.refresh === "string" ? route.refresh.trim() : "",
+    };
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Keep renewal state with Mastra's request context, not a client-supplied run ID.
+ * The pinned Mastra core (1.87.0) resolves models with the supplied context and
+ * prepares the model for the execution. The real tool-loop regression in
+ * index.test.ts verifies one renewal and reuse of the fresh pass on the next
+ * model step; the concurrency tests cover simultaneous calls sharing a context.
+ * A separate native request gets its own context/pass. Recheck on core upgrades.
+ */
+const runPasses = new WeakMap<object, RunPass>();
+
+function runPassFrom(
+  requestContext?: OpenBotInstructionArgs["requestContext"],
+): RunPass | undefined {
+  const route = runRouteFrom(requestContext);
+  if (!route || !requestContext) return undefined;
+  let pass = runPasses.get(requestContext);
+  if (!pass) {
+    // The renewal carries this engine's own secret; an engine without one does not renew.
+    pass = new RunPass(
+      route.token,
+      route.refresh,
+      process.env.MANAGED_AGENT_TOKEN ?? "",
+    );
+    runPasses.set(requestContext, pass);
+  }
+  return pass;
 }
 
 // Built at start, so a provider this Bot cannot drive is refused before it serves anything.
@@ -250,8 +325,8 @@ function managedAgent(id: string, tenantInstructions?: string) {
       : buildOpenBotInstructions,
     // A run that brought its own gateway token answers on a model that calls with it.
     model: async ({ requestContext }) => {
-      const key = runKeyFrom(requestContext);
-      return key ? buildModel(key) : deploymentModel;
+      const pass = runPassFrom(requestContext);
+      return pass ? buildModel(pass) : deploymentModel;
     },
     // A line now and then on a long job (progress-reminder.ts). An error processor, so the hook that
     // adds the reminder to a model call also sees that call refused; Mastra keeps its own stability
@@ -329,13 +404,14 @@ function mdeTenantPrompt(): string {
   return prompt.trim();
 }
 
-const openbot = managedAgent("openbot");
-const agents: Record<string, Agent> = { openbot };
+const agents: Record<string, Agent> = {};
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
-  // Mastra's own /health is registered ahead of custom routes and middleware.
-  // Refuse startup if an explicitly enabled tenant cannot register. Disabled
-  // mode does not load the tenant; the stock OpenBot agent stays available.
+  // Refuse startup if the explicitly enabled tenant cannot register. Expose
+  // only Ask MDE so native discovery can resolve Bots without a remote agent ID.
   agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
+} else {
+  // Stock deployments retain the upstream managed agent and do not load MDE.
+  agents.openbot = managedAgent("openbot");
 }
 
 /** The one header OpenBot's server sends, compared without leaking length through timing. */
@@ -351,17 +427,34 @@ function carriesTheServerToken(request: Request): boolean {
   return difference === 0;
 }
 
+const privateWorkflowStorage = await openPrivateWorkflowStorage();
+
 export const mastra = new Mastra({
   agents,
+  ...(privateWorkflowStorage
+    ? {
+        storage: privateWorkflowStorage.storage,
+        recovery: { workflows: "off", durableAgents: "off" } as const,
+      }
+    : {}),
   server: {
     port: port.port,
     host: "0.0.0.0",
     middleware: [
       // Everything but `/health`, which Compose polls before any token exists.
       async (context, next) => {
-        if (new URL(context.req.url).pathname === "/health") return next();
+        const pathname = new URL(context.req.url).pathname;
+        if (pathname === "/health" && context.req.method === "GET") {
+          return next();
+        }
         if (!carriesTheServerToken(context.req.raw)) {
           return context.json({ error: "unauthorised" }, 401);
+        }
+        if (
+          privateWorkflowStorage &&
+          isPrivateWorkflowRoute(pathname, context.req.method)
+        ) {
+          return context.json({ error: "actor_required" }, 403);
         }
         return next();
       },

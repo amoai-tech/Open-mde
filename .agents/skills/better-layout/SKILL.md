@@ -1,0 +1,1 @@
+../../../.claude/skills/better-layout/SKILL.md
