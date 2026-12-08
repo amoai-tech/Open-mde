@@ -172,6 +172,17 @@ existing Linear task; eliminate repeated work and unnecessary dependencies, not 
   regression tests and necessary documentation together. Test-first development within that
   branch is encouraged; a separate test, audit, planning or documentation PR is not the default
   outcome of a feature assignment.
+- **Keep Linear tasks and PRs small and simple.** Give each delivery slice one clear outcome,
+  one owner, a bounded write-set and focused acceptance criteria. If independent schema, identity,
+  runtime or UI changes become coupled only by the plan, split them into ordered, independently
+  reviewable and testable slices in the existing Linear hierarchy. Keep required atomic changes
+  together; avoid arbitrary file or line limits. If a PR grows beyond its original outcome, stop
+  expanding scope, preserve the work and coordinate a smaller follow-up before continuing.
+  Do not mix unrelated fixes, migrations, refactors or features. For a necessary larger change,
+  explain the dependency, review boundaries, verification and recovery plan.
+  Example: reconcile applied Supabase migrations first, repair the profile connection next, and
+  connect Mastra rental tools separately; prepare independent reads in parallel and join only
+  where verified identity is required. Preserve applied migration history and security checks.
 - Reuse the owning PR, worktree, native components, contracts, fixtures and test harness.
   Fix verified in-scope review findings there. Before proposing a separate supporting PR, state
   which feature it unblocks and why the change cannot belong to its implementation PR.
