@@ -11,7 +11,7 @@ Choose one primary owner by the requested outcome; read its SKILL.md and only ne
 | [openbot-screen-layout](openbot-screen-layout/SKILL.md) | Native settings and admin layout |
 | [openbot](openbot/SKILL.md) | Architecture, tenant configuration, upstream upgrades |
 | [tasks](tasks/SKILL.md) | Substantial task lifecycle, worktrees, multi-step delivery |
-| [next-task](next-task/SKILL.md) | Independent Linear task selection or owning-branch resumption; optional queue snapshot |
+| [next-task](next-task/SKILL.md) | Independent Linear task selection or owning-branch resumption |
 | [implement](implement/SKILL.md) | Focused known code change |
 | [review](review/SKILL.md) | Review diff or fix reviewer findings |
 | [praudit](praudit/SKILL.md) | Read-only exact-head merge readiness |
