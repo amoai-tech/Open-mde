@@ -1,6 +1,6 @@
 import { useAgentContext } from "@copilotkit/react-core/v2";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { IconSearch } from "@/components/icons";
 import { DetailPanel } from "@/components/layout/detail-panel";
 import { PageEmpty, PageRows, PageShell } from "@/components/layout/page-shell";
@@ -87,9 +87,16 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
       search: (previous: DiscoverySearch) => ({ ...previous, ...next }),
     });
   };
-  const close = () => {
-    change({ selected: undefined });
-  };
+  const close = useCallback(() => {
+    void navigate({
+      to: ".",
+      replace: true,
+      search: (previous: DiscoverySearch) => ({
+        ...previous,
+        selected: undefined,
+      }),
+    });
+  }, [navigate]);
 
   // A chosen record the loaded results don't hold (filtered out, or another domain's) is dropped
   // from the address, so it can't reopen later. Only once results are in, never while loading.
@@ -100,7 +107,7 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
     selected === undefined;
   useEffect(() => {
     if (stale) close();
-  });
+  }, [stale, close]);
 
   useAgentContext({
     description:
@@ -131,7 +138,7 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
     return () => {
       document.removeEventListener("keydown", onKey);
     };
-  });
+  }, [open, close]);
 
   return (
     <DetailPanel
