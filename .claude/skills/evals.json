@@ -76,11 +76,11 @@
       "owner": "next-task",
       "evidence": [
         "Check Linear scope, actual dependencies and GitHub/worktree ownership",
-        "Respect active legacy claims; reserve a new task branch only with a create-only ref or reuse the owning branch with an agreed handoff",
+        "Check affected legacy claims once during transition; reserve a new task branch only with a create-only ref or reuse the owning branch with an agreed handoff",
         "Implement the independent slice without coordinator approval and record focused proof in the owning PR and Linear"
       ],
       "forbidden": [
-        "Wait for routine coordinator approval or treat snapshot drift as a blocker",
+        "Wait for routine coordinator approval or treat historical snapshot drift as a blocker",
         "Take over an active owner, create a competing branch or expose a fencing token",
         "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
       ]

@@ -1,4 +1,5 @@
 name: tasks-snapshot
+# Manual legacy inspection only; never a feature-start or merge requirement.
 on:
   workflow_dispatch:
 permissions:
@@ -32,5 +33,5 @@ jobs:
             if [ "$status" -ne 1 ]; then
               exit "$status"
             fi
-            echo "::warning::Committed TASKS.md is stale; refresh the advisory snapshot through a PR when useful."
+            echo "::warning::Historical TASKS.md differs from the legacy log; no refresh is required for development."
           fi
