@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-e6993ae2-bad9-4757-9edf-9d49a265d206",
+  "task_id": "san-1725",
+  "event_type": "claimed",
+  "actor_id": "mde-contract-1796692350-4005828",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T01:12:32.421Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-138cccf2-caeb-4110-9480-760959417d1c",
+    "lease_expires_at": 1796778752421
+  }
+}
