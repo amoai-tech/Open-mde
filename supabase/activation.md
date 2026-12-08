@@ -20,7 +20,9 @@ evidence and independent verifier result. After applying the reviewed file,
 require exactly fifteen receipts, no pending migrations, unchanged business
 record counts (account for legitimate concurrent writes), profile runtime
 EXECUTE only on ensure_profile, and resolver capability EXECUTE only on
-resolve_profile_actor. Verify private profile readiness on Railway with its
+resolve_profile_actor. Confirm the corrective function is the plpgsql body
+that sets and clears the actor settings transaction-locally, and the profile
+SELECT policy has no native-issuer disjunct. Verify private profile readiness on Railway with its
 actual restricted connection. Do not enable profile sync or change routing
 here; SAN-1816 owns the separate public route. Do not run disposable SQL
 probes against hosted. A merge does not authorize or perform activation.

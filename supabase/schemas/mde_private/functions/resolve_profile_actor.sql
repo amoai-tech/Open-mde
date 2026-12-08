@@ -2,7 +2,7 @@
 CREATE OR REPLACE FUNCTION mde_private.resolve_profile_actor(p_actor_id text)
   RETURNS uuid
   LANGUAGE plpgsql
-  STABLE
+  VOLATILE
   SECURITY DEFINER
   SET search_path TO ''
   AS $function$
@@ -16,7 +16,13 @@ begin
   where p.identity_issuer = 'mde-native-development'
     and p.identity_subject = p_actor_id
   limit 1;
+  perform pg_catalog.set_config('mde.actor_issuer', '', true);
+  perform pg_catalog.set_config('mde.actor_subject', '', true);
   return v_profile_id;
+exception when others then
+  perform pg_catalog.set_config('mde.actor_issuer', '', true);
+  perform pg_catalog.set_config('mde.actor_subject', '', true);
+  raise;
 end;
 $function$;
 
