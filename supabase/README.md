@@ -19,6 +19,28 @@ inspection instead.
 
 Next: tenant identity, membership and per-table RLS under SAN-1760/SAN-1761. Zero advisor findings on an empty database does not establish tenant isolation.
 
+## SAN-1763: fourteen-receipt reconciliation
+
+The five versions dated 20261207160000 through 20261207164000 were already
+applied on hosted development; their exact SQL is preserved in Git. The
+new forward migration `20261208051203_restrict_profile_runtime_resolver.sql`
+revokes the obsolete resolver EXECUTE from mde_profile_runtime and wraps
+current_setting calls in scalar SELECTs in the existing SELECT policy.
+The policy's access predicate is unchanged; separating the shared owner
+and tightening its issuer-wide visibility are a subsequent slice. The
+explicit SET LOCAL ROLE / RESET ROLE around the generated revoke is a
+reviewed owner-order exception for the managed migration operator (SET,
+not INHERIT). Do not edit the historical files or weaken profile readiness.
+
+The runner rehearses the exact fourteen-version predecessor, asserts only
+the correction is pending, applies it in disposable managed PostgreSQL
+and checks the separated capabilities and repeat dry run. The existing
+Bun integration test reintroduces the erroneous grant, proves both
+readiness and provisioning fail closed, removes it and proves readiness
+recovers. Follow [the activation runbook](activation.md) for hosted release.
+No new runtime credentials, profile route, actor transport or launch
+certification are included in this slice.
+
 ## Declarative schema workflow (mandatory)
 
 `schemas/` is the desired state of the fresh MDE business schema. It follows the
