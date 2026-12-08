@@ -1,0 +1,20 @@
+docs/mde/data/migrations/05-profile-resolver-repair.md
+  h_19419f0c5aa8e2 9,31,52,72,94,114,118,128
+docs/mde/data/migrations/06-railway-and-agent-connections.md
+  h_19419f0c5aa8e2 67,89-94
+docs/mde/data/migrations/07-release-and-verification.md
+  h_19419f0c5aa8e2 11,13,18,24,43,73-90
+docs/mde/data/migrations/README.md
+  h_19419f0c5aa8e2 7,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2fac003240a2efb2738c595b77018a03cd69c931",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
