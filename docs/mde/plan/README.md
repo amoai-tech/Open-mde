@@ -6,6 +6,7 @@ Start with [00 — OpenBot adoption: core and advanced](00-openbot-adoption.md) 
 
 | Feature | Plan | Existing task ownership | Documentation depth |
 | --- | --- | --- | --- |
+| Discovery pages | [01 — Discovery pages roadmap](01-discovery.md) | [SAN-1771](https://linear.app/amo100/issue/SAN-1771), [SAN-1798](https://linear.app/amo100/issue/SAN-1798) | Shared three-panel UX, native features and ordered delivery |
 | Rentals | [Rentals](rental/README.md) | [SAN-1727](https://linear.app/amo100/issue/SAN-1727), [SAN-1728](https://linear.app/amo100/issue/SAN-1728) | Existing detailed phases |
 | Events & tickets | [Events](events/README.md) | [SAN-1729](https://linear.app/amo100/issue/SAN-1729), [SAN-1731](https://linear.app/amo100/issue/SAN-1731), [SAN-1770](https://linear.app/amo100/issue/SAN-1770) | Detailed phases |
 | Maps | [Maps](maps/README.md) | [SAN-1785](https://linear.app/amo100/issue/SAN-1785)–[SAN-1789](https://linear.app/amo100/issue/SAN-1789) | Starter plan |
