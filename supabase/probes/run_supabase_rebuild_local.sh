@@ -76,7 +76,7 @@ test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")"
 test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/upgrade-plan.log" 2>&1
 # Reject additional, missing or reordered migration versions in the first release.
-expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql)"
+expected_plan="$(printf '%s\n' 20261202041647_mde_business_roles.sql 20261202041853_mde_core_schema.sql 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql 20261207160000_add_actor_profile_resolver.sql 20261207161000_grant_profile_resolver_read.sql 20261207162000_scope_profile_resolver_policy.sql 20261207163000_consolidate_profile_writer_select.sql 20261207164000_add_actor_resolver_login.sql 20261208051203_restrict_profile_runtime_resolver.sql)"
 actual_plan="$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-plan.log")"
 if [[ "$actual_plan" != "$expected_plan" ]]; then
   echo 'Unexpected migration plan; expected exactly the reviewed schema and reference-data migrations in order' >&2
@@ -86,7 +86,7 @@ printf '%s\n' "$actual_plan"
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public';")" = 0
 supabase --workdir "$qa" migration up --agent no >"$qa/upgrade.log" 2>&1 || { echo 'Incremental upgrade failed' >&2; tail -12 "$qa/upgrade.log" >&2; exit 1; }
 test "$(sql -At -c "select count(*) from pg_tables where schemaname='public' and rowsecurity;")" = 12
-test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353,20261207160000,20261207161000,20261207162000,20261207163000,20261207164000,20261208051203
 # rental_catalog.sql switches session authorization to a disposable login;
 # it runs in the existing plain PostgreSQL neighborhoods runner, not managed Postgres.
 sql < supabase/probes/business_identity.sql >/dev/null
@@ -96,14 +96,14 @@ if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/upgrade-repeat.log"; then
   echo 'Unexpected pending migration after incremental upgrade' >&2
   exit 1
 fi
-test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353
+test "$(sql -At -c "select string_agg(version, ',' order by version) from supabase_migrations.schema_migrations where version <> '20261130205556';")" = 20261130205557,20261202041647,20261202041853,20261202071232,20261202144000,20261202144500,20261202202718,20261205180000,20261206003353,20261207160000,20261207161000,20261207162000,20261207163000,20261207164000,20261208051203
 echo 'Incremental upgrade from security baseline, dry run and repeat: PASS'
 # Test the actual deployed predecessor independently: three schema receipts,
 # empty neighborhoods, only the new DML migration pending.
 supabase --workdir "$qa" db reset --version 20261202041853 --no-seed >"$qa/prior-reset.log" 2>&1 || { echo 'Prior deployed-core reset failed' >&2; tail -12 "$qa/prior-reset.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 0
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/prior-plan.log" 2>&1
-expected_prior="$(printf '%s\n' 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql)"
+expected_prior="$(printf '%s\n' 20261202071232_import_legacy_neighborhoods.sql 20261202144000_grant_rental_reader_updated_at.sql 20261202144500_search_rentals_updated_at_and_unknown_neighborhood.sql 20261202202718_reconcile_rental_search_schema.sql 20261205180000_mde_business_runtime_roles.sql 20261206003353_add_viewing_transaction.sql 20261207160000_add_actor_profile_resolver.sql 20261207161000_grant_profile_resolver_read.sql 20261207162000_scope_profile_resolver_policy.sql 20261207163000_consolidate_profile_writer_select.sql 20261207164000_add_actor_resolver_login.sql 20261208051203_restrict_profile_runtime_resolver.sql)"
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/prior-plan.log")" = "$expected_prior"
 supabase --workdir "$qa" migration up --agent no >"$qa/prior-upgrade.log" 2>&1 || { echo 'Predecessor upgrade failed' >&2; tail -12 "$qa/prior-upgrade.log" >&2; exit 1; }
 test "$(sql -At -c 'select count(*) from public.neighborhoods;')" = 13
@@ -114,6 +114,21 @@ if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/prior-repeat.log"; then
   exit 1
 fi
 echo 'Upgrade from deployed core schema: 13 source neighborhoods match exactly, no pending migrations: PASS'
+
+# Rehearse the actual fourteen-receipt predecessor, including the extra grant.
+supabase --workdir "$qa" db reset --version 20261207164000 --no-seed >"$qa/acl-reset.log" 2>&1 || { echo 'ACL predecessor reset failed' >&2; tail -12 "$qa/acl-reset.log" >&2; exit 1; }
+test "$(sql -At -c "select has_function_privilege('mde_profile_runtime','mde_private.resolve_profile_actor(text)','EXECUTE');")" = t || { echo 'Runtime resolver privilege assertion failed' >&2; exit 1; }
+test "$(sql -At -c "select pg_has_role('postgres','mde_profile_writer','SET') and not pg_has_role('postgres','mde_profile_writer','USAGE');")" = t || { echo 'Profile writer role membership assertion failed' >&2; exit 1; }
+supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-plan.log" 2>&1
+test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-plan.log")" = 20261208051203_restrict_profile_runtime_resolver.sql
+supabase --workdir "$qa" migration up --agent no >"$qa/acl-upgrade.log" 2>&1 || { echo 'ACL corrective upgrade failed' >&2; tail -12 "$qa/acl-upgrade.log" >&2; exit 1; }
+{ printf '%s\n' 'begin;'; cat supabase/schemas/_custom/actor_resolver_roles.sql supabase/schemas/_custom/actor_resolver_roles.sql; printf '%s\n' 'rollback;'; } | sql >/dev/null || { echo 'Actor resolver roles idempotency check failed' >&2; exit 1; }
+sql < supabase/probes/profile_resolver_acl.sql >/dev/null || { echo 'ACL probe failed' >&2; exit 1; }
+supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/acl-repeat.log" 2>&1
+if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/acl-repeat.log"; then
+  echo 'Unexpected pending migration after ACL correction' >&2; exit 1
+fi
+echo 'Fourteen-receipt upgrade, exact ACL correction and repeat dry-run: PASS'
 
 
 supabase --workdir "$qa" db reset --no-seed >"$qa/reset.log" 2>&1 || { echo 'Local reset failed' >&2; grep -Ei 'error|failed|sqlstate' "$qa/reset.log" | head -15 >&2 || true; exit 1; }
