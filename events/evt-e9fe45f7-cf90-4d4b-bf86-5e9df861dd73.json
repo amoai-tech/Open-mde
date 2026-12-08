@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-e9fe45f7-cf90-4d4b-bf86-5e9df861dd73",
+  "task_id": "san-1782",
+  "event_type": "updated",
+  "actor_id": "mde-queue-maintenance",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T08:30:53.288Z",
+  "parent_event_ids": [],
+  "payload": {
+    "blocked": ""
+  }
+}
