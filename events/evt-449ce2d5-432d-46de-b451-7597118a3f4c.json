@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-449ce2d5-432d-46de-b451-7597118a3f4c",
+  "task_id": "san-1766",
+  "event_type": "updated",
+  "actor_id": "mde-queue-maintenance",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T08:31:52.374Z",
+  "parent_event_ids": [],
+  "payload": {
+    "blocked": "Existing implementation owner and PR #51; reuse or agree handoff."
+  }
+}
