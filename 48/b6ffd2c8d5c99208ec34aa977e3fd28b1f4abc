@@ -1,0 +1,19 @@
+app/src/components/discovery/DiscoveryPage.tsx
+  s_c41eab0a3ae4cc::t_53dfc4ffba5a51 3,90-99,110,141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48b6ffd2c8d5c99208ec34aa977e3fd28b1f4abc",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
