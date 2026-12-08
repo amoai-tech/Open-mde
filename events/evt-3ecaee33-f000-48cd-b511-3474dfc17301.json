@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-3ecaee33-f000-48cd-b511-3474dfc17301",
+  "task_id": "san-1720",
+  "event_type": "updated",
+  "actor_id": "mde-queue-maintenance",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-08T08:31:20.558Z",
+  "parent_event_ids": [],
+  "payload": {
+    "blocked": "Linear Done; reconcile existing evidence only, no duplicate implementation."
+  }
+}
