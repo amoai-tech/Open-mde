@@ -1,0 +1,32 @@
+supabase/README.md
+  h_19419f0c5aa8e2 58-81
+supabase/activation.md
+  h_19419f0c5aa8e2 28-43
+supabase/migrations/20261208073613_actor_resolver_owner_role.sql
+  h_19419f0c5aa8e2 1-15
+supabase/migrations/20261208073713_isolate_actor_resolver_owner.sql
+  h_19419f0c5aa8e2 1-41
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 17-31,36-53,59-61
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 37,80,90,100,107,124-125,135-162
+supabase/schemas/_custom/actor_resolver_owner.sql
+  h_19419f0c5aa8e2 1-15
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_19419f0c5aa8e2 19-22
+supabase/schemas/mde_private/schema.sql
+  h_19419f0c5aa8e2 6-7
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 32-38,75-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ad6d230e1eb14527a0a9180489cc1b7ff66a9fa",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
