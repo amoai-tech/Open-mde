@@ -243,6 +243,28 @@ export const DiscoveryResultSchema = z
   });
 export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
 
+/** Keep the first result in producer order for each canonical identity, not display title.
+ * Call after validation: an invalid duplicate must not bypass schema checks.
+ */
+export function deduplicateDiscoveryResults(
+  results: DiscoveryResult[],
+): DiscoveryResult[] {
+  const identities = new Set<string>();
+  return results.filter(({ ref }) => {
+    const { provider, kind, recordId } = ref;
+    const identity = JSON.stringify([
+      provider,
+      kind,
+      provider === "mde" && kind === "rental"
+        ? recordId.toLowerCase()
+        : recordId,
+    ]);
+    if (identities.has(identity)) return false;
+    identities.add(identity);
+    return true;
+  });
+}
+
 export const DiscoveryPageSchema = z
   .object({
     /**
@@ -262,26 +284,13 @@ export const DiscoveryPageSchema = z
     asOf: z.string().datetime({ offset: true }),
   })
   .strict()
+  // Validate every raw result before removing duplicates. Keep upstream total unchanged:
+  // a single page cannot establish the total number of distinct records across all pages.
+  .transform((value) => ({
+    ...value,
+    results: deduplicateDiscoveryResults(value.results),
+  }))
   .superRefine((value, ctx) => {
-    const identities = new Set<string>();
-    for (const [index, result] of value.results.entries()) {
-      const { provider, kind, recordId } = result.ref;
-      const identity = JSON.stringify([
-        provider,
-        kind,
-        provider === "mde" && kind === "rental"
-          ? recordId.toLowerCase()
-          : recordId,
-      ]);
-      if (identities.has(identity)) {
-        ctx.addIssue({
-          code: "custom",
-          message: "duplicate record identity",
-          path: ["results", index, "ref"],
-        });
-      }
-      identities.add(identity);
-    }
     // A page cannot report fewer totals than the results it actually carries.
     if (value.total < value.results.length) {
       ctx.addIssue({

@@ -630,19 +630,36 @@ describe("optional field and boundary hardening", () => {
     ).toBeUndefined();
   });
 
-  test("duplicate identity is rejected even with a different version or UUID case", () => {
+  test("duplicate identity keeps the first result and preserves distinct listings", () => {
     const first = map({});
-    const second = {
+    const duplicate = {
       ...first,
+      title: "Duplicate should not replace the original",
       ref: {
         ...first.ref,
         recordId: first.ref.recordId.toUpperCase(),
         recordVersion: "v2",
       },
     };
+    const distinct = map({ id: "9a2b7f4e-0000-4000-8000-000000000002" });
+    const input = page({ results: [first, duplicate, distinct], total: 2 });
+    const parsed = parseDiscoveryPage(input);
+    expect(parsed.results).toEqual([first, distinct]);
+    expect(parsed.total).toBe(2);
+    expect(acceptPage(undefined, input).results).toEqual([first, distinct]);
+    expect(
+      parseDiscoveryPage(
+        page({ results: [first, duplicate, distinct], total: 10 }),
+      ).total,
+    ).toBe(10);
+  });
+
+  test("an invalid duplicate cannot bypass validation", () => {
+    const first = map({});
+    const invalid = { ...first, actions: ["source"], sourceUrl: undefined };
     expect(() =>
-      parseDiscoveryPage(page({ results: [first, second] })),
-    ).toThrow(/duplicate record identity/);
+      parseDiscoveryPage(page({ results: [first, invalid] })),
+    ).toThrow();
   });
 
   test("malformed MDE rental identity is rejected", () => {
