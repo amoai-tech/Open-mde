@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
-import { parseDiscoveryPage } from "@/lib/mde/discovery-contract";
+import {
+  type DiscoveryPage,
+  parseDiscoveryPage,
+} from "@/lib/mde/discovery-contract";
 import type {
   DiscoveryDomain,
   DiscoveryFilters,
@@ -27,6 +30,12 @@ export function useDiscoveryResults(
       { max: filters.max, sort: filters.sort },
     ],
     enabled: actor !== undefined,
+    // Keep the last page on screen while new filters load, but never across domains or people.
+    placeholderData: (previous: DiscoveryPage | undefined, previousQuery) =>
+      previousQuery?.queryKey[1] === domain.id &&
+      previousQuery.queryKey[2] === actor
+        ? previous
+        : undefined,
     queryFn: async ({ signal }) => {
       const page = parseDiscoveryPage(await domain.fetchPage(filters, signal));
       if (page.results.some((result) => result.ref.kind !== domain.kind)) {

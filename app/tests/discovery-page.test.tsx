@@ -164,6 +164,42 @@ test("two records with the same title select by id, and Escape closes", async ()
   await waitFor(() => expect(router.state.location.search).toEqual({}));
 });
 
+test("a chosen record the results don't hold is dropped, and Ask MDE is not told about it", async () => {
+  const lastSelected = (contexts: { value: string }[]) =>
+    JSON.parse(contexts.at(-1)?.value ?? "{}").selected;
+
+  // Open, then a lower max filters it out: the pane closes and the address forgets it.
+  const { router, contexts } = mount(
+    "/rentals?selected=mde:rental:sample-rental-2",
+  );
+  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-2"));
+  await act(() =>
+    router.navigate({
+      to: ".",
+      search: (previous: object) => ({ ...previous, max: 3_500_000 }),
+    }),
+  );
+  await waitFor(() =>
+    expect(router.state.location.search).toEqual({ max: 3_500_000 }),
+  );
+  expect(lastSelected(contexts)).toBeNull();
+  // Relaxing the filter does not bring it back.
+  await act(() => router.navigate({ to: ".", search: {} }));
+  await screen.body.findAllByRole("button", { name: /Sample loft/ });
+  expect(openRecord()).toBeUndefined();
+
+  // Another domain's record on /rentals: never opened, never sent, replaced not pushed.
+  cleanup();
+  const other = mount("/rentals?selected=mde:event:sample-event-1");
+  await waitFor(() => expect(other.router.state.location.search).toEqual({}));
+  expect(other.router.history.length).toBe(1);
+  expect(openRecord()).toBeUndefined();
+  // Not once, not even before the results loaded.
+  for (const context of other.contexts) {
+    expect(JSON.parse(context.value).selected).toBeNull();
+  }
+});
+
 test("an empty page says so, and a malformed page is an error, not results", async () => {
   mount("/rentals", async (filters) => samplePage("rentals", filters, []));
   expect(await screen.body.findByText("No rentals match")).toBeTruthy();

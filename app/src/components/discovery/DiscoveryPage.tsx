@@ -80,13 +80,27 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
     ? results.find((result) => sameRecord(result.ref, selectedRef))
     : undefined;
 
-  const change = (next: Partial<DiscoverySearch>, replace = true) =>
+  const change = (next: Partial<DiscoverySearch>, replace = true) => {
     void navigate({
       to: ".",
       replace,
       search: (previous: DiscoverySearch) => ({ ...previous, ...next }),
     });
-  const close = () => change({ selected: undefined });
+  };
+  const close = () => {
+    change({ selected: undefined });
+  };
+
+  // A chosen record the loaded results don't hold (filtered out, or another domain's) is dropped
+  // from the address, so it can't reopen later. Only once results are in, never while loading.
+  const stale =
+    query.isSuccess &&
+    !query.isPlaceholderData &&
+    search.selected !== undefined &&
+    selected === undefined;
+  useEffect(() => {
+    if (stale) close();
+  });
 
   useAgentContext({
     description:
@@ -95,7 +109,14 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
       domain: domain.id,
       maxPrice: filters.max ?? null,
       sort: filters.sort ?? "relevance",
-      selected: selectedRef ?? null,
+      // What is on screen, not what the address claims.
+      selected: selected
+        ? {
+            provider: selected.ref.provider,
+            kind: selected.ref.kind,
+            recordId: selected.ref.recordId,
+          }
+        : null,
     },
   });
 
@@ -107,7 +128,9 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
       if (event.key === "Escape" && !event.defaultPrevented) close();
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+    };
   });
 
   return (
@@ -149,14 +172,14 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
               <Select
                 items={SORT_LABELS}
                 value={search.sort ?? "relevance"}
-                onValueChange={(next) =>
+                onValueChange={(next) => {
                   change({
                     sort:
                       next === "relevance" || next === null
                         ? undefined
                         : (next as DiscoverySort),
-                  })
-                }
+                  });
+                }}
               >
                 <SelectTrigger className="w-full" id={`${domain.id}-sort`}>
                   <SelectValue />
@@ -206,12 +229,12 @@ export function DiscoveryPage({ domain }: { domain: DiscoveryDomain }) {
                     render={
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
                           change(
                             { selected: formatSelected(result.ref) },
                             false,
-                          )
-                        }
+                          );
+                        }}
                       />
                     }
                   >
