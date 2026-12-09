@@ -1,4 +1,5 @@
 # Optional local hooks; do not replace existing repository hooks.
+# Legacy snapshot syntax only, scoped to staged TASKS.md; no ownership or freshness check.
 pre-commit:
   commands:
     lint-tasks:
