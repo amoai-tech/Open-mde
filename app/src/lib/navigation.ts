@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import {
   type Icon,
   IconBolt,
@@ -8,19 +10,19 @@ import {
   IconSettings,
   IconShieldLock,
 } from "@/components/icons";
-import { useQuery } from "@tanstack/react-query";
-import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
-import { appConfig } from "@/lib/generated/application-config";
-import {
-  DISCOVERY_DOMAINS,
-  type DiscoveryDomain,
-} from "@/lib/mde/discovery-domains";
 import {
   deploymentCapabilitiesQueryOptions,
   offersMemory,
 } from "@/lib/deployment/queries";
+import { appConfig } from "@/lib/generated/application-config";
+import {
+  DISCOVERY_DOMAINS,
+  type DiscoveryDomain,
+  isDiscoveryEnabled,
+  MDE_TENANT_ID,
+} from "@/lib/mde/discovery-domains";
 import { primitive } from "@/lib/primitives";
 
 /**
@@ -185,18 +187,15 @@ export function navigationFor(
   domains: Record<DiscoveryDomain["id"], DiscoveryDomain> = DISCOVERY_DOMAINS,
 ): readonly NavigationItem[] {
   // MDE's discovery pages lead, and only those enabled: a hidden domain has no entry.
-  const discovery: NavigationItem[] =
-    tenantId === "mde"
-      ? Object.values(domains)
-          .filter((domain) => domain.enabled)
-          .map((domain) => ({
-            id: domain.id,
-            label: domain.label,
-            to: `/${domain.id}`,
-            icon: DISCOVERY_ICONS[domain.id],
-            section: "primary",
-          }))
-      : [];
+  const discovery: NavigationItem[] = Object.values(domains)
+    .filter((domain) => isDiscoveryEnabled(tenantId, domain))
+    .map((domain) => ({
+      id: domain.id,
+      label: domain.label,
+      to: `/${domain.id}`,
+      icon: DISCOVERY_ICONS[domain.id],
+      section: "primary",
+    }));
   const allowed = [...discovery, ...NAVIGATION]
     .filter(
       (item) =>
@@ -210,7 +209,7 @@ export function navigationFor(
   // Keep the assistant panel, chat and memory accessible; place advanced setup
   // alongside the account for MDE team members, not for organization admins.
   const offered =
-    tenantId === "mde" &&
+    tenantId === MDE_TENANT_ID &&
     edition === "team" &&
     role !== undefined &&
     !isOrganizationAdmin(role)

@@ -11,6 +11,15 @@ import {
  * A domain that is not `enabled` is not in the menu and its route sends the person home: there is
  * no placeholder page. Restaurants and Explore join this list when their owners enable them.
  */
+export const MDE_TENANT_ID = "mde";
+
+export function isDiscoveryEnabled(
+  tenantId: string,
+  domain: DiscoveryDomain,
+): boolean {
+  return tenantId === MDE_TENANT_ID && domain.enabled;
+}
+
 export const DISCOVERY_SORTS = [
   "relevance",
   "price-asc",
@@ -76,12 +85,12 @@ export const DISCOVERY_DOMAINS: Record<DiscoveryDomain["id"], DiscoveryDomain> =
  * The page's address: `/rentals?max=3000000&sort=price-asc&selected=mde:rental:<id>`.
  *
  * `selected` is the record's provider, kind and id, never its title or position, so two listings
- * with the same name open the right one. A value that does not parse is dropped, not an error. The
- * address is not authorization: the fetcher decides what this person may see.
+ * with the same name open the right one. Invalid selection is dropped; invalid filters are rejected
+ * rather than silently widening a search. The address is not authorization.
  */
 export const discoverySearchSchema = z.object({
-  max: z.number().int().positive().optional().catch(undefined),
-  sort: z.enum(DISCOVERY_SORTS).optional().catch(undefined),
+  max: z.number().int().positive().optional(),
+  sort: z.enum(DISCOVERY_SORTS).optional(),
   selected: z.string().optional().catch(undefined),
 });
 export type DiscoverySearch = z.infer<typeof discoverySearchSchema>;

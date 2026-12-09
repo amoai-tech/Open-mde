@@ -58,8 +58,7 @@ function priceText(result: DiscoveryResult): string {
     }).format(price.amount);
     return `${amount}${PERIOD_WORDS[price.period]}`;
   } catch {
-    // A well-formed three-letter code the platform does not know: show the
-    // unknown label rather than take the page down.
+    // Formatting can fail even when the price passed schema validation.
     return "Price unknown";
   }
 }
@@ -306,7 +305,6 @@ function DiscoveryList({
     );
   }
   if (query.isPending) return <DiscoveryLoading />;
-  if (results.length === 0) return <DiscoveryEmpty domain={domain} />;
   return (
     <>
       {query.isError ? (
@@ -316,22 +314,27 @@ function DiscoveryList({
       ) : query.isFetching ? (
         <DiscoveryNotice>Updating…</DiscoveryNotice>
       ) : null}
-      <PageRows className="mt-4">
-        {results.map((result, index) => (
-          <Fragment key={formatSelected(result.ref)}>
-            {index > 0 ? <Separator /> : null}
-            <DiscoveryRow
-              current={
-                selectedRef !== undefined && sameRecord(result.ref, selectedRef)
-              }
-              onSelect={() => {
-                state.change({ selected: formatSelected(result.ref) }, false);
-              }}
-              result={result}
-            />
-          </Fragment>
-        ))}
-      </PageRows>
+      {results.length === 0 ? (
+        <DiscoveryEmpty domain={domain} />
+      ) : (
+        <PageRows className="mt-4">
+          {results.map((result, index) => (
+            <Fragment key={formatSelected(result.ref)}>
+              {index > 0 ? <Separator /> : null}
+              <DiscoveryRow
+                current={
+                  selectedRef !== undefined &&
+                  sameRecord(result.ref, selectedRef)
+                }
+                onSelect={() => {
+                  state.change({ selected: formatSelected(result.ref) }, false);
+                }}
+                result={result}
+              />
+            </Fragment>
+          ))}
+        </PageRows>
+      )}
     </>
   );
 }
