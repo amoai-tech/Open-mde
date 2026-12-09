@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { agentKeys } from "@/lib/agents/queries";
 import {
+  carryOnConversation,
   createConversation,
   deleteConversation,
   markConversationRead,
@@ -14,18 +15,55 @@ import {
 } from "@/lib/api/generated/conversations/conversations";
 import { idempotencyKey, organizationId } from "@/lib/api/request";
 import { botLifecycleKeys } from "@/lib/bot-lifecycle/queries";
+import { inBackground } from "@/lib/in-background";
 import { settingsKeys } from "@/lib/settings/queries";
 import { createRecoveryScope, recoverableCreate } from "./create-recovery";
 import { noteBusyHere } from "./held-busy";
 import {
   type AgentChannel,
   type ChannelPage,
+  type ChannelSummary,
   channelKeys,
   channelOf,
 } from "./queries";
+import { refreshConversations, refreshRoster } from "./roster-head";
 
 /** A key for one write, so a retry of it is recognised as the same write. */
 const once = () => ({ "Idempotency-Key": idempotencyKey() });
+
+/** Every place a conversation's row is listed: the roster, its searches and the Bots panel's lists. */
+const ROW_LISTS = [
+  channelKeys.list(),
+  channelKeys.searches(),
+  channelKeys.byBots(),
+] as const;
+
+/**
+ * One conversation's row changed (or, with `null`, taken away) in every list that holds it, so the
+ * screen a write leaves on shows it at once. The refetch that follows (`inBackground`) corrects
+ * whatever else the server decided.
+ */
+function patchRows(
+  queryClient: QueryClient,
+  channelId: string,
+  change: Partial<ChannelSummary> | null,
+) {
+  const patch = (data: InfiniteData<ChannelPage> | undefined) =>
+    data && {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        channels:
+          change === null
+            ? page.channels.filter((row) => row.id !== channelId)
+            : page.channels.map((row) =>
+                row.id === channelId ? { ...row, ...change } : row,
+              ),
+      })),
+    };
+  for (const queryKey of ROW_LISTS)
+    queryClient.setQueriesData<InfiniteData<ChannelPage>>({ queryKey }, patch);
+}
 
 /** Start a new channel. A recoverable draft keeps its original create key after an uncertain response. */
 export function createChannelMutationOptions(
@@ -68,14 +106,18 @@ export function createChannelMutationOptions(
           })
         : create(idempotencyKey(), agentIds);
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: channelKeys.all }),
+    // The conversation as the server made it, so its screen opens on it without asking again.
+    onSuccess: (channel) => {
+      queryClient.setQueryData(channelKeys.detail(channel.id), channel);
+      inBackground(
+        // The new conversation is at the top: the roster's first page is read, not every page.
+        refreshConversations(queryClient),
         // Creating the first starter-Bot conversation claims this person's tour on the server.
         queryClient.invalidateQueries({
           queryKey: [...settingsKeys.all, "preferences"],
         }),
-      ]),
+      );
+    },
   });
 }
 
@@ -105,6 +147,39 @@ export function recordChannelActivityMutationOptions() {
       ).catch(() => undefined);
     },
   });
+}
+
+/**
+ * Have the server carry the conversation's Bot on, now the apps its cards asked for are ready, with
+ * nothing sent in the person's name (`Resume` in copilot/carry-on-group.ts). True when it started
+ * the Bot's turn, false when those cards were carried on already. Throws where the server can't: one
+ * released before carryOnConversation, which the caller answers with its message, as before.
+ *
+ * A plain function, not a mutation handle, as `setChannelBusy` is: a card that carries on by itself
+ * does so from the conversation's set of cards, not from a press on a screen. The conversation is
+ * read again once it has, so it reads as working without waiting for the server to say so.
+ */
+export async function carryOnInConversation(
+  queryClient: QueryClient,
+  variables: {
+    channelId: string;
+    botId: string;
+    apps: string[];
+    toolCallIds: string[];
+  },
+): Promise<boolean> {
+  const { channelId, ...request } = variables;
+  const { started } = await carryOnConversation(
+    organizationId(),
+    channelId,
+    request,
+    once(),
+    { fallback: "Couldn't carry the Bot on." },
+  );
+  inBackground(
+    queryClient.invalidateQueries({ queryKey: channelKeys.detail(channelId) }),
+  );
+  return started;
 }
 
 /**
@@ -145,8 +220,11 @@ export function setChannelPinnedMutationOptions(queryClient: QueryClient) {
         { fallback: "Couldn't pin this conversation." },
       );
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: channelKeys.all }),
+    onSuccess: (_done, { channelId, pinned }) => {
+      patchRows(queryClient, channelId, { pinned });
+      // A pin moves it to the first page, which is read again; the pages under it lose it then.
+      inBackground(refreshConversations(queryClient));
+    },
   });
 }
 
@@ -167,13 +245,25 @@ export function renameChannelMutationOptions(queryClient: QueryClient) {
         { fallback: "Couldn't rename this conversation." },
       );
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: channelKeys.list() }),
+    onSuccess: (_done, { channelId, title }) => {
+      const name = title.trim();
+      /*
+       * A name given is what the row says from now on. A name cleared goes back to words only the
+       * server has, so that one waits for them rather than drawing the old name again. The rows are
+       * patched before the refetch starts: a write to a read after it is marked to be read again
+       * takes that mark away.
+       */
+      if (name !== "") patchRows(queryClient, channelId, { summary: name });
+      const refresh = Promise.all([
+        // The first page; a row further down takes its name from the socket's word of it.
+        refreshRoster(queryClient),
         // A search found it by its old name, or would find it by its new one.
         queryClient.invalidateQueries({ queryKey: channelKeys.searches() }),
         queryClient.invalidateQueries({ queryKey: channelKeys.byBots() }),
-      ]),
+      ]);
+      if (name === "") return refresh;
+      inBackground(refresh);
+    },
   });
 }
 
@@ -185,7 +275,8 @@ export function renameChannelMutationOptions(queryClient: QueryClient) {
  * that did not land is a dot that returns on the next refetch, which is the truth reasserting
  * itself, and a roster refetch here would race the socket's own patches for nothing. The Bots
  * badge counts unread on the server, so once the mark lands its count is asked for again rather
- * than left lit until its next poll.
+ * than left lit until its next poll: behind the screen, since the mark is done when the server has
+ * it and nothing waits on that count.
  */
 export function markChannelReadMutationOptions(queryClient: QueryClient) {
   return mutationOptions({
@@ -195,7 +286,9 @@ export function markChannelReadMutationOptions(queryClient: QueryClient) {
       });
     },
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: botLifecycleKeys.attention }),
+      inBackground(
+        queryClient.invalidateQueries({ queryKey: botLifecycleKeys.attention }),
+      ),
     onMutate: (channelId) => {
       const now = new Date().toISOString();
       const markRead = (data: InfiniteData<ChannelPage> | undefined) =>
@@ -252,12 +345,14 @@ export function deleteChannelMutationOptions(
     // fresh 404 and flash an error before the navigate-home lands; left alone, it keeps its cache
     // and the navigation happens with nothing to complain about. The Bots list too: its
     // `lastConversationAt` orders the Bots panel and may have been this conversation's.
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: channelKeys.list() }),
+    onSuccess: (_done, channelId) => {
+      patchRows(queryClient, channelId, null);
+      inBackground(
+        refreshRoster(queryClient),
         queryClient.invalidateQueries({ queryKey: channelKeys.searches() }),
         queryClient.invalidateQueries({ queryKey: channelKeys.byBots() }),
         queryClient.invalidateQueries({ queryKey: agentKeys.lists() }),
-      ]),
+      );
+    },
   });
 }
