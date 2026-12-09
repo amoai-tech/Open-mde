@@ -1,0 +1,36 @@
+.claude/skills/evals.json
+  h_19419f0c5aa8e2 9,69-70,81,84,100-101
+.claude/skills/implement/SKILL.md
+  h_19419f0c5aa8e2 8,10,17
+.claude/skills/linear-task/SKILL.md
+  h_19419f0c5aa8e2 11-12
+.claude/skills/next-task/SKILL.md
+  h_19419f0c5aa8e2 11-12
+.claude/skills/review/SKILL.md
+  h_19419f0c5aa8e2 12
+.claude/skills/review/references/ci-review.md
+  h_19419f0c5aa8e2 9
+.claude/skills/tasks/SKILL.md
+  h_19419f0c5aa8e2 10-11,16
+.claude/skills/tasks/references/delivery.md
+  h_19419f0c5aa8e2 5-17,19,21-25,27
+.claude/skills/testing/SKILL.md
+  h_19419f0c5aa8e2 12
+AGENTS.md
+  h_19419f0c5aa8e2 10,85-90
+docs/mde/agent-rules.md
+  h_19419f0c5aa8e2 14-15
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 13,17,23,36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "67d7a0b5064a01ca712dfd68d388606bcdee40d1",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
