@@ -4,7 +4,7 @@ Read this reference when a task crosses runtime, database, identity or migration
 
 ## 1. Understand the system and its data owners
 
-OpenBot's native architecture uses React/Vite, Hono, PostgreSQL, CopilotKit Intelligence and AG-UI Bot endpoints. The native server resolves the signed-in actor, governs its server/browser tools, writes audit and sends turns to the configured Bot. Intelligence persists thread events and streams/replays them to clients. Native PostgreSQL owns product state, policy, credentials, audit and work queue. The native server applies its own migrations on startup. Browser computers are separate from database credentials. The MDE-specific adapters below are **project decisions**, not an upstream Supabase integration template.
+OpenBot's native architecture uses React/Vite, Hono, PostgreSQL, CopilotKit Intelligence and AG-UI Bot endpoints. The native server resolves the signed-in actor, governs its server/browser tools, writes audit and sends turns to the configured Bot. Intelligence persists thread events and streams/replays them to clients. Native PostgreSQL owns product state, policy, credentials, audit and work queue. The native server applies its own migrations on startup. Keep database credentials out of browser computers. A shared computer is not a customer isolation boundary; prove per-user computer, artifact, file and tool isolation before exposing those capabilities to unrelated customers. The MDE-specific adapters below are **project decisions**, not an upstream Supabase integration template.
 
 ```mermaid
 flowchart TD
@@ -18,17 +18,18 @@ flowchart TD
     I -->|"Realtime and replay"| U
     subgraph S["Approved business Supabase project"]
         D[("Business PostgreSQL")]
-        W[("mastra_private checkpoints")]
+        W[("Optional shared mastra_private")]
         F["Private listing Storage"]
     end
     P -.->|"Restricted provisioning"| D
     M -.->|"Restricted typed business tools"| D
-    M -.->|"Separate workflow runtime role"| W
+    M -.->|"Opt-in shared target"| W
+    M -.->|"Default dedicated target, when enabled"| K[("Private mde_mastra database")]
     D --- F
     L[("Legacy MDE Supabase")] -.->|"Reviewed selective import only"| D
 ```
 
-Solid native paths represent established design; dotted integration paths require task-specific runtime proof. Storage is linked logically by object references, not a cross-service foreign key. Mastra checkpoints may use the approved Supabase project's isolated schema or a separately authorized dedicated store; this diagram shows the selected shared-project option, not an additional database requirement.
+Solid native paths represent established design; dotted integration paths require task-specific runtime proof. Storage is linked logically by object references, not a cross-service foreign key. Mastra storage defaults to disabled. The dedicated private database is the default target when enabled; the shared business Supabase profile is an explicitly authorized opt-in alternative, not a second simultaneous store or a default deployment. Neither dotted path certifies active workflow persistence.
 
 | Authority | Data / purpose | Migration owner |
 | --- | --- | --- |
@@ -77,7 +78,7 @@ flowchart TD
     M -->|"Inventory request"| B["Business login"]
     B -->|"SET LOCAL ROLE rental reader"| Q["search_rentals / get_rental_details"]
     M -->|"Verified native actor"| A["Dedicated resolver login"]
-    A -->|"Restricted resolver capability"| R["resolve_profile_actor"]
+    A -->|"Restricted resolver capability"| R["resolve_profile_actor(text)"]
     R --> P[("Profiles")]
     R --> T["Trusted server mints scoped DB actor token"]
     T -->|"Explicitly consented viewing or own history"| B
@@ -87,7 +88,7 @@ flowchart TD
     V -.->|"Invalid or expired actor"| X["Deny without writes"]
 ```
 
-This is the **target permission model**, not a claim every tool is registered or every role is correctly configured today. Three independent business connections: profile provisioning, actor resolution and business reads/writes. The resolver capability cannot provision or directly query profile tables. The profile runtime must not acquire the resolver permission; the existing readiness allowlist detects it. Separate restricted function owners/policies where necessary, keep schema CREATE and PUBLIC EXECUTE denied, verify actual caller role and every affected allowlist before new grants. No arbitrary SQL tools. The read-only inventory path can prepare independently of private actions; never remove user authorization to make a transaction work.
+This is the **target permission model**, not a claim every tool is registered or every role is correctly configured today. The resolver declaration [resolve_profile_actor.sql](../../../../supabase/schemas/mde_private/functions/resolve_profile_actor.sql) and isolated resolver owner/login permissions are present on main after [PR #86](https://github.com/amoai-tech/Open-mde/pull/86). This is a lookup, not the same operation as verify_actor_token or business_actor_id. A database declaration does not prove the deployed Mastra caller uses it. Three independent business connections: profile provisioning, actor resolution and business reads/writes. The resolver capability cannot provision or directly query profile tables. The profile runtime must not acquire the resolver permission; the existing readiness allowlist detects it. Separate restricted function owners/policies where necessary, keep schema CREATE and PUBLIC EXECUTE denied, verify actual caller role and every affected allowlist before new grants. No arbitrary SQL tools. The read-only inventory path can be implemented and tested independently of private actions; never remove user authorization to make a transaction work. [PR #78](https://github.com/amoai-tech/Open-mde/pull/78) owns the four rental tools. Its original description explicitly fails closed for private actions without a verified actor; recheck actual head and pinned native transport. Separate authenticated service ingress from per-customer authority, verify actual actor binding on initial runs, tool-result continuations and resumes, and use one existing run-guidance receiver. If trusted transport is absent, continue independent structured search and isolated tests; private actions must fail closed.
 
 Reuse [agent-mastra/src/mastra/index.ts](../../../../agent-mastra/src/mastra/index.ts), [tenant agents](../../../../examples/mde/agents.yaml), [tenant skills](../../../../examples/mde/skills.yaml), [canonical private functions](../../../../supabase/schemas/mde_private/functions/) and [public schema](../../../../supabase/schemas/public/tables/). Verify actual adapter paths before adding code; avoid a second harness, native guidance receiver, schema or transaction implementation. Parameterized bounded SQL, exact IDs, prices and nulls; private image paths are not public URLs. A viewing transaction creates one lead, showing and actor-scoped receipt; same-key retry returns the committed result. No model-generated booking confirmation. See [identity and transactions](identity-and-transactions.md) and [security and RLS](security-rls.md).
 
@@ -95,7 +96,7 @@ Existing configuration families to verify privately: native `MDE_ASK_MDE_AGENT_T
 
 ## 4. Private workflow storage is not business data
 
-Reuse [private workflow storage design](../../../../docs/mde/mastra-storage.md) and [adapter](../../../../agent-mastra/src/mastra/private-workflow-storage.ts). Default dedicated target or explicitly authorized shared Supabase with `mastra_private`, independent owner/runtime roles, no unrelated application table grants. Confirm actual `MDE_MASTRA_STORAGE_TARGET`, `MDE_MASTRA_STORAGE_URL`, owner activation configuration and CA; do not change target or create another service by default.
+Reuse [private workflow storage design](../../../../docs/mde/mastra-storage.md) and [adapter](../../../../agent-mastra/src/mastra/private-workflow-storage.ts). Storage defaults to disabled (`MDE_MASTRA_STORAGE_ENABLED` unset/false); keep it disabled until the canonical storage review and actual actor-aware workflow integration are ready. Dedicated `mde_mastra` is the default target; explicitly authorized shared Supabase requires `MDE_MASTRA_STORAGE_TARGET=supabase` and isolated `mastra_private`. Both use separate owner/runtime roles and no unrelated application table grants. The migration operator alone uses `MDE_MASTRA_STORAGE_OWNER_URL` for explicit initialization; never set it on the runtime service. Runtime uses `MDE_MASTRA_STORAGE_URL` and trusted `MDE_MASTRA_STORAGE_CA` when needed. Verify target, role, TLS and activation evidence; do not create a service or change storage target by default.
 
 ```mermaid
 flowchart LR
@@ -131,6 +132,18 @@ Before any schema change, confirm target project/host and database through trust
 
 ## 6. Dated MDE evidence and troubleshooting
 
+**Latest recorded rollout evidence (December 9, 2026):** [PR #90 deployment report](https://github.com/amoai-tech/Open-mde/pull/90#issuecomment-7568694258) records v1.2.14 on Railway development, native migration 0241 and 232 migration records, three healthy services, real Ask MDE response, conversation refresh and anonymous access denial. Profile readiness returned 200; that does not certify the same-origin provisioning route or two independent users. The rental query reported inventory unavailable because the deployed tools were not connected. [PR #78](https://github.com/amoai-tech/Open-mde/pull/78) remains the integration workstream. Do not interpret these dated results as a new live test or proof of all authorization, recovery or workflow storage activation.
+
+| Evidence category | Status at recorded rollout |
+| --- | --- |
+| Native OpenBot, Intelligence history and basic Mastra response | Verified in development |
+| Profile private readiness | Verified; real same-origin provisioning and two-customer mapping need separate proof |
+| Business RPCs and resolver declaration | Present in main; actual restricted caller and live tool execution need proof |
+| Rental search/details/viewings through Ask MDE | Integration pending |
+| Mastra private checkpoint activation, two-user isolation and computer isolation | Not certified |
+
+Execution order: reuse the existing profile proof [SAN-1816](https://linear.app/amo100/issue/SAN-1816); integrate real structured search/details [SAN-1817](https://linear.app/amo100/issue/SAN-1817) / [SAN-1762](https://linear.app/amo100/issue/SAN-1762) while verifying trusted actor transport [SAN-1780](https://linear.app/amo100/issue/SAN-1780); then prove an atomic consented viewing and customer history [SAN-1782](https://linear.app/amo100/issue/SAN-1782), retry, two-user denial and browser acceptance [SAN-1766](https://linear.app/amo100/issue/SAN-1766). Work in parallel where dependencies allow. Do not block structured inventory on embeddings, workflow storage or commercial launch certification. Activate checkpoint storage only for a real suspend/resume requirement under the canonical storage contract.
+
 Previous read-only development audit (December 7, 2026, Colombia; main f690426c9): native OpenBot v1.2.12 and Ask MDE's native Mastra stream/refresh worked; profile liveness 200, private readiness 503, same-origin profile POST 404. Hosted business ledger had 14 versions while main held nine; five already-applied files recovered in the audit. The extra resolver EXECUTE on the profile runtime reproduced the readiness failure in disposable PostgreSQL; targeted revocation restored local readiness. Full managed rebuild, hosted repair and two-real-customer acceptance remained unproven at that audit. Recheck current source, deployment, role permissions and ledger; these are not permanent conditions or a current readiness assertion. The historical architecture and implementation guides remain dated, not competing truth.
 
 - 503: verify exact target, TLS, role flags, expected function ownership and effective callable grants; never bypass readiness.
@@ -143,8 +156,9 @@ See [testing and debugging](testing-and-debugging.md). Verify real two-user isol
 
 ## 7. Official sources and exact reuse
 
-- [OpenBot architecture v1.2.12](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/architecture.md) and [agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/agent-frameworks.md): REFERENCE native server ownership, AG-UI and governed tool contracts; destination existing native integration, verify pinned release and native run. Do not infer the upstream local Compose ports are Railway service ports.
+- [OpenBot architecture v1.2.14](https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/architecture.md) and [agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/agent-frameworks.md): REFERENCE native server ownership, AG-UI and governed tool contracts; destination existing native integration, verify pinned release and native run. Do not infer the upstream local Compose ports are Railway service ports.
 - [Supabase connecting to PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres) and [Railway private networking](https://docs.railway.com/networking/private-networking): MODEL existing service config and scoped TLS/session pooling; verify actual connection role, target and safe routing.
+- [Supabase Server SDK](https://supabase.com/docs/reference/server/introduction): REFERENCE ONLY for comparison. Its JWT-scoped clients need a verified caller token; they do not automatically convey native OpenBot actor identity or replace MDE custom restricted roles. Keep the current adapter and private RPCs; investigate only a demonstrated gap, with pinned compatibility and actual role/identity tests.
 - [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) and [PostgreSQL 17 role membership](https://www.postgresql.org/docs/17/role-membership.html): MODEL narrow capabilities and policy tests, not generic auth.uid() for native identity.
 - [Supabase declarative schema workflow](https://supabase.com/docs/guides/local-development/declarative-database-schemas): REFERENCE the existing business CLI workflow; verify strict coverage, no drift and upgrade before release.
 - [Mastra tools](https://mastra.ai/docs/agents/tools) and [request context](https://mastra.ai/docs/server/request-context): ADAPT supported typed tool and verified server-context patterns only after checking installed versions/types. Use existing native agent and role-specific allow/deny tests.
