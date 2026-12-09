@@ -77,7 +77,7 @@
       "owner": "next-task",
       "evidence": [
         "Check Linear scope, actual dependencies and GitHub/worktree ownership",
-        "Start authorized independent local work without task reservation, legacy queue inspection, remote branch creation or coordinator approval; reuse the primary PR",
+        "Start authorized independent local work without task reservation, legacy queue inspection, remote branch creation or coordinator approval; record scope/check competing notes before edits with offline fallback; reuse the primary PR",
         "Join an existing task and primary PR without coordinator approval; hand off exact workstream commits and proof, record focused progress in Linear"
       ],
       "forbidden": [
@@ -105,11 +105,24 @@
       "prompt": "Two agents want to edit the same lockfile in the same upgrade PR, the integration branch advanced and the publisher is unavailable. Coordinate without discarding commits or waiting for a task lease.",
       "owner": "tasks",
       "evidence": [
-        "Coordinate overlapping writes; continue and publish independent branches without waiting; record safe publisher handoff or project-owner reassignment",
+        "Post scope and check competing notes/branches before edits; coordinate overlapping writes; continue and publish independent branches without waiting; record safe publisher handoff or project-owner reassignment",
         "Integration owner fetches current head, incorporates intended commits once and retests before normal push; reject stale conflicting pushes"
       ],
       "forbidden": [
         "Share a dirty worktree, invent a second workstream alias for overlapping work, force-push or claim integrated completion from isolated tests"
+      ]
+    },
+    {
+      "id": "shared-pr-first-publication",
+      "prompt": "Two agents independently completed slices of one task before any PR exists. Publish to one primary PR; one agent receives a ref conflict or ambiguous draft creation response.",
+      "owner": "tasks",
+      "evidence": [
+        "Before edits record scope and check competing notes/branches without waiting for acknowledgement; offline fallback is local scope and reconciliation before publication",
+        "Recheck existing PRs and established branches at publication; if none use the same san-NNNN/work head and main base, create-only ref with existing-ref recovery",
+        "Reuse the actual primary PR or canonical head after conflict; preserve both contributions and continue independent work"
+      ],
+      "forbidden": [
+        "Require remote ref creation before editing, invent a second primary branch after contention, force-push or block the task pending a receipt"
       ]
     },
     {

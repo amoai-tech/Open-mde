@@ -76,12 +76,11 @@ test("retired task queue cannot gate normal multi-agent development", () => {
   ]) {
     expect(existsSync(join(root, file))).toBe(false);
   }
-  expect(readFileSync(join(root, "TASKS.md"), "utf8")).toStartWith(
-    "# TASKS.md — retired",
-  );
+  expect(existsSync(join(root, "TASKS.md"))).toBe(false);
+  expect(existsSync(join(root, "docs/mde/tasks-md.md"))).toBe(false);
   for (const file of [
     "AGENTS.md",
-    "docs/mde/tasks-md.md",
+    "docs/mde/development.md",
     "docs/mde/agent-rules.md",
     ".claude/skills/next-task/SKILL.md",
     ".claude/skills/tasks/SKILL.md",
@@ -92,10 +91,17 @@ test("retired task queue cannot gate normal multi-agent development", () => {
     expect(content).not.toContain("temporary legacy check");
     expect(content).not.toContain("temporary affected-claim check");
   }
-  const guide = readFileSync(join(root, "docs/mde/tasks-md.md"), "utf8");
+  const guide = readFileSync(join(root, "docs/mde/development.md"), "utf8");
   expect(guide).toContain("No remote branch is required before edits or tests");
   expect(guide).toContain("contributors continue independent work");
   expect(guide).toContain("never force-push");
+  expect(guide).toContain("Before writing, post a short scope note");
+  expect(guide).toContain("check competing scope notes, branches and changed paths before edits");
+  expect(guide).toContain("do not wait for acknowledgement");
+  expect(guide).toContain("At publication (not before coding)");
+  expect(guide).toContain("san-NNNN/work");
+  expect(guide).toContain("create only, never overwrite an existing ref");
+  expect(guide).toContain("do not use a different primary name");
 });
 
 test("accepts only known upstream attribution files beside canonical skills", () => {

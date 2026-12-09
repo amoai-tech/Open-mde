@@ -293,7 +293,7 @@ All 84 current mde-open-labelled issues, in recommended delivery phases. Direct 
 - SAN-1765 optional High priority, no formal block on SAN-1734. SAN-1723 remains related to SAN-1721; finish the applicable native Records behavior without waiting for all five templates.
 - SAN-1808 and SAN-1809 are distinct source/rollout stages; reuse #77 and existing Railway service. SAN-1807 private workflow storage is merged source, not a second history or transaction store.
 - One owner per capability: schema SAN-1761, release SAN-1763, read SAN-1781, tools SAN-1762, contract SAN-1725, QA SAN-1766. Existing merged native adoption guide, canonical feature catalog and skill library take precedence over exported chat reports.
-- [Live Linear roadmap](https://linear.app/amo100/view/mde-open-773f4550cec9) and [GitHub PRs](https://github.com/amoai-tech/Open-mde/pulls): authoritative task scope/status and implementation ownership. [Shared PR collaboration](tasks-md.md) is procedural guidance, not a task source. TASKS.md is retired.
+- [Live Linear roadmap](https://linear.app/amo100/view/mde-open-773f4550cec9) and [GitHub PRs](https://github.com/amoai-tech/Open-mde/pulls): authoritative task scope/status and implementation ownership. [Shared PR collaboration](development.md) is procedural guidance, not a task source. The old queue is retired; historical records remain in Git history.
 
 ## 7. GitHub PR execution queue
 
