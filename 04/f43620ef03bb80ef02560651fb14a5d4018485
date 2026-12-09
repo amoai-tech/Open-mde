@@ -1,0 +1,14 @@
+AGENTS.md
+  h_19419f0c5aa8e2 175-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "04f43620ef03bb80ef02560651fb14a5d4018485",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

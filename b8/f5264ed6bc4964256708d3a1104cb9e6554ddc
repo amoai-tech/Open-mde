@@ -1,0 +1,20 @@
+agent-mastra/bun.lock
+  h_19419f0c5aa8e2 8-10,13,30-41,114-115,198-199,236-237,340-341,390-391,404-405,476-477,790-791,860-861
+agent-mastra/package.json
+  h_19419f0c5aa8e2 6-8,11
+agent-mastra/src/mastra/ag-ui.ts
+  h_19419f0c5aa8e2 1-104
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 29,392-398,436-461
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b8f5264ed6bc4964256708d3a1104cb9e6554ddc",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

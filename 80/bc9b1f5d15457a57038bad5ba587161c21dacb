@@ -1,0 +1,25 @@
+.claude/skills/evals.json
+  s_c41eab0a3ae4cc::t_6712dcb211e7f0 79,83
+docs/mde/agent-rules.md
+  s_c41eab0a3ae4cc::t_3b9f3487eee074 5
+docs/mde/plan/00-openbot-adoption.md
+  s_c41eab0a3ae4cc::t_09e6211e22e51e 47,49
+docs/mde/plan/01-discovery.md
+  s_c41eab0a3ae4cc::t_4019f42fdde68f 66,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "80bc9b1f5d15457a57038bad5ba587161c21dacb",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

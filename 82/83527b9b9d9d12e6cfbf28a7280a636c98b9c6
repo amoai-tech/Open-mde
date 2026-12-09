@@ -1,0 +1,16 @@
+docs/mde/plan/01-discovery.md
+  h_19419f0c5aa8e2 1-444
+docs/mde/plan/README.md
+  h_19419f0c5aa8e2 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8283527b9b9d9d12e6cfbf28a7280a636c98b9c6",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

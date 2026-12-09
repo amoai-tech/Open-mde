@@ -1,0 +1,19 @@
+docs/mde/plan/01-discovery.md
+  s_8103c45867328f::t_0c3a6af5cb623b 109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e0044063b153d566230ac8bcb3841ab36860d8a4",
+  "prompts": {},
+  "sessions": {
+    "s_8103c45867328f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2543a-e338-7180-b2f5-029ad091cea6",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

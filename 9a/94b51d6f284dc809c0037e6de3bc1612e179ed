@@ -1,0 +1,14 @@
+supabase/README.md
+  h_19419f0c5aa8e2 70-71,78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a94b51d6f284dc809c0037e6de3bc1612e179ed",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

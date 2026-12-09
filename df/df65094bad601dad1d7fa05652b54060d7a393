@@ -1,0 +1,33 @@
+.claude/skills/INDEX.md
+  s_c41eab0a3ae4cc::t_8404265382a196 14
+.claude/skills/next-task/SKILL.md
+  s_c41eab0a3ae4cc::t_48aad4fa396406 3,8,10-16
+.github/workflows/tasks-snapshot.yml
+  s_c41eab0a3ae4cc::t_14204893e2cf93 35
+AGENTS.md
+  s_c41eab0a3ae4cc::t_2b951466b1d60e 171,179,198-199,212-239
+CLAUDE.md
+  s_c41eab0a3ae4cc::t_f999cd6c026509 7-10
+docs/mde/roadmap.md
+  s_c41eab0a3ae4cc::t_b33d97d7a91e7c 296
+docs/mde/tasks-md.md
+  s_c41eab0a3ae4cc::t_39e599c56eb5f1 1-60,68-70,73,76-80,82,85-86,89-92,94,96-99,101-105
+TASKS.md
+  s_c41eab0a3ae4cc::t_97db2a51b35e84 13-14,20,31,37,54,63,66,71-91,96-97,103-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dfdf65094bad601dad1d7fa05652b54060d7a393",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

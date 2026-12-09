@@ -1,0 +1,19 @@
+supabase/probes/run_supabase_rebuild_local.sh
+  s_c41eab0a3ae4cc::t_84d0e463fcf70a 121-122,127-128,138-139,147-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "debe4b550c837241f36aa9512b0e6caed5c083b2",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

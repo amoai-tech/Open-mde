@@ -1,0 +1,14 @@
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 71-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd3c2f34e5069fdc79bc2c35506f8d096729bb3a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

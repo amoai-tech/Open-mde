@@ -1,0 +1,14 @@
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 102,115-116,120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e270d3ee35b9ed92668364c4322e6d988d60fe08",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

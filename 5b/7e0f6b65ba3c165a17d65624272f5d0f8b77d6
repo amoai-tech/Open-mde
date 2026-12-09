@@ -1,0 +1,18 @@
+app/src/lib/mde/discovery-contract.ts
+  h_19419f0c5aa8e2 37-41,43,46,95-97,108-121,136,192-208,218,266-284,374-379,394-395,397,399-400,408,433-438,446-447,484
+app/tests/discovery-contract.test.ts
+  h_19419f0c5aa8e2 9,226,228,585-693
+app/tests/fixtures/mde-rental-rpc.ts
+  h_19419f0c5aa8e2 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b7e0f6b65ba3c165a17d65624272f5d0f8b77d6",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

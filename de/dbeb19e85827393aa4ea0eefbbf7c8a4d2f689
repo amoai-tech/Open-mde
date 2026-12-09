@@ -1,0 +1,14 @@
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dedbeb19e85827393aa4ea0eefbbf7c8a4d2f689",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

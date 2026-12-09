@@ -1,0 +1,38 @@
+.claude/skills/next-task/SKILL.md
+  h_19419f0c5aa8e2 8,10
+.github/workflows/tasks-claim-check.yml
+  h_19419f0c5aa8e2 12,36-37,41,43
+.github/workflows/tasks-snapshot.yml
+  h_19419f0c5aa8e2 26-27
+AGENTS.md
+  h_19419f0c5aa8e2 128
+PROGRESS.md
+  h_19419f0c5aa8e2 9,16,41,43,49,71-72
+TASKS.md
+  h_19419f0c5aa8e2 118,123,131-132
+docs/mde/roadmap.md
+  h_19419f0c5aa8e2 9,11,39,41-42,44,50,64,104,112,171-172,294,304,312
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 3,16,30,39,47,57,100,104
+lefthook.yml
+  h_19419f0c5aa8e2 6
+scripts/mde-tasks-snapshot.sh
+  h_19419f0c5aa8e2 17,25-28
+scripts/test-mde-tasks-snapshot.sh
+  h_19419f0c5aa8e2 29,31-37,41-42,47,63,88
+tools/tasks-md/package-lock.json
+  h_19419f0c5aa8e2 1-66
+tools/tasks-md/package.json
+  h_19419f0c5aa8e2 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17cc5e45cc2817507536097669e8c94245ad9e51",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

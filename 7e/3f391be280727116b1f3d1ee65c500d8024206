@@ -1,0 +1,16 @@
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 59-65
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 32-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e3f391be280727116b1f3d1ee65c500d8024206",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

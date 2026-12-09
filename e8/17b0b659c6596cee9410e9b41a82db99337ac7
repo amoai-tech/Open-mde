@@ -1,0 +1,59 @@
+.github/workflows/security_zizmor.yml
+  h_d6ab5cbf015cfa 25
+.github/pull_request_template.md
+  h_d6ab5cbf015cfa 162-163
+.claude/skills/openbot-copy/SKILL.md
+  h_d6ab5cbf015cfa 116
+scripts/ci-watch.ts
+  h_d6ab5cbf015cfa 36,408-410,637-639
+.github/workflows/ci-watch.yml
+  h_d6ab5cbf015cfa 49,51-70,72,75,91,97
+.github/workflows/mobile-build.yml
+  h_d6ab5cbf015cfa 39,54
+.github/workflows/contributor-ci.yml
+  h_d6ab5cbf015cfa 11-13,63
+agent-ag2/requirements.in
+  h_d6ab5cbf015cfa 6,10-13
+README.md
+  h_d6ab5cbf015cfa 608
+.claude/skills/INDEX.md
+  h_d6ab5cbf015cfa 42
+.agents/skills/impeccable/LICENSE-platform-design-skills.md
+  h_d6ab5cbf015cfa 1
+agent-ag2/requirements.txt
+  h_d6ab5cbf015cfa 7-9,19-24,71-73,199-201,325-330
+scripts/ci-budget.test.ts
+  h_d6ab5cbf015cfa 198-253
+.claude/skills/impeccable/NOTICE.md
+  h_d6ab5cbf015cfa 7,12,16,30,33
+scripts/contributor-ci.test.ts
+  h_d6ab5cbf015cfa 261-268,309-316
+scripts/release-note-edited.ts
+  h_d6ab5cbf015cfa 6-8,15-20,34-38,96-104,107-134,143-161
+  h_d6ab5cbf015cfa 12,58-65,70-72,74-89,92,105-106
+CONTRIBUTING.md
+  h_d6ab5cbf015cfa 30
+scripts/release-note-edited.test.ts
+  h_d6ab5cbf015cfa 2-9,54,60,63-64,103-130,132-146
+  h_d6ab5cbf015cfa 131
+.github/workflows/mobile-update.yml
+  h_d6ab5cbf015cfa 41
+.github/workflows/release-note-edited.yml
+  h_d6ab5cbf015cfa 3-6,43
+  h_d6ab5cbf015cfa 48
+.claude/skills/impeccable/LICENSE-platform-design-skills.md
+  h_d6ab5cbf015cfa 1-21
+scripts/ci-watch.test.ts
+  h_d6ab5cbf015cfa 3,126,149,167-233
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e817b0b659c6596cee9410e9b41a82db99337ac7",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}

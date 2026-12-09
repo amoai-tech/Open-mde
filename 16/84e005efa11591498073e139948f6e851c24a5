@@ -1,0 +1,22 @@
+supabase/migrations/20261207160000_add_actor_profile_resolver.sql
+  h_19419f0c5aa8e2 1-25
+supabase/migrations/20261207161000_grant_profile_resolver_read.sql
+  h_19419f0c5aa8e2 1-8
+supabase/migrations/20261207162000_scope_profile_resolver_policy.sql
+  h_19419f0c5aa8e2 1-6
+supabase/migrations/20261207163000_consolidate_profile_writer_select.sql
+  h_19419f0c5aa8e2 1-14
+supabase/migrations/20261207164000_add_actor_resolver_login.sql
+  h_19419f0c5aa8e2 1-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1684e005efa11591498073e139948f6e851c24a5",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

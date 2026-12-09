@@ -1,0 +1,40 @@
+.claude/skills/INDEX.md
+  h_19419f0c5aa8e2 14
+.claude/skills/evals.json
+  h_19419f0c5aa8e2 75,78-80,83-85
+.claude/skills/next-task/SKILL.md
+  h_19419f0c5aa8e2 3,8,10-16
+.github/workflows/tasks-snapshot.yml
+  h_19419f0c5aa8e2 42,53
+AGENTS.md
+  h_19419f0c5aa8e2 123-207,212-245
+CLAUDE.md
+  h_19419f0c5aa8e2 7-10
+PROGRESS.md
+  h_19419f0c5aa8e2 12,16,19,24-25,32,39-40
+TASKS.md
+  h_19419f0c5aa8e2 20,31,37,62-71,91,110
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 385-388,390-392,410,1493
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 407,409-410,412-414
+docs/mde/roadmap.md
+  h_19419f0c5aa8e2 296
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 1-60,62-64,66-68,76-78,81,84-88,90,93-95,98-101,103,105-109,111-112,116,118,121-126,128-130,133,136-139,141,143-146,148-152
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 71-73
+scripts/mde-progress.py
+  h_19419f0c5aa8e2 158,176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e23d6b6158b3072fe9967ff171c4004265bdcb5a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

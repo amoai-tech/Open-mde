@@ -1,0 +1,16 @@
+.claude/skills/impeccable/scripts/live-browser-ignores.js
+  h_d6ab5cbf015cfa 57-62,65-108,111,113-114,196-198,200-208
+scripts/impeccable-glob.test.ts
+  h_d6ab5cbf015cfa 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d41c904ec409d2b8144fa7c8a3c2254f4e0e5a6a",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+app/src/lib/copilot/provider.tsx
+  h_19419f0c5aa8e2 71-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b53e5f9290bf37e2c7490b56f9309359ca033601",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+agent-mastra/src/mastra/actor.ts
+  h_19419f0c5aa8e2 1-82
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 30,497-498,542-548
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 37,98
+supabase/migrations/20261207160000_add_actor_profile_resolver.sql
+  h_19419f0c5aa8e2 1-25
+supabase/migrations/20261207161000_grant_profile_resolver_read.sql
+  h_19419f0c5aa8e2 1-8
+supabase/schemas/mde_private/functions/grant_profile_resolver_read.sql
+  h_19419f0c5aa8e2 1-8
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_19419f0c5aa8e2 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5de5ab577c37edd27418441272388aed127e1d41",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

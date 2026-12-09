@@ -1,0 +1,22 @@
+docs/mde/tasks-md.md
+  h_19419f0c5aa8e2 7,27,59,63,92,104
+scripts/mde-progress.py
+  h_19419f0c5aa8e2 58-60,77-79,81-85,101,110,112
+scripts/mde-tasks-snapshot.sh
+  h_19419f0c5aa8e2 3,12-16
+scripts/test-mde-tasks-snapshot.sh
+  h_19419f0c5aa8e2 13-19,30,59,61
+scripts/test_mde_progress.py
+  h_19419f0c5aa8e2 99,103-114,148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "61557d3b92cdf659b302f991444eab4528893daa",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

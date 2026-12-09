@@ -1,0 +1,14 @@
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 37-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9b02e7cedd4ee99436e410268b56f801735eb682",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

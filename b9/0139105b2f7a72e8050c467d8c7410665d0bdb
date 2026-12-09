@@ -1,0 +1,22 @@
+docs/mde/data/migrations/03-rental-catalog.md
+  h_19419f0c5aa8e2 23
+docs/mde/data/migrations/04-viewing-transactions.md
+  h_19419f0c5aa8e2 19
+docs/mde/data/migrations/05-profile-resolver-repair.md
+  h_19419f0c5aa8e2 114
+docs/mde/data/migrations/06-railway-and-agent-connections.md
+  h_19419f0c5aa8e2 38,67
+docs/mde/data/migrations/README.md
+  h_19419f0c5aa8e2 50-51,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b90139105b2f7a72e8050c467d8c7410665d0bdb",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

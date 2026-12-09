@@ -1,0 +1,22 @@
+supabase/README.md
+  h_19419f0c5aa8e2 35-48
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 12
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 125
+supabase/schemas/_custom/actor_resolver_roles.sql
+  h_19419f0c5aa8e2 13-35
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_19419f0c5aa8e2 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f988c64fb49ce85bf77d7e20d5ed78a0c3428a31",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

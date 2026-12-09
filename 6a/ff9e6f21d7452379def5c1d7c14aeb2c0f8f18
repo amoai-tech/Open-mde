@@ -1,0 +1,14 @@
+docs/mde/roadmap.md
+  h_19419f0c5aa8e2 3,9,11,31-32,44,50-51,58,66,80,106,113,118-121,123-124,131,171,182,204,245,292,304-305,325
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6aff9e6f21d7452379def5c1d7c14aeb2c0f8f18",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}

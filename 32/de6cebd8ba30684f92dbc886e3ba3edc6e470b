@@ -1,0 +1,23 @@
+app/src/components/discovery/DiscoveryPage.tsx
+  s_c41eab0a3ae4cc::t_b2754549232310 83,89-103,112-119,131-133,175,181-182,232,236-237
+app/src/components/discovery/use-discovery-results.ts
+  s_c41eab0a3ae4cc::t_b7dea702a59545 3-6,33-38
+app/tests/discovery-page.test.tsx
+  s_c41eab0a3ae4cc::t_ca2e12522833dc 167-202
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "32de6cebd8ba30684f92dbc886e3ba3edc6e470b",
+  "prompts": {},
+  "sessions": {
+    "s_c41eab0a3ae4cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c27514d3-e79e-47f0-ac13-cced21443d6d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
