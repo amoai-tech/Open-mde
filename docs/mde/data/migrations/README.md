@@ -1,19 +1,21 @@
 # MDE Supabase migration forensic review and repair plan
 
-**Audit date:** December 7, 2026, Colombia (December 8 UTC during local correction generation). **Scope:** fresh business Supabase only, not native OpenBot PostgreSQL, legacy database or private workflow checkpoint migration ownership. **Status:** documentation and tested isolated diagnosis; no hosted change. Read [data index](../README.md), [existing implementation plan](../supabase-implementation-plan.md) and [database workflow](../../../../supabase/README.md) first. Linear owns live status.
+**Audit date:** December 7, 2026, Colombia (December 8 UTC during local correction generation). **Scope:** fresh business Supabase only, not native OpenBot PostgreSQL, legacy database or private workflow checkpoint migration ownership. **Status (December 9):** database repair released; this PR is documentation only. Original audit evidence is historical. Read [data index](../README.md), [existing implementation plan](../supabase-implementation-plan.md) and [database workflow](../../../../supabase/README.md) first. Linear owns live status.
 
 ## Executive summary
 
-Keep the database. All 14 migration files replayed successfully in isolated PostgreSQL; 9 exist on main, 14 have receipts on hosted. The 5 historical missing files match 20 recorded SQL statements after whitespace/terminator normalization. The confirmed regression is the extra resolver grant given to the profile runtime, making the exact existing readiness check fail; removing that grant in a disposable database restored it. The dedicated resolver still worked. The shared profile-writer policy is wider than needed and the hosted advisor flags per-row current_setting evaluation. No evidence of anonymous/public profile access. A separate public POST route 404 remains. The five historical files are now preserved on an independent [recovery commit](https://github.com/amoai-tech/Open-mde/tree/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations). This checkpoint is not mergeable on its own. The proposed forward correction remains uncommitted/not deployed; no workstation-only artifact is required. Full managed rebuild and real two-account proof are pending.
+Keep the database. At the December 7 audit, 9 migration files existed on main and 14 had hosted receipts; all fourteen replayed in isolated PostgreSQL. The five missing historical files matched 20 recorded SQL statements. The extra runtime resolver grant caused readiness failure, and the shared writer policy was broader than necessary.
 
-| Area | Current evidence |
+**December 9 release:** [PR #85](https://github.com/amoai-tech/Open-mde/pull/85) recovered M10–M14 and added M15 (correction A); [PR #86](https://github.com/amoai-tech/Open-mde/pull/86) added M16–M17 (correction B). Main contains all seventeen files. [PR #86 release evidence](https://github.com/amoai-tech/Open-mde/pull/86#issuecomment-7565637387) records 17/17 applied, zero pending, preserved checked records, scoped resolver/writer isolation and private Profile readiness 200. [SAN-1763](https://linear.app/amo100/issue/SAN-1763) is Done. Do not regenerate or replay these migrations. The public profile POST remains 404; [PR #87](https://github.com/amoai-tech/Open-mde/pull/87) prepares ingress and does not activate sync. Correction C is conditional only on a verified remaining unsafe role or replay invariant; no additional migration is presently identified.
+
+| Area | Current or historical evidence |
 | --- | --- |
-| GitHub | [Inspected main](https://github.com/amoai-tech/Open-mde/tree/f690426c9ef9b0874ebaf479f77fc0af90681209) |
-| Hosted migration ledger | 14 versions, five absent from main; recovery commit preserved all five |
-| Supabase | [Development project](https://supabase.com/dashboard/project/gczueoawsjyockieqqqg), PostgreSQL 17.12 |
-| Business records | 45 apartments, 500 image references, 14 neighborhoods, 6 profiles, 5 leads, 5 showings, 5 completed receipts |
-| Advisors | Two warnings: profile_writer_select initplan and leaked password protection; no critical findings in the observed advisor response |
-| Runtime | Native OpenBot and Mastra response/reload verified; profile /health 200, /ready 503 and same-origin POST 404 at last examination |
+| GitHub | [Audit revision](https://github.com/amoai-tech/Open-mde/tree/f690426c9ef9b0874ebaf479f77fc0af90681209); current main has 17 migration files |
+| Hosted migration ledger | 14 at audit; 17/17 after December 9 release evidence |
+| Supabase | [Development project](https://supabase.com/dashboard/project/gczueoawsjyockieqqqg), PostgreSQL 17 |
+| Business records | Release evidence: 45 apartments, 500 image references, 14 neighborhoods, 7 profiles, 5 leads, 5 showings, 5 receipts preserved |
+| Advisors | Historical initplan warning addressed by scoped policy correction; leaked-password protection warning remains reported |
+| Runtime | Private Profile readiness 200 reported after release; public profile POST still 404; actual two-account journey pending |
 
 ## Numbered reading order
 
@@ -46,18 +48,18 @@ flowchart TD
     K --> L["M12 issuer scope"]
     L --> M["M13 consolidated policy"]
     M --> N["M14 resolver login"]
-    N --> P["A: forward ACL correction"]
-    P --> Q["B: required scoped owner and actor reads"]
-    Q -.-> R["C: role guards if needed"]
+    N --> P["M15: correction A released"]
+    P --> Q["M16–M17: correction B released"]
+    Q -.-> R["C: further hardening only if defect proven"]
 ```
 
-M10–M14 already exist hosted, not on current main. A is the P0 readiness correction; B is required for the confirmed broad reads; C is conditional. Actual timestamps are allocated by the pinned CLI. Preserve historical statements.
+M10–M14 were recovered unchanged; M15–M17 are committed and reported applied. A and B are complete. C is conditional: investigate and add a separate reviewed correction only if an unsafe role or missing fail-closed invariant is demonstrated. Preserve applied history.
 
 ## Ownership and execution order
 
 ```mermaid
 flowchart TD
-    A["SAN-1763 reconcile ledger and restore ACL"] --> B["SAN-1816 profile readiness and route"]
+    A["SAN-1763 ledger and ACL released"] --> B["SAN-1816 profile readiness and route"]
     C["SAN-1817 read-only rental adapter (parallel)"] --> E
     D["SAN-1780 trusted native actor"] --> E["Private viewing and history tools"]
     B --> E
@@ -66,7 +68,7 @@ flowchart TD
 
 Source/read-only tool preparation can proceed alongside database repair; authenticated private transactions require verified identity and real profile mapping. Reuse current native runtime and SQL; no mandatory PR #78 merge, no destructive reset. No commercial eligibility or approval gates in prelaunch development; retain real authentication, authorization, lawful provenance, consent, RLS, idempotency and audit.
 
-- [SAN-1763](https://linear.app/amo100/issue/SAN-1763): single protected migration writer and reconciliation (previous release marked Done; new discrepancy remains).
+- [SAN-1763](https://linear.app/amo100/issue/SAN-1763): database reconciliation and release completed; use the canonical activation runbook for verification only.
 - [SAN-1816](https://linear.app/amo100/issue/SAN-1816): repair MDE Profile connection.
 - [SAN-1817](https://linear.app/amo100/issue/SAN-1817): connect Mastra business tools.
 - [SAN-1780](https://linear.app/amo100/issue/SAN-1780): verified actor transport.
@@ -74,4 +76,4 @@ Source/read-only tool preparation can proceed alongside database repair; authent
 
 ## Evidence and limitations
 
-Read-only Supabase migration list, stored statements, catalog roles/grants, advisor output, and aggregate counts; GitHub pinned source; actual Railway/private/public endpoint observations in previous audit; disposable PostgreSQL replay and actual Bun readiness regression. Context7, Firecrawl and official documentation support migration and RLS design. Source-level findings do not prove a customer exploit, current deployment commit correlation, actual signed media delivery, resolver credential or complete hosted transaction path. Do not publish secret values or personal records.
+Read-only Supabase migration list, stored statements, catalog roles/grants, advisor output, and aggregate counts; GitHub pinned source; actual Railway/private/public endpoint observations in the dated audit and linked release evidence; disposable PostgreSQL replay and actual Bun readiness regression. Context7, Firecrawl and official documentation support migration and RLS design. Source-level findings do not prove a customer exploit, current deployment commit correlation, actual signed media delivery, resolver credential or complete hosted transaction path. Do not publish secret values or personal records.

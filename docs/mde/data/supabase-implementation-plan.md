@@ -1,6 +1,6 @@
 # MDE OpenBot — Supabase implementation plan
 
-**Current migration repair companion (December 7, 2026):** [Forensic ledger review, corrective plan and integration workflows](migrations/README.md). The dated evidence below remains historical; the companion records the current 14-receipt audit and proposed repairs.
+**Migration repair companion (December 7 audit; December 9 release update):** [Forensic ledger review, corrective plan and integration workflows](migrations/README.md). The dated evidence below remains historical; the companion records the historical 14-receipt audit, the completed 17-migration release and remaining application integration.
 
 **Audit date:** December 4, 2026, America/Bogota. **Status:** implementation guide merged in [PR #49](https://github.com/amoai-tech/Open-mde/pull/49); not implementation completion or public-launch authorization. **Existing owner:** [SAN-1757 — New Supabase epic](https://linear.app/amo100/issue/SAN-1757), with domain implementation in its existing children and product epics. Repository location: `docs/mde/data/supabase-implementation-plan.md`, already linked from the [database documentation index](README.md) in PR #49. No new Linear epic or competing schema source.
 

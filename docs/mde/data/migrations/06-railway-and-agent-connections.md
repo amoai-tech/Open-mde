@@ -2,18 +2,18 @@
 
 [Migration repair index](README.md) · [Data index](../README.md) · [SAN-1763](https://linear.app/amo100/issue/SAN-1763)
 
-**Evidence:** December 7, 2026 (Colombia). Source main `f690426c9`; PostgreSQL 17.12; Supabase CLI 3.2.0. Observed findings and proposed repairs are distinguished below. No hosted changes are authorized by this document.
+**Evidence:** December 7, 2026 (Colombia). Source main `f690426c9`; PostgreSQL 17.12; Supabase CLI 3.2.0. December 9 release evidence updates database readiness; the original native runtime audit remains dated. No hosted changes are authorized by this document.
 
 ## 1 — Current truth and boundaries
 
 | Component | Last verified state / purpose |
 | --- | --- |
-| Native OpenBot v1.2.12 on Railway | Default Ask MDE native response and reload passed after merged [PR #80](https://github.com/amoai-tech/Open-mde/pull/80); live browser-to-harness correlation pending |
+| Native OpenBot v1.2.14 pinned on main ([PR #90](https://github.com/amoai-tech/Open-mde/pull/90)) | Earlier v1.2.12 Ask MDE response and reload passed after merged [PR #80](https://github.com/amoai-tech/Open-mde/pull/80); live browser-to-harness correlation pending |
 | Native PostgreSQL | Accounts, organizations, session and platform records; separate migration owner |
 | CopilotKit Intelligence | Native conversation/replay and supported memory; not business tables |
 | Mastra 1.87.0 | Native authenticated streaming works; real rental business tool path not proven |
-| MDE Profile | Process /health 200, private /ready 503 and public POST /mde/business/profile 404 in latest profile examination; 3 native profiles and 4 historical provisioning audit records |
-| New Supabase | PostgreSQL 17.12; 12 public, 4 mde_private, 4 mastra_private tables; 45 apartments, 14 neighborhoods, 500 listing image references, 6 profiles, 5 leads, 5 showings, 5 completed receipts; vector absent |
+| MDE Profile | December 9 release: private /health and /ready 200 reported; public POST /mde/business/profile still 404; one genuine account verified privately in PR #87, second genuine session pending |
+| New Supabase | PostgreSQL 17.12; 12 public, 4 mde_private, 4 mastra_private tables; 45 apartments, 14 neighborhoods, 500 listing image references, 7 profiles after release, 5 leads, 5 showings, 5 completed receipts; vector absent |
 | Legacy Supabase | Independent, read-only import source for this work |
 
 ```mermaid
@@ -22,7 +22,7 @@ flowchart TD
     O --> N[("Native PostgreSQL")]
     O <--> I["CopilotKit Intelligence"]
     O -->|POST route 404| P["Private MDE Profile"]
-    P -->|Readiness 503| S[("New business Supabase")]
+    P -->|Private readiness 200 reported| S[("New business Supabase")]
     O <-->|Native AG-UI working| M["Mastra"]
     M -.->|Rental tools need proof| S
     M -.-> W[("Private workflow checkpoint schema")]
@@ -85,10 +85,10 @@ flowchart TD
 
 **4 — Real end-to-end proof:** Two separate QA sessions, native prompt → exact returned listings → refine → exact detail → explicit consent → one persisted lead/showing/receipt → history isolation → reload. Verify wrong, missing, expired actor fails private writes/read history without blocking inventory reads. Run `scripts/mde-qa-browser.mjs`, existing native Mastra smoke and identity/viewing probes. Capture sanitized correlated run/tool and DB read-back, no credentials or personal data. [SAN-1766](https://linear.app/amo100/issue/SAN-1766) owns independent QA; earlier second real account state was missing, not fixed by a synthetic test.
 
-Official contracts to REFERENCE (not copy a new framework): [OpenBot pinned architecture](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/architecture.md) → native identity separation; [agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/docs/agent-frameworks.md) → existing index.ts and native guidance test; [Mastra tools](https://mastra.ai/docs/agents/tools) and [request context](https://mastra.ai/docs/server/request-context) → typed tools and verified server context; [Supabase PostgreSQL connections](https://supabase.com/docs/guides/database/connecting-to-postgres) → exact TLS/session pooler; [Railway private networking](https://docs.railway.com/networking/private-networking) → existing private service routing. Check installed version/types before adapting any example.
+Official contracts to REFERENCE (not copy a new framework): [OpenBot pinned architecture](https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/architecture.md) → native identity separation; [agent frameworks](https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/agent-frameworks.md) → existing index.ts and native guidance test; [Mastra tools](https://mastra.ai/docs/agents/tools) and [request context](https://mastra.ai/docs/server/request-context) → typed tools and verified server context; [Supabase PostgreSQL connections](https://supabase.com/docs/guides/database/connecting-to-postgres) → exact TLS/session pooler; [Railway private networking](https://docs.railway.com/networking/private-networking) → existing private service routing. Check installed version/types before adapting any example.
 
 ### Forensic boundary checks (December 8 UTC)
 
 The native service has a working Ask MDE registration in [index.ts lines 408–414](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/agent-mastra/src/mastra/index.ts#L408-L414), but business/actor variable names are not consumed by that file on inspected main. Configuration presence does not wire a tool or prove a trusted actor. Verify actual deployed runtime and repository imports before adding adapters. [Mastra authentication and identity](https://mastra.ai/docs/guides/authentication-identity#keep-secrets-outside-the-model-boundary) supports trusted server-side context; current docs are guidance, not evidence of the pinned API. [AG-UI framework integration](https://docs.ag-ui.com/introduction) confirms Mastra support, not authenticated actor provenance. Reuse the pinned native contract and verify it in a real run before allowing customer-private RPCs.
 
-Profile readiness and routing are separate: [server.ts](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/server.ts#L20-L28) exposes liveness and private readiness; [profile-http.ts](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/profile-http.ts#L6) defines the POST path; [Dockerfile lines 23–24](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/Dockerfile#L23-L24) defaults sync off at build time. Live grants remain inconsistent, so keep sync disabled until tested. No configuration was changed by this audit.
+Profile readiness and routing are separate: [server.ts](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/server.ts#L20-L28) exposes liveness and private readiness; [profile-http.ts](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/profile-http.ts#L6) defines the POST path; [Dockerfile lines 23–24](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/Dockerfile#L23-L24) defaults sync off at build time. The inconsistent grants were a historical finding corrected by PRs #85/#86; keep sync disabled until the public route and two-account proof pass. No configuration was changed by this audit.

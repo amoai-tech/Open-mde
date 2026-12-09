@@ -2,7 +2,7 @@
 
 [Migration repair index](README.md) · [Data index](../README.md) · [SAN-1763](https://linear.app/amo100/issue/SAN-1763)
 
-**Evidence:** December 7, 2026 (Colombia). Source main `f690426c9`; PostgreSQL 17.12; Supabase CLI 3.2.0. Observed findings and proposed repairs are distinguished below. No hosted changes are authorized by this document.
+**Evidence:** December 7, 2026 (Colombia). Source main `f690426c9`; PostgreSQL 17.12; Supabase CLI 3.2.0. The M10–M14 forensic findings below are historical; the December 9 release update follows. No hosted changes are authorized by this document.
 
 ## M10 — `20261207160000_add_actor_profile_resolver.sql`
 
@@ -97,7 +97,7 @@ flowchart TD
 
 **Confirmed direction and gap:** Hosted resolver login has exactly the dedicated SET membership in catalog; capability can call lookup and cannot provision/read profile table directly. Login needs SET LOCAL ROLE; calling as bare login should fail. M14 checks existence but not hostile preexisting attributes, membership, ownership or direct grants, unlike M02/M08. Current observed flags are restricted; unsafe preexisting role is a migration replay risk, not a verified hosted compromise. Credential/pool connection and actual Mastra caller still unproven.
 
-**Correction C:** Add explicit fail-closed role validation consistent with M08. Do not silently alter existing LOGIN state or password; test hostile role and memberships in disposable database. Keep one credential for lookup and avoid using provisioning credentials. Schema shadow requires cluster role definitions before grants.
+**Correction C (conditional):** If preflight demonstrates an unsafe role or missing fail-closed invariant, add targeted validation consistent with M08 in a separate reviewed change. Do not silently alter existing LOGIN state or password; test hostile role and memberships in disposable database. Keep one credential for lookup and avoid using provisioning credentials. Schema shadow requires cluster role definitions before grants.
 
 ```mermaid
 flowchart TD
@@ -111,39 +111,27 @@ flowchart TD
 
 ## Correct one behavior at a time
 
-The earlier SAN-1763 audit recorded that the 20 hosted SQL statements for M10–M14 matched the original PR #78 files, now preserved byte-for-byte in an independent recovery commit after restoring terminators and normalizing blank lines/trailing whitespace, and that all fourteen files replayed successfully in disposable PostgreSQL. This documentation PR attributes those results to that audit; it does not repeat the comparison or replay. The current main ledger has nine files; the five exact versions must be restored to Git, not re-executed on hosted. See [release workflow](07-release-and-verification.md).
+The December 7 audit recorded 20/20 matching statements and successful disposable replay of all fourteen historical versions. [Recovery commit 1684e005e](https://github.com/amoai-tech/Open-mde/tree/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations) preserved the exact five files; PR #85 merged them unchanged. The December 9 release evidence records all 17 migrations applied. The historical correction specification is retained for diagnosis, not execution. See [release workflow](07-release-and-verification.md).
 
-### A — Restore readiness first (P0)
+### A — Restore readiness (completed)
 
-All five historical files are now independently preserved in [recovery commit 1684e005e](https://github.com/amoai-tech/Open-mde/tree/1684e005efa11591498073e139948f6e851c24a5/supabase/migrations) on the existing SAN-1763 implementation branch. This is a **history-only checkpoint, not a mergeable schema repair**. The corrective SQL below is the portable specification. Generate the reviewed delta from the recovered history and corrected declarations with the existing strict runner; reuse a local candidate only if it matches, otherwise regenerate. No workstation-only file or timestamp is a dependency.
+[PR #85](https://github.com/amoai-tech/Open-mde/pull/85) recovered M10–M14, reconciled declarations and added [M15](https://github.com/amoai-tech/Open-mde/blob/main/supabase/migrations/20261208051203_restrict_profile_runtime_resolver.sql). It revoked the obsolete resolver EXECUTE permission from the profile runtime and restored actor-scoped reads; the dedicated resolver retained its lookup capability. The earlier disposable regression reproduced the readiness failure and then verified the correction. Private readiness 200 is now reported in the December 9 release evidence; public POST routing remains a separate task. Do not regenerate or replay M15.
 
-```sql
--- Apply through the reviewed migration runner, in a transaction.
-SET LOCAL ROLE mde_profile_writer;
-REVOKE EXECUTE ON FUNCTION mde_private.resolve_profile_actor(text)
-FROM mde_profile_runtime;
-RESET ROLE;
-```
+### B — Separate function ownership and restore actor-scoped reads (completed)
 
-The managed postgres role has SET, not inherited ownership, on mde_profile_writer. A generated REVOKE ALL is equivalent only for this exact function privilege; inspect the diff and preserve the dedicated resolver grant. Confirm SET LOCAL ROLE executes inside the same transaction as the revoke and test the actual non-superuser migration operator, including reset on success and rollback on failure. At source main, [provision.ts lines 54–102](https://github.com/amoai-tech/Open-mde/blob/f690426c9ef9b0874ebaf479f77fc0af90681209/examples/mde/data/provision.ts#L54-L102) enumerates effective routine grants at lines 87–91 and throws at lines 100–102. Live recheck on December 8 UTC: runtime has ensure_profile AND resolve_profile_actor; dedicated resolver has resolve_profile_actor only; anon/authenticated have neither; operator SET=true, INHERIT/USAGE=false. The actual readiness function failed before targeted revocation and passed afterward in isolated PostgreSQL; dedicated resolver still worked. This does **not** prove hosted /ready or the separate public route.
-
-### B — Separate function ownership and restore actor-scoped writer reads (required P0 security hardening)
-
-Proposed destination: `supabase/schemas/mde_private/functions/resolve_profile_actor.sql`, separate owner declaration if needed, `supabase/schemas/public/tables/profiles.sql`, `supabase/schemas/_custom/actor_resolver_roles.sql`, `supabase/schemas/mde_private/schema.sql`. Add a non-login resolver owner (not the caller capability), explicit minimum SELECT on the three mapping columns, issuer-constrained lookup policy; keep profile writer's original actor-specific SELECT/INSERT/UPDATE. Use trusted deployment issuer binding; no arbitrary caller issuer. Review whether an additional owner is necessary versus an equally narrow existing trusted implementation. No broad table grant or BYPASSRLS. Owner may SELECT only what its fixed lookup needs; caller receives one UUID and cannot query table. Validate exact function owner, empty search_path, parameter bounds, denied direct access and wrong issuer. Keep current profile UUIDs. Generate next migration only after A passes, then prove existing provisioning and lookup under actual caller roles.
+[PR #86](https://github.com/amoai-tech/Open-mde/pull/86) added [M16](https://github.com/amoai-tech/Open-mde/blob/main/supabase/migrations/20261208073613_actor_resolver_owner_role.sql) and [M17](https://github.com/amoai-tech/Open-mde/blob/main/supabase/migrations/20261208073713_isolate_actor_resolver_owner.sql). The dedicated NOLOGIN/NOBYPASSRLS resolver owner is declared in `supabase/schemas/_custom/actor_resolver_owner.sql`; the existing resolver capability/login are declared separately in `actor_resolver_roles.sql`. The migration transfers function ownership, grants only the three lookup columns, constrains issuer and transaction-local subject, and restores writer isolation. Source declarations are in `supabase/schemas/mde_private/functions/resolve_profile_actor.sql` and `supabase/schemas/public/tables/profiles.sql`. [PR #86 release evidence](https://github.com/amoai-tech/Open-mde/pull/86#issuecomment-7565637387) reports hosted permission and cross-customer isolation checks passed. Do not add another owner or repeat either migration.
 
 ### C — Harden role preflight and release checks (P0 if unsafe role found; otherwise P1)
 
-Mirror the existing role safety rules from M08, using a guarded cluster-role prerequisite only where required. Validate NOINHERIT/NOSUPERUSER/NOBYPASSRLS/no CREATE/ADMIN/ownership/direct access, exact SET membership, and no privilege leak through PUBLIC. Preserve emergency-disabled LOGIN and passwords. Compare role declarations, actual ACLs and generated migration in CI. Keep one protected migration writer. Measure RLS warning improvement after B; no extra redundant SQL if corrected by B.
+Existing declarations guard exact resolver membership and the dedicated owner's restricted attributes. Review the remaining login/capability invariants against M08 and the actual catalog only when evidence warrants it. C is **not a mandatory new migration or release prerequisite** for the completed repair. If a concrete unsafe role, excess membership/ACL or fail-closed replay defect is found, fix it with a separate reviewed forward change, preserving emergency-disabled LOGIN state and passwords. If not, record the check and move on to SAN-1816/SAN-1817.
 
 ```mermaid
 flowchart TD
-    A["Recover exact five historical versions"] --> B["A: revoke obsolete permission"]
-    B --> C{"Readiness and resolver pass?"}
-    C -->|Yes| D["B: separate owner and scoped policy"]
-    D --> E{"Identity and provisioning pass?"}
-    E -->|Yes| F["C: validate role invariants"]
-    F --> G["Strict drift, types, advisors and role tests"]
-    C -->|No| X["Stop and diagnose"]
-    E -->|No| X
-    G --> H["Reviewed forward-only release"]
+    A["M10–M14 recovered unchanged"] --> B["M15: readiness correction released"]
+    B --> D["M16–M17: owner isolation released"]
+    D --> G["17 receipts and scoped permissions reported"]
+    G --> H["Profile routing and rental tools"]
+    G -.-> Q{"New role defect verified?"}
+    Q -->|Yes| F["Separate reviewed C correction"]
+    Q -->|No| H
 ```
