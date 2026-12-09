@@ -1,8 +1,8 @@
 import {
   IconBrain,
-  IconBug,
   IconBuildingBank,
   IconBulb,
+  IconChartBar,
   IconCloudCog,
   IconCode,
   IconFileText,
@@ -57,7 +57,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
       {
         title: primitive("routines").label,
         description:
-          "Turn check-ins on or off, limit them, and see how often people start what Bots raise.",
+          "Turn proactivity on or off, limit it, and see how often people start what Bots raise.",
         icon: primitive("routines").icon,
         linkOptions: { to: "/admin/proactive" },
       },
@@ -213,14 +213,6 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
         icon: IconBrain,
         linkOptions: { to: "/admin/providers" },
       },
-      {
-        /* Every report sent with Report a bug in the organization; each person sees their own. */
-        title: "Bug reports",
-        description:
-          "See the bugs people in this organization reported, and where each one stands.",
-        icon: IconBug,
-        linkOptions: { to: "/admin/bug-reports" },
-      },
     ],
   },
 ];
@@ -238,16 +230,36 @@ export const MANAGEMENT_ENTRY: AdminEntry = {
 };
 
 /**
- * Admin's pages, with Managed updates at the end of the organization's when it applies, and without
+ * Usage: how many tokens the organization's model calls used. Not in {@link ADMIN_SECTIONS},
+ * because only an OpenBot that keeps the counts answers it (`tokenUsage` on the deployment);
+ * {@link adminSections} adds it to Activity there, after the trail: both are the record of what
+ * Bots did.
+ */
+export const USAGE_ENTRY: AdminEntry = {
+  title: "Usage",
+  description:
+    "See how many tokens people, teams, Bots and models used, by day, week or month.",
+  icon: IconChartBar,
+  linkOptions: { to: "/admin/usage" },
+};
+
+/**
+ * Admin's pages, with Managed updates at the end of the organization's when it applies, without
  * Identity providers on OpenBot by CopilotKit (`hostedSignIn`): people sign in there with their
- * CopilotKit account, so an organization has no identity provider of its own to set up.
+ * CopilotKit account, so an organization has no identity provider of its own to set up. And with
+ * Usage under Activity where the server keeps token counts.
  */
 export function adminSections(
   management: boolean,
   hosted = false,
+  tokenUsage = false,
 ): readonly AdminSection[] {
-  if (!management && !hosted) return ADMIN_SECTIONS;
+  if (!management && !hosted && !tokenUsage) return ADMIN_SECTIONS;
   return ADMIN_SECTIONS.map((section) => {
+    if (section.title === primitive("activity").label)
+      return tokenUsage
+        ? { ...section, items: [...section.items, USAGE_ENTRY] }
+        : section;
     if (section.title !== "Organization") return section;
     const items = hosted
       ? section.items.filter(
@@ -267,7 +279,8 @@ export function adminSections(
  * The sections the rail and the overview draw. Management is left out while its answer is loading
  * or failed, and wherever the server answers that it doesn't apply. Identity providers is left out
  * where the server says people sign in through OpenBot by CopilotKit; Admin's route has read that
- * answer before any of its pages draws (`admin/route.tsx`).
+ * answer before any of its pages draws (`admin/route.tsx`). Usage is there only where the server says
+ * it keeps token counts.
  */
 export function useAdminSections(): readonly AdminSection[] {
   const capabilities = useQuery(deploymentCapabilitiesQueryOptions());
@@ -276,5 +289,6 @@ export function useAdminSections(): readonly AdminSection[] {
   return adminSections(
     asks && management.data?.applies === true,
     capabilities.data?.hostedSignIn === true,
+    capabilities.data?.tokenUsage === true,
   );
 }
