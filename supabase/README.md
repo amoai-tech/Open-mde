@@ -77,10 +77,13 @@ writer. The delta first asserts the expected existing function owner and
 operator SET privilege, then transfers ownership using explicit
 temporary SET membership and schema CREATE within the transaction; both
 are removed before commit. Never grant that owner to either runtime login.
-The existing probe compares the actor-scoped fifteen-receipt predecessor
-with the corrected role behavior and tests two same-issuer profiles and a
-wrong-issuer profile, denied direct access, no unscoped resolver-owner reads,
-no actor scope left after resolution, and unchanged provisioning.
+The fifteen-to-seventeen rehearsal checks the actor-scoped predecessor and
+runs `profile_resolver_acl.sql` after the upgrade. It verifies two same-issuer
+profiles and a wrong-issuer profile, denied direct access, no unscoped
+resolver-owner reads and no actor scope left after resolution. The ACL probe
+checks provisioning permissions but does not call `ensure_profile`. The
+separate `business_identity.sql` provisioning probe runs after the full
+migration chain in the clean reset, not before and after this upgrade.
 Both migrations belong to the same reviewed slice. Do not use a hosted
 reset, replay previous history or activate profile sync as part of this
 release. See [activation](activation.md) for the ordered release checks.
