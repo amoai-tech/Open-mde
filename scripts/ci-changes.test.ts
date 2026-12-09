@@ -1741,10 +1741,11 @@ test("Docker matrix defers exactly the requested alternative frameworks, preserv
     "agent-adk",
     "agent-claude-sdk",
     "agent-openai-agents",
+    "agent-strands-harness",
     "agent-mastra",
   ]);
   expect(select(true)).toEqual(manifest);
-  expect(manifest).toHaveLength(15);
+  expect(manifest).toHaveLength(16);
   const deferred = JSON.parse(
     readFileSync(join(ROOT, ".github/deferred-agent-images.json"), "utf8"),
   );
@@ -1852,6 +1853,7 @@ test("Model Lock retains plan dependencies and validates changed deferred lock r
     "agent-langgraph-agui",
     "agent-langgraph-ts",
     "agent-mastra",
+    "agent-strands-harness",
   ]);
   expect(run(false, ["shared/model-lock.json"], "agent-ag2")).toEqual([
     "agent-adk",
@@ -1860,6 +1862,7 @@ test("Model Lock retains plan dependencies and validates changed deferred lock r
     "agent-langgraph-agui",
     "agent-langgraph-ts",
     "agent-mastra",
+    "agent-strands-harness",
   ]);
   expect(run(false, ["agent-claude-sdk/Dockerfile"])).toEqual([
     "agent-claude-sdk",

@@ -56,7 +56,7 @@
       }
     },
     {
-      "includes": ["extension/src/**"],
+      "includes": ["extension/src/**", "!extension/src/shared/generated/**"],
       "linter": {
         "rules": {
           "style": {
