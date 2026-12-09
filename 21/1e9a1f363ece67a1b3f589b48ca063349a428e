@@ -1,0 +1,40 @@
+CHANGELOG.md
+  h_d6ab5cbf015cfa 192-194
+api/openapi.yaml
+  h_d6ab5cbf015cfa 23375,23448,30655,30726,30779
+api/openapi/bug-reports.yaml
+  h_d6ab5cbf015cfa 125,210,268
+api/openapi/passwords-and-recorder.yaml
+  h_d6ab5cbf015cfa 1202,1293
+supabase/README.md
+  h_d6ab5cbf015cfa 60-90
+supabase/activation.md
+  h_d6ab5cbf015cfa 6-7,12-23,40-63,87-88,116-120,150
+supabase/migrations/20261208073613_actor_resolver_owner_role.sql
+  h_d6ab5cbf015cfa 1-15
+supabase/migrations/20261208073713_isolate_actor_resolver_owner.sql
+  h_d6ab5cbf015cfa 1-55
+supabase/probes/profile_resolver_acl.sql
+  h_d6ab5cbf015cfa 17-32,37-83,89-91,101-108
+supabase/probes/run_supabase_rebuild_local.sh
+  h_d6ab5cbf015cfa 37,80,90,100,107,124-125,135-169
+supabase/schemas/_custom/actor_resolver_owner.sql
+  h_d6ab5cbf015cfa 1-15
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_d6ab5cbf015cfa 32-35
+supabase/schemas/mde_private/schema.sql
+  h_d6ab5cbf015cfa 6-7
+supabase/schemas/public/tables/profiles.sql
+  h_d6ab5cbf015cfa 34-41,77-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "211e9a1f363ece67a1b3f589b48ca063349a428e",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
