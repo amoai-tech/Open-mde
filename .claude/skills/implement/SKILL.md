@@ -14,6 +14,6 @@ description: "Use when making a scoped code change with a known outcome, such as
 
 Example: add an authorized rental filter at the existing search owner; assert returned IDs satisfy it, preserve map/list agreement, test empty and invalid inputs. Do not add a second search pipeline.
 
-Commit/push and open/update a draft PR only within requested scope; no PR if the person explicitly requested local-only work. Multi-step delivery and post-merge lifecycle belong to [tasks](../tasks/SKILL.md).
+Commit/push only your workstream within scope; hand off exact commits to the existing primary PR integration owner using the [ownership guide](../../../docs/mde/tasks-md.md). Open a draft only if no suitable PR exists and authorized; no PR for explicit local-only work. Multi-step delivery and post-merge lifecycle belong to [tasks](../tasks/SKILL.md).
 
 **Output:** change → test result → evidence gap if any.

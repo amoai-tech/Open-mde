@@ -16,12 +16,12 @@ Use the existing risk levels (highest affected risk wins); the applicable requir
 
 An unavailable dependency permits labeled fixture work, not a claim of integrated completion.
 - Run the actual test commands from the current manifest and workflows. Do not invoke the old MDE npm floor on this repo.
-- Use native GitHub/Linear tooling and current PR template, including Changelog. Open/update the owning draft PR once meaningful work exists if requested; do not create duplicate issues or PRs. Commit in the owning branch. Keep unrelated changes out.
-- Handoff: task/link, exact base/head, worktree, changed paths, acceptance criteria, actual commands/results, unresolved blockers and dependency order.
+- Use native GitHub/Linear tooling and current PR template, including Changelog. Follow the [shared PR ownership guide](../../../../docs/mde/tasks-md.md): one primary PR, distinct workstream branches/worktrees, one integration publisher. Open a draft only when needed and authorized. Contribute exact commits and evidence; keep unrelated changes out.
+- Handoff: task/primary PR, workstream, exact base/head, worktree, changed paths/resources, acceptance criteria, actual commands/results, unresolved blockers and dependency order. Integration owner verifies current head, incorporates intended commits once and checks combined behavior before non-force push.
 - After authorized merge verify main contains the change, run relevant regression on the merged revision, verify target deployment and persisted user journey if in scope. With cleanup authorization, remove only your clean, unused worktree after confirming PR merge and preserved commits; retain it if ownership or cleanup safety is uncertain. Never remove another agent's worktree.
 
 Source-driven workflow: check local implementation/types → detect exact installed version → consult official version-specific docs for unfamiliar APIs → reuse supported implementation → test. Reuse previously cited research only while version, source and assumptions remain valid; apply the AGENTS.md proof exception only to MDE work.
 
 For a routine progress update, use the existing Linear issue: outcome, PR link, focused evidence, blocker/next action. Use the full plan template only for a substantial new or materially changed plan.
 
-After policy adoption, use two real authorized tasks to compare observed start friction, time to draft PR, focused checks, CI attempts/minutes and delivered acceptance evidence. Use existing Linear/GitHub history or session evidence; note missing timestamps and scope differences. Do not introduce a tracker or invent time/token savings.
+After policy adoption, use two real authorized tasks, including a task with two agents contributing to the same PR, to compare observed start friction, time to draft PR, focused checks, CI attempts/minutes and delivered acceptance evidence. Use existing Linear/GitHub history or session evidence; note missing timestamps and scope differences. Do not introduce a tracker or invent time/token savings.
