@@ -189,9 +189,9 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 - **Deprecated.** Each still works, answers with `Deprecation` and `Sunset` headers, and is
   removed no earlier than its sunset, and only once nothing uses it.
-  - `PATCH /api/v2/organizations/{organizationId}/settings body modelSelection`: it changes nothing; set `modelAllowlist` (or a team's models) to limit which models people may pick. Sunset 2028-01-31.
-  - `GET /api/v2/organizations/{organizationId}/settings response modelSelection`: it changes nothing; read `modelAllowlist` instead. Sunset 2028-01-31.
-  - `PATCH /api/v2/organizations/{organizationId}/settings response modelSelection`: it changes nothing; read `modelAllowlist` instead. Sunset 2028-01-31.
+  - `PATCH /api/v2/organizations/{organizationId}/settings body modelSelection`: it changes nothing; set `modelAllowlist` (or a team's models) to limit which models people may pick. Sunset 2027-12-08.
+  - `GET /api/v2/organizations/{organizationId}/settings response modelSelection`: it changes nothing; read `modelAllowlist` instead. Sunset 2027-12-08.
+  - `PATCH /api/v2/organizations/{organizationId}/settings response modelSelection`: it changes nothing; read `modelAllowlist` instead. Sunset 2027-12-08.
 - **Seven migrations and no downtime.** The database goes from `0226_close_moved_on_approvals`,
   where 1.2.12 left it, to `0233_users_signup_reported`. Every one leaves a database that 1.2.12's
   server still works against, so servers roll one by one and 1.2.12 keeps serving while they do:

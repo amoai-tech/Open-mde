@@ -57,6 +57,37 @@ recovers. Follow [the activation runbook](activation.md) for hosted release.
 No new runtime credentials, profile route, actor transport or launch
 certification are included in this slice.
 
+## SAN-1763: resolver owner isolation (second slice)
+
+After the fifteen-receipt ACL repair, apply the reviewed role prerequisite
+`20261208073613_actor_resolver_owner_role.sql` and generated delta
+`20261208073713_isolate_actor_resolver_owner.sql` in order. pg-delta must see
+the restricted owner and operator SET membership in the source history;
+the first file is the exact canonical cluster-role declaration, not a second
+deployment mechanism. The second moves the existing resolver function to
+the dedicated NOLOGIN/NOBYPASSRLS owner. It grants SELECT only on id, issuer
+and subject, limits that owner to the native issuer and the transaction-local
+subject, and restores the
+provisioner's actor-specific SELECT policy (already actor-scoped at the
+fifteen-receipt predecessor; this migration recreates it). The resolver's caller and
+signature are unchanged. No runtime login is created, enabled or rotated.
+
+The managed operator has SET rather than inherited ownership of the old
+writer. The delta first asserts the expected existing function owner and
+operator SET privilege, then transfers ownership using explicit
+temporary SET membership and schema CREATE within the transaction; both
+are removed before commit. Never grant that owner to either runtime login.
+The fifteen-to-seventeen rehearsal checks the actor-scoped predecessor and
+runs `profile_resolver_acl.sql` after the upgrade. It verifies two same-issuer
+profiles and a wrong-issuer profile, denied direct access, no unscoped
+resolver-owner reads and no actor scope left after resolution. The ACL probe
+checks provisioning permissions but does not call `ensure_profile`. The
+separate `business_identity.sql` provisioning probe runs after the full
+migration chain in the clean reset, not before and after this upgrade.
+Both migrations belong to the same reviewed slice. Do not use a hosted
+reset, replay previous history or activate profile sync as part of this
+release. See [activation](activation.md) for the ordered release checks.
+
 ## Declarative schema workflow (mandatory)
 
 `schemas/` is the desired state of the fresh MDE business schema. It follows the
