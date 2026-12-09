@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-d82a89a3-7f27-4928-b811-60f03a9ed84b",
+  "task_id": "san-1818-upgrade-mde-directly-to-official-v1-2-14",
+  "event_type": "claimed",
+  "actor_id": "mde-upgrade-worker-1796836427-91069",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-09T17:13:51.763Z",
+  "parent_event_ids": [],
+  "payload": {
+    "claim_id": "claim-5bd0058b-1810-4e15-9e51-43021ba2127e",
+    "lease_expires_at": 1796922831763
+  }
+}
