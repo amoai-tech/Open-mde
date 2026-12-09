@@ -52,12 +52,21 @@ describe("the budget, before a pull request merges", () => {
       expect(started(jobs)).toBeLessThanOrEqual(total(count, run.name));
   });
 
-  // v1.2.14 adds a harness test and one model-lock matrix leg. Keep ordinary PRs
-  // bounded to those two additional jobs, not arbitrary concurrency headroom.
+  // The native release adds a harness test, image and model-lock leg. The retired
+  // task-claim workflow frees one PR job, keeping the total cap at 84.
   test("the upgraded harness fits the exact PR and model-lock budgets", () => {
     const lock = JSON.parse(
       readFileSync(join(ROOT, "shared/model-lock.json"), "utf8"),
     );
+    const images = JSON.parse(
+      readFileSync(join(ROOT, ".github/published-images.json"), "utf8"),
+    );
+    expect(file.limits["matrix legs"]["ci.yml/component-dockerfiles"]).toBe(
+      images.length,
+    );
+    expect(
+      file.limits["matrix legs"]["ci.yml/component-dockerfiles"],
+    ).toBeLessThanOrEqual(16);
     expect(file.limits["matrix legs"]["model-lock.yml/check"]).toBe(
       Object.keys(lock.engines).length,
     );

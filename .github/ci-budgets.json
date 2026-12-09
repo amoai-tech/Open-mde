@@ -5,7 +5,7 @@
     "slowest job": 8,
     "run": 11,
     "matrix legs": {
-      "ci.yml/component-dockerfiles": 15,
+      "ci.yml/component-dockerfiles": 16,
       "desktop-build.yml/app": 3,
       "desktop-upgrade.yml/upgrade": 1,
       "model-lock.yml/check": 15

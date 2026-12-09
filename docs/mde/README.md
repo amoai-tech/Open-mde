@@ -16,7 +16,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 | 08 | [User experience](user-experience.md) · [UI/UX implementation](plan/uiux/08-uiux-plan.md) | Native cards, maps, responsive workspaces and dashboards |
 | 09 | [Feature delivery index](plan/README.md) | Detailed module plans and implementation phases |
 | 10 | [Roadmap](roadmap.md) · [Live Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) | Existing tasks, dependencies and live progress |
-| 11 | [Agent rules](agent-rules.md) · [Queue operations](tasks-md.md) · [AGENTS](../../AGENTS.md) | Security invariants, worktree coordination and evidence |
+| 11 | [Agent rules](agent-rules.md) · [Development workflow](development.md) · [AGENTS](../../AGENTS.md) | Security invariants, worktree coordination and evidence |
 | 12 | [Development](../development.md) · [Deployment](../deployment.md) · [Upstream upgrades](../upstream-upgrades.md) · [Developer tools](../mde-developer-tools.md) · [Upstream registration](../mde-upstream-registration.md) | Setup, tests, deployment, upgrades and recovery |
 
 ## Feature plan navigation
