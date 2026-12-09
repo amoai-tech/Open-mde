@@ -1,43 +1,13 @@
 # Agents
 
-**Before you change the API or the database, read
-[docs/api-and-migrations.md](docs/api-and-migrations.md). Not optional.** That means anything under
-`api/`, an app's requests (web app, OpenBot Desktop, OpenBot Mobile, the Recorder), a database change,
-or `release-policy.json`. OpenBot is live: anything a released app uses keeps working for 12 months,
-and a migration never breaks a running server.
-
-Before you plan a screen or a feature for OpenBot Mobile, the web app or OpenBot Desktop, read
-[docs/app-guidelines.md](docs/app-guidelines.md): the one color scheme every app keeps to, what
-OpenBot Mobile is for, and the stack it is built with.
-
-**Before you change a token or a primitive, or build a screen from a design, read
-[docs/design-system.md](docs/design-system.md). Not optional.** That means anything under `tokens/`
-or `app/src/components/ui`, `app/src/theme.css`, a new font, icon set or picture, and any work
-that starts from Figma. The design system stays compatible with shadcn, in light and in dark.
-
-Skills for coding agents live in `.claude/skills/<name>/SKILL.md`. Claude Code finds them on its
-own. Other agents: when a task matches a skill, read its `SKILL.md` before starting.
-
-MDE developer skill routing: [skill index](.claude/skills/INDEX.md). Codex uses the relative
-`.agents/skills/` mirror; edit canonical files only. Choose one primary owner by the requested
-outcome; load relevant domain guidance on demand. Simple explanations need no skill.
-High-risk work (authorization, isolation, money, migrations, destructive actions) needs independent
-verification. See [maintenance and checks](docs/skills-maintenance.md).
-
-MDE is in prelaunch development: build real workflows now without property-title/listing-claim
-paperwork, broker certification, or deferred business eligibility, moderation, photo-rights,
-publication and booking approval prerequisites. Preserve lawful media and truthful provenance.
-Actor and record ownership authorization, business membership, authentication, RLS, privacy,
-cross-user isolation, atomicity, idempotency and audit are security/integrity requirements, never
-deferred business gates. Never remove or weaken them. A broker may create a development listing
-without ownership paperwork, but may not edit another broker's private listing. Public-launch
-certification requires explicit owner authorization; a live URL is not authorization.
-
-How to contribute, and the checks to run: [CONTRIBUTING.md](CONTRIBUTING.md).
+Before API/database changes (including app requests or `release-policy.json`), read [API and migration rules](docs/api-and-migrations.md); preserve the 12-month compatibility window and safe migrations.
+Before planning an app screen/feature, read [app guidelines](docs/app-guidelines.md); before changing tokens, primitives, theme, fonts, icons, pictures or building from design, read [design system](docs/design-system.md). These requirements are mandatory.
+Use the matching [skill](.claude/skills/INDEX.md) from `.claude/skills/` (Codex mirror: `.agents/skills/`); edit canonical files only. Load relevant specialists on demand. Simple explanations need no skill.
+See [CONTRIBUTING](CONTRIBUTING.md) for checks and [skill maintenance](docs/skills-maintenance.md) for independent verification.
 
 ## How we work
 
-These hold for every change, whoever or whatever writes it. "The person you're working for" is
+These hold for every change, whoever or whatever writes it, subject to the explicit MDE proof, decision and cleanup exceptions below. "The person you're working for" is
 whoever gave you the task.
 
 **Tests prove it works, then keep it working**
@@ -105,27 +75,18 @@ whoever gave you the task.
   in the same step, with its dependencies, build output and any containers or volumes it started.
 - Don't post time estimates. Describe the scope and name the real bottlenecks instead.
 
-
 ## MDE tenant rules
 
-Supplement the upstream rules above. MDE is in **prelaunch development**. Read the exact Linear task, [the MDE quick start](README.md#mde-local-quick-start), [tenant notes](examples/mde/README.md) and **the matching bullet in [full agent rules](docs/mde/agent-rules.md) before changing identity, authorization/admin, secrets or sessions, schema, Ask MDE, search/UI, shared or upstream code, transactions/consent, execution or deployment.**
+MDE is prelaunch. Before editing identity, data, agents, UI, shared code or deployment, read the matching section of [full agent rules](docs/mde/agent-rules.md) and the exact Linear task. For tenant setup, see [quick start](README.md#mde-local-quick-start) and [tenant notes](examples/mde/README.md).
+- **Build now, certify later.** No commercial eligibility, listing-claim paperwork, broker certification, property/photo rights approvals, moderation, publication, freshness or booking gates during development. Preserve lawful media and truthful provenance. Public launch needs explicit owner authorization.
+- **Security is mandatory.** Server-side authentication, authorization, verified roles, membership, actor/record ownership, RLS, privacy, two-user isolation, secrets, consent, atomicity, idempotency and audit remain intact. Shared bots/computers are not isolation boundaries. Never invent facts or expose private data to public research.
+- **Reuse before building:** native OpenBot (configure `examples/mde/` first), then CopilotKit/AG-UI, Mastra and Supabase as relevant. Use the matching specialist skill. One identity, one Ask MDE with ten skills, one CopilotKit runtime; preserve canonical data and upstream compatibility.
+- **Database:** use `supabase/schemas/` and reviewed migration/activation PRs for fresh MDE business schema changes; native schema changes follow the native migration guide. Stop and report blocked migrations, native migrations targeting business data or unreviewed hosted DDL; preserve existing MDE and Fintech volumes.
+- **MDE proof exception:** for MDE-only work, comparative AI-assistant research covers new designs, architectural decisions and changed agent behavior; reuse cited evidence when its sources, pinned versions and assumptions still apply; browser/screenshot proof covers new or changed customer-facing screens. Routine scoped fixes use local source/types first, then focused regression, affected contracts, lint/types, required CI and real journey proof for changed runtime behavior. Docs and backend-only changes need no unrelated browser runs. For data/auth changes add DB/RLS and two-user allow/deny tests; for high-risk changes add independent verification. If proof is unavailable, report the gap and leave completion unverified. Shared/upstream work follows the upstream rules.
+- **Feature first:** deliver small working slices through the same primary PR for a shared outcome; open a draft only if no suitable PR exists and PR delivery is authorized. Separate reviewed migrations and independent prerequisites. Use labeled typed fixtures for unfinished integrations; report real proof as pending.
+- **Ownership:** Linear owns scope/status; multiple agents may work on one task and PR. Check existing PRs, worktrees, write-sets and dependencies at start/resume and when they change. Use one writer per workstream, one integration owner for the PR head, separate worktrees under sibling `mde-open-wt/`, and create-only refs `san-NNNN/<workstream>` for new slices. Reuse existing branches; follow the [ownership guide](docs/mde/tasks-md.md) for reservations, handoffs and the temporary legacy check. If overlap is uncertain, continue independent or read-only work.
+- **No coordinator approval, new claim, snapshot refresh or pre-edit Linear receipt is required** for authorized work. Respect explicit holds and active legacy implementation ownership; reconcile its write-set before joining, not by taking over the entire task. Read-only review can proceed. No new legacy claims. Proceed independently within requested scope; select other tasks only when the person directing the session explicitly authorizes ongoing selection. Record concise workstream scope in the existing PR (or Linear before a PR exists) and publish commits to the workstream branch. The integration owner incorporates tested contributions into the same PR without rewriting history; do not open competing PRs or concurrently push its head.
+- **MDE decision/cleanup exception:** for MDE-only work, resolve routine technical choices without owner approval; escalate unclear material scope, unresolved security or ownership conflicts, and destructive actions. Continue safe independent work. After authorized merge and cleanup, remove only your clean, unused worktree with commits preserved; if any check fails, retain it.
+- No agent-initiated merge, deploy, main push, force-push, destructive hosted change or unauthorized cleanup. Keep CI and acceptance proof intact; use the existing [delivery risk levels](.claude/skills/tasks/references/delivery.md). Change formal dependencies only with recorded project-owner direction (or their designated coordinator); coordinate affected package owners before cross-package changes. Without direction, propose the change and continue independent work. Report blockers and the smallest next step.
 
-Always, without exception:
-- **Security is never deferred.** Authenticate and authorize server-side; scope chats, files, credentials, memory, tools and computer sessions to the verified user/business. Keep RLS, membership, actor/record ownership checks, cross-user isolation, idempotency, audit and atomic writes. Shared bots/computers are not isolation boundaries. Validate roles against canonical data, never client claims. Protect secrets and credentials. Never expose local single-user QA or shared computer sessions to customers. Super Admin actions only for verified Super Admins. User consent to a specific action is distinct from a business approval gate.
-- **No commercial gates now.** No eligibility, title, certification, rights, moderation, publication or booking-approval flags that block development. Public launch only on explicit owner authorization; a URL or NODE_ENV is not authorization.
-- **Reuse first.** Use native OpenBot features; configure `examples/mde/` before changing shared code. Preserve upstream compatibility; the released backend image is not editable server source.
-- **One of each.** One identity (native OpenBot auth, issuer + subject → one profile UUID), one Ask MDE bot with its ten skills, one CopilotKit runtime. No second login, email-only linking, generic privileged proxy or duplicate MCP server. Never run OpenBot migrations against a business database.
-- **Fresh MDE business Supabase schema only** changes via `supabase/schemas/`, reviewed in its own PR; no hosted DDL, Studio edits or unreviewed hosted push. Native OpenBot migrations are unchanged and use the native workflow.
-- **Truth only.** Use sourced prices, pins, availability, verification, ownership, bookings and payment outcomes. If evidence is missing, report unknown or unconfirmed, omit unsupported details and identify the next verification step; do not invent them. No private data to public research providers.
-- **Prove before claiming.** Focused tests, lint/types, DB/RLS tests and a real journey; two-user denial where relevant. Claim Done, merged or deployed only with evidence. If checks are unavailable, incomplete or failing, report the actual status, missing proof and next action; leave completion unverified. Keep Railway Fintech volumes and the existing MDE app intact.
-- **One worktree per task** in sibling `mde-open-wt/`; reuse existing PRs and Linear tasks, no duplicates.
-
-For explicit Ponytail or Graphify requests, follow the [developer tooling guide](docs/mde-developer-tools.md).
-
-## Task Management
-
-- Linear is authoritative for product scope, assignment, status and formal dependencies. Read the current issue, existing PR and MDE roadmap before starting. TASKS.md is a generated execution snapshot; never hand-edit or bulk-sync it into the live queue.
-- Use the pinned Tasks.md CLI 0.10.2 with DO_NOT_TRACK=1. The protected tasks-claims branch is the shared execution log. Fetch it without force before selecting or claiming. The coordinator reserves each task with a unique actor per agent session and retains the claim receipt outside the repository; agents receive only assignment metadata. On contention, refresh and retry only if still unclaimed; never steal or bypass an active claim.
-- Use a separate worktree per task and declare the intended write-set. Reuse existing PRs. Only coordinator-approved tasks may be started; do not clear blockers without current Linear and code evidence. Existing owners keep their work. Read-only review packages are separate from implementation.
-- The local next-task skill is single-task only. Never roam, drain queues, auto-merge/close PRs, delete worktrees, deploy, push main, rewrite the claims branch or change hosted data. Keep queue and PR updates separate. Verify test results and current claim before any permitted write.
-- Coordinator alone completes implementation packages after accepted evidence, required CI and applicable deployment verification; release claims if interrupted using the original receipt; no unfenced override. Never infer completion from a merged docs PR. Update Linear through its existing workflow. See [queue operations](docs/mde/tasks-md.md).
+For explicit Ponytail/Graphify requests, use the [developer tooling guide](docs/mde-developer-tools.md).

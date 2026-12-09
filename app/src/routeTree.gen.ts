@@ -26,9 +26,11 @@ import { Route as AuthedAppApprovalsRouteImport } from './routes/_authed/_app/ap
 import { Route as AuthedAppArtifactsRouteImport } from './routes/_authed/_app/artifacts'
 import { Route as AuthedAppBotRouteImport } from './routes/_authed/_app/bot'
 import { Route as AuthedAppBrowserRouteImport } from './routes/_authed/_app/browser'
+import { Route as AuthedAppEventsRouteImport } from './routes/_authed/_app/events'
 import { Route as AuthedAppMemoryRouteImport } from './routes/_authed/_app/memory'
 import { Route as AuthedAppReachabilityRouteImport } from './routes/_authed/_app/reachability'
 import { Route as AuthedAppReconnectRouteImport } from './routes/_authed/_app/reconnect'
+import { Route as AuthedAppRentalsRouteImport } from './routes/_authed/_app/rentals'
 import { Route as AuthedAppReportABugRouteImport } from './routes/_authed/_app/report-a-bug'
 import { Route as AuthedAppResponsibilitiesRouteImport } from './routes/_authed/_app/responsibilities'
 import { Route as AuthedAppRoutinesRouteImport } from './routes/_authed/_app/routines'
@@ -251,6 +253,11 @@ const AuthedAppBrowserRoute = AuthedAppBrowserRouteImport.update({
   path: '/browser',
   getParentRoute: () => AuthedAppRoute,
 } as any)
+const AuthedAppEventsRoute = AuthedAppEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AuthedAppRoute,
+} as any)
 const AuthedAppMemoryRoute = AuthedAppMemoryRouteImport.update({
   id: '/memory',
   path: '/memory',
@@ -264,6 +271,11 @@ const AuthedAppReachabilityRoute = AuthedAppReachabilityRouteImport.update({
 const AuthedAppReconnectRoute = AuthedAppReconnectRouteImport.update({
   id: '/reconnect',
   path: '/reconnect',
+  getParentRoute: () => AuthedAppRoute,
+} as any)
+const AuthedAppRentalsRoute = AuthedAppRentalsRouteImport.update({
+  id: '/rentals',
+  path: '/rentals',
   getParentRoute: () => AuthedAppRoute,
 } as any)
 const AuthedAppReportABugRoute = AuthedAppReportABugRouteImport.update({
@@ -1046,9 +1058,11 @@ export interface FileRoutesByFullPath {
   '/artifacts': typeof AuthedAppArtifactsRoute
   '/bot': typeof AuthedAppBotRoute
   '/browser': typeof AuthedAppBrowserRoute
+  '/events': typeof AuthedAppEventsRoute
   '/memory': typeof AuthedAppMemoryRoute
   '/reachability': typeof AuthedAppReachabilityRoute
   '/reconnect': typeof AuthedAppReconnectRoute
+  '/rentals': typeof AuthedAppRentalsRoute
   '/report-a-bug': typeof AuthedAppReportABugRoute
   '/responsibilities': typeof AuthedAppResponsibilitiesRoute
   '/routines': typeof AuthedAppRoutinesRoute
@@ -1201,9 +1215,11 @@ export interface FileRoutesByTo {
   '/artifacts': typeof AuthedAppArtifactsRoute
   '/bot': typeof AuthedAppBotRoute
   '/browser': typeof AuthedAppBrowserRoute
+  '/events': typeof AuthedAppEventsRoute
   '/memory': typeof AuthedAppMemoryRoute
   '/reachability': typeof AuthedAppReachabilityRoute
   '/reconnect': typeof AuthedAppReconnectRoute
+  '/rentals': typeof AuthedAppRentalsRoute
   '/report-a-bug': typeof AuthedAppReportABugRoute
   '/responsibilities': typeof AuthedAppResponsibilitiesRoute
   '/routines': typeof AuthedAppRoutinesRoute
@@ -1360,9 +1376,11 @@ export interface FileRoutesById {
   '/_authed/_app/artifacts': typeof AuthedAppArtifactsRoute
   '/_authed/_app/bot': typeof AuthedAppBotRoute
   '/_authed/_app/browser': typeof AuthedAppBrowserRoute
+  '/_authed/_app/events': typeof AuthedAppEventsRoute
   '/_authed/_app/memory': typeof AuthedAppMemoryRoute
   '/_authed/_app/reachability': typeof AuthedAppReachabilityRoute
   '/_authed/_app/reconnect': typeof AuthedAppReconnectRoute
+  '/_authed/_app/rentals': typeof AuthedAppRentalsRoute
   '/_authed/_app/report-a-bug': typeof AuthedAppReportABugRoute
   '/_authed/_app/responsibilities': typeof AuthedAppResponsibilitiesRoute
   '/_authed/_app/routines': typeof AuthedAppRoutinesRoute
@@ -1521,9 +1539,11 @@ export interface FileRouteTypes {
     | '/artifacts'
     | '/bot'
     | '/browser'
+    | '/events'
     | '/memory'
     | '/reachability'
     | '/reconnect'
+    | '/rentals'
     | '/report-a-bug'
     | '/responsibilities'
     | '/routines'
@@ -1676,9 +1696,11 @@ export interface FileRouteTypes {
     | '/artifacts'
     | '/bot'
     | '/browser'
+    | '/events'
     | '/memory'
     | '/reachability'
     | '/reconnect'
+    | '/rentals'
     | '/report-a-bug'
     | '/responsibilities'
     | '/routines'
@@ -1834,9 +1856,11 @@ export interface FileRouteTypes {
     | '/_authed/_app/artifacts'
     | '/_authed/_app/bot'
     | '/_authed/_app/browser'
+    | '/_authed/_app/events'
     | '/_authed/_app/memory'
     | '/_authed/_app/reachability'
     | '/_authed/_app/reconnect'
+    | '/_authed/_app/rentals'
     | '/_authed/_app/report-a-bug'
     | '/_authed/_app/responsibilities'
     | '/_authed/_app/routines'
@@ -2109,6 +2133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAppBrowserRouteImport
       parentRoute: typeof AuthedAppRoute
     }
+    '/_authed/_app/events': {
+      id: '/_authed/_app/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof AuthedAppEventsRouteImport
+      parentRoute: typeof AuthedAppRoute
+    }
     '/_authed/_app/memory': {
       id: '/_authed/_app/memory'
       path: '/memory'
@@ -2128,6 +2159,13 @@ declare module '@tanstack/react-router' {
       path: '/reconnect'
       fullPath: '/reconnect'
       preLoaderRoute: typeof AuthedAppReconnectRouteImport
+      parentRoute: typeof AuthedAppRoute
+    }
+    '/_authed/_app/rentals': {
+      id: '/_authed/_app/rentals'
+      path: '/rentals'
+      fullPath: '/rentals'
+      preLoaderRoute: typeof AuthedAppRentalsRouteImport
       parentRoute: typeof AuthedAppRoute
     }
     '/_authed/_app/report-a-bug': {
@@ -3303,9 +3341,11 @@ interface AuthedAppRouteChildren {
   AuthedAppArtifactsRoute: typeof AuthedAppArtifactsRoute
   AuthedAppBotRoute: typeof AuthedAppBotRoute
   AuthedAppBrowserRoute: typeof AuthedAppBrowserRoute
+  AuthedAppEventsRoute: typeof AuthedAppEventsRoute
   AuthedAppMemoryRoute: typeof AuthedAppMemoryRoute
   AuthedAppReachabilityRoute: typeof AuthedAppReachabilityRoute
   AuthedAppReconnectRoute: typeof AuthedAppReconnectRoute
+  AuthedAppRentalsRoute: typeof AuthedAppRentalsRoute
   AuthedAppReportABugRoute: typeof AuthedAppReportABugRoute
   AuthedAppResponsibilitiesRoute: typeof AuthedAppResponsibilitiesRoute
   AuthedAppRoutinesRoute: typeof AuthedAppRoutinesRoute
@@ -3371,9 +3411,11 @@ const AuthedAppRouteChildren: AuthedAppRouteChildren = {
   AuthedAppArtifactsRoute: AuthedAppArtifactsRoute,
   AuthedAppBotRoute: AuthedAppBotRoute,
   AuthedAppBrowserRoute: AuthedAppBrowserRoute,
+  AuthedAppEventsRoute: AuthedAppEventsRoute,
   AuthedAppMemoryRoute: AuthedAppMemoryRoute,
   AuthedAppReachabilityRoute: AuthedAppReachabilityRoute,
   AuthedAppReconnectRoute: AuthedAppReconnectRoute,
+  AuthedAppRentalsRoute: AuthedAppRentalsRoute,
   AuthedAppReportABugRoute: AuthedAppReportABugRoute,
   AuthedAppResponsibilitiesRoute: AuthedAppResponsibilitiesRoute,
   AuthedAppRoutinesRoute: AuthedAppRoutinesRoute,

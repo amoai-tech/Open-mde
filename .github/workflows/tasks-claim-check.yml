@@ -1,4 +1,5 @@
 name: tasks-claim-check
+# Legacy snapshot syntax only; path-filtered maintenance, not a claim or freshness check.
 on:
   pull_request:
     paths:
