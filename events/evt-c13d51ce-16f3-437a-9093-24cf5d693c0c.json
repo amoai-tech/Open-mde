@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-c13d51ce-16f3-437a-9093-24cf5d693c0c",
+  "task_id": "san-1818-upgrade-mde-directly-to-official-v1-2-14",
+  "event_type": "created",
+  "actor_id": "mde-coordinator",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-09T17:13:25.837Z",
+  "parent_event_ids": [],
+  "payload": {
+    "title": "SAN-1818: Upgrade MDE directly to official v1.2.14",
+    "priority": "P1",
+    "tags": [
+      "upgrade",
+      "mde-open"
+    ],
+    "body": "Owner authorized on 2026-12-09. Linear https://linear.app/amo100/issue/SAN-1818 is authoritative. One isolated source candidate based on current main, preserve MDE tenant, eight known conflict files, native release pin checks and regression tests. Authorized PR publication only after focused tests; no merge, deployment or hosted data changes. Follow AGENTS.md and native upgrade docs."
+  }
+}
