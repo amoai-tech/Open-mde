@@ -7,6 +7,7 @@ import { setupServer } from "msw/node";
 import { artifactsHostSignIn } from "@/artifacts-host/boot";
 import {
   ArtifactsHostPage,
+  artifactsHostSignInPath,
   artifactsHostSilentSignInPath,
   openInDesktopAddress,
 } from "@/artifacts-host/host-page";
@@ -84,6 +85,32 @@ test("the viewer's mark says when nobody signs in on this host", () => {
   document.head.innerHTML = "";
 });
 
+test("artifact sign-in only sends a local artifact return path and supported version", () => {
+  expect(artifactsHostSignInPath(ARTIFACT)).toBe(
+    `/api/auth/artifacts-host/start?to=%2F${ARTIFACT}`,
+  );
+  expect(
+    artifactsHostSilentSignInPath(
+      `/${ARTIFACT}?version=3&next=https://example.invalid/`,
+    ),
+  ).toBe(
+    `/api/auth/artifacts-host/start?to=%2F${ARTIFACT}%3Fversion%3D3&prompt=none`,
+  );
+  for (const target of [
+    "https://example.invalid/",
+    "//example.invalid/",
+    "/\\example.invalid/",
+    "/%2fexample.invalid/",
+    "/../example.invalid/",
+    "javascript:alert(1)",
+    `/${ARTIFACT}/content`,
+    `/${ARTIFACT}#unexpected`,
+  ]) {
+    expect(artifactsHostSilentSignInPath(target)).toBeUndefined();
+  }
+  expect(artifactsHostSignInPath("/example.invalid")).toBeUndefined();
+});
+
 test("on OpenBot Desktop's host, a browser is told the artifact is in OpenBot and offered to open it there, with no Sign in", async () => {
   signedOutAnswer = () => HttpResponse.json(INSTALL_REFUSAL, { status: 403 });
   const replace = spyOn(window.location, "replace").mockImplementation(
@@ -119,11 +146,16 @@ test("on a host with sign-in, the page asks the app's address once, silently, th
     () => {},
   );
   try {
+    window.history.replaceState(
+      null,
+      "",
+      `/${ARTIFACT}?next=https://example.invalid/`,
+    );
     const first = draw("hand-off");
     // Once the artifact is refused, its read retried once as every read is: not before.
     await waitFor(() => expect(replace).toHaveBeenCalled(), { timeout: 5000 });
     expect(replace.mock.calls.map(([to]) => String(to))).toEqual([
-      artifactsHostSilentSignInPath(`/${ARTIFACT}`),
+      `/api/auth/artifacts-host/start?to=%2F${ARTIFACT}&prompt=none`,
     ]);
     expect(artifactsHostSilentSignInPath(`/${ARTIFACT}`)).toBe(
       `/api/auth/artifacts-host/start?to=%2F${ARTIFACT}&prompt=none`,
@@ -134,6 +166,7 @@ test("on a host with sign-in, the page asks the app's address once, silently, th
 
     // Back from the app's address signed in as nobody: the wall and its Sign in, and no second trip.
     queryClient.clear();
+    window.history.replaceState(null, "", `/${ARTIFACT}`);
     const back = draw("hand-off");
     await back.findByText(/hasn't been shared with you/, undefined, {
       timeout: 5000,

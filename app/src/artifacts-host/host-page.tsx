@@ -68,18 +68,19 @@ export function ArtifactsHostPage({
     (!artifact.isPending &&
       artifact.dataUpdatedAt === 0 &&
       isRefusal(artifact.error));
+  const silentPath = artifactsHostSilentSignInPath(currentPath());
   const silently =
     signIn === "hand-off" &&
     me.data === null &&
     refusedOnSight &&
-    mayTrySilently(currentPath());
+    silentPath !== undefined &&
+    mayTrySilently(silentPath);
   useEffect(() => {
-    if (!silently) return;
-    const to = currentPath();
-    noteTriedSilently(to);
+    if (!silently || silentPath === undefined) return;
+    noteTriedSilently(silentPath);
     setLeaving(true);
-    window.location.replace(artifactsHostSilentSignInPath(to));
-  }, [silently]);
+    window.location.replace(silentPath);
+  }, [silently, silentPath]);
   if (
     silently ||
     leaving ||
@@ -148,7 +149,15 @@ function isRefusal(error: unknown): boolean {
  * vouches for whoever is signed in there, or has them sign in first, and sends them back here with
  * a session of this host's own (server: artifacts/sharing/host-sign-in.ts).
  */
-export function artifactsHostSignInPath(artifactId: string): string {
+// Match the ArtifactId API contract, not an arbitrary path or URL.
+function validArtifactId(id: string): boolean {
+  return /^[A-Za-z0-9_-]{16,64}$/.exec(id)?.[0] === id;
+}
+
+export function artifactsHostSignInPath(
+  artifactId: string,
+): string | undefined {
+  if (!validArtifactId(artifactId)) return undefined;
   return `/api/auth/artifacts-host/start?${new URLSearchParams({ to: `/${artifactId}` })}`;
 }
 
@@ -164,8 +173,26 @@ export function artifactsHostSignInPath(artifactId: string): string {
  * Once a tab and address for {@link SILENT_RETRY_MS}, kept in the tab's session storage, so it never
  * goes round: a browser that keeps nothing there never tries.
  */
-export function artifactsHostSilentSignInPath(to: string): string {
-  return `/api/auth/artifacts-host/start?${new URLSearchParams({ to, prompt: "none" })}`;
+export function artifactsHostSilentSignInPath(to: string): string | undefined {
+  // Only the artifact viewer is a return destination. Do not forward other query
+  // parameters, alternate origins, encoded path separators or arbitrary routes.
+  const separator = to.indexOf("?");
+  const path = separator === -1 ? to : to.slice(0, separator);
+  if (
+    !path.startsWith("/") ||
+    !validArtifactId(path.slice(1)) ||
+    to.includes("#")
+  )
+    return undefined;
+  const query = new URLSearchParams(
+    separator === -1 ? "" : to.slice(separator + 1),
+  );
+  const version = Number(query.get("version"));
+  const returnPath =
+    Number.isSafeInteger(version) && version > 0
+      ? `${path}?version=${version}`
+      : path;
+  return `/api/auth/artifacts-host/start?${new URLSearchParams({ to: returnPath, prompt: "none" })}`;
 }
 
 const SILENT_KEY = "openbot-artifacts-host-silent:";
@@ -246,6 +273,8 @@ function OpenInDesktop({
 }
 
 function SignInHere({ artifactId }: { artifactId: string }) {
+  const signInPath = artifactsHostSignInPath(artifactId);
+  if (!signInPath) return null;
   return (
     <div className="flex flex-col gap-2">
       <p className="text-muted-foreground text-xs">
@@ -253,7 +282,7 @@ function SignInHere({ artifactId }: { artifactId: string }) {
       </p>
       <Button
         nativeButton={false}
-        render={<a href={artifactsHostSignInPath(artifactId)} />}
+        render={<a href={signInPath} />}
         variant="outline"
       >
         Sign in
@@ -321,6 +350,7 @@ function HostFrame({
   signIn: HostSignIn;
   children: ReactNode;
 }) {
+  const signInPath = artifactsHostSignInPath(artifactId);
   return (
     <div className="flex h-svh min-h-0 flex-col bg-background text-foreground">
       <header className="flex h-12 shrink-0 items-center gap-2 border-border border-b px-4">
@@ -335,10 +365,10 @@ function HostFrame({
               <IconSparkles aria-hidden className="size-3.5" />
               Made by a Bot
             </span>
-            {signIn === "hand-off" ? (
+            {signIn === "hand-off" && signInPath ? (
               <Button
                 nativeButton={false}
-                render={<a href={artifactsHostSignInPath(artifactId)} />}
+                render={<a href={signInPath} />}
                 size="sm"
                 variant="ghost"
               >

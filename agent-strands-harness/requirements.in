@@ -10,3 +10,6 @@ litellm<1.106.0
 fastapi
 python-multipart
 uvicorn[standard]
+
+# CVE-2026-112940 and subsequent filelock fixes; keep the compiled lock patched.
+filelock>=4.3.2,<4.4

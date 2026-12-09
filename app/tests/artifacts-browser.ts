@@ -30,7 +30,13 @@ declare global {
 }
 
 const settings = new URLSearchParams(location.search);
-const outside = settings.get("outside") === "1";
+// The mock server remembers signed-out state across the host hand-off, independently
+// of the real artifact's cleaned return URL.
+const OUTSIDE_FIXTURE_KEY = "openbot-test-artifact-outside";
+const outside =
+  settings.get("outside") === "1" ||
+  sessionStorage.getItem(OUTSIDE_FIXTURE_KEY) === "1";
+if (outside) sessionStorage.setItem(OUTSIDE_FIXTURE_KEY, "1");
 const policy: Policy | undefined =
   settings.get("policy") === "off"
     ? { publicLinks: "off", outsideInvites: "off" }

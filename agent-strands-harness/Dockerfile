@@ -14,6 +14,12 @@ COPY shared/model_providers.py shared/model-providers.json shared/run_model_key.
      shared/gemini_signatures.py shared/empty_turns.py \
      shared/strands_bot.py shared/strands_system_prompt.py /shared/
 
+# Keep dependencies and code root-owned; only the dedicated home and /tmp are writable.
+RUN chmod -R a+rX /app/src /shared \
+    && groupadd --system --gid 10001 openbot \
+    && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/openbot openbot
+ENV HOME=/home/openbot
+USER 10001:10001
 ENV PORT=4217
 EXPOSE 4217
 # 0.0.0.0, not `::`. See agent-strands/Dockerfile.
