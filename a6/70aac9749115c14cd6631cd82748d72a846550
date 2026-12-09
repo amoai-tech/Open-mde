@@ -1,0 +1,18 @@
+examples/mde/data/Caddyfile
+  h_19419f0c5aa8e2 28-29
+examples/mde/data/runtime.md
+  h_19419f0c5aa8e2 157-162
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 287-290,304,306-308,476-505
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a670aac9749115c14cd6631cd82748d72a846550",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
