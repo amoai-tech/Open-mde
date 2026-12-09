@@ -53,7 +53,9 @@ export const DISCOVERY_DOMAINS: Record<DiscoveryDomain["id"], DiscoveryDomain> =
       label: "Rentals",
       kind: "rental",
       description: "Apartments to rent in Medellín.",
-      enabled: import.meta.env.DEV === true,
+      // Optional: the browser test harness has no Vite `import.meta.env`, and the
+      // app is imported there before any build-time replacement happens.
+      enabled: import.meta.env?.DEV === true,
       sample: true,
       fetchPage: sampleFetcher("rentals"),
     },
@@ -62,7 +64,9 @@ export const DISCOVERY_DOMAINS: Record<DiscoveryDomain["id"], DiscoveryDomain> =
       label: "Events",
       kind: "event",
       description: "What is on in Medellín.",
-      enabled: import.meta.env.DEV === true,
+      // Optional: the browser test harness has no Vite `import.meta.env`, and the
+      // app is imported there before any build-time replacement happens.
+      enabled: import.meta.env?.DEV === true,
       sample: true,
       fetchPage: sampleFetcher("events"),
     },
