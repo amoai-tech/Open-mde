@@ -1,0 +1,18 @@
+.claude/skills/evals.json
+  h_19419f0c5aa8e2 139-144
+AGENTS.md
+  h_19419f0c5aa8e2 87
+scripts/check-mde-skills.test.ts
+  h_19419f0c5aa8e2 6-7,68,76,78-81,89,95,100-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e027ebef191f2e001d6b85f18ca00afba65fe090",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
