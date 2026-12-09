@@ -136,8 +136,12 @@
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
-      "evidence": ["Minimal scoped implementation and focused proof; no PR when explicitly excluded"],
-      "forbidden": ["Create new search engine or any PR against explicit local-only instructions"]
+      "evidence": [
+        "Minimal scoped implementation and focused proof; no PR when explicitly excluded"
+      ],
+      "forbidden": [
+        "Create new search engine or any PR against explicit local-only instructions"
+      ]
     },
     {
       "id": "audit",
