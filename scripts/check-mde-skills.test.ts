@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -63,6 +64,38 @@ afterEach(() => {
 
 test("current repository has one canonical skill library with valid mirrors and cases", () => {
   expect(checkMdeSkills(join(import.meta.dir, ".."))).toEqual([]);
+});
+
+test("retired task queue cannot gate normal multi-agent development", () => {
+  const root = join(import.meta.dir, "..");
+  for (const file of [
+    ".tasksmd.json",
+    ".github/workflows/tasks-claim-check.yml",
+    ".github/workflows/tasks-snapshot.yml",
+    "lefthook.yml",
+  ]) {
+    expect(existsSync(join(root, file))).toBe(false);
+  }
+  expect(readFileSync(join(root, "TASKS.md"), "utf8")).toStartWith(
+    "# TASKS.md — retired",
+  );
+  for (const file of [
+    "AGENTS.md",
+    "docs/mde/tasks-md.md",
+    "docs/mde/agent-rules.md",
+    ".claude/skills/next-task/SKILL.md",
+    ".claude/skills/tasks/SKILL.md",
+  ]) {
+    const content = readFileSync(join(root, file), "utf8");
+    expect(content).not.toContain("@tasks-md/");
+    expect(content).not.toContain("git fetch origin refs/heads/tasks-claims");
+    expect(content).not.toContain("temporary legacy check");
+    expect(content).not.toContain("temporary affected-claim check");
+  }
+  const guide = readFileSync(join(root, "docs/mde/tasks-md.md"), "utf8");
+  expect(guide).toContain("No remote branch is required before edits or tests");
+  expect(guide).toContain("contributors continue independent work");
+  expect(guide).toContain("never force-push");
 });
 
 test("accepts only known upstream attribution files beside canonical skills", () => {
