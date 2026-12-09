@@ -1,0 +1,14 @@
+.claude/skills/supabase/references/architecture.md
+  h_19419f0c5aa8e2 7,21,26-27,32,81,91,99,135-146,159,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "198ee8d84b361cb036cba3be5b3656a7d53d0d7f",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
