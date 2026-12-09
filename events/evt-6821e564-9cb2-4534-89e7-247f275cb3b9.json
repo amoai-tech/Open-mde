@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "event_id": "evt-6821e564-9cb2-4534-89e7-247f275cb3b9",
+  "task_id": "san-1818-upgrade-mde-directly-to-official-v1-2-14",
+  "event_type": "released",
+  "actor_id": "",
+  "instance_id": "tasks-md-cli",
+  "created_at": "2026-12-09T19:23:44.480Z",
+  "parent_event_ids": [],
+  "payload": {}
+}
