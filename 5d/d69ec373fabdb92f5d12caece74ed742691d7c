@@ -1,0 +1,46 @@
+.claude/skills/evals.json
+  h_d6ab5cbf015cfa 80,84,94-95,100,105,108,115-127,133
+.claude/skills/implement/SKILL.md
+  h_d6ab5cbf015cfa 8,17
+.claude/skills/next-task/SKILL.md
+  h_d6ab5cbf015cfa 9-11
+.claude/skills/review/SKILL.md
+  h_d6ab5cbf015cfa 12
+.claude/skills/tasks/SKILL.md
+  h_d6ab5cbf015cfa 10,12,16
+.claude/skills/tasks/references/delivery.md
+  h_d6ab5cbf015cfa 19
+.github/ci-budgets.json
+  h_d6ab5cbf015cfa 8
+AGENTS.md
+  h_d6ab5cbf015cfa 87-88
+app/tests/app-navigation.test.tsx
+  h_d6ab5cbf015cfa 706
+docs/mde/README.md
+  h_d6ab5cbf015cfa 19
+docs/mde/agent-rules.md
+  h_d6ab5cbf015cfa 14
+docs/mde/development.md
+  h_d6ab5cbf015cfa 1-28
+docs/mde/plan/00-openbot-adoption.md
+  h_d6ab5cbf015cfa 47
+docs/mde/plan/01-discovery.md
+  h_d6ab5cbf015cfa 66
+docs/mde/roadmap.md
+  h_d6ab5cbf015cfa 55,296
+scripts/check-mde-skills.test.ts
+  h_d6ab5cbf015cfa 6-7,68-109
+scripts/ci-budget.test.ts
+  h_d6ab5cbf015cfa 55-56,61-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5dd69ec373fabdb92f5d12caece74ed742691d7c",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
