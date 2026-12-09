@@ -492,7 +492,7 @@ function RouteComponent() {
                 "text-sm font-light text-muted-foreground text-center text-balance",
                 (mdeHome
                   ? error || lockedBot || (!fallback && loading)
-                  : !fallback || lockedBot) && "invisible",
+                  : error || !fallback || lockedBot) && "invisible",
               )}
             >
               {ambiguousAskMde

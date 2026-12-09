@@ -261,10 +261,19 @@ for (const refusal of [
         agent({ id: "default", name: "Default", visibility: "public" }),
       ]),
     );
+    const hint = await view.findByText(
+      "OpenBot picks the right Bot. Type @ to choose one.",
+    );
+    expect(hint.classList.contains("invisible")).toBe(false);
     await submitHomeMessage(view, "ask analyst");
     await waitFor(() =>
       expect(view.getByRole("alert").textContent).toContain(refusal.message),
     );
+    expect(
+      view
+        .getByText("OpenBot picks the right Bot. Type @ to choose one.")
+        .classList.contains("invisible"),
+    ).toBe(true);
     expect(starts).toEqual([]);
     expect(view.getByRole("textbox", { name: "Message" }).textContent).toBe(
       "ask analyst",

@@ -52,6 +52,21 @@ describe("the budget, before a pull request merges", () => {
       expect(started(jobs)).toBeLessThanOrEqual(total(count, run.name));
   });
 
+  // v1.2.14 adds a harness test and one model-lock matrix leg. Keep ordinary PRs
+  // bounded to those two additional jobs, not arbitrary concurrency headroom.
+  test("the upgraded harness fits the exact PR and model-lock budgets", () => {
+    const lock = JSON.parse(
+      readFileSync(join(ROOT, "shared/model-lock.json"), "utf8"),
+    );
+    expect(file.limits["matrix legs"]["model-lock.yml/check"]).toBe(
+      Object.keys(lock.engines).length,
+    );
+    expect(
+      file.limits["matrix legs"]["model-lock.yml/check"],
+    ).toBeLessThanOrEqual(15);
+    expect(file.limits["pull request jobs"]).toBeLessThanOrEqual(84);
+  });
+
   test("a workflow over every limit fails, saying what is over", () => {
     const over = join(FIXTURES, "over-budget");
     const budgets = parseBudgets(
