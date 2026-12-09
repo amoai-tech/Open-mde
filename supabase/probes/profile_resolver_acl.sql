@@ -14,6 +14,7 @@ begin
     or has_function_privilege('anon','mde_private.resolve_profile_actor(text)','EXECUTE')
     or has_function_privilege('authenticated','mde_private.resolve_profile_actor(text)','EXECUTE')
     or has_function_privilege('service_role','mde_private.resolve_profile_actor(text)','EXECUTE')
+    or has_function_privilege('mde_profile_writer','mde_private.resolve_profile_actor(text)','EXECUTE')
     or pg_has_role('mde_profile_writer','mde_actor_resolver_owner','MEMBER')
     or pg_has_role('mde_actor_resolver','mde_actor_resolver_owner','MEMBER')
     or pg_has_role('mde_actor_resolver_login','mde_actor_resolver_owner','MEMBER')
@@ -48,6 +49,11 @@ begin
   then raise exception 'Writer cross-customer read'; end if;
   update public.profiles set updated_at = now() where identity_subject = 'acl-probe-b';
   if found then raise exception 'Writer cross-customer update'; end if;
+  begin
+    perform mde_private.resolve_profile_actor('acl-probe-b');
+    raise exception 'Writer invoked the separate resolver capability';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 reset role;
 

@@ -137,7 +137,7 @@ supabase --workdir "$qa" db reset --version 20261208051203 --no-seed >"$qa/owner
 test "$(sql -At -c "select pg_get_userbyid(proowner) from pg_proc where oid='mde_private.resolve_profile_actor(text)'::regprocedure;")" = mde_profile_writer
 # PR #85 already made the writer actor-scoped at 15 receipts; this predecessor must hide
 # native profiles without actor settings and expose only the current actor with them.
-sql <<'SQL'
+sql <<'SQL' || { echo 'Actor-scoped predecessor assertion failed' >&2; exit 1; }
 begin;
 insert into public.profiles(identity_issuer,identity_subject,email) values
 ('mde-native-development','before-a','a@example.invalid'),
@@ -160,7 +160,7 @@ supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/owner-p
 expected_owner="$(printf '%s\n' 20261208073613_actor_resolver_owner_role.sql 20261208073713_isolate_actor_resolver_owner.sql)"
 test "$(grep -oE '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/owner-plan.log")" = "$expected_owner"
 supabase --workdir "$qa" migration up --agent no >"$qa/owner-upgrade.log" 2>&1 || { echo 'Owner isolation upgrade failed' >&2; tail -12 "$qa/owner-upgrade.log" >&2; exit 1; }
-sql < supabase/probes/profile_resolver_acl.sql >/dev/null
+sql < supabase/probes/profile_resolver_acl.sql >/dev/null || { echo 'Owner isolation ACL probe failed' >&2; exit 1; }
 supabase --workdir "$qa" db push --dry-run --skip-vault --agent no >"$qa/owner-repeat.log" 2>&1
 if grep -Eq '[0-9]{14}_[[:alnum:]_-]+\.sql' "$qa/owner-repeat.log"; then
   echo 'Unexpected pending owner migration' >&2; exit 1
