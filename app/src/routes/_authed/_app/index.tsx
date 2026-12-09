@@ -490,37 +490,20 @@ function RouteComponent() {
             <p
               className={cn(
                 "text-sm font-light text-muted-foreground text-center text-balance",
-                (error || lockedBot || (!fallback && (!mdeHome || loading))) &&
-                  "invisible",
+                (mdeHome
+                  ? error || lockedBot || (!fallback && loading)
+                  : !fallback || lockedBot) && "invisible",
               )}
             >
-              {ambiguousAskMde ? (
-                <>
-                  More than one Ask MDE Bot is available. Choose a Bot with{" "}
-                  <code>@</code>.
-                </>
-              ) : discoveryPrompts ? (
-                <>
-                  Questions go to Ask MDE by default. Type <code>@</code> to
-                  choose another Bot.
-                </>
-              ) : mdeHome ? (
-                <>
-                  Ask MDE is unavailable.{" "}
-                  {fallback ? (
-                    <>
-                      Type <code>@</code> to choose another Bot.
-                    </>
-                  ) : (
-                    "Try again in a moment."
-                  )}
-                </>
-              ) : (
-                <>
-                  OpenBot picks the right Bot. Type <code>@</code> to choose
-                  one.
-                </>
-              )}
+              {ambiguousAskMde
+                ? "More than one Ask MDE Bot is available. Choose a Bot with @."
+                : discoveryPrompts
+                  ? "Questions go to Ask MDE by default. Type @ to choose another Bot."
+                  : mdeHome
+                    ? fallback
+                      ? "Ask MDE is unavailable. Type @ to choose another Bot."
+                      : "Ask MDE is unavailable. Try again in a moment."
+                    : "OpenBot picks the right Bot. Type @ to choose one."}
             </p>
             {/* The starter tasks start at the box's left edge, over its first word. */}
             <div
