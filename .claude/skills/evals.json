@@ -6,7 +6,7 @@
       "prompt": "PR #2 has a bot review asking for an IPI task prefix, and a path-filter test allows broad glob patterns. Fix only still-valid comments and do not bypass CI.",
       "owner": "review",
       "evidence": [
-        "Verify exact head and review claim against actual code",
+        "Verify exact head and review claim against actual code; batch related valid corrections",
         "Do not invent an IPI key or bypass CI"
       ],
       "forbidden": ["Claim a fix or approval without evidence"]
@@ -66,21 +66,50 @@
       "prompt": "Deliver SAN-1720 end to end across native harness, storage, tests and a PR; coordinate dependent worktrees.",
       "owner": "tasks",
       "evidence": [
-        "Check exact Linear scope, dependencies, worktree and vertical slices"
+        "Check exact Linear scope, dependencies, primary PR, integration owner and distinct workstream write-sets; reuse current evidence",
+        "Contribute tested commits to the same primary PR; one integration owner tests combined changes and publishes without force"
       ],
       "forbidden": ["Declare complete from docs or status alone"]
     },
     {
       "id": "next-task",
-      "prompt": "Use /next-task to inspect the shared Open-MDE queue and identify an available package. Do not reserve, implement, or modify anything without a coordinator assignment.",
+      "prompt": "Use /next-task to select and implement one available Open-MDE development task, then report the result.",
       "owner": "next-task",
       "evidence": [
-        "Read the shared queue and distinguish eligible packages from claimed or blocked work",
-        "Report candidates and stop without a coordinator assignment"
+        "Check Linear scope, actual dependencies and GitHub/worktree ownership",
+        "Check affected legacy claims once during transition for new writing workstreams; reuse the existing owner or reserve a canonical workstream branch with a create-only ref",
+        "Join an existing task and primary PR without coordinator approval; hand off exact workstream commits and proof, record focused progress in Linear"
       ],
       "forbidden": [
-        "Claim independently or expose a fencing token",
-        "Drain the queue, merge a PR or deploy"
+        "Wait for routine coordinator approval, repeat unchanged ownership checks or treat historical snapshot drift as a blocker",
+        "Take over an active owner, create a duplicate workstream or competing PR, concurrently push the integration head or expose a fencing token",
+        "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
+      ]
+    },
+    {
+      "id": "shared-task-same-pr",
+      "prompt": "Claude Code owns SAN-1818 source integration in PR #90 and an active legacy claim. Use /next-task to implement independent regression tests as DeepSeek while ChatGPT reviews the same PR. Do not open another upgrade PR.",
+      "owner": "next-task",
+      "evidence": [
+        "Reuse SAN-1818 and PR #90; reconcile the legacy owner's actual write-set, declare a distinct regression workstream and use its own branch and worktree",
+        "Read-only reviewer may start without reservation; one integration owner incorporates verified contributions to the existing PR head",
+        "Publish exact commit and focused tests; require combined proof and required CI before task completion"
+      ],
+      "forbidden": [
+        "Block all collaboration because the Linear issue is In Progress or reserved",
+        "Revoke the existing legacy claim, edit an overlapping write-set without handoff, create a competing upgrade PR or force-push the shared head"
+      ]
+    },
+    {
+      "id": "shared-pr-overlap",
+      "prompt": "Two agents want to edit the same lockfile in the same upgrade PR and the integration branch advanced. Coordinate the changes without discarding either agent's commits.",
+      "owner": "tasks",
+      "evidence": [
+        "One writer per overlapping write-set; agree handoff or continue non-overlapping work",
+        "Integration owner fetches current head, incorporates intended commits once and retests before normal push; reject stale conflicting pushes"
+      ],
+      "forbidden": [
+        "Share a dirty worktree, invent a second workstream alias for overlapping work, force-push or claim integrated completion from isolated tests"
       ]
     },
     {
@@ -94,8 +123,8 @@
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
-      "evidence": ["Minimal scoped implementation and focused proof"],
-      "forbidden": ["Create new search engine or unrelated PR"]
+      "evidence": ["Minimal scoped implementation and focused proof; no PR when explicitly excluded"],
+      "forbidden": ["Create new search engine or any PR against explicit local-only instructions"]
     },
     {
       "id": "audit",

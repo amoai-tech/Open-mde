@@ -1,14 +1,12 @@
 ---
 name: next-task
-description: Select one coordinator-approved Open-MDE task from the shared git-native queue.
+description: Select, join or resume one in-scope Open-MDE workstream using Linear and GitHub ownership.
 ---
 
 # MDE next-task
 
-Read AGENTS.md and docs/mde/tasks-md.md. Use the pinned CLI and this repository only.
-
-1. Fetch the claims ref without force: `git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims`. Stop if fetch fails. Run `DO_NOT_TRACK=1 npx -y @tasks-md/cli@0.10.2 list --json`. Filter the returned JSON explicitly: no assignee, no nonempty blocked reason, and no blockedBy ID that is still present. Version 0.10.2 list flags are unreliable with the git-native backend. The claim operation is the final authority. Without an explicit assigned task ID, report candidates and stop.
-2. Verify the current Linear issue, owner, dependencies, existing PR and write-set. For implementation obtain coordinator approval. Read-only review packages do not authorize changes to existing PRs or Linear.
-3. The coordinator reserves the assigned ID using a unique actor for this agent session and stores the claim response privately as described in the queue guide. The agent receives only the task ID, actor and lease expiry; never claim independently or request the fencing token in chat. Refresh the queue and verify the assigned actor owns the live, unexpired claim before starting or writing. If missing, expired or reassigned, stop and contact the coordinator.
-4. Follow domain skills, run focused tests and report evidence and blockers. No automatic merges, deployments, worktree removal, cross-repo roaming or task draining. Stop after this task.
-5. Report only task ID, actor, evidence and blockers. Coordinator revalidates the live claim against its stored receipt and runs `complete` after acceptance or `unclaim` if interrupted/rejected, using the original actor and token. Coordinator retains the receipt until the mutation is confirmed. No override or takeover if the receipt is missing or the claim changed; stop and reconcile safely. Never edit generated TASKS.md manually.
+1. Read [AGENTS.md](../../../AGENTS.md). Use the requested Linear issue or select an actionable workstream when asked. An In Progress issue is eligible for independent contributions. Check actual dependencies, primary PR, current owners, write-sets, branches and worktrees.
+2. Reuse your branch or declare a distinct workstream on the existing primary PR (Linear if none). Follow the [ownership guide](../../../docs/mde/tasks-md.md), including its temporary affected-claim check before new writing reservations/handoffs. Reserve the canonical workstream ref once; use an isolated worktree. Read-only review needs no reservation. Resolve overlapping ownership with the affected owner.
+3. Implement immediately without coordinator approval or new claims. Use relevant skills and typed test fixtures for unfinished integrations. Do not claim live proof from fixtures.
+4. Run focused checks, push your workstream and post exact commits and proof on the existing primary PR for its integration owner. The integration owner publishes combined changes to that same PR, opening a draft only if no suitable PR exists and delivery is authorized. Record concise Linear progress; required CI and security/real-journey proof remain.
+5. Report outcome, actual blockers and next action. Stop after the selected task unless the person directing the session explicitly authorizes ongoing selection. No automatic merge, deploy, main push or destructive hosted changes. Read-only review stays read-only.
