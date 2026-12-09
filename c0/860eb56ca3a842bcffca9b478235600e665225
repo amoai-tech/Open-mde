@@ -1,0 +1,24 @@
+agent-strands-harness/Dockerfile
+  h_d6ab5cbf015cfa 17-22
+agent-strands-harness/requirements.in
+  h_d6ab5cbf015cfa 13-15
+agent-strands-harness/requirements.txt
+  h_d6ab5cbf015cfa 690-692,694,1021,1169-1177
+app/src/artifacts-host/host-page.tsx
+  h_d6ab5cbf015cfa 71,76-77,79-80,82-83,152-160,176-195,276-277,285,353,368,371
+app/tests/artifacts-browser.ts
+  h_d6ab5cbf015cfa 33-39
+app/tests/artifacts-host-own-artifact.test.tsx
+  h_d6ab5cbf015cfa 10,88-113,149-153,158,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c0860eb56ca3a842bcffca9b478235600e665225",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
