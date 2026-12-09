@@ -10,6 +10,7 @@ COPY shared/listen-port.ts /shared/listen-port.ts
 COPY shared/model-pass.ts /shared/model-pass.ts
 COPY shared/model-providers.ts /shared/model-providers.ts
 COPY shared/model-providers.json /shared/model-providers.json
+COPY shared/plan-reminder.ts /shared/plan-reminder.ts
 COPY agent-mastra/src ./src
 # MDE reads the same versioned tenant prompt as the OpenBot package.
 COPY examples/mde/agents.yaml /app/examples/mde/agents.yaml
