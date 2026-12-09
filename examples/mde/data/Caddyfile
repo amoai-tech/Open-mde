@@ -25,6 +25,8 @@
 	# Route order is explicit: deny before either upstream can see the request.
 	route {
 		respond @untrusted "Forbidden" 403
+		# Order matters: terminal handles match first; POST must precede the
+		# general profile-path 405 fallback.
 		handle @profile_post {
 			reverse_proxy {$MDE_PROFILE_UPSTREAM} {
 				header_up X-Forwarded-For {client_ip}

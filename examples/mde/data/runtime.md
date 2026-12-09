@@ -154,8 +154,12 @@ owner authorization.
 Read-only audit on December 8, 2026: the existing Railway development domain
 points to mde-openbot on port 3001, not an ingress. MDE Profile has no public
 domain and runs one replica. Anonymous valid-shape POST /mde/business/profile
-returns 404; private /health returns 200 and /ready returns 503. PR #85
-owns the database correction; do not widen grants or bypass readiness.
+returned 404; private /health returned 200 and /ready returned 503.
+December 9 release evidence in PR #86 records 17 applied migrations, private
+/ready 200 and preserved checked records after PRs #85 and #86. The public
+profile POST still returned 404 on December 9; database repair alone does
+not activate ingress or browser synchronization. Recheck readiness before
+cutover; do not widen grants or bypass readiness.
 The released OpenBot server is a pinned image, not editable server source in
 this checkout. Tenant YAML has no verified HTTP-route registration extension.
 Railway edge rules support allow/block/challenge/redirect/cache, not forwarding

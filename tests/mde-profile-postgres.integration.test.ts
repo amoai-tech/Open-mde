@@ -284,6 +284,10 @@ test.skipIf(!url)(
       // Exercise the same ingress configuration intended for deployment, with
       // the actual HTTP handler and database behind it. The native upstream is
       // deliberately a synthetic test authority; no live service is contacted.
+      let releaseNativeStream: () => void = () => {};
+      const nativeStreamRelease = new Promise<void>((resolve) => {
+        releaseNativeStream = resolve;
+      });
       const nativeUpstream = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
@@ -297,9 +301,11 @@ test.skipIf(!url)(
             const encoder = new TextEncoder();
             return new Response(
               new ReadableStream({
-                async start(controller) {
+                start(controller) {
                   controller.enqueue(encoder.encode("data: first\n\n"));
-                  await Bun.sleep(200);
+                },
+                async pull(controller) {
+                  await nativeStreamRelease;
                   controller.enqueue(encoder.encode("data: second\n\n"));
                   controller.close();
                 },
@@ -467,31 +473,37 @@ test.skipIf(!url)(
           forwarded: null,
         });
         // Native SSE and WebSocket paths must remain on the native upstream.
-        const stream = await fetch(new URL("/qa-native-stream", proxy), {
-          signal: AbortSignal.timeout(3000),
-        });
-        expect(stream.headers.get("Content-Type")).toContain(
-          "text/event-stream",
-        );
-        const reader = stream.body?.getReader();
-        expect(reader).toBeDefined();
-        const decoder = new TextDecoder();
-        // A buffered proxy returns the first chunk only after the stream
-        // closes at 200 ms. Read one chunk before that to prove passthrough.
-        const first = await Promise.race([
-          reader!.read(),
-          Bun.sleep(100).then(() => null),
-        ]);
-        if (!first) throw new Error("Native SSE response was buffered");
-        expect(first.done).toBe(false);
-        let streamed = decoder.decode(first.value, { stream: true });
-        for (;;) {
-          const next = await reader!.read();
-          if (next.done) break;
-          streamed += decoder.decode(next.value, { stream: true });
+        // The upstream cannot finish until the client sees the first event.
+        // A buffering proxy therefore times out rather than passing by chance.
+        try {
+          const stream = await fetch(new URL("/qa-native-stream", proxy), {
+            signal: AbortSignal.timeout(5000),
+          });
+          expect(stream.headers.get("Content-Type")).toContain(
+            "text/event-stream",
+          );
+          const reader = stream.body?.getReader();
+          expect(reader).toBeDefined();
+          const decoder = new TextDecoder();
+          let streamed = "";
+          while (!streamed.includes("\n\n")) {
+            const firstChunk = await reader!.read();
+            if (firstChunk.done) throw new Error("Native SSE ended early");
+            streamed += decoder.decode(firstChunk.value, { stream: true });
+          }
+          expect(streamed).toBe("data: first\n\n");
+          releaseNativeStream();
+          for (;;) {
+            const next = await reader!.read();
+            if (next.done) break;
+            streamed += decoder.decode(next.value, { stream: true });
+          }
+          streamed += decoder.decode();
+          expect(streamed).toBe("data: first\n\ndata: second\n\n");
+        } finally {
+          // Unblock the synthetic upstream even on timeout or assertion failure.
+          releaseNativeStream();
         }
-        streamed += decoder.decode();
-        expect(streamed).toBe("data: first\n\ndata: second\n\n");
         const socketUrl = new URL("/qa-native-socket", proxy);
         socketUrl.protocol = "ws:";
         const socket = new WebSocket(socketUrl);
