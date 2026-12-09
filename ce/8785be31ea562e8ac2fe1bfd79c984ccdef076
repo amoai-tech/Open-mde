@@ -1,0 +1,18 @@
+.claude/skills/evals.json
+  h_19419f0c5aa8e2 126-131
+supabase/README.md
+  h_19419f0c5aa8e2 80-86
+supabase/activation.md
+  h_19419f0c5aa8e2 6-7,12-23,42-45,87-88,116-120,150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce8785be31ea562e8ac2fe1bfd79c984ccdef076",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
