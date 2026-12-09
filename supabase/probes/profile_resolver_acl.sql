@@ -51,6 +51,30 @@ begin
 end $$;
 reset role;
 
+-- The resolver owner itself must see no profiles outside its scoped lookup.
+set local role mde_actor_resolver_owner;
+do $$
+begin
+  perform set_config('mde.actor_issuer','',true);
+  perform set_config('mde.actor_subject','',true);
+  if exists (select id from public.profiles) then
+    raise exception 'Resolver owner read profiles without actor scope';
+  end if;
+  perform set_config('mde.actor_issuer','mde-native-development',true);
+  perform set_config('mde.actor_subject','acl-probe-a',true);
+  if (select count(id) from public.profiles) <> 1
+    or exists (select id from public.profiles where identity_subject <> 'acl-probe-a')
+  then raise exception 'Resolver owner cross-customer read'; end if;
+  perform set_config('mde.actor_issuer','other-issuer',true);
+  perform set_config('mde.actor_subject','acl-probe-c',true);
+  if exists (select id from public.profiles) then
+    raise exception 'Resolver owner exposed a foreign issuer';
+  end if;
+  perform set_config('mde.actor_issuer','',true);
+  perform set_config('mde.actor_subject','',true);
+end $$;
+reset role;
+
 grant mde_actor_resolver to postgres with inherit false, set true;
 set local role mde_actor_resolver;
 do $$
@@ -66,6 +90,14 @@ begin
     raise exception 'Resolver direct table read accepted';
   exception when insufficient_privilege then null;
   end;
+end $$;
+reset role;
+set local role mde_actor_resolver_owner;
+do $$
+begin
+  if exists (select id from public.profiles) then
+    raise exception 'Resolver left actor scope after lookup';
+  end if;
 end $$;
 reset role;
 

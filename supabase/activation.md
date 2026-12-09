@@ -34,12 +34,16 @@ Require the reviewed fifteen-receipt predecessor through
 dry run lists only `20261208073613_actor_resolver_owner_role.sql` and
 `20261208073713_isolate_actor_resolver_owner.sql`. The first establishes
 a restricted owner, the second changes the function owner and policies.
+Require the existing resolver owner to be mde_profile_writer and the managed
+operator to have SET privilege; do not assume superuser access.
 If the second fails, preserve the first receipt; diagnose and retry only
 the pending migration after review. Do not revert or rewrite applied
 history. Verify seventeen receipts, zero pending migrations, the resolver
 owner's three-column read-only grant and absence of runtime membership
 or schema CREATE. Verify the profile writer's SELECT/INSERT/UPDATE
-remain actor-scoped, resolver output unchanged, and provisioning readiness.
+remain actor-scoped, the resolver owner can see only the native issuer and
+current transaction-local subject, resolver output is unchanged, and
+provisioning readiness succeeds.
 No secrets, customer records or runtime configuration should change.
 Retain existing recovery and independent verification requirements.
 

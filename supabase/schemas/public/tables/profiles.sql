@@ -34,7 +34,10 @@ CREATE POLICY "profile_writer_select" ON "public"."profiles"
 CREATE POLICY "profile_resolver_select" ON "public"."profiles"
   FOR SELECT
   TO "mde_actor_resolver_owner"
-  USING (identity_issuer = 'mde-native-development'::text);
+  USING
+    ((identity_issuer = 'mde-native-development'::text)
+    AND (identity_issuer = (SELECT current_setting('mde.actor_issuer'::text, true)))
+    AND (identity_subject = (SELECT current_setting('mde.actor_subject'::text, true))));
 
 CREATE POLICY "profile_writer_update" ON "public"."profiles"
   FOR UPDATE

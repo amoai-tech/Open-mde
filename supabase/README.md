@@ -66,18 +66,21 @@ the restricted owner and operator SET membership in the source history;
 the first file is the exact canonical cluster-role declaration, not a second
 deployment mechanism. The second moves the existing resolver function to
 the dedicated NOLOGIN/NOBYPASSRLS owner. It grants SELECT only on id, issuer
-and subject, limits that owner to the native issuer, and restores the
+and subject, limits that owner to the native issuer and the transaction-local
+subject, and restores the
 provisioner's actor-specific SELECT policy (already actor-scoped at the
 fifteen-receipt predecessor; this migration recreates it). The resolver's caller and
 signature are unchanged. No runtime login is created, enabled or rotated.
 
 The managed operator has SET rather than inherited ownership of the old
-writer. The generated delta therefore transfers ownership using explicit
+writer. The delta first asserts the expected existing function owner and
+operator SET privilege, then transfers ownership using explicit
 temporary SET membership and schema CREATE within the transaction; both
 are removed before commit. Never grant that owner to either runtime login.
 The existing probe compares the actor-scoped fifteen-receipt predecessor
 with the corrected role behavior and tests two same-issuer profiles and a
-wrong-issuer profile, denied direct access and unchanged provisioning.
+wrong-issuer profile, denied direct access, no unscoped resolver-owner reads,
+no actor scope left after resolution, and unchanged provisioning.
 Both migrations belong to the same reviewed slice. Do not use a hosted
 reset, replay previous history or activate profile sync as part of this
 release. See [activation](activation.md) for the ordered release checks.
