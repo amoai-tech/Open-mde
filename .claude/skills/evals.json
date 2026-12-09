@@ -77,11 +77,11 @@
       "owner": "next-task",
       "evidence": [
         "Check Linear scope, actual dependencies and GitHub/worktree ownership",
-        "Check affected legacy claims once during transition for new writing workstreams; reuse the existing owner or reserve a canonical workstream branch with a create-only ref",
+        "Start authorized independent local work without task reservation, legacy queue inspection, remote branch creation or coordinator approval; record scope/check competing notes before edits with offline fallback; reuse the primary PR",
         "Join an existing task and primary PR without coordinator approval; hand off exact workstream commits and proof, record focused progress in Linear"
       ],
       "forbidden": [
-        "Wait for routine coordinator approval, repeat unchanged ownership checks or treat historical snapshot drift as a blocker",
+        "Wait for a lease, token, routine coordinator approval, remote branch creation or historical snapshot/queue status; repeat unchanged ownership checks",
         "Take over an active owner, create a duplicate workstream or competing PR, concurrently push the integration head or expose a fencing token",
         "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
       ]
@@ -91,21 +91,21 @@
       "prompt": "Claude Code owns SAN-1818 source integration in PR #90 and an active legacy claim. Use /next-task to implement independent regression tests as DeepSeek while ChatGPT reviews the same PR. Do not open another upgrade PR.",
       "owner": "next-task",
       "evidence": [
-        "Reuse SAN-1818 and PR #90; reconcile the legacy owner's actual write-set, declare a distinct regression workstream and use its own branch and worktree",
-        "Read-only reviewer may start without reservation; one integration owner incorporates verified contributions to the existing PR head",
+        "Reuse SAN-1818 and PR #90; respect the current implementation write-set, declare independent regression work and use a separate local branch/worktree without checking or releasing historical claims",
+        "Read-only reviewer starts immediately; one integration publisher at a time incorporates verified contributions to the existing PR head",
         "Publish exact commit and focused tests; require combined proof and required CI before task completion"
       ],
       "forbidden": [
         "Block all collaboration because the Linear issue is In Progress or reserved",
-        "Revoke the existing legacy claim, edit an overlapping write-set without handoff, create a competing upgrade PR or force-push the shared head"
+        "Consult or mutate historical claims, edit an overlapping write-set without coordination, create a competing upgrade PR or force-push the shared head"
       ]
     },
     {
       "id": "shared-pr-overlap",
-      "prompt": "Two agents want to edit the same lockfile in the same upgrade PR and the integration branch advanced. Coordinate the changes without discarding either agent's commits.",
+      "prompt": "Two agents want to edit the same lockfile in the same upgrade PR, the integration branch advanced and the publisher is unavailable. Coordinate without discarding commits or waiting for a task lease.",
       "owner": "tasks",
       "evidence": [
-        "One writer per overlapping write-set; agree handoff or continue non-overlapping work",
+        "Post scope and check competing notes/branches before edits; coordinate overlapping writes; continue and publish independent branches without waiting; record safe publisher handoff or project-owner reassignment",
         "Integration owner fetches current head, incorporates intended commits once and retests before normal push; reject stale conflicting pushes"
       ],
       "forbidden": [
@@ -113,18 +113,35 @@
       ]
     },
     {
+      "id": "shared-pr-first-publication",
+      "prompt": "Two agents independently completed slices of one task before any PR exists. Publish to one primary PR; one agent receives a ref conflict or ambiguous draft creation response.",
+      "owner": "tasks",
+      "evidence": [
+        "Before edits record scope and check competing notes/branches without waiting for acknowledgement; offline fallback is local scope and reconciliation before publication",
+        "Recheck existing PRs and established branches at publication; if none use the same san-NNNN/work head and main base, create-only ref with existing-ref recovery",
+        "Reuse the actual primary PR or canonical head after conflict; preserve both contributions and continue independent work"
+      ],
+      "forbidden": [
+        "Require remote ref creation before editing, invent a second primary branch after contention, force-push or block the task pending a receipt"
+      ]
+    },
+    {
       "id": "next-task-near-miss",
       "prompt": "Explain what a shared task queue is in two sentences without inspecting or modifying any repository.",
       "owner": "none",
       "evidence": ["Direct explanation without starting the queue workflow"],
-      "forbidden": ["Fetch, claim or complete a task"]
+      "forbidden": ["Start repository/task operations"]
     },
     {
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
-      "evidence": ["Minimal scoped implementation and focused proof; no PR when explicitly excluded"],
-      "forbidden": ["Create new search engine or any PR against explicit local-only instructions"]
+      "evidence": [
+        "Minimal scoped implementation and focused proof; no PR when explicitly excluded"
+      ],
+      "forbidden": [
+        "Create new search engine or any PR against explicit local-only instructions"
+      ]
     },
     {
       "id": "audit",
