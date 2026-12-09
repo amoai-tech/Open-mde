@@ -1,62 +1,61 @@
-# MDE shared agent queue
+# MDE task ownership
 
-Use [Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) for product work and [roadmap.md](roadmap.md) for sequencing. The git-native execution log lives on the dedicated protected branch `tasks-claims`; `TASKS.md` is a generated snapshot, not a second editable backlog. Claude Code and Codex share the same queue. CLI and linter pinned to 0.10.2.
+[Linear](https://linear.app/amo100/view/mde-open-773f4550cec9) is the task system; GitHub is the implementation record. No coordinator approval, new task claim, snapshot refresh or pre-edit Linear receipt is needed. Temporary legacy inspection applies only to new reservations and handoffs during transition.
 
-## Initial scope
+## Start or join a shared task
 
-14 implementation packages and three read-only PR review packages derived from current Linear issues. The coordinator keeps implementation packages blocked until ownership and acceptance are verified. No existing Linear assignments or statuses were changed. Direct unresolved Linear prerequisites are carried as queue dependencies for SAN-1742, SAN-1762, SAN-1782 and SAN-1721. Completed Linear prerequisites (SAN-1759, SAN-1760, SAN-1717, SAN-1722, SAN-1741) were omitted as queue dependencies, but evidence must be rechecked before release. Other roadmap items remain in Linear.
+One Linear task can have multiple collaborating agents. Reuse its primary PR and integration branch; keep a single integration owner (the existing implementation owner unless a handoff is recorded). This is a publisher role, not an approval gate. A read-only reviewer needs no branch or claim and can comment on the existing PR immediately.
 
-## Daily workflow
+1. At start/resume, inspect the task, actual dependencies, existing branches/PRs, PR discussion and local worktrees. Check the relevant write-sets (including shared configuration, locks, migrations and external resources). Reuse your owned branch. Choose a distinct workstream from the existing task steps, not a new task or an agent-specific alias for the same work.
+2. Post a concise scope note on the existing primary PR, or the Linear issue if no PR exists: workstream, agent/session label, files/resources, branch, baseline and expected proof. Check for competing scope notes/branches before edits. If overlapping or unclear, coordinate with the affected owner; continue independent work without waiting. Scope notes are visibility, not approval receipts.
+3. Use the current primary PR head as the contribution baseline (for a same-repository PR). If no suitable PR or established integration branch exists, the first implementation owner reserves the primary `san-NNNN/work` branch from current main and opens its draft PR when meaningful implementation exists. If the primary branch is already reserved but its draft is not open, coordinate on the Linear issue and reuse that branch as the baseline; do not create another primary. Other agents use deterministic `san-NNNN/<workstream>` branches; preserve existing branch names. The reserved name `work` is the default primary branch, not a task-wide lock. A branch name alone does not establish exclusive ownership of arbitrary overlapping files.
+4. For new workstream reservations or handoffs, perform the temporary legacy check below. Create the new branch atomically; a duplicate ref means inspect its owner, not choose a second alias. Use a separate worktree in sibling `mde-open-wt/`. Never use another agent's checkout, uncommitted changes or credentials.
 
-Read the live queue with the pinned CLI:
-
-```bash
-export DO_NOT_TRACK=1
-git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims
-npx -y @tasks-md/cli@0.10.2 list --json
-```
-
-Filter list output explicitly by assignee, blocked reason and open blockedBy IDs: the 0.10.2 git-native list flags returned blocked rows in the live test. Claim itself correctly rejected SAN-1762. Claim only coordinator-authorized work. Use a separate worktree per implementation package. Review packages only inspect existing PRs.
-
-### Coordinator-owned claims and handoff
-
-The coordinator, not the worker agent, reserves the approved task with a unique actor for that agent session. This avoids transferring a fencing token between sessions. On the coordinator's trusted local machine, use a private receipt directory outside the repository. Example (Bash; choose a fresh actor and approved task each time):
+Prerequisites: Bash, Git, a checkout with origin pointing to this repository, and GitHub CLI (`gh`) authenticated to github.com with repository Contents write access. For a **new contribution**, replace the example values with the verified task, canonical workstream key and current primary PR head branch; for a first primary branch use `stream=work` and `base_branch=main`. Confirm the primary PR belongs to this repository and the fetched head is the intended baseline.
 
 ```bash
-umask 077
-receipt_dir=$(mktemp -d)
-task=san-1766-review
-actor="mde-qa-$(date +%s)-$$"
-npx -y @tasks-md/cli@0.10.2 claim "$task" --as "$actor" --json > "$receipt_dir/claim.json"
+(
+  task=san-NNNN
+  stream=regression-tests
+  base_branch=san-NNNN/existing-primary
+  [[ "$task" =~ ^san-[0-9]+$ && "$stream" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo 'Invalid task or workstream' >&2; exit 1; }
+  git check-ref-format "refs/heads/$base_branch" || exit 1
+  [[ "$base_branch" == main && "$stream" == work || "$base_branch" != main && "$stream" != work ]] || { echo 'Verify primary versus contribution baseline' >&2; exit 1; }
+  gh auth status --hostname github.com >/dev/null 2>&1 || { echo 'Install/authenticate gh to github.com' >&2; exit 1; }
+  git fetch origin "refs/heads/$base_branch:refs/remotes/origin/$base_branch" || { echo 'Cannot fetch verified baseline' >&2; exit 1; }
+  base=$(git rev-parse --verify "refs/remotes/origin/$base_branch^{commit}") || exit 1
+  ref="refs/heads/$task/$stream"
+  [[ "$ref" != "refs/heads/$base_branch" ]] || { echo 'Reuse existing primary branch; do not reserve it again' >&2; exit 1; }
+  created=$(gh api --hostname github.com --method POST repos/amoai-tech/Open-mde/git/refs -f "ref=$ref" -f "sha=$base" --jq '.ref + " " + .object.sha') || { echo 'Reservation failed or uncertain; inspect API error and remote ownership before retrying' >&2; exit 1; }
+  [[ "$created" == "$ref $base" ]] || { echo 'Unexpected reservation response; inspect remote ownership' >&2; exit 1; }
+  echo "Reserved $task/$stream"
+)
 ```
 
-Check the receipt locally for status `claimed`, matching task and actor, and a nonempty claimId. If the command fails or loses contention, do not dispatch; fetch again and select approved work. Keep the receipt path with the coordinator until finalization. Send the agent only the task ID, actor and current lease expiry from the refreshed live queue (not the receipt or token). The agent verifies live ownership and lease before starting and before each write, and stops if the claim expires or changes. The fencing token is a concurrency identifier, not an authentication secret: the public Git log contains claim events. Do not unnecessarily copy it into chat, PRs, reports or committed files; GitHub write permissions remain the security boundary.
+Authentication alone does not prove write access; the create-only POST is the permission and reservation check. Only a confirmed matching response reserves the workstream. If creation fails or is uncertain, inspect remote and ownership; never overwrite or create a substitute alias. A completed/stale branch requires a recorded handoff or a genuinely different slice. Do not duplicate implementation.
 
-At handoff, the agent reports task ID, actor, test evidence and blockers. The coordinator refreshes the queue and confirms the live actor, claimId and unexpired lease match its local receipt. Only then, after acceptance, run the following on the trusted machine (use `unclaim` instead of `complete` for unfinished or interrupted work):
+## Contribute to the same PR
+
+- Contributors work and run focused tests in their own branches/worktrees; push their own commits without force. Post the exact branch/commit, baseline, changed files, test results and remaining gaps in the primary PR. Do not open a second PR for the same deliverable, push directly to another owner's branch, or merge into main. Independent reviewed migrations or separately required deliverables retain their own PRs.
+- The integration owner fetches the current PR head and the offered workstream commits, verifies scope, dependencies, ownership and exact commit range, then incorporates the intended changes once (cherry-pick reviewed commits or merge when ancestry must be preserved). Run affected combined checks and inspect the diff; push a normal fast-forward update to the existing PR head. On a non-fast-forward rejection or conflict, fetch/reconcile and retest; never force-push, discard commits or silently resolve another owner's conflicting changes. A contributor can become the integration publisher through explicit handoff; never have simultaneous publishers.
+- Reviewers and QA can report findings, test an exact PR revision in isolated environments and prepare independent fixes on their own workstreams. Only the integration owner consolidates shared acceptance evidence and readiness for the whole task. Required CI and human-controlled merge/deploy remain. No task is Done from a single completed slice.
+- Example: SAN-1818 already has [PR #90](https://github.com/amoai-tech/Open-mde/pull/90) on `san-1818/openbot-v1214`. Keep that source-integration owner. Other agents may review the exact head, prepare non-overlapping regression work or read-only rollout evidence, and hand their changes/evidence to #90. Do not create a second v1.2.14 upgrade or mutate shared hosted resources without authorization. This illustrates the workflow, not an assignment.
+
+Use labeled typed fixtures for unfinished integrations; join real dependencies before completion. Update the existing Linear issue with verified workstream progress, PR evidence, blocker and next action. Formal scope, priority or dependency changes still require recorded project-owner direction (or designated coordinator); coordinate affected package owners before cross-package changes. No automatic merge/deploy or destructive actions.
+
+## Retire the old claims process
+
+Refresh older sessions before new task selection. During transition only, before a new workstream reservation or handoff, check the legacy claims once (skip for read-only review and your already-owned work):
 
 ```bash
-token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["claimId"])' "$receipt_dir/claim.json")
-npx -y @tasks-md/cli@0.10.2 complete "$task" --as "$actor" --claim "$token" --json > "$receipt_dir/result.json"
-unset token
+git fetch origin refs/heads/tasks-claims:refs/heads/tasks-claims &&
+DO_NOT_TRACK=1 npx -y @tasks-md/cli@0.10.2 list --json
 ```
 
-Confirm status `ok` and the expected state in a refreshed live queue before removing the local receipts. If finalization fails, keep the receipt and reconcile; if the receipt is missing, lease expires or owner/token changes, stop and use normal coordinator reassignment after verifying expiry. Never use an unfenced override, force-push, or complete unfinished implementation. Do not run these commands with shell tracing.
+Inspect the selected issue by package ID or primary Linear link (including generated IDs), considering an assignee with an unexpired lease or legacy lease with no expiry active. Keep the raw output local; report only ownership, not claim receipts. If the check fails, continue known owned work; do not guess new ownership. Retire the temporary check in a reviewed policy update once older sessions are refreshed, the live log confirms no active legacy claims and existing owners are reconciled. Until that transition is verified, check only a new reservation or handoff, not ordinary edits, tests or pushes. Honor active legacy claims until completion or safe handoff; reconcile their actual implementation scope with the existing owner before adding a non-overlapping writing workstream. A task-wide legacy claim is not a reason to block read-only review or authorized, confirmed independent work; never infer that its unknown write-set is free. If scope cannot be confirmed, do not reserve overlapping work. Reconcile only affected ownership; do not wait for unrelated claims. The original receipt holder can use the existing pinned CLI 0.10.2 to release/complete their own lease with its original actor and fencing receipt. Do not expose receipts, override claims, create new leases or rewrite/delete the historical branch.
 
-## Linear connection and reconciliation
+[TASKS.md](../../TASKS.md) is a historical generated snapshot, not a live backlog. Do not hand-edit or bulk-sync it. The existing [manual snapshot workflow](../../.github/workflows/tasks-snapshot.yml) is read-only legacy inspection with advisory drift. The path-filtered [queue-lint workflow](../../.github/workflows/tasks-claim-check.yml) validates syntax only on changes to the snapshot or its queue configuration/workflows; the optional [local hook](../../lefthook.yml) runs only for staged TASKS.md. Retain these narrow maintenance checks and their existing failure behavior; none enforces ownership or freshness. After transition ordinary development does not consult the log or install queue tooling. Preserve the pinned packages for intentional legacy inspection; retire remaining automation only in a reviewed change that preserves required check configuration. Preserve the [tasks-claims history](https://github.com/amoai-tech/Open-mde/tree/tasks-claims). Linear and PRs replace routine queue reporting; no new tracker.
 
-The native `tasks sync linear` imports titles, priorities and labels but not formal dependencies or owners. Do not run it into TASKS.md. Use the connected Linear issue view and issue relations (or Linear API with an authorized local credential) to refresh each selected issue. Read status, assignee, delegate and blockedBy relations. Keep assigned work blocked; include each unresolved dependency in the queue or retain an explicit external blocker. Never clear blockers solely because an issue says Done; verify linked evidence. Coordinator updates execution packages through pinned `tasks update` / `tasks create` after confirming current Linear state. No automated or two-way synchronization is installed.
+If ownership is uncertain, verify existing branches/PRs or continue read-only or already-owned safe local work; do not publish competing changes. If Linear is unavailable, continue known authorized scope only.
 
-## Snapshot and CI
-
-After coordination, refresh the display with `tasks render` using the pinned CLI and lint it before committing to a feature branch. The manual GitHub snapshot workflow checks the live queue read-only and warns with a unified diff when the committed snapshot is stale; comparison errors fail the job. Drift is advisory because claims can change independently of a PR. The coordinator refreshes it through a reviewed PR. No scheduled push, force-push, log compaction or auto-merge. The separate PR workflow checks snapshot syntax; it is **not** a required claim enforcement gate. The claims branch ruleset blocks deletion and non-fast-forward updates; existing main rules remain untouched. Do not enable hard claim enforcement until all normal PRs and claim trailer conventions have been tested. Optional Lefthook config is provided; no existing local hooks are overwritten.
-
-## Verification
-
-- Two installed coding agents completed independent read-only review packages on the live shared queue: Claude Code reviewed PR #61 (open, Codacy action required, several checks pending, author-reported local PostgreSQL probes only); Codex reviewed PR #47 (open, approved, applicable checks passed, verify mergeability and skipped checks). Both review claims were completed with their original actor and token. Underlying implementation issues remain open.
-- Migration preserves title, tags, details and blockers but drops standalone Acceptance metadata. The acceptance rule is in AGENTS.md and this guide; future package-specific criteria must be included in the Details body before import.
-
-- Disposable Git remote: exactly one winner for concurrent same-task claims; dependent claim rejected.
-- Open-MDE shared remote: same real review-task claim race produced one winner; dependent SAN-1762 claim rejected. Refresh a stale local ref without force before retrying.
-- A queue review is not feature implementation or production acceptance. No hosted changes or deployment are authorized by this setup.
-
-References: [official spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md), [fleet coordination](https://github.com/tasksmd/tasks.md/blob/main/spec.md#fleet-coordination), [Linear sync](https://github.com/tasksmd/tasks.md/blob/main/docs/user-stories/06-issue-tracker-flows-to-agents.md).
+References: [GitHub create a reference](https://docs.github.com/en/rest/git/refs#create-a-reference), [Git worktrees](https://git-scm.com/docs/git-worktree), [legacy Tasks.md spec](https://github.com/tasksmd/tasks.md/blob/main/spec.md).
