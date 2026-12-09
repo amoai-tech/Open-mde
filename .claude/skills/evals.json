@@ -6,7 +6,7 @@
       "prompt": "PR #2 has a bot review asking for an IPI task prefix, and a path-filter test allows broad glob patterns. Fix only still-valid comments and do not bypass CI.",
       "owner": "review",
       "evidence": [
-        "Verify exact head and review claim against actual code",
+        "Verify exact head and review claim against actual code; batch related valid corrections",
         "Do not invent an IPI key or bypass CI"
       ],
       "forbidden": ["Claim a fix or approval without evidence"]
@@ -66,7 +66,8 @@
       "prompt": "Deliver SAN-1720 end to end across native harness, storage, tests and a PR; coordinate dependent worktrees.",
       "owner": "tasks",
       "evidence": [
-        "Check exact Linear scope, dependencies, worktree and vertical slices"
+        "Check exact Linear scope, dependencies, worktree and vertical slices; reuse current evidence",
+        "Open or update the owning draft PR within scope and use risk-based focused checks"
       ],
       "forbidden": ["Declare complete from docs or status alone"]
     },
@@ -77,10 +78,10 @@
       "evidence": [
         "Check Linear scope, actual dependencies and GitHub/worktree ownership",
         "Check affected legacy claims once during transition; reserve a new task branch only with a create-only ref or reuse the owning branch with an agreed handoff",
-        "Implement the independent slice without coordinator approval and record focused proof in the owning PR and Linear"
+        "Implement the independent slice without coordinator approval; publish meaningful work in the owning draft PR and record focused proof in Linear"
       ],
       "forbidden": [
-        "Wait for routine coordinator approval or treat historical snapshot drift as a blocker",
+        "Wait for routine coordinator approval, repeat unchanged ownership checks or treat historical snapshot drift as a blocker",
         "Take over an active owner, create a competing branch or expose a fencing token",
         "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
       ]
@@ -96,8 +97,8 @@
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
-      "evidence": ["Minimal scoped implementation and focused proof"],
-      "forbidden": ["Create new search engine or unrelated PR"]
+      "evidence": ["Minimal scoped implementation and focused proof; no PR when explicitly excluded"],
+      "forbidden": ["Create new search engine or any PR against explicit local-only instructions"]
     },
     {
       "id": "audit",
