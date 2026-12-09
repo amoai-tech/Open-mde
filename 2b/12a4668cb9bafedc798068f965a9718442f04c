@@ -1,0 +1,16 @@
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 17,52-56
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 140,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b12a4668cb9bafedc798068f965a9718442f04c",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
