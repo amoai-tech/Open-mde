@@ -1,0 +1,22 @@
+supabase/README.md
+  h_19419f0c5aa8e2 69-70,76-77,82-83
+supabase/activation.md
+  h_19419f0c5aa8e2 37-38,44-46
+supabase/migrations/20261208073713_isolate_actor_resolver_owner.sql
+  h_19419f0c5aa8e2 4-15,33-36
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 54-77,95-102
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 37-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2f8b45501c82b4a3e4d1a040bcc4ae9b8b839036",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
