@@ -75,4 +75,41 @@ For an existing deployment, inspect the current Ask MDE bot and ten skill record
 
 Native visual responses are the default for discovery, recommendations, comparisons, itineraries and supported workflows. Customers do not need to mention CopilotKit or ask for a component. In a dedicated signed-in QA conversation, test ordinary customer wording: "Plan a three-day Medellín trip", "Find a furnished two-bedroom apartment in Laureles under COP 4 million", "Compare the available apartments", and "Recommend a romantic restaurant". Verify the corresponding native surfaces when grounded results and render_ui are available. Also test "What does furnished mean?" for a concise text answer and an explicit text-only request. Use the native admin playground for separate renderer diagnostics, not as evidence of default agent behavior. Inspect actual `render_ui` calls, accepted operations, data sources and the committed chat surfaces. The synthetic fixture tests prove renderer behavior, not model tool choice, hosted skill update or real booking success. If a capability is absent, require a truthful text fallback. Record the actual deployed revision, mobile behavior and refresh/restart results before claiming completion.
 
+### Recover a rejected rental card
+
+In an authorized development session, inspect the actual `render_ui` result and native
+rejection feedback, the deployment's capabilities and the installed catalog. Use browser
+developer tools and the existing authorized conversation replay for diagnostics; the app's
+CopilotProvider disables the SDK Inspector. In CopilotKit 1.88.0 an EntityCard description is a string. Correct the rejected part
+with a native `updateComponents` on its existing surface and component IDs. Retain verified
+record identity, prices, source links and trusted photos; omit unknown data. Never retry a
+viewing, payment, booking or other transaction merely to repair its visual receipt.
+Retrieve the existing transaction result through an authorized read and correct only its presentation.
+
+After correction, verify the card in the current browser and after a fresh refresh/reconnect.
+The pinned SDK reconstructs saved operations without render-call boundaries and can report
+an earlier rejection even when the corrected card is visible. Do not clear the rejection
+list, rewrite history, add an ingest interceptor to hide it, or repeatedly run the model. A real
+unresolved rejection must still be visible. See the
+[versioned surface manager](https://github.com/CopilotKit/CopilotKit/blob/v1.88.0/packages/core/src/generative-ui/surface-manager.ts)
+and [native surface guide](https://docs.copilotkit.ai/generative-ui/components/surfaces).
+
+If the user explicitly requests replacement of read-only results, first render a separate
+clean surface using a fresh ID and the same grounded records. Verify the replacement's cards,
+links and media in the browser before doing anything to the previous surface. Only after the
+user confirms and explicitly requests retirement, use the native `deleteSurface` operation
+on that superseded surface in a separate run. Do not delete messages, business records,
+interactive forms, or transaction receipts; do not reuse a deleted surface ID. If the new
+surface fails validation, retain the old one. This is an optional visual recovery procedure,
+not a repair of the SDK's historical rejection accounting.
+
+Focused proof: `app/tests/a2ui.test.tsx` verifies rejection, corrective update and fresh
+manager replay; `app/tests/a2ui-frame.test.tsx` verifies corrected cards and the optional
+replacement/retirement with synthetic activities in a real browser. Hosted provider behavior,
+actual conversation recovery and trusted business media need separate acceptance evidence.
+An upstream replay fix requires durable render-call boundaries in the activity protocol and
+compatible runtime/client support. Do not change the wire protocol in an MDE-only adapter
+or assume a dependency upgrade resolves this. Track via SAN-1796 and the upstream upgrade
+workstream; the stable 1.92.0 surface manager still documents the same limitation.
+
 References: https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7.

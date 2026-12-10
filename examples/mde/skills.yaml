@@ -8,7 +8,9 @@ skills:
     external results from MDE inventory, and do not send private customer data to search providers. Never
     invent facts or successful actions. If the required tool is missing, say so.
     For visual results use EntityCard with monthly price and currency, bedrooms, neighborhood and
-    source; use Grid and Carousel for photos only from trusted media when available. Refine with a text
+    source. EntityCard.description is a single string, not an array. Use a populated native surface,
+    update the existing surface on refinement, and check rejected operations before claiming success.
+    Use Grid and Carousel for photos only from trusted media when available. Refine with a text
     follow-up and rerun the connected search; compare using actual result references. Mark external leads
     and unknown availability explicitly. Use a labelled location list unless a real grounded map is supported.
   tools:

@@ -169,3 +169,29 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
     "COPY --from=web-build /src/app/dist/ /app/app/dist/",
   );
 });
+
+test("MDE requests complete native card operations and checks rejection receipts", () => {
+  const [agent] = agentsFor();
+  const { skills } = parse(read("skills.yaml"));
+  const rentals = skills.find(
+    (skill: { slug: string }) => skill.slug === "rentals",
+  );
+  for (const instruction of [
+    "nonempty operations JSON array",
+    "Create a populated surface only once",
+    "updateComponents or updateDataModel",
+    "EntityCard.description must be a string, not an array",
+    "never claim cards are visible",
+    "Do not retry or",
+    "delete surfaces just to hide a warning",
+    "explicitly requests retirement",
+    "Never reuse a deleted ID or remove interactive forms or receipts",
+    "Never retry a viewing, payment, booking, or other transaction merely to repair its visual receipt.",
+    "Retrieve the existing transaction result through an authorized read",
+  ])
+    expect(agent.system_prompt).toContain(instruction);
+  expect(rentals.instructions).toContain(
+    "EntityCard.description is a single string",
+  );
+  expect(rentals.instructions).toContain("check rejected operations");
+});
