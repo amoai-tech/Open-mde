@@ -29,10 +29,6 @@ export const BUSINESS_DATABASE_POOL_SIZE = 4;
  * accepts every project on the platform.
  */
 const BUSINESS_PROJECT_REF = "gczueoawsjyockieqqqg";
-/** The session pooler spells the login `mde_business_login.<project-ref>`; accept only that ref. */
-const RESTRICTED_LOGIN = new RegExp(
-  `^mde_business_login\\.${BUSINESS_PROJECT_REF}$`,
-);
 /** The verified session-pooler host and the project's own direct host. Nothing else. */
 const BUSINESS_HOSTS = new Set([
   "aws-2-us-east-1.pooler.supabase.com",
@@ -56,7 +52,32 @@ function invalidConfiguration(): never {
 export function businessDatabaseConfig(
   env: Record<string, string | undefined>,
 ): BusinessDatabaseConfig {
-  const raw = (env[BUSINESS_DATABASE_URL_VARIABLE] ?? "").trim();
+  return restrictedDatabaseConfig(
+    env,
+    BUSINESS_DATABASE_URL_VARIABLE,
+    "mde_business_login",
+  );
+}
+
+/** Dedicated resolver only, for the native development issuer. Do not accept the provisioner login. */
+export function actorResolverDatabaseConfig(
+  env: Record<string, string | undefined>,
+): BusinessDatabaseConfig {
+  if (env.MDE_IDENTITY_ISSUER !== "mde-native-development")
+    invalidConfiguration();
+  return restrictedDatabaseConfig(
+    env,
+    "MDE_ACTOR_RESOLVER_DATABASE_URL",
+    "mde_actor_resolver_login",
+  );
+}
+
+function restrictedDatabaseConfig(
+  env: Record<string, string | undefined>,
+  variable: string,
+  login: "mde_business_login" | "mde_actor_resolver_login",
+): BusinessDatabaseConfig {
+  const raw = (env[variable] ?? "").trim();
   const ca = (env[BUSINESS_DATABASE_CA_VARIABLE] ?? "").trim();
   if (!raw || !ca.includes("-----BEGIN CERTIFICATE-----"))
     invalidConfiguration();
@@ -77,7 +98,7 @@ export function businessDatabaseConfig(
     url.search !== "" ||
     !url.password ||
     !BUSINESS_HOSTS.has(url.hostname.toLowerCase()) ||
-    !RESTRICTED_LOGIN.test(username)
+    username !== `${login}.${BUSINESS_PROJECT_REF}`
   ) {
     invalidConfiguration();
   }

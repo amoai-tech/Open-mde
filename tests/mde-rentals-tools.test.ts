@@ -125,6 +125,16 @@ describe("rental row mapping", () => {
     expect(JSON.stringify(listing)).not.toContain("listings/");
   });
 
+  test("canonical long location names preserve the listing and bounded display fields", () => {
+    const listing = mapRentalRow(
+      rentalRow({ neighborhood: "N".repeat(201), city: "C".repeat(250) }),
+    );
+    expect(listing.listingId).toBe(LISTING_ID);
+    expect(listing.neighborhood).toHaveLength(200);
+    expect(listing.city).toHaveLength(200);
+    expect(listing.priceMonthly).toBe(2_400_000);
+  });
+
   test("a null record version and long title do not fail a real listing", () => {
     const listing = mapRentalRow(
       rentalRow({ updated_at: null, title: "x".repeat(1200) }),
@@ -170,6 +180,27 @@ describe("tool input schemas", () => {
     expect(
       SearchRentalsInputSchema.safeParse({ neighborhoodSlug: "Laureles" })
         .success,
+    ).toBe(false);
+  });
+
+  test("explicit null notes and null cursor are equivalent to omitted optional values", () => {
+    expect(
+      RequestViewingInputSchema.safeParse({
+        listingId: LISTING_ID,
+        scheduledAt: "2026-12-08T15:00:00-05:00",
+        requestKey: "rv:null-notes",
+        renterNotes: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      ListMyViewingsInputSchema.safeParse({ beforeAt: null, beforeId: null })
+        .success,
+    ).toBe(true);
+    expect(
+      ListMyViewingsInputSchema.safeParse({
+        beforeAt: null,
+        beforeId: SHOWING_ID,
+      }).success,
     ).toBe(false);
   });
 

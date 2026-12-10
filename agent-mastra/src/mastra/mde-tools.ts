@@ -33,62 +33,69 @@ import {
 } from "../../../examples/mde/rentals/tools";
 
 /**
- * One pool, opened on first use.
- *
- * A missing or malformed `MDE_BUSINESS_DATABASE_URL`/`MDE_BUSINESS_CA_PEM` must not stop the
- * harness from starting: the tools answer CONFIGURATION, which is the truth, and every other Ask MDE
- * capability keeps working. The configuration error itself is never logged because a URL parse
- * error can quote the password.
+ * Keep one bounded pool per runtime. An actual connection-loss error retires
+ * that pool; the next request waits for the bounded close before opening another.
+ * A query timeout is not connection loss. Never retry an ambiguous write here.
  */
-let connected: RentalDatabase | null = null;
-function rentalDatabase(): RentalDatabase {
-  if (connected === null) {
-    const config = businessDatabaseConfig(process.env);
-    connected = createRentalDatabase(connectBusinessDatabase(config));
+export function createRentalDatabaseAccess(
+  open: () => RentalDatabase,
+): RentalDatabase {
+  let connected: RentalDatabase | null = null;
+  let closing: Promise<void> | null = null;
+  let closeFailed = false;
+  async function getDatabase(): Promise<RentalDatabase> {
+    while (closing !== null) await closing;
+    if (closeFailed) throw new RentalError("UNAVAILABLE");
+    if (connected === null) connected = open();
+    return connected;
   }
-  return connected;
-}
-
-/**
- * Drop exactly the pool whose connection was lost, and only if it is still the current one.
- *
- * A newer pool, or one another request is using, is never closed: that would turn a healthy
- * in-flight write into `OUTCOME_UNKNOWN` and cascade closes under load. A timeout or a statement
- * error leaves the pool in place, because those do not prove the connection is gone.
- */
-function markConnectionStale(database: RentalDatabase) {
-  if (connected !== database) return;
-  connected = null;
-  void database.close().catch(() => undefined);
-}
-
-type DatabaseOperation<T> = (connection: RentalDatabase) => Promise<T>;
-
-async function withDatabase<T>(operation: DatabaseOperation<T>): Promise<T> {
-  let database: RentalDatabase | undefined;
-  try {
-    database = rentalDatabase();
-    return await operation(database);
-  } catch (error) {
-    if (database && error instanceof RentalError && error.connectionLost) {
-      markConnectionStale(database);
-    }
-    throw error;
-  }
-}
-
-const database: RentalDatabase = {
-  searchRentals: (query) => withDatabase((db) => db.searchRentals(query)),
-  getRentalDetails: (listingId) =>
-    withDatabase((db) => db.getRentalDetails(listingId)),
-  requestViewing: (query) => withDatabase((db) => db.requestViewing(query)),
-  listMyViewings: (query) => withDatabase((db) => db.listMyViewings(query)),
-  close: async () => {
-    const current = connected;
+  function retire(database: RentalDatabase): Promise<void> {
+    if (connected !== database) return closing ?? Promise.resolve();
     connected = null;
-    if (current !== null) await current.close();
-  },
-};
+    const completion = Promise.resolve()
+      .then(() => database.close())
+      .catch(() => {
+        // The driver close has a five-second timeout; never emit its raw error.
+        closeFailed = true;
+        console.error("MDE rental pool close failed; restart required");
+      })
+      .finally(() => {
+        if (closing === completion) closing = null;
+      });
+    closing = completion;
+    return completion;
+  }
+  async function withDatabase<T>(
+    operation: (_db: RentalDatabase) => Promise<T>,
+  ): Promise<T> {
+    let database: RentalDatabase | undefined;
+    try {
+      database = await getDatabase();
+      return await operation(database);
+    } catch (error) {
+      if (database && error instanceof RentalError && error.connectionLost) {
+        await retire(database);
+      }
+      throw error;
+    }
+  }
+  return {
+    searchRentals: (query) => withDatabase((db) => db.searchRentals(query)),
+    getRentalDetails: (listingId) =>
+      withDatabase((db) => db.getRentalDetails(listingId)),
+    requestViewing: (query) => withDatabase((db) => db.requestViewing(query)),
+    listMyViewings: (query) => withDatabase((db) => db.listMyViewings(query)),
+    close: async () => {
+      if (connected !== null) await retire(connected);
+      else if (closing !== null) await closing;
+    },
+  };
+}
+
+const database = createRentalDatabaseAccess(() => {
+  const config = businessDatabaseConfig(process.env);
+  return createRentalDatabase(connectBusinessDatabase(config));
+});
 
 const service = createRentalTools({
   database,

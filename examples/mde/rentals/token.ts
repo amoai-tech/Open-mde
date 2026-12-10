@@ -69,6 +69,8 @@ export type MintActorTokenOptions = {
   profileId: string;
   key: string;
   now?: Date;
+  /** Optional upper bound from an already verified native run, in milliseconds. */
+  expiresAtMs?: number;
 };
 
 /**
@@ -81,18 +83,24 @@ export function mintActorToken({
   profileId,
   key,
   now = new Date(),
+  expiresAtMs,
 }: MintActorTokenOptions): string {
   if (!ACTOR_TOKEN_KEY.test(key) || !PROFILE_ID.test(profileId))
     invalidTokenInput();
   if (!Number.isFinite(now.getTime())) invalidTokenInput();
 
   const issuedAt = Math.floor(now.getTime() / 1000);
+  const expiresAt = Math.min(
+    issuedAt + ACTOR_TOKEN_TTL_SECONDS,
+    expiresAtMs === undefined ? Infinity : Math.floor(expiresAtMs / 1000),
+  );
+  if (!Number.isFinite(expiresAt) || expiresAt <= issuedAt) invalidTokenInput();
   const payload = JSON.stringify({
     sub: profileId.toLowerCase(),
     aud: ACTOR_TOKEN_AUDIENCE,
     iss: ACTOR_TOKEN_ISSUER,
     iat: issuedAt,
-    exp: issuedAt + ACTOR_TOKEN_TTL_SECONDS,
+    exp: expiresAt,
   });
   const encoded = Buffer.from(payload, "utf8").toString("hex");
   const signature = createHmac("sha256", key)

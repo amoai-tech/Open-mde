@@ -337,8 +337,8 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
     title: row.title.slice(0, 1000),
     description:
       row.description === null ? null : row.description.slice(0, 20_000),
-    neighborhood: row.neighborhood,
-    city: row.city,
+    neighborhood: row.neighborhood?.slice(0, 200) ?? null,
+    city: row.city?.slice(0, 200) ?? null,
     bedrooms: toInteger(row.bedrooms),
     bathrooms: toNumber(row.bathrooms),
     sizeSqm: toNumber(row.size_sqm),

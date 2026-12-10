@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  actorResolverDatabaseConfig,
   BUSINESS_DATABASE_CA_VARIABLE,
   BUSINESS_DATABASE_POOL_SIZE,
   BUSINESS_DATABASE_URL_VARIABLE,
@@ -58,6 +59,35 @@ describe("business database configuration", () => {
     expect(businessDatabaseOptions(config).url).toContain(
       "sslmode=verify-full",
     );
+  });
+
+  test("resolver configuration accepts only the canonical issuer, host, project and dedicated login", () => {
+    const candidate = {
+      MDE_IDENTITY_ISSUER: "mde-native-development",
+      MDE_BUSINESS_CA_PEM: CA,
+      MDE_ACTOR_RESOLVER_DATABASE_URL: url({
+        role: "mde_actor_resolver_login.gczueoawsjyockieqqqg",
+      }),
+    };
+    expect(actorResolverDatabaseConfig(candidate).url.hostname).toBe(HOST);
+    for (const patch of [
+      { MDE_IDENTITY_ISSUER: "another-issuer" },
+      { MDE_ACTOR_RESOLVER_DATABASE_URL: url() },
+      {
+        MDE_ACTOR_RESOLVER_DATABASE_URL: url({
+          role: "mde_profile_login.gczueoawsjyockieqqqg",
+        }),
+      },
+      { MDE_ACTOR_RESOLVER_DATABASE_URL: url({ role: "%ZZ" }) },
+      {
+        MDE_ACTOR_RESOLVER_DATABASE_URL: url({
+          host: "untrusted.example.invalid",
+        }),
+      },
+    ])
+      expect(() =>
+        actorResolverDatabaseConfig({ ...candidate, ...patch }),
+      ).toThrow(RentalError);
   });
 
   test("never echoes the DSN or the password when it refuses", () => {

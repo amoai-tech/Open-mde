@@ -260,3 +260,16 @@ port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 test -n "$port"
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
   bun test tests/mde-rentals-postgres.integration.test.ts
+
+# SAN-1780 isolated actor candidate. The real dedicated login, not a SET ROLE
+# from a privileged session, resolves only the pinned native development issuer.
+sql -c "alter role mde_actor_resolver_login login password '$qa_password';" >/dev/null
+sql <<'SQL' >/dev/null
+insert into public.profiles(id, identity_issuer, identity_subject, email) values
+ ('11111111-1111-4111-8111-111111111112','mde-native-development','qa-native-a','native-a@example.invalid'),
+ ('22222222-2222-4222-8222-222222222223','mde-native-development','qa-native-b','native-b@example.invalid'),
+ ('33333333-3333-4333-8333-333333333334','other-issuer','qa-native-foreign','native-foreign@example.invalid');
+SQL
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-actor-postgres.integration.test.ts
