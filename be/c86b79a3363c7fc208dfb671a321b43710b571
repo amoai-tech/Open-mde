@@ -1,0 +1,21 @@
+scripts/ci-changes.test.ts
+  s_5933a09328ceaf::t_0a8d91d0d77268 495,511-522,539-563
+scripts/ci-changes.ts
+  s_5933a09328ceaf::t_304fbc616d2bf7 263-283,307-309,322-324
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bec86b79a3363c7fc208dfb671a321b43710b571",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
