@@ -3,6 +3,8 @@
 # Never connects to hosted Supabase, native OpenBot or legacy MDE.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Check the Bun/Node types with the pinned workspace dependencies before SQL QA.
+bunx --no-install tsc -p examples/mde/rentals/tsconfig.json --noEmit
 name="mde-viewing-qa-$(id -u)-$$"
 qa_password="$(openssl rand -hex 24)"
 logs="$(mktemp -d /tmp/mde-viewing-logs.XXXXXX)"

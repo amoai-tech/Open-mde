@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 import {
@@ -147,6 +147,14 @@ describe("rental row mapping", () => {
     expect(listing.neighborhood).toHaveLength(200);
     expect(listing.city).toHaveLength(200);
     expect(listing.priceMonthly).toBe(2_400_000);
+  });
+
+  test("malformed required titles produce a controlled rental error", () => {
+    for (const title of [null, undefined, 42]) {
+      expect(() =>
+        mapRentalRow(rentalRow({ title: title as unknown as string })),
+      ).toThrow(new RentalError("UNAVAILABLE"));
+    }
   });
 
   test("a null record version and long title do not fail a real listing", () => {
@@ -429,6 +437,54 @@ describe("rental tool services", () => {
     expect(error).toBeInstanceOf(RentalError);
     expect((error as RentalError).code).toBe("UNAUTHENTICATED");
     expect(database.requestViewing).not.toHaveBeenCalled();
+  });
+
+  test("actor authority failures preserve safe categories and never log raw errors", async () => {
+    const log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const tools = createRentalTools({
+        database,
+        actorAuthority: {
+          tokenForRun: async () => {
+            throw new RentalError("CONFIGURATION");
+          },
+        },
+      });
+      await expect(tools.listMyViewings({})).rejects.toMatchObject({
+        code: "UNAUTHENTICATED",
+      });
+      expect(log.mock.calls[0]).toEqual([
+        "MDE actor authority failed",
+        {
+          category: "CONFIGURATION",
+          traceId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        },
+      ]);
+      const unexpected = createRentalTools({
+        database,
+        actorAuthority: {
+          tokenForRun: async () => {
+            throw new Error("synthetic-sensitive-marker");
+          },
+        },
+      });
+      await expect(unexpected.listMyViewings({})).rejects.toMatchObject({
+        code: "UNAUTHENTICATED",
+      });
+      expect(log.mock.calls[1]).toEqual([
+        "MDE actor authority failed",
+        {
+          category: "UNEXPECTED",
+          traceId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        },
+      ]);
+      expect(JSON.stringify(log.mock.calls)).not.toContain(
+        "synthetic-sensitive-marker",
+      );
+      expect(database.listMyViewings).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 
   test("identity alone cannot authorize a viewing; missing consent never reaches the database", async () => {

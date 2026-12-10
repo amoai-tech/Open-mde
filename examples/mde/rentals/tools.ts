@@ -16,6 +16,7 @@
  *   timestamp invented from a fetch time.
  * - Errors are the fixed `RentalError` envelope from `db.ts`; no SQL, DSN or driver text escapes.
  */
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   type MyViewingRow,
@@ -325,6 +326,8 @@ function toAmenities(value: string[] | null): string[] {
  * is structurally impossible (e.g. no id or no title), which the caller reports as UNAVAILABLE.
  */
 export function mapRentalRow(row: SearchRentalRow): RentalListing {
+  // The canonical apartments.title is NOT NULL; a malformed RPC result is an outage, not a nullable listing.
+  if (typeof row.title !== "string") throw new RentalError("UNAVAILABLE");
   const price = toNumber(row.price_monthly);
   const currency =
     row.currency !== null && currencyCode.safeParse(row.currency).success
@@ -468,10 +471,14 @@ async function requireActorToken(authority: ActorAuthority): Promise<string> {
   let token: string | null;
   try {
     token = await authority.tokenForRun();
-  } catch {
-    // A fixed line plus a trace id, never the thrown value: it could carry a token or a
-    // connection string. The caller still gets one fixed UNAUTHENTICATED result.
-    console.error("MDE actor authority failed", crypto.randomUUID());
+  } catch (error) {
+    // Preserve only a known operational category and a correlation reference.
+    // Never log the original error, cause, message or stack: these may contain credentials.
+    const category = error instanceof RentalError ? error.code : "UNEXPECTED";
+    console.error("MDE actor authority failed", {
+      category,
+      traceId: randomUUID(),
+    });
     token = null;
   }
   if (

@@ -18,8 +18,8 @@ COPY examples/mde/rentals /examples/mde/rentals
 COPY examples/mde/data/identity.ts /examples/mde/data/identity.ts
 # Rental source resolves zod from the same installed harness dependency tree.
 RUN ln -s /app/node_modules /examples/node_modules \
-  && chown -R root:bun /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock \
-  && chmod -R g+rX /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock
+  && chown -R root:bun /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock /app/node_modules \
+  && chmod -R g+rX /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock /app/node_modules
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.

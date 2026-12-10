@@ -345,6 +345,10 @@ export interface RentalDatabase {
 
 type TransactionMode = { readerRole: boolean; write: boolean };
 
+// PostgreSQL 17 catalog contract (membership set/inherit/admin options and MAINTAIN).
+// Keep this per transaction so a grant revoked or added after pool creation is detected.
+// Hosted 17.12 named-role audit and disposable PG 17.11 restricted-login tests cover it.
+// A lightweight current_user check alone cannot detect changed effective privileges.
 async function assertRestrictedLogin(tx: SQL): Promise<void> {
   const [login] = await tx<{ allowed: boolean }[]>`
     with rpc as (

@@ -13,6 +13,17 @@ trap cleanup EXIT
 printf 'agents: [ QA_FIXTURE_PRIVATE_MARKER\n' > "$fixture"
 chmod 644 "$fixture"
 common=(--network none -e MANAGED_AGENT_TOKEN=qa-fixture-only -e DO_NOT_TRACK=1 -e MASTRA_TELEMETRY_DISABLED=true)
+# Execute from the rental source directory as the image's default non-root user.
+# This exercises the symlink target, not a conveniently hoisted package in /app.
+docker run --rm --pull=never --network none --workdir /examples/mde/rentals --entrypoint bun "$image" -e '
+  import { z } from "zod";
+  import { statSync } from "node:fs";
+  if (process.getuid?.() === 0 || !z.string().safeParse("qa").success) throw Error("Non-root dependency import failed");
+  const target = statSync("/app/node_modules");
+  if (target.uid !== 0 || target.gid !== process.getgid?.() || (target.mode & 0o050) !== 0o050 || (target.mode & 0o020) !== 0) throw Error("Unexpected dependency ownership or permissions");
+'
+echo 'Non-root rental dependency import and directory permissions: PASS'
+
 for mode in enabled disabled invalid; do
   flags=()
   provider=()
