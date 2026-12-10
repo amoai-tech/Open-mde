@@ -3,13 +3,12 @@ import {
   CopilotChatConfigurationProvider,
   CopilotKitProvider,
 } from "@copilotkit/react-core/v2";
-import { useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { ChatTranscript } from "@/components/channels/chat-transcript";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generativeUiProviderOptions, OPENBOT_UI } from "@/lib/copilot/a2ui";
-import { readPartsApart } from "@/lib/copilot/surface-lifecycle";
+import { SurfaceLifecycle } from "@/lib/copilot/surface-lifecycle";
 import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 /**
@@ -158,10 +157,43 @@ const REPLAY: Component[] = [
   },
 ];
 
-function RepairMdeReplay() {
-  const runtime = useGenerativeUIRuntime();
-  if (runtime) readPartsApart(runtime.manager, "mde");
-  return null;
+// Stored native operations from two calls. Do not rewrite the rejected original.
+function rentalReplay(corrected: boolean): Message {
+  const original = {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "mde-replay",
+      catalogId: OPENBOT_UI.id,
+      components: REPLAY,
+    },
+  };
+  const repair = {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "mde-replay",
+      components: [
+        {
+          ...REPLAY[1],
+          description: "Furnished · Two bedrooms",
+          // Synthetic known source; the unknown original image is not reused.
+          image: "http://openbot.test/fixture-photo.svg",
+        },
+      ],
+    },
+  };
+  return {
+    id: "activity-mde-replay",
+    role: "activity",
+    activityType: "generative-ui-surface",
+    content: {
+      surfaceId: "mde-replay",
+      target: "chat",
+      catalogId: OPENBOT_UI.id,
+      status: "ready",
+      rejected: [],
+      operations: corrected ? [original, repair] : [original],
+    },
+  };
 }
 const messages: Message[] = [
   {
@@ -180,7 +212,11 @@ const messages: Message[] = [
         : SURFACES,
   )
     .filter(([name]) => !only || name === only)
-    .map(([name, components]) => surface(name, components)),
+    .map(([name, components]) =>
+      name === "mde-replay"
+        ? rentalReplay(new URLSearchParams(location.search).has("corrected"))
+        : surface(name, components),
+    ),
 ];
 
 const queryClient = new QueryClient({
@@ -195,7 +231,7 @@ if (root) {
         runtimeUrl="/api/copilotkit"
         {...generativeUiProviderOptions(true)}
       >
-        {only === "mde-replay" && <RepairMdeReplay />}
+        <SurfaceLifecycle />
         <CopilotChatConfigurationProvider agentId="default" threadId={THREAD}>
           <TooltipProvider>
             <div

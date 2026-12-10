@@ -1,6 +1,4 @@
 import { useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui/native";
-import { appConfig } from "@/lib/generated/application-config";
-import { MDE_TENANT_ID } from "@/lib/mde/discovery-domains";
 
 /**
  * A SURFACE THE RUNTIME DREW EXISTS, EVEN WHEN ONE OF ITS PARTS COULD NOT BE SHOWN.
@@ -19,7 +17,7 @@ import { MDE_TENANT_ID } from "@/lib/mde/discovery-domains";
  * its components on it. A component that doesn't fit is the one part rejected, the rest is drawn, the
  * surface exists, the model is told which part failed and why (`describeSurfaces`), and a follow-up
  * that fixes or changes it lands. A `createSurface` with no inline components, and every other
- * operation, is left exactly as it came except for the narrow MDE replay repair below.
+ * operation, is left exactly as it came.
  *
  * AT THE ONE DOOR EVERY SURFACE COMES IN BY. The SDK's root reads a running agent's messages, a
  * chat renderer reads its own activity, the canvas reads the conversation's history; all of them go
@@ -53,61 +51,24 @@ function splitOperation(operation: unknown): unknown[] {
   ];
 }
 
-/** Recover only the observed MDE EntityCard string-array mismatch. */
-function repairMdeCard(component: unknown): unknown {
-  if (
-    !isRecord(component) ||
-    component.component !== "EntityCard" ||
-    !Array.isArray(component.description) ||
-    component.description.length === 0 ||
-    !component.description.every((part) => typeof part === "string")
-  )
-    return component;
-
-  // A recorded MDE search supplied string arrays instead of the catalog's string.
-  // Recover the literal facts without changing IDs, prices or links. The malformed
-  // historical payload does not establish media provenance, so do not load its image.
-  const repaired: Json = {
-    ...component,
-    description: component.description.join(" · "),
-  };
-  delete repaired.image;
-  return repaired;
-}
-
-function repairMdeOperation(operation: unknown): unknown {
-  if (!isRecord(operation)) return operation;
-  for (const key of ["createSurface", "updateComponents"] as const) {
-    const part = operation[key];
-    if (!isRecord(part) || !Array.isArray(part.components)) continue;
-    const original = part.components;
-    const components = original.map(repairMdeCard);
-    if (components.some((component, index) => component !== original[index]))
-      return { ...operation, [key]: { ...part, components } };
-  }
-  return operation;
-}
-
-/** Repair the observed MDE card mismatch and apply inline surface components separately.
- * Unchanged activity content retains its identity.
+/**
+ * A surface activity's content with each part of an inline `createSurface` applied on its own.
+ * Content with nothing to split is returned as it came, the same object.
  */
-export function withPartsAppliedApart<T>(
-  content: T,
-  tenantId = appConfig.brand.tenantId,
-): T {
+export function withPartsAppliedApart<T>(content: T): T {
   if (!isRecord(content) || !Array.isArray(content.operations)) return content;
   const operations = content.operations as unknown[];
-  const repaired =
-    tenantId === MDE_TENANT_ID
-      ? operations.map(repairMdeOperation)
-      : operations;
-  const split = repaired.flatMap(splitOperation);
   if (
-    split.length === operations.length &&
-    split.every((operation, index) => operation === operations[index])
+    !operations.some(
+      (operation) =>
+        isRecord(operation) &&
+        isRecord(operation.createSurface) &&
+        Array.isArray(operation.createSurface.components) &&
+        operation.createSurface.components.length > 0,
+    )
   )
     return content;
-  return { ...content, operations: split };
+  return { ...content, operations: operations.flatMap(splitOperation) };
 }
 
 type Manager = NonNullable<
@@ -118,15 +79,12 @@ type Manager = NonNullable<
 const reading = new WeakSet<Manager>();
 
 /** Make one manager read every surface with its parts applied apart. Once per manager. */
-export function readPartsApart(
-  manager: Manager,
-  tenantId = appConfig.brand.tenantId,
-): void {
+export function readPartsApart(manager: Manager): void {
   if (reading.has(manager)) return;
   reading.add(manager);
   const ingest = manager.ingest.bind(manager);
   manager.ingest = (threadId, agentId, content) =>
-    ingest(threadId, agentId, withPartsAppliedApart(content, tenantId));
+    ingest(threadId, agentId, withPartsAppliedApart(content));
 }
 
 /**

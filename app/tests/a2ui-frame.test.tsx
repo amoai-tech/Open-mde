@@ -295,23 +295,51 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
     }
   }, 60_000);
 
-  test("MDE rental replay repairs cards at both widths and preserves valid photo rendering", async () => {
+  test("MDE stored malformed cards report rejection and native updates restore photos and links", async () => {
     for (const width of [680, 390]) {
-      const page = await open("?only=mde-replay", "light", width);
+      const rejected = await open("?only=mde-replay", "light", width);
+      try {
+        const surface = rejected.locator(
+          '[data-generative-ui-chat-surface="mde-replay"]',
+        );
+        await surface
+          .getByText("QA valid apartment", { exact: true })
+          .waitFor();
+        expect(
+          await surface
+            .getByText("QA recovered apartment", { exact: true })
+            .count(),
+        ).toBe(0);
+        await surface.getByText("Part of this UI couldn't be shown.").waitFor();
+        expect(
+          await surface
+            .locator('img[src="https://example.test/unverified.jpg"]')
+            .count(),
+        ).toBe(0);
+      } finally {
+        await rejected.close();
+      }
+
+      const page = await open("?only=mde-replay&corrected=1", "light", width);
       try {
         const verify = async () => {
           const surface = page.locator(
             '[data-generative-ui-chat-surface="mde-replay"]',
           );
-          await surface
-            .getByText("Furnished · Two bedrooms", { exact: true })
-            .waitFor();
           const recovered = surface.getByRole("link", {
             name: /QA recovered apartment/,
           });
-          await recovered.waitFor();
-          expect(await recovered.locator("img").count()).toBe(0);
-          // Capture the actual native link action without leaving the fixture.
+          await recovered
+            .getByText("Furnished · Two bedrooms", { exact: true })
+            .waitFor();
+          const image = recovered.locator(
+            'img[src="http://openbot.test/fixture-photo.svg"]',
+          );
+          await image.waitFor();
+          await image.evaluate((img: HTMLImageElement) => img.decode());
+          expect(
+            await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+          ).toBeGreaterThan(0);
           await page.evaluate(() => {
             window.open = (url) => {
               document.body.dataset.openedLink = String(url);
@@ -322,20 +350,15 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
           expect(
             await page.locator("body").getAttribute("data-opened-link"),
           ).toBe("https://example.test/listing");
-          await surface
-            .getByText("QA valid apartment", { exact: true })
-            .waitFor();
-          const image = surface.locator(
-            'img[src="http://openbot.test/fixture-photo.svg"]',
-          );
-          await image.waitFor();
-          await image.evaluate((img: HTMLImageElement) => img.decode());
-          expect(
-            await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
-          ).toBeGreaterThan(0);
           expect(
             await surface
-              .getByText("Part of this UI couldn't be shown.")
+              .getByText("QA valid apartment", { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(await recovered.count()).toBe(1);
+          expect(
+            await surface
+              .locator('img[src="https://example.test/unverified.jpg"]')
               .count(),
           ).toBe(0);
           expect(
@@ -343,6 +366,8 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
               () => document.documentElement.scrollWidth <= innerWidth,
             ),
           ).toBe(true);
+          // SDK 1.88 can retain earlier rejections on a fresh replay because call
+          // boundaries are not persisted. Assert the actual corrected card, not a hidden warning.
         };
         await verify();
         if (shots) {

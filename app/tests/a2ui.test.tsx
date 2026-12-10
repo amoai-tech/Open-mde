@@ -375,92 +375,142 @@ test("MDE discovery renders native listing, comparison and interactive itinerary
   expect(await view.findByText("Plaza Botero")).toBeTruthy();
 });
 
-const REPLAY_CARD = {
+const BAD_RENTAL = {
   id: "rental",
   component: "EntityCard",
   title: "QA rental replay",
   description: ["Furnished", "Two bedrooms"],
-  image: "https://example.test/unverified.jpg",
   href: "https://example.test/listing",
+  image: "https://example.test/fixture-photo.jpg",
 };
-const REPLAY_ROOT = {
-  id: "root",
-  component: "Column",
-  children: ["rental"],
+const GOOD_RENTAL = { ...BAD_RENTAL, description: "Furnished · Two bedrooms" };
+const SIBLING = {
+  id: "sibling",
+  component: "EntityCard",
+  title: "QA valid sibling",
+  description: "One bedroom",
+  image: "https://example.test/sibling.jpg",
+};
+const RENTAL_OPERATIONS = [
+  {
+    version: "1.0" as const,
+    createSurface: {
+      surfaceId: "rental-replay",
+      catalogId: OPENBOT_UI.id,
+      components: [
+        { id: "root", component: "Column", children: ["rental", "sibling"] },
+        BAD_RENTAL,
+        SIBLING,
+      ],
+    },
+  },
+];
+const RENTAL_UPDATE = {
+  version: "1.0" as const,
+  updateComponents: {
+    surfaceId: "rental-replay",
+    components: [GOOD_RENTAL],
+  },
 };
 
-function RentalReplay() {
+type RentalStage = "bad" | "retry" | "corrected" | "repeated";
+
+function RentalReplay({
+  stage,
+  describe,
+}: {
+  stage: RentalStage;
+  describe: (value: unknown) => void;
+}) {
   const runtime = useGenerativeUIRuntime();
   useEffect(() => {
     if (!runtime) return;
-    readPartsApart(runtime.manager, "mde");
+    readPartsApart(runtime.manager);
     runtime.manager.setActiveThread(THREAD);
     runtime.manager.ingest(THREAD, undefined, {
       surfaceId: "rental-replay",
       target: "rental-replay",
       catalogId: OPENBOT_UI.id,
-      status: "ready",
+      status: stage === "retry" ? "streaming" : "ready",
       rejected: [],
-      operations: [
-        {
-          version: "1.0",
-          createSurface: {
-            surfaceId: "rental-replay",
-            catalogId: OPENBOT_UI.id,
-            components: [REPLAY_ROOT, REPLAY_CARD],
-          },
-        },
-      ],
+      operations:
+        stage === "corrected" || stage === "repeated"
+          ? [...RENTAL_OPERATIONS, RENTAL_UPDATE]
+          : RENTAL_OPERATIONS,
     });
-  }, [runtime]);
+    describe(runtime.manager.describeSurfaces(THREAD));
+  }, [runtime, stage, describe]);
   return null;
 }
 
-test("MDE recovers the recorded string-array EntityCard on initial render and replay without unverified media", async () => {
-  for (const _attempt of ["initial", "reopened"]) {
-    const view = render(
-      <CopilotKitProvider {...generativeUiProviderOptions(true)}>
-        <RentalReplay />
-        <GenerativeUISurface id="rental-replay" />
-      </CopilotKitProvider>,
-    );
-    expect(await view.findByText("QA rental replay")).toBeTruthy();
-    expect(view.getByText("Furnished · Two bedrooms")).toBeTruthy();
-    expect(view.container.querySelector("img")).toBeNull();
-    expect(view.getByRole("link", { name: /QA rental replay/ })).toBeTruthy();
-    view.unmount();
-  }
+test("MDE keeps live native rejection feedback and corrects the existing surface without losing photos", async () => {
+  let description: unknown;
+  const describe = (value: unknown) => {
+    description = value;
+  };
+  const surface = (stage: RentalStage) => (
+    <CopilotKitProvider {...generativeUiProviderOptions(true)}>
+      <RentalReplay stage={stage} describe={describe} />
+      <GenerativeUISurface id="rental-replay" />
+    </CopilotKitProvider>
+  );
+  const view = render(surface("bad"));
+  expect(await view.findByText("QA valid sibling")).toBeTruthy();
+  expect(view.queryByText("QA rental replay")).toBeNull();
+  expect(JSON.stringify(description)).toContain('"rejected"');
+  expect(JSON.stringify(description)).toContain("description");
+  expect(JSON.stringify(description)).not.toContain('"status":"failed"');
+  expect(
+    view.container.querySelector('img[src="https://example.test/sibling.jpg"]'),
+  ).not.toBeNull();
+
+  // A later run opens the existing surface, then appends the corrected component.
+  view.rerender(surface("retry"));
+  view.rerender(surface("corrected"));
+  expect(await view.findByText("Furnished · Two bedrooms")).toBeTruthy();
+  expect(view.getByRole("link", { name: /QA rental replay/ })).toBeTruthy();
+  expect(
+    view.container.querySelector(
+      'img[src="https://example.test/fixture-photo.jpg"]',
+    ),
+  ).not.toBeNull();
+  expect(JSON.stringify(description)).not.toContain('"rejected"');
+  expect(view.getAllByText("QA valid sibling")).toHaveLength(1);
+  expect(BAD_RENTAL.description).toEqual(["Furnished", "Two bedrooms"]);
+
+  // Repeated delivery is idempotent, including the previously rejected operation.
+  view.rerender(surface("repeated"));
+  expect(view.getAllByText("Furnished · Two bedrooms")).toHaveLength(1);
+  expect(JSON.stringify(description)).not.toContain('"rejected"');
+  view.unmount();
+
+  // Fresh manager: replay the persisted native update, not a fabricated history repair.
+  const replay = render(surface("corrected"));
+  expect(await replay.findByText("Furnished · Two bedrooms")).toBeTruthy();
+  expect(replay.getAllByText("QA rental replay")).toHaveLength(1);
+  expect(
+    replay.container.querySelector(
+      'img[src="https://example.test/fixture-photo.jpg"]',
+    ),
+  ).not.toBeNull();
 });
 
-test("MDE repairs component updates without mutating history or weakening unrelated validation", () => {
-  const valid = { ...REPLAY_CARD, id: "valid", description: "Already valid" };
-  const malformed = {
-    ...REPLAY_CARD,
-    id: "invalid",
-    description: ["Furnished", 2],
-  };
-  const content = {
+test("native lifecycle preserves component update payloads and only splits inline creates", () => {
+  const update = {
     operations: [
       {
         version: "1.0",
         updateComponents: {
           surfaceId: "rental-replay",
-          components: [REPLAY_CARD, valid, malformed],
+          components: [BAD_RENTAL],
         },
       },
     ],
   };
-  const repaired = withPartsAppliedApart(content, "mde");
-  const cards = repaired.operations[0]?.updateComponents.components;
-  expect(cards?.[0] as Record<string, unknown>).toEqual({
-    id: "rental",
-    component: "EntityCard",
-    title: "QA rental replay",
-    description: "Furnished · Two bedrooms",
-    href: "https://example.test/listing",
-  });
-  expect(cards?.[1]).toBe(valid);
-  expect(cards?.[2]).toBe(malformed);
-  expect(withPartsAppliedApart(content, "fintech")).toBe(content);
-  expect(REPLAY_CARD.description).toEqual(["Furnished", "Two bedrooms"]);
+  expect(withPartsAppliedApart(update)).toBe(update);
+  const content = { operations: RENTAL_OPERATIONS };
+  const split = withPartsAppliedApart(content);
+  expect(split.operations).toHaveLength(4);
+  expect(JSON.stringify(split)).toContain(JSON.stringify(BAD_RENTAL));
+  expect(BAD_RENTAL.description).toEqual(["Furnished", "Two bedrooms"]);
 });
