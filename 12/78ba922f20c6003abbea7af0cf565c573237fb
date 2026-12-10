@@ -1,0 +1,29 @@
+.graphifyignore
+  s_5933a09328ceaf::t_326822537e8150 28-33
+.claude/skills/graphify/SKILL.md
+  s_5933a09328ceaf::t_fac9d4110533be 11-12
+docs/mde-developer-tools.md
+  s_5933a09328ceaf::t_0de6b89fde6509 9,17-18,21,40,48,51-52
+scripts/mde-graphify.py
+  s_5933a09328ceaf::t_939e9145c980d0 1-167
+scripts/mde-graphify.sh
+  s_5933a09328ceaf::t_45f0e5e1b996ab 15,20-21,24,28-31,36-40,49
+scripts/mde-graphify.test.ts
+  s_5933a09328ceaf::t_3a697476f94158 2,10-11,17-80,82,84,86,88,91,93-103,105-153,155-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1278ba922f20c6003abbea7af0cf565c573237fb",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
