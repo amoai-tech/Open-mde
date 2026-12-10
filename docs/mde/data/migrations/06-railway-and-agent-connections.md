@@ -37,7 +37,7 @@ The open rental adapter PR is not an implementation prerequisite. Preserve its h
 
 **2.2** Verify existing ingress before activating automatic sync. Inspect `examples/mde/data/Caddyfile`, `Ingress.Dockerfile`, `ingress-entrypoint.sh`, `runtime.md`, and `examples/mde/Dockerfile`. Railway domain targets a service/port, not a path. Prefer supported native same-origin integration, existing Caddy candidate only if necessary and trusted edge/proxy behavior is verified. Public POST on the profile path must route privately; GET on that path returns 405; unrelated `/mde/business/*` paths return 404; anonymous valid-shape POST returns 401; invalid origin/body is denied. No public `/ready`. All other paths, including OAuth callbacks and chat/streaming routes, must continue to forward to OpenBot. Verify OAuth/chat streaming, WebSocket/SSE and rollback.
 
-**2.3** Once backend route passes, enable build-time `VITE_MDE_PROFILE_SYNC=1` in the actual web image build, not simply a runtime environment variable. Reuse `app/src/routes/_authed.tsx`, `app/src/components/mde/profile-sync.tsx`, `app/src/lib/mde/profile-sync.ts`. Test reload/relogin, retries, logout/revocation and two genuinely authenticated ordinary QA customers. Browser hook is not authorization for server-side tools.
+**2.3** Once the backend route passes, build a flag-on image with build-time `VITE_MDE_PROFILE_SYNC=1` only for isolated QA, not simply a runtime environment variable. Enable sync for shared users only after both genuine QA accounts pass the isolated end-to-end identity, retry and isolation checks. Reuse `app/src/routes/_authed.tsx`, `app/src/components/mde/profile-sync.tsx`, `app/src/lib/mde/profile-sync.ts`. Test reload/relogin, retries, logout/revocation and two genuinely authenticated ordinary QA customers. Browser hook is not authorization for server-side tools.
 
 Profile service configuration names: `MDE_PROFILE_DATABASE_URL` (mde_profile_login, verified session pooler), `MDE_PROFILE_CA_PEM`, `MDE_IDENTITY_ISSUER` (current development issuer), `MDE_OPENBOT_ORGANIZATION_ID`, `MDE_OPENBOT_ORIGIN`, `PORT`, `RAILWAY_DOCKERFILE_PATH`. Verify actual configured values privately, exact host/project/role and TLS; no secrets in docs, client or model. Confirm one replica while rate limiter is process-local.
 
@@ -53,7 +53,8 @@ sequenceDiagram
     O-->>P: Verified subject
     P->>S: SET LOCAL ROLE profile runtime
     P->>S: ensure_profile with issuer and subject
-    S-->>P: Stable UUID and audit receipt
+    S->>S: Insert profile provision audit receipt
+    S-->>P: Stable UUID only
     P-->>O: HTTP 200
     Note over O,S: Retry returns same profile
 ```
