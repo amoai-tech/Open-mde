@@ -61,6 +61,80 @@ function privateState(file) {
   return [info.dev, info.ino].join(":");
 }
 
+async function verifyIdentity(ctx, account, label) {
+  step = `${label}: native identity`;
+  const response = await ctx.request.get(
+    `${base}/api/v2/organizations/default/people/me`,
+    {
+      failOnStatusCode: false,
+      maxRedirects: 0,
+      timeout: 15000,
+    },
+  );
+  assert.equal(
+    response.status(),
+    200,
+    `${label}: native identity request denied`,
+  );
+  const { person } = await response.json();
+  assert(
+    person && typeof person.id === "string" && person.revoked === false,
+    `${label}: invalid native identity`,
+  );
+  assert(
+    typeof person.email === "string" &&
+      person.email.toLowerCase() === account.email,
+    `${label}: wrong QA account`,
+  );
+  return person.id;
+}
+
+async function verifyViewport(page, label, width) {
+  step = `${label}: ${width}px layout`;
+  await page.setViewportSize({ width, height: 900 });
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
+  await page
+    .getByText("Ask MDE", { exact: true })
+    .first()
+    .waitFor({ timeout: 20000 });
+  const fit = await page.evaluate(async () => {
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return document.documentElement.scrollWidth <= window.innerWidth + 1;
+  });
+  assert(fit, `${label}: horizontal overflow at ${width}`);
+}
+
+async function verifySessionPage(ctx, identity, subject, label) {
+  step = `${label}: open page`;
+  const page = await ctx.newPage();
+  step = `${label}: navigation`;
+  await page.goto(base, { waitUntil: "domcontentloaded", timeout: 20000 });
+  step = `${label}: Ask MDE visibility`;
+  await page
+    .getByText("Ask MDE", { exact: true })
+    .first()
+    .waitFor({ timeout: 20000 });
+  step = `${label}: refresh`;
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
+  step = `${label}: Ask MDE visibility after refresh`;
+  await page
+    .getByText("Ask MDE", { exact: true })
+    .first()
+    .waitFor({ timeout: 20000 });
+  assert.equal(
+    await identity(),
+    subject,
+    `${label}: identity changed after refresh`,
+  );
+  for (const width of [1440, 390]) await verifyViewport(page, label, width);
+  console.log(
+    label +
+      ": native identity, Ask MDE visibility, refresh, 1440/390px width PASS",
+  );
+}
+
 async function verify(
   browser,
   account,
@@ -74,33 +148,7 @@ async function verify(
     viewport: { width: 1440, height: 900 },
   });
   try {
-    const identity = async () => {
-      step = `${label}: native identity`;
-      const response = await ctx.request.get(
-        `${base}/api/v2/organizations/default/people/me`,
-        {
-          failOnStatusCode: false,
-          maxRedirects: 0,
-          timeout: 15000,
-        },
-      );
-      assert.equal(
-        response.status(),
-        200,
-        `${label}: native identity request denied`,
-      );
-      const { person } = await response.json();
-      assert(
-        person && typeof person.id === "string" && person.revoked === false,
-        `${label}: invalid native identity`,
-      );
-      assert(
-        typeof person.email === "string" &&
-          person.email.toLowerCase() === account.email,
-        `${label}: wrong QA account`,
-      );
-      return person.id;
-    };
+    const identity = () => verifyIdentity(ctx, account, label);
     const subject = await identity();
     if (rendering) {
       await verifyNativeRendering(ctx, base, renderingOptions, (value) => {
@@ -110,49 +158,9 @@ async function verify(
         (await identity()) === subject,
         "QA identity changed during rendering",
       );
-      return subject;
+    } else {
+      await verifySessionPage(ctx, identity, subject, label);
     }
-    step = `${label}: open page`;
-    const page = await ctx.newPage();
-    step = `${label}: navigation`;
-    await page.goto(base, { waitUntil: "domcontentloaded", timeout: 20000 });
-    step = `${label}: Ask MDE visibility`;
-    await page
-      .getByText("Ask MDE", { exact: true })
-      .first()
-      .waitFor({ timeout: 20000 });
-    step = `${label}: refresh`;
-    await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
-    step = `${label}: Ask MDE visibility after refresh`;
-    await page
-      .getByText("Ask MDE", { exact: true })
-      .first()
-      .waitFor({ timeout: 20000 });
-    assert.equal(
-      await identity(),
-      subject,
-      `${label}: identity changed after refresh`,
-    );
-    for (const width of [1440, 390]) {
-      step = `${label}: ${width}px layout`;
-      await page.setViewportSize({ width, height: 900 });
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 20000 });
-      await page
-        .getByText("Ask MDE", { exact: true })
-        .first()
-        .waitFor({ timeout: 20000 });
-      const fit = await page.evaluate(async () => {
-        await new Promise((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-        return document.documentElement.scrollWidth <= window.innerWidth + 1;
-      });
-      assert(fit, `${label}: horizontal overflow at ${width}`);
-    }
-    console.log(
-      label +
-        ": native identity, Ask MDE visibility, refresh, 1440/390px width PASS",
-    );
     return subject;
   } finally {
     await ctx.close();

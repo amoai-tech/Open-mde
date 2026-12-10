@@ -27,6 +27,109 @@ export function classifyOperations(argsText) {
   return args.operations.length ? "array" : "empty_operations";
 }
 
+function collectToolEvent(calls, event) {
+  const id = event.toolCallId;
+  if (event.type === "TOOL_CALL_START" && typeof id === "string") {
+    calls.set(id, { name: event.toolCallName, args: "", ended: false });
+  }
+  const call = calls.get(id);
+  if (
+    event.type === "TOOL_CALL_ARGS" &&
+    call &&
+    typeof event.delta === "string"
+  )
+    call.args += event.delta;
+  if (event.type === "TOOL_CALL_END" && call) call.ended = true;
+  if (event.type === "TOOL_CALL_RESULT" && call)
+    call.result = event.content ?? event.result;
+}
+
+function parseJson(value) {
+  try {
+    return typeof value === "string" ? JSON.parse(value) : value;
+  } catch {
+    return undefined;
+  }
+}
+
+function drawDiagnostic(draw, ops, receipt) {
+  return {
+    argumentShape: classifyOperations(draw.args),
+    argumentBytes: Buffer.byteLength(draw.args),
+    ended: draw.ended,
+    operationCount: Array.isArray(ops) ? ops.length : null,
+    receiptStatus: ["rendered", "error"].includes(receipt?.status)
+      ? receipt.status
+      : "unknown",
+    applied: Number.isInteger(receipt?.applied) ? receipt.applied : null,
+    rejected: Array.isArray(receipt?.rejected) ? receipt.rejected.length : null,
+  };
+}
+
+function acceptedDraw(draw, ops, receipt) {
+  return (
+    draw.ended &&
+    Array.isArray(ops) &&
+    ops.length > 0 &&
+    ops.every(
+      (op) =>
+        op &&
+        typeof op === "object" &&
+        !Array.isArray(op) &&
+        op.version === "1.0",
+    ) &&
+    receipt?.status === "rendered" &&
+    Number.isInteger(receipt.applied) &&
+    receipt.applied === ops.length &&
+    Array.isArray(receipt.rejected) &&
+    receipt.rejected.length === 0
+  );
+}
+
+function collectCards(ops, titles, links) {
+  for (const op of ops) {
+    const components =
+      op.createSurface?.components ?? op.updateComponents?.components;
+    if (!Array.isArray(components)) continue;
+    for (const card of components) {
+      if (
+        card?.component !== "EntityCard" ||
+        typeof card.title !== "string" ||
+        typeof card.description !== "string"
+      )
+        continue;
+      titles.add(card.title);
+      if (typeof card.href === "string" && card.onClick === undefined)
+        links.set(card.title, card.href);
+      else links.delete(card.title);
+    }
+  }
+}
+
+function summarizeDraws(calls) {
+  const draws = [...calls.values()].filter((c) => c.name === "render_ui");
+  const titles = new Set();
+  const links = new Map();
+  const diagnostics = [];
+  let accepted = 0;
+  for (const draw of draws) {
+    const receipt = parseJson(draw.result);
+    const ops = parseJson(draw.args)?.operations;
+    diagnostics.push(drawDiagnostic(draw, ops, receipt));
+    if (!acceptedDraw(draw, ops, receipt)) continue;
+    accepted++;
+    collectCards(ops, titles, links);
+  }
+  return {
+    draws: draws.length,
+    titles: [...titles],
+    links,
+    accepted,
+    invalid: draws.length - accepted,
+    diagnostics,
+  };
+}
+
 export function renderTrace({ live = false } = {}) {
   const calls = new Map();
   const seen = new Set();
@@ -92,20 +195,7 @@ export function renderTrace({ live = false } = {}) {
           return;
         if (event.type === "RUN_FINISHED" && eventRunId !== runId) return;
       }
-      const id = event.toolCallId;
-      if (event.type === "TOOL_CALL_START" && typeof id === "string") {
-        calls.set(id, { name: event.toolCallName, args: "", ended: false });
-      }
-      const call = calls.get(id);
-      if (
-        event.type === "TOOL_CALL_ARGS" &&
-        call &&
-        typeof event.delta === "string"
-      )
-        call.args += event.delta;
-      if (event.type === "TOOL_CALL_END" && call) call.ended = true;
-      if (event.type === "TOOL_CALL_RESULT" && call)
-        call.result = event.content ?? event.result;
+      collectToolEvent(calls, event);
       if (
         event.type === "ACTIVITY_SNAPSHOT" &&
         event.activityType === "generative-ui-surface"
@@ -133,91 +223,15 @@ export function renderTrace({ live = false } = {}) {
       return outcome;
     },
     summarize() {
-      const draws = [...calls.values()].filter((c) => c.name === "render_ui");
-      const titles = new Set();
-      const links = new Map();
-      let accepted = 0,
-        invalid = 0;
-      const diagnostics = [];
-      for (const draw of draws) {
-        let parsedReceipt;
-        try {
-          parsedReceipt =
-            typeof draw.result === "string"
-              ? JSON.parse(draw.result)
-              : draw.result;
-        } catch {
-          /* malformed receipt */
-        }
-        let args;
-        try {
-          args = JSON.parse(draw.args);
-        } catch {
-          /* incomplete JSON */
-        }
-        const ops = args?.operations;
-        diagnostics.push({
-          argumentShape: classifyOperations(draw.args),
-          argumentBytes: Buffer.byteLength(draw.args),
-          ended: draw.ended,
-          operationCount: Array.isArray(ops) ? ops.length : null,
-          receiptStatus: ["rendered", "error"].includes(parsedReceipt?.status)
-            ? parsedReceipt.status
-            : "unknown",
-          applied: Number.isInteger(parsedReceipt?.applied)
-            ? parsedReceipt.applied
-            : null,
-          rejected: Array.isArray(parsedReceipt?.rejected)
-            ? parsedReceipt.rejected.length
-            : null,
-        });
-        const receipt = parsedReceipt;
-        if (
-          !draw.ended ||
-          !Array.isArray(ops) ||
-          !ops.length ||
-          !ops.every(
-            (op) =>
-              op &&
-              typeof op === "object" &&
-              !Array.isArray(op) &&
-              op.version === "1.0",
-          ) ||
-          receipt?.status !== "rendered" ||
-          !Number.isInteger(receipt.applied) ||
-          receipt.applied !== ops.length ||
-          !Array.isArray(receipt.rejected) ||
-          receipt.rejected.length !== 0
-        ) {
-          invalid++;
-          continue;
-        }
-        accepted++;
-        for (const op of ops) {
-          const components =
-            op.createSurface?.components ?? op.updateComponents?.components;
-          if (!Array.isArray(components)) continue;
-          for (const card of components) {
-            if (
-              card?.component === "EntityCard" &&
-              typeof card.title === "string" &&
-              typeof card.description === "string"
-            ) {
-              titles.add(card.title);
-              if (typeof card.href === "string" && card.onClick === undefined)
-                links.set(card.title, card.href);
-              else links.delete(card.title);
-            }
-          }
-        }
-      }
+      const { draws, titles, links, accepted, invalid, diagnostics } =
+        summarizeDraws(calls);
       return {
         outcome,
         frames,
         topicBound: Boolean(topic),
         surfaces,
         replayComplete,
-        draws: draws.length,
+        draws,
         accepted,
         invalid,
         diagnostics,
@@ -231,7 +245,7 @@ export function renderTrace({ live = false } = {}) {
             c.ended &&
             c.result != null,
         ),
-        titles: [...titles],
+        titles,
         links,
       };
     },
@@ -318,17 +332,7 @@ export async function verifyCards(page, titles, links) {
   );
 }
 
-export async function verifyNativeRendering(
-  ctx,
-  base,
-  { research, scenario: selection, repeat },
-  setStep,
-) {
-  assert(
-    !research || !selection || selection === "research",
-    "--research can only be combined with --scenario research or no scenario",
-  );
-  const org = `${base}/api/v2/organizations/default`;
+async function discoverBot(ctx, org, setStep) {
   setStep("rendering: native bot discovery");
   const roster = await ctx.request.get(`${org}/bots?search=Ask%20MDE`, {
     maxRedirects: 0,
@@ -339,6 +343,15 @@ export async function verifyNativeRendering(
     (bot) => bot.name === "Ask MDE",
   );
   assert(bots.length === 1, "Expected exactly one Ask MDE bot");
+
+  return bots[0].id;
+}
+
+function renderingCases(research, selection) {
+  assert(
+    !research || !selection || selection === "research",
+    "--research can only be combined with --scenario research or no scenario",
+  );
 
   const cases = [1, 10].map((count) => ({
     key: count === 1 ? "one" : "ten",
@@ -367,134 +380,195 @@ export async function verifyNativeRendering(
         "Do not book or contact anyone.",
     });
 
-  const selected = selection
-    ? cases.filter((entry) => entry.key === selection)
-    : cases;
-  for (const scenario of Array.from(
-    { length: repeat },
-    () => selected,
-  ).flat()) {
-    setStep(`rendering: ${scenario.name} create fresh QA conversation`);
-    const created = await ctx.request.post(`${org}/conversations`, {
-      data: { botIds: [bots[0].id] },
-      headers: { "Idempotency-Key": randomUUID() },
-      maxRedirects: 0,
-      timeout: 15_000,
-    });
-    assert(created.status() === 201, "Could not create fresh QA conversation");
-    const { conversation } = await created.json();
+  return selection ? cases.filter((entry) => entry.key === selection) : cases;
+}
+
+async function createConversation(ctx, org, botId, scenario, setStep) {
+  setStep(`rendering: ${scenario.name} create fresh QA conversation`);
+  const created = await ctx.request.post(`${org}/conversations`, {
+    data: { botIds: [botId] },
+    headers: { "Idempotency-Key": randomUUID() },
+    maxRedirects: 0,
+    timeout: 15_000,
+  });
+  assert(created.status() === 201, "Could not create fresh QA conversation");
+  const { conversation } = await created.json();
+  assert(
+    typeof conversation?.id === "string" &&
+      /^channel_[a-f0-9-]+$/.test(conversation.id),
+    "Invalid native conversation identifier",
+  );
+  return conversation.id;
+}
+
+async function submitScenario(
+  page,
+  base,
+  conversationId,
+  scenario,
+  trace,
+  setStep,
+) {
+  setStep(`rendering: ${scenario.name} open conversation`);
+  await page.goto(`${base}/channel/${conversationId}`, {
+    waitUntil: "domcontentloaded",
+    timeout: 20_000,
+  });
+  await page.locator(editorSelector).waitFor({ timeout: 20_000 });
+  assert(
+    new URL(page.url()).origin === base &&
+      new URL(page.url()).pathname === `/channel/${conversationId}`,
+    "Unexpected QA conversation destination",
+  );
+  setStep(`rendering: ${scenario.name} fill native prompt`);
+  await page.locator(editorSelector).fill(scenario.prompt, { timeout: 20_000 });
+  setStep(`rendering: ${scenario.name} submit native prompt`);
+  await page.locator('[data-slot="composer-send"]').click({ timeout: 15_000 });
+  setStep(`rendering: ${scenario.name} wait for gateway run outcome`);
+  await waitForOutcome(trace);
+}
+
+function validateSummary(trace, scenario) {
+  const summary = trace.summarize();
+  console.log(
+    scenario.name +
+      ": " +
+      JSON.stringify({
+        outcome: summary.outcome,
+        draws: summary.draws,
+        accepted: summary.accepted,
+        invalid: summary.invalid,
+        surfaces: summary.surfaces,
+        cards: summary.titles.length,
+        diagnostics: summary.diagnostics,
+      }),
+  );
+  // A later successful call must not conceal the original malformed call.
+  assert(
+    summary.guide &&
+      summary.draws > 0 &&
+      summary.invalid === 0 &&
+      summary.accepted === summary.draws &&
+      summary.surfaces > 0,
+    "Native rendering contract failed",
+  );
+  const titles = scenario.titles ?? summary.titles;
+  if (scenario.titles) {
     assert(
-      typeof conversation?.id === "string" &&
-        /^channel_[a-f0-9-]+$/.test(conversation.id),
-      "Invalid native conversation identifier",
+      summary.titles.length === titles.length &&
+        titles.every((title) => summary.titles.includes(title)),
+      "Unexpected synthetic card count or titles",
     );
-    const page = await ctx.newPage();
-    try {
-      let trace = renderTrace({ live: true });
-      let phase = "initial render";
-      const pageErrors = { "initial render": 0, refresh: 0, mobile: 0 };
-      page.on("pageerror", () => pageErrors[phase]++);
-      page.on("websocket", (ws) => {
-        ws.on("framesent", ({ payload }) => trace.join(payload));
-        ws.on("framereceived", ({ payload }) => trace.ingest(payload));
-      });
-      setStep(`rendering: ${scenario.name} open conversation`);
-      await page.goto(`${base}/channel/${conversation.id}`, {
-        waitUntil: "domcontentloaded",
-        timeout: 20_000,
-      });
-      await page.locator(editorSelector).waitFor({ timeout: 20_000 });
-      assert(
-        new URL(page.url()).origin === base &&
-          new URL(page.url()).pathname === `/channel/${conversation.id}`,
-        "Unexpected QA conversation destination",
-      );
-      setStep(`rendering: ${scenario.name} fill native prompt`);
-      await page
-        .locator(editorSelector)
-        .fill(scenario.prompt, { timeout: 20_000 });
-      setStep(`rendering: ${scenario.name} submit native prompt`);
-      await page
-        .locator('[data-slot="composer-send"]')
-        .click({ timeout: 15_000 });
-      setStep(`rendering: ${scenario.name} wait for gateway run outcome`);
-      await waitForOutcome(trace);
-      const summary = trace.summarize();
-      console.log(
-        scenario.name +
-          ": " +
-          JSON.stringify({
-            outcome: summary.outcome,
-            draws: summary.draws,
-            accepted: summary.accepted,
-            invalid: summary.invalid,
-            surfaces: summary.surfaces,
-            cards: summary.titles.length,
-            diagnostics: summary.diagnostics,
-          }),
-      );
-      // A later successful call must not conceal the original malformed call.
-      assert(
-        summary.guide &&
-          summary.draws > 0 &&
-          summary.invalid === 0 &&
-          summary.accepted === summary.draws &&
-          summary.surfaces > 0,
-        "Native rendering contract failed",
-      );
-      const titles = scenario.titles ?? summary.titles;
-      if (scenario.titles) {
-        assert(
-          summary.titles.length === titles.length &&
-            titles.every((title) => summary.titles.includes(title)),
-          "Unexpected synthetic card count or titles",
-        );
-      } else {
-        assert(
-          summary.research && titles.length >= 1 && titles.length <= 3,
-          "Public research did not produce grounded candidate cards",
-        );
-      }
-      setStep(`rendering: ${scenario.name} verify actual cards`);
-      await verifyCards(page, titles, scenario.titles ? null : summary.links);
-      setStep(`rendering: ${scenario.name} refresh conversation`);
-      phase = "refresh";
-      trace = renderTrace();
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
-      setStep(`rendering: ${scenario.name} restored composer`);
-      await page.locator(editorSelector).waitFor({ timeout: 20_000 });
-      assert(
-        new URL(page.url()).origin === base &&
-          new URL(page.url()).pathname === `/channel/${conversation.id}`,
-        "Conversation changed after refresh",
-      );
-      setStep(`rendering: ${scenario.name} restored native cards`);
-      try {
-        await verifyCards(page, titles, scenario.titles ? null : summary.links);
-      } catch (error) {
-        const replay = trace.summarize();
-        console.log(
-          `Replay evidence: ${JSON.stringify({
-            replayComplete: replay.replayComplete,
-            replaySnapshots: replay.surfaces,
-            nativeSurfaceCount: await page.locator(surfaceSelector).count(),
-          })}`,
-        );
-        throw error;
-      }
-      setStep(`rendering: ${scenario.name} mobile layout`);
-      phase = "mobile";
-      await page.setViewportSize({ width: 390, height: 900 });
-      await verifyCards(page, titles, scenario.titles ? null : summary.links);
-      assert(
-        Object.values(pageErrors).every((count) => count === 0),
-        `Browser errors during native rendering: ${JSON.stringify(pageErrors)}`,
-      );
-      console.log(
-        `${scenario.name}: visible native cards, refresh and 390px PASS`,
-      );
-    } finally {
-      await page.close();
-    }
+  } else {
+    assert(
+      summary.research && titles.length >= 1 && titles.length <= 3,
+      "Public research did not produce grounded candidate cards",
+    );
+  }
+  return { titles, links: scenario.titles ? null : summary.links };
+}
+
+async function verifyRefresh(
+  page,
+  base,
+  conversationId,
+  scenario,
+  trace,
+  titles,
+  links,
+  setStep,
+) {
+  await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
+  setStep(`rendering: ${scenario.name} restored composer`);
+  await page.locator(editorSelector).waitFor({ timeout: 20_000 });
+  assert(
+    new URL(page.url()).origin === base &&
+      new URL(page.url()).pathname === `/channel/${conversationId}`,
+    "Conversation changed after refresh",
+  );
+  setStep(`rendering: ${scenario.name} restored native cards`);
+  try {
+    await verifyCards(page, titles, links);
+  } catch (error) {
+    const replay = trace.summarize();
+    console.log(
+      `Replay evidence: ${JSON.stringify({
+        replayComplete: replay.replayComplete,
+        replaySnapshots: replay.surfaces,
+        nativeSurfaceCount: await page.locator(surfaceSelector).count(),
+      })}`,
+    );
+    throw error;
+  }
+}
+
+async function runScenario(ctx, base, conversationId, scenario, setStep) {
+  const page = await ctx.newPage();
+  let trace = renderTrace({ live: true });
+  let phase = "initial render";
+  const pageErrors = new Map([
+    ["initial render", 0],
+    ["refresh", 0],
+    ["mobile", 0],
+  ]);
+  page.on("pageerror", () =>
+    pageErrors.set(phase, (pageErrors.get(phase) ?? 0) + 1),
+  );
+  page.on("websocket", (ws) => {
+    ws.on("framesent", ({ payload }) => trace.join(payload));
+    ws.on("framereceived", ({ payload }) => trace.ingest(payload));
+  });
+  try {
+    await submitScenario(page, base, conversationId, scenario, trace, setStep);
+    const { titles, links } = validateSummary(trace, scenario);
+    setStep(`rendering: ${scenario.name} verify actual cards`);
+    await verifyCards(page, titles, links);
+    setStep(`rendering: ${scenario.name} refresh conversation`);
+    phase = "refresh";
+    trace = renderTrace();
+    await verifyRefresh(
+      page,
+      base,
+      conversationId,
+      scenario,
+      trace,
+      titles,
+      links,
+      setStep,
+    );
+    setStep(`rendering: ${scenario.name} mobile layout`);
+    phase = "mobile";
+    await page.setViewportSize({ width: 390, height: 900 });
+    await verifyCards(page, titles, links);
+    assert(
+      [...pageErrors.values()].every((count) => count === 0),
+      `Browser errors during native rendering: ${JSON.stringify(Object.fromEntries(pageErrors))}`,
+    );
+    console.log(
+      `${scenario.name}: visible native cards, refresh and 390px PASS`,
+    );
+  } finally {
+    await page.close();
+  }
+}
+
+export async function verifyNativeRendering(
+  ctx,
+  base,
+  { research, scenario: selection, repeat },
+  setStep,
+) {
+  const cases = renderingCases(research, selection);
+  const org = `${base}/api/v2/organizations/default`;
+  const botId = await discoverBot(ctx, org, setStep);
+  for (const scenario of Array.from({ length: repeat }, () => cases).flat()) {
+    const conversationId = await createConversation(
+      ctx,
+      org,
+      botId,
+      scenario,
+      setStep,
+    );
+    await runScenario(ctx, base, conversationId, scenario, setStep);
   }
 }

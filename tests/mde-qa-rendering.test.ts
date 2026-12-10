@@ -126,7 +126,7 @@ describe("Native rendering QA event contract", () => {
     );
     expect(trace.summarize()).toMatchObject({ accepted: 0, invalid: 4 });
   });
-  test("recognizes completed guide and research calls, errors, and updated cards", () => {
+  test("recognizes completed guide and research calls", () => {
     const trace = newTrace();
     for (const [id, name] of [
       ["guide", "read_ui_guide"],
@@ -144,6 +144,10 @@ describe("Native rendering QA event contract", () => {
         content: "result",
       });
     }
+    expect(trace.summarize()).toMatchObject({ guide: true, research: true });
+  });
+  test("recognizes updated native cards and failed outcomes", () => {
+    const trace = newTrace();
     draw(
       trace,
       "updated",
@@ -171,8 +175,6 @@ describe("Native rendering QA event contract", () => {
     );
     event(trace, { type: "RUN_ERROR" });
     expect(trace.summarize()).toMatchObject({
-      guide: true,
-      research: true,
       outcome: "failed",
       titles: ["Updated QA"],
       links: new Map([["Updated QA", "https://example.com/listing"]]),
