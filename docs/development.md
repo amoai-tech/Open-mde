@@ -233,3 +233,33 @@ runs offline configuration regressions, not an authenticated journey.
 Two administrator sessions do not prove restricted customer authorization,
 conversation isolation, AI tool execution or business transactions.
 See [SAN-1766](https://linear.app/amo100/issue/SAN-1766).
+
+### Native rendering regression (SAN-1819)
+
+For a targeted rendering check use the existing **dedicated QA account 2**
+and its private state file. The default two-account replay is unchanged.
+These opt-in modes create fresh QA conversations in the existing Railway
+development tenant and invoke the real model (and, with --research, public
+Exa research). They do not book, pay, contact a listing or write business data.
+
+```sh
+node scripts/mde-qa-browser.mjs --rendering --check-config
+node scripts/mde-qa-browser.mjs --rendering
+node scripts/mde-qa-browser.mjs --rendering --research
+bun test tests/mde-qa-browser.test.ts tests/mde-qa-rendering.test.ts
+```
+
+The rendering mode requires QA2_TEST_EMAIL and the corresponding authenticated
+private account2 state. It checks one and ten synthetic native cards, completed
+AG-UI arguments and tool receipts, accepted surface activity, unique card
+titles, actual browser visibility, refresh and 390px layout. Research additionally
+requires an Exa search result and one to three linked native candidate cards.
+Any malformed or rejected draw fails the check even if a later draw succeeds;
+the summary distinguishes invalid and accepted calls without exposing payloads.
+A public research case with no grounded results is inconclusive for rendering,
+not proof of a renderer bug. This is a bounded diagnostic, not a guarantee of
+model compliance or verified inventory, availability, authorized media, full
+two-account isolation or production readiness. Repeat in fresh conversations
+when testing reproducibility; use the default two-account mode for its original
+scope. Do not change native validation or provider configuration to make a
+failing test pass.

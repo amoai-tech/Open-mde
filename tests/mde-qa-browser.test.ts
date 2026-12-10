@@ -18,9 +18,18 @@ const emails = {
   QA2_TEST_EMAIL: "qa-two@example.invalid",
 };
 
-function check(env: Record<string, string>, configOnly = true) {
+function check(
+  env: Record<string, string>,
+  configOnly = true,
+  flags: string[] = [],
+) {
   const result = Bun.spawnSync(
-    [process.execPath, runner, ...(configOnly ? ["--check-config"] : [])],
+    [
+      process.execPath,
+      runner,
+      ...(configOnly ? ["--check-config"] : []),
+      ...flags,
+    ],
     {
       env: {
         PATH: process.env.PATH ?? "",
@@ -148,4 +157,23 @@ describe("MDE QA state safety and diagnostics", () => {
       });
     },
   );
+});
+
+describe("Opt-in native rendering QA", () => {
+  test("one explicitly selected QA account is allowed only in rendering mode", () => {
+    const result = check({ QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL }, true, [
+      "--rendering",
+    ]);
+    expect(result.code).toBe(0);
+    expect(result.output).toContain(
+      "one rendering QA account (not isolation proof)",
+    );
+    expect(check({ QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL }).code).not.toBe(0);
+  });
+  test("rendering mode still requires an explicit QA identity", () => {
+    expect(check({}, true, ["--rendering"]).code).not.toBe(0);
+  });
+  test("research cannot be enabled on the default session replay", () => {
+    expect(check(emails, true, ["--research"]).code).not.toBe(0);
+  });
 });

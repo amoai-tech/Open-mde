@@ -3,12 +3,25 @@ import { realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { verifyNativeRendering } from "./mde-qa-rendering.mjs";
 
 const base = "https://mde-openbot-development.up.railway.app";
 const require = createRequire(import.meta.url);
 let step = "configuration";
 
-function config(env) {
+function config(env, rendering) {
+  if (rendering) {
+    if (!env.QA2_TEST_EMAIL?.trim())
+      throw new Error("Missing QA variables: QA2_TEST_EMAIL");
+    return [
+      {
+        email: env.QA2_TEST_EMAIL.trim().toLowerCase(),
+        state:
+          env.QA2_TEST_STORAGE_STATE ||
+          join(homedir(), ".local", "state", "mde-qa", "account2.json"),
+      },
+    ];
+  }
   const required = ["QA_TEST_EMAIL", "QA2_TEST_EMAIL"];
   const missing = required.filter((name) => !env[name]?.trim());
   if (missing.length)
@@ -47,7 +60,13 @@ function privateState(file) {
   return [info.dev, info.ino].join(":");
 }
 
-async function verify(browser, account, label) {
+async function verify(
+  browser,
+  account,
+  label,
+  rendering = false,
+  research = false,
+) {
   step = `${label}: open browser context`;
   const ctx = await browser.newContext({
     storageState: account.state,
@@ -82,6 +101,16 @@ async function verify(browser, account, label) {
       return person.id;
     };
     const subject = await identity();
+    if (rendering) {
+      await verifyNativeRendering(ctx, base, research, (value) => {
+        step = value;
+      });
+      assert(
+        (await identity()) === subject,
+        "QA identity changed during rendering",
+      );
+      return subject;
+    }
     step = `${label}: open page`;
     const page = await ctx.newPage();
     step = `${label}: navigation`;
@@ -130,15 +159,20 @@ async function verify(browser, account, label) {
 }
 
 async function main() {
-  const accounts = config(process.env);
+  const rendering = process.argv.includes("--rendering");
+  const research = process.argv.includes("--research");
+  assert(!research || rendering, "--research requires --rendering");
+  const accounts = config(process.env, rendering);
   console.log(
-    "QA configuration: two email variables present; distinct accounts",
+    rendering
+      ? "QA configuration: one rendering QA account (not isolation proof)"
+      : "QA configuration: two email variables present; distinct accounts",
   );
   if (process.argv.includes("--check-config")) return;
   step = "private browser state";
   const fingerprints = accounts.map((account) => privateState(account.state));
   assert(
-    fingerprints[0] !== fingerprints[1],
+    rendering || fingerprints[0] !== fingerprints[1],
     "Browser state files must not refer to the same file",
   );
   step = "load Playwright";
@@ -167,6 +201,13 @@ async function main() {
     ),
   });
   try {
+    if (rendering) {
+      await verify(browser, accounts[0], "QA account 2", true, research);
+      console.log(
+        "Native rendering QA passed. No business writes performed; two-account isolation not tested.",
+      );
+      return;
+    }
     const first = await verify(browser, accounts[0], "QA account 1");
     const second = await verify(browser, accounts[1], "QA account 2");
     step = "compare native subjects";
@@ -191,7 +232,7 @@ main().catch((error) => {
     console.error(`${step}: ${error.message}`);
   } else if (step === "private browser state" && error?.code === "ENOENT") {
     console.error(
-      "QA browser state missing: supply two existing private authenticated state files.",
+      "QA browser state missing: supply the required existing private authenticated state file(s).",
     );
   } else {
     const kind = ["TimeoutError", "SyntaxError", "TypeError", "Error"].includes(
