@@ -1,0 +1,14 @@
+scripts/mde-graphify.test.ts
+  h_19419f0c5aa8e2 259-290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ea26be1513b208b104d72c104c4237b7618aa97",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
