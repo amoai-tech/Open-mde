@@ -1,0 +1,22 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 3,22-31,34-36
+agent-mastra/bun.lock
+  h_19419f0c5aa8e2 21-23,1115
+agent-mastra/package.json
+  h_19419f0c5aa8e2 16-18
+agent-mastra/src/mastra/dependency-security.test.ts
+  h_19419f0c5aa8e2 1-38
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 80-83,90-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f4605e44dbd128697a25a63957acb0c321f5840c",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
