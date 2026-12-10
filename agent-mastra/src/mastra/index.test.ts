@@ -385,7 +385,11 @@ test("MDE native agent receives the versioned full prompt with a short public ro
           'const roster = await app.request("/api/agents", { headers });',
           "assert.equal(roster.status, 200);",
           'assert.deepEqual(Object.keys(await roster.json()), ["ask-mde"]);',
+          'assert.deepEqual(Object.keys(await mastra.getAgent("ask-mde").listTools()).sort(), ["getRentalDetails", "searchRentals"]);',
           'assert.equal((await app.request("/api/agents", { headers: {} })).status, 401);',
+          'assert.equal((await app.request("/api/agents/openbot", { headers })).status, 404);',
+          'assert.equal((await app.request("/api/agents/ask-mde/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: "Do not execute" }) })).status, 401);',
+          'assert.equal((await app.request("/api/agents/ask-mde/generate", { method: "POST", headers: { ...headers, "x-openbot-agent-token": "wrong-fixture-token" }, body: JSON.stringify({ messages: "Do not execute" }) })).status, 401);',
           `const context = ${JSON.stringify(context)};`,
           'const response = await app.request("/api/agents/ask-mde/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
           "assert.equal(response.status, 200);",
@@ -443,6 +447,17 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
     symlinkSync(join(root, "shared"), join(directory, "shared"), "dir");
     const packageDir = join(directory, "examples/mde");
     mkdirSync(packageDir, { recursive: true });
+    // The relocated harness includes its real rental modules, just like the image.
+    symlinkSync(
+      join(root, "examples/mde/rentals"),
+      join(packageDir, "rentals"),
+      "dir",
+    );
+    symlinkSync(
+      join(root, "examples/mde/data"),
+      join(packageDir, "data"),
+      "dir",
+    );
     const fixtures = [
       { reason: "missing_file", contents: null, enabled: true },
       { reason: "unreadable_file", contents: null, enabled: true },
@@ -489,6 +504,7 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
             'const roster = await app.request("/api/agents", { headers });',
             "assert.equal(roster.status, 200);",
             'assert.deepEqual(Object.keys(await roster.json()), ["openbot"]);',
+            'assert.deepEqual(Object.keys(await mastra.getAgent("openbot").listTools()), []);',
             'const capabilities = await app.request("/openbot/capabilities", { headers });',
             "assert.equal(capabilities.status, 200);",
             'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',

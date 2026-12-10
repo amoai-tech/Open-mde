@@ -63,6 +63,10 @@ run scripts/private-workflow-init.ts
 test "$(inventory)" = "$expected"
 schema_dump > "$scratch/after.sql"
 diff -u "$scratch/before.sql" "$scratch/after.sql"
+export MDE_QA_RUN_EXP=$(( $(date +%s) * 1000 + 120000 ))
+run scripts/private-run-authority-probe.ts claim
+run scripts/private-run-authority-probe.ts replay
+unset MDE_QA_RUN_EXP
 printf 'Generated private tables (exact):\n%s\n' "$expected"
 # Separate owner and runtime, no grants on public or ability to create objects.
 sql -Atc "select relname, pg_get_userbyid(relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mastra_private' and c.relkind='r' order by relname"

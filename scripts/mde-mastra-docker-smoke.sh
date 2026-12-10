@@ -13,6 +13,31 @@ trap cleanup EXIT
 printf 'agents: [ QA_FIXTURE_PRIVATE_MARKER\n' > "$fixture"
 chmod 644 "$fixture"
 common=(--network none -e MANAGED_AGENT_TOKEN=qa-fixture-only -e DO_NOT_TRACK=1 -e MASTRA_TELEMETRY_DISABLED=true)
+# Execute from the rental source directory as the image's default non-root user.
+# This exercises the symlink target, not a conveniently hoisted package in /app.
+docker run --rm --pull=never --network none --workdir /examples/mde/rentals --entrypoint bun "$image" -e '
+  import { z } from "zod";
+  import { statSync } from "node:fs";
+  if (process.getuid?.() === 0 || !z.string().safeParse("qa").success) throw Error("Non-root dependency import failed");
+  const target = statSync("/app/node_modules");
+  if (target.uid !== 0 || target.gid !== process.getgid?.() || (target.mode & 0o050) !== 0o050 || (target.mode & 0o020) !== 0) throw Error("Unexpected dependency ownership or permissions");
+'
+echo 'Non-root rental dependency import and directory permissions: PASS'
+# Check the direct source imports as well as the built bundle. Moving /examples to
+# /app/examples would break the three-level relative paths in the harness.
+docker run --rm --pull=never --network none --workdir /app/src/mastra --entrypoint bun "$image" -e '
+  import { resolve } from "node:path";
+  import { existsSync } from "node:fs";
+  const source = resolve("/app/src/mastra", "../../../examples/mde/rentals/db.ts");
+  if (source !== "/examples/mde/rentals/db.ts" || !existsSync(source) || process.getuid?.() === 0) throw Error("Rental source layout mismatch");
+  const tools = await import("/app/src/mastra/mde-tools.ts");
+  const actor = await import("/app/src/mastra/actor.ts");
+  const consent = await import("/app/src/mastra/private-run-authority.ts");
+  if (!tools.mdeRentalTools.searchRentals || typeof actor.connectActorResolver !== "function" || typeof consent.authorizeViewingResume !== "function") throw Error("Rental harness import failed");
+'
+echo 'Non-root direct rental, actor and consent source imports: PASS'
+
+
 for mode in enabled disabled invalid; do
   flags=()
   provider=()

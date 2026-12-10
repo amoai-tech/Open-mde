@@ -3,6 +3,12 @@
 # Never connects to hosted Supabase, native OpenBot or legacy MDE.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# Check the Bun/Node types with the pinned workspace dependencies before SQL QA.
+if [[ ! -x node_modules/.bin/tsc ]]; then
+  echo 'Install pinned workspace dependencies with bun install --frozen-lockfile before SQL QA.' >&2
+  exit 1
+fi
+bunx --no-install tsc -p examples/mde/rentals/tsconfig.json --noEmit
 name="mde-viewing-qa-$(id -u)-$$"
 qa_password="$(openssl rand -hex 24)"
 logs="$(mktemp -d /tmp/mde-viewing-logs.XXXXXX)"
@@ -12,8 +18,8 @@ cleanup() {
   rm -rf -- "$logs"
 }
 trap cleanup EXIT
-docker run --rm -d --name "$name" \
-  -e POSTGRES_PASSWORD="$qa_password" -e POSTGRES_DB=mde_viewing_qa \
+POSTGRES_PASSWORD="$qa_password" docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
+  -e POSTGRES_PASSWORD -e POSTGRES_DB=mde_viewing_qa \
   "$image" >/dev/null
 ready=false
 for _ in $(seq 1 30); do
@@ -247,10 +253,62 @@ cmp supabase/schemas/_custom/business_runtime_roles.sql "$role_migration"
 sql -1 < "$role_migration" >/dev/null
 test "$(sql -At -c "select not rolcanlogin from pg_roles where rolname = 'mde_business_login';")" = t
 # Exercise preservation with a disposable, random credential; no secret output.
-sql -c "alter role mde_business_login login password '$qa_password';" >/dev/null
+# Send the disposable random credential over stdin, never a process argument.
+printf "alter role mde_business_login login password '%s';\n" "$qa_password" | sql >/dev/null
 sql -1 < "$role_migration" >/dev/null
 test "$(sql -At -c "select rolcanlogin and rolpassword is not null from pg_authid where rolname = 'mde_business_login';")" = t
 echo 'Role DDL replay preserves disabled login and provisioned credential: PASS'
 echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 
 echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owner + agency read, revocation, rollback, concurrency).'
+
+# Use the same fixture and restricted login, not a second database or hosted data.
+# Require exactly one loopback mapping. Do not accept a wildcard or IPv6 fallback.
+port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
+if [[ ! "$port" =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+  echo 'Invalid disposable PostgreSQL loopback port' >&2
+  exit 1
+fi
+# SQL-only fixture helper still has EXECUTE here. The runtime must reject this extra
+# capability; then revoke fixture-only grants before testing the canonical adapter.
+MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'
+sql -c 'revoke execute on function public.qa_actor_token(uuid,timestamp with time zone) from public,mde_business_login;' >/dev/null
+sql -c 'revoke execute on function public.qa_actor_token_at(uuid,timestamp with time zone,timestamp with time zone) from public,mde_business_login;' >/dev/null
+# SAN-1780 isolated actor candidate. The real dedicated login, not a SET ROLE
+# from a privileged session, resolves only the pinned native development issuer.
+# Send the disposable random credential over stdin, never a process argument.
+printf "alter role mde_actor_resolver_login login password '%s';\n" "$qa_password" | sql >/dev/null
+sql <<'SQL' >/dev/null
+insert into public.profiles(id, identity_issuer, identity_subject, email) values
+ ('11111111-1111-4111-8111-111111111112','mde-native-development','qa-native-a','native-a@example.invalid'),
+ ('22222222-2222-4222-8222-222222222223','mde-native-development','qa-native-b','native-b@example.invalid'),
+ ('33333333-3333-4333-8333-333333333334','other-issuer','qa-native-foreign','native-foreign@example.invalid');
+SQL
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-actor-postgres.integration.test.ts tests/mde-rentals-postgres.integration.test.ts agent-mastra/src/mastra/mde-rentals-native.integration.test.ts agent-mastra/src/mastra/private-run-authority.test.ts
+
+# The resolver also needs schema USAGE on its capability role.
+sql -c 'revoke usage on schema mde_private from mde_actor_resolver;' >/dev/null
+MDE_ACTOR_QA_SCHEMA_DRIFT=1 \
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-actor-postgres.integration.test.ts --test-name-pattern 'resolver denies missing schema USAGE'
+sql -c 'grant usage on schema mde_private to mde_actor_resolver;' >/dev/null
+
+# Negative schema drift: required USAGE is distinct from EXECUTE.
+for role in mde_business_login mde_rental_reader; do
+  sql -c "revoke usage on schema mde_private from $role;" >/dev/null
+  MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+  MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+    bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'
+  sql -c "grant usage on schema mde_private to $role;" >/dev/null
+done
+
+# Negative role-drift test: reduce permissions in the disposable fixture.
+# Every failure exits through cleanup, which destroys the entire --rm container.
+sql -c 'grant mde_rental_reader to mde_business_login with set false, inherit false, admin false;' >/dev/null
+MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'

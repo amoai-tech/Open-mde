@@ -70,6 +70,22 @@ test("native Mastra opt-in retains the same Ask MDE identity, guidance and skill
   expect(remote[0].system_prompt).toContain("Never invent listings");
 });
 
+test("rentals skill directs search and exact details through one canonical instruction", () => {
+  const { skills } = parse(read("skills.yaml"));
+  const rentals = skills.find(
+    (skill: { slug: string }) => skill.slug === "rentals",
+  );
+  expect(rentals.instructions).toContain(
+    "Use searchRentals first for canonical MDE inventory",
+  );
+  expect(rentals.instructions).toContain(
+    "Use getRentalDetails with the exact returned listingId",
+  );
+  expect(rentals.instructions).not.toContain(
+    "Search connected MDE rental inventory by budget",
+  );
+});
+
 test("MDE package does not declare unconnected business tools or knowledge", () => {
   const { skills } = parse(read("skills.yaml"));
   for (const skill of skills) {
