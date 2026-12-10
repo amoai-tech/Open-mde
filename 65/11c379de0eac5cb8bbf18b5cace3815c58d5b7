@@ -1,0 +1,22 @@
+app/src/lib/copilot/surface-lifecycle.ts
+  h_19419f0c5aa8e2 20,54-56,58,62-68,71,82,87
+app/tests/a2ui-frame.fixture.tsx
+  h_19419f0c5aa8e2 11,160-196,215-219,234
+app/tests/a2ui-frame.test.tsx
+  h_19419f0c5aa8e2 298,300-323,332-342,354-358,361,369-370
+app/tests/a2ui.test.tsx
+  h_19419f0c5aa8e2 378,384,386-392,394-416,418-424,428,434,436-439,441-442,446-495,498-499,505,510-515
+examples/mde/agents.yaml
+  h_19419f0c5aa8e2 30-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6511c379de0eac5cb8bbf18b5cace3815c58d5b7",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
