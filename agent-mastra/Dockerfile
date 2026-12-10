@@ -25,10 +25,12 @@ RUN bunx mastra build --dir src/mastra
 # Keep the CLI/platform tree and intermediate artifacts in the build stage.
 FROM oven/bun:1.4-alpine
 WORKDIR /app
-COPY --from=build /app/package.json ./package.json
+COPY --from=build --chmod=644 /app/package.json ./package.json
 COPY --from=build /app/.mastra/output ./.mastra/output
-COPY --from=build /app/src/mastra/provider-env.ts ./src/mastra/provider-env.ts
-COPY --from=build /app/examples/mde/agents.yaml ./examples/mde/agents.yaml
+COPY --from=build --chmod=644 /app/src/mastra/provider-env.ts ./src/mastra/provider-env.ts
+COPY --from=build --chmod=644 /app/examples/mde/agents.yaml ./examples/mde/agents.yaml
+# COPY --chmod may also apply to implicit parent directories; ensure bun can traverse them.
+RUN chmod 755 /app/src /app/src/mastra /app/examples /app/examples/mde
 
 ENV PORT=4213 NODE_ENV=production MASTRA_PROJECT_ROOT=/app
 EXPOSE 4213

@@ -3,6 +3,7 @@ import type {
   ToolExecuteCallContext,
   ToolExecutionContext,
 } from "@mastra/core/tools";
+import { z } from "zod";
 import {
   businessDatabaseConfig,
   connectBusinessDatabase,
@@ -14,6 +15,7 @@ import {
   createMdeRentalToolDefinitions,
   createRentalDatabaseAccess,
 } from "./mde-tools";
+import { SearchRentalsInputSchema } from "./rental-contract";
 
 // Explicit empty fixture environment: do not delete or restore process-wide settings.
 // Exercise the same configured connection constructor and Mastra tool definitions.
@@ -51,6 +53,10 @@ describe("MDE rental tools", () => {
     for (const result of [
       await required(searchRentalsTool.execute?.bind(searchRentalsTool))(
         { currency: "COP", limit: 0 },
+        context,
+      ),
+      await required(searchRentalsTool.execute?.bind(searchRentalsTool))(
+        { maxMonthly: 500, limit: 20 },
         context,
       ),
       await required(getRentalDetailsTool.execute?.bind(getRentalDetailsTool))(
@@ -289,5 +295,53 @@ test("closing one access owner leaves an independent owner usable", async () => 
   } finally {
     await first.close();
     await second.close();
+  }
+});
+test("the provider-facing slug schema retains a bounded character pattern", () => {
+  const schema = z.toJSONSchema(SearchRentalsInputSchema);
+  expect(schema.properties?.neighborhoodSlug).toMatchObject({
+    pattern: "^[a-z0-9-]+$",
+    maxLength: 200,
+  });
+});
+
+test("raw driver failures retire only on confirmed loss, never on admission failures", async () => {
+  const id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  let opens = 0;
+  let closes = 0;
+  let nextError: Error | undefined;
+  const access = createRentalDatabaseAccess(() => {
+    opens++;
+    return {
+      searchRentals: () => Promise.resolve([]),
+      getRentalDetails: () =>
+        nextError ? Promise.reject(nextError) : Promise.resolve(null),
+      close: () => {
+        closes++;
+        return Promise.resolve();
+      },
+    };
+  });
+  try {
+    expect(await access.getRentalDetails(id)).toBeNull();
+    for (const code of ["53300", "08004", "57P03", "42601"]) {
+      nextError = Object.assign(new Error("fixture"), { code });
+      expect(await rentalCode(() => access.getRentalDetails(id))).toBe(
+        "UNAVAILABLE",
+      );
+      expect(opens).toBe(1);
+      expect(closes).toBe(0);
+    }
+    nextError = Object.assign(new Error("fixture"), { code: "57P02" });
+    expect(await rentalCode(() => access.getRentalDetails(id))).toBe(
+      "UNAVAILABLE",
+    );
+    expect(opens).toBe(1);
+    expect(closes).toBe(1);
+    nextError = undefined;
+    expect(await access.getRentalDetails(id)).toBeNull();
+    expect(opens).toBe(2);
+  } finally {
+    await access.close();
   }
 });

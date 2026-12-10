@@ -167,14 +167,19 @@ const CONNECTION_STATES = new Set([
   "08006",
   "40003",
   "57P01",
+  "57P02",
   "ECONNREFUSED",
   "ECONNRESET",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
   "ETIMEDOUT",
   "EPIPE",
   "ENOTFOUND",
 ]);
 
-/** Distinguish connection loss from a query failure. */
+/** Distinguish connection loss from a query failure. Admission errors (08001,
+ * 08004, 57P03, 53300) do not prove an existing pool is dead. Keep its bound
+ * rather than opening replacement pools during database saturation. */
 function isConnectionLoss(state: string): boolean {
   return (
     CONNECTION_STATES.has(state) || state.startsWith("ERR_POSTGRES_CONNECTION_")

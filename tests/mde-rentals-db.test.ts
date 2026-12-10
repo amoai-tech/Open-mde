@@ -153,13 +153,33 @@ describe("rental error sanitization", () => {
   });
 
   test("SQLSTATE and socket errors retire a lost connection", () => {
-    for (const state of ["08006", "57P01", "ECONNRESET"]) {
+    for (const state of [
+      "08006",
+      "57P01",
+      "57P02",
+      "ECONNRESET",
+      "ENETUNREACH",
+      "EHOSTUNREACH",
+    ]) {
       for (const key of ["errno", "code"]) {
         expect(
           toRentalError(Object.assign(new Error("fixture"), { [key]: state })),
         ).toMatchObject({ code: "UNAVAILABLE", connectionLost: true });
       }
     }
+  });
+
+  test("connection admission, saturation and unknown query failures do not retire pools", () => {
+    for (const code of ["08001", "08004", "57P03", "53300", "57014", "42601"]) {
+      expect(toRentalError(sqlError(code, "fixture"))).toMatchObject({
+        code: "UNAVAILABLE",
+        connectionLost: false,
+      });
+    }
+    expect(toRentalError(new Error("unknown fixture"))).toMatchObject({
+      code: "UNAVAILABLE",
+      connectionLost: false,
+    });
   });
 
   test("a reserved-connection timeout is unavailable", () => {

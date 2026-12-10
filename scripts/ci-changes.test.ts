@@ -509,6 +509,15 @@ describe("a pull request push", () => {
       "package.json",
       "bun.lock",
       "bunfig.toml",
+      "tests/support/network-guard.ts",
+      "tests/support/one-react.ts",
+      "tests/support/webkit-guard-preload.ts",
+      "tests/support/macos-webkit.ts",
+      "app/tests/preload.ts",
+      "app/tests/react-teardown.ts",
+      "app/src/lib/copilot/kept-transcripts.ts",
+      "app/src/lib/desktop/reachability.ts",
+      "app/src/lib/organizations/current.ts",
     ]) {
       const decision = decide(
         "ci",

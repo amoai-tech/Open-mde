@@ -29,6 +29,7 @@ async function verifyRead(service: RentalTools) {
       await service.searchRentals({
         neighborhoodSlug: "qa-laureles",
         maxMonthly: 1,
+        currency: "COP",
       })
     ).returned,
   ).toBe(0);
@@ -68,6 +69,7 @@ test.skipIf(!url)(
         const result = await service.searchRentals({
           neighborhoodSlug: "qa-laureles",
           maxMonthly: 2000000,
+          currency: "COP",
         });
         expect(result.listings.map((x) => x.ref.recordId)).toEqual([legacyId]);
         expect(
