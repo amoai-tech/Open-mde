@@ -1,0 +1,38 @@
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 390-392
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  h_19419f0c5aa8e2 1-167
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 1,7-9,14,18-28
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 100-105,107-122,124-133,135-147,149-169
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 33,36,94-99,107-108
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 152-154
+examples/mde/skills.yaml
+  h_19419f0c5aa8e2 5
+scripts/ci-changes.test.ts
+  h_19419f0c5aa8e2 525-531
+scripts/ci-changes.ts
+  h_19419f0c5aa8e2 293-299
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 262
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 73-88
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 93-124
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 79-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0909c5df428b53bb114b96df64f1bf513dd78217",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
