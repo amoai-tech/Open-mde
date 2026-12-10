@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   authorizeInitialPrivateRun,
+  authorizeViewingResume,
   isCurrentAuthorizedRun,
 } from "./private-run-authority";
 import {
@@ -74,4 +75,56 @@ test("authorization expiring during durable insertion cannot grant a token", asy
       () => started,
     ),
   ).toBeNull();
+});
+
+test("storage failure is unavailable, not an authentication denial", async () => {
+  const store = await createFixtureWorkflowStore();
+  const failing = {
+    supportsGuardedSnapshotWrites: () => true,
+    loadWorkflowSnapshot: store.loadWorkflowSnapshot.bind(store),
+    persistWorkflowSnapshot: async () => {
+      throw new Error("fixture-private-storage-detail");
+    },
+  };
+  await expect(
+    authorizeInitialPrivateRun(
+      failing,
+      fixtureSignedRun("failed-storage"),
+      fixtureRunConfig,
+    ),
+  ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+});
+
+test("a malformed persisted suspended snapshot reports configuration drift", async () => {
+  const store = await createFixtureWorkflowStore();
+  const initial = fixtureSignedRun("initial-snapshot");
+  expect(
+    await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
+  ).not.toBeNull();
+  const wrapped = {
+    supportsGuardedSnapshotWrites: () => store.supportsGuardedSnapshotWrites(),
+    persistWorkflowSnapshot: store.persistWorkflowSnapshot.bind(store),
+    loadWorkflowSnapshot: async (
+      ...args: Parameters<typeof store.loadWorkflowSnapshot>
+    ) => {
+      if (args[0].workflowName === "agentic-loop") {
+        // Deliberately malformed fixture crossing the storage boundary.
+        return {
+          runId: "initial-snapshot",
+          status: "suspended",
+          resumeLabels: null,
+        } as unknown as Awaited<ReturnType<typeof store.loadWorkflowSnapshot>>;
+      }
+      return store.loadWorkflowSnapshot(...args);
+    },
+  };
+  const resumed = {
+    ...fixtureSignedRun("continuation-snapshot"),
+    runId: "initial-snapshot",
+    toolCallId: "fixture-call",
+    resumeData: { approved: true },
+  };
+  await expect(
+    authorizeViewingResume(wrapped, resumed, fixtureRunConfig),
+  ).rejects.toMatchObject({ code: "CONFIGURATION" });
 });

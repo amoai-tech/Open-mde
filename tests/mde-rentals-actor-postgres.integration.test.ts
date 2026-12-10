@@ -93,6 +93,26 @@ test.skipIf(!resolverUrl || !businessUrl)(
         await resolvePrivateRunProfile(resolver, verified("missing")),
       ).toBeNull();
       expect(await resolvePrivateRunProfile(resolver, { ...runA })).toBeNull();
+      // Advance the verifier clock past a genuinely signed grant without a real wait.
+      const past = Date.now() - 2_000;
+      const expired = verifyPrivateRun(
+        signedBody("qa-native-a", past + 1_000),
+        scoped.toString("base64"),
+        "qa-bot",
+        past,
+      );
+      if (!expired) throw new Error("Missing expired fixture");
+      expect(await resolvePrivateRunProfile(resolver, expired)).toBeNull();
+      const expiredGrant = await authorizeInitialPrivateRun(
+        await createFixtureWorkflowStore(),
+        signedBody("qa-native-a", past + 1_000),
+        { scopedKey: scoped.toString("base64"), botId: "qa-bot" },
+        () => past,
+      );
+      if (!expiredGrant) throw new Error("Missing expired grant fixture");
+      expect(
+        await tokenForPrivateRun(resolver, expiredGrant, tokenKey),
+      ).toBeNull();
       // Saturate the actual pool. A bounded reservation fails rather than queuing
       // forever; releasing the slots restores the same resolver.
       const firstSlot = await resolver.reserve();

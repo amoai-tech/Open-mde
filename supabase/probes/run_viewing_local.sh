@@ -4,6 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Check the Bun/Node types with the pinned workspace dependencies before SQL QA.
+if [[ ! -x node_modules/.bin/tsc ]]; then
+  echo 'Install pinned workspace dependencies with bun install --frozen-lockfile before SQL QA.' >&2
+  exit 1
+fi
 bunx --no-install tsc -p examples/mde/rentals/tsconfig.json --noEmit
 name="mde-viewing-qa-$(id -u)-$$"
 qa_password="$(openssl rand -hex 24)"
@@ -14,8 +18,8 @@ cleanup() {
   rm -rf -- "$logs"
 }
 trap cleanup EXIT
-docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
-  -e POSTGRES_PASSWORD="$qa_password" -e POSTGRES_DB=mde_viewing_qa \
+POSTGRES_PASSWORD="$qa_password" docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
+  -e POSTGRES_PASSWORD -e POSTGRES_DB=mde_viewing_qa \
   "$image" >/dev/null
 ready=false
 for _ in $(seq 1 30); do
@@ -249,7 +253,8 @@ cmp supabase/schemas/_custom/business_runtime_roles.sql "$role_migration"
 sql -1 < "$role_migration" >/dev/null
 test "$(sql -At -c "select not rolcanlogin from pg_roles where rolname = 'mde_business_login';")" = t
 # Exercise preservation with a disposable, random credential; no secret output.
-sql -c "alter role mde_business_login login password '$qa_password';" >/dev/null
+# Send the disposable random credential over stdin, never a process argument.
+printf "alter role mde_business_login login password '%s';\n" "$qa_password" | sql >/dev/null
 sql -1 < "$role_migration" >/dev/null
 test "$(sql -At -c "select rolcanlogin and rolpassword is not null from pg_authid where rolname = 'mde_business_login';")" = t
 echo 'Role DDL replay preserves disabled login and provisioned credential: PASS'
@@ -258,8 +263,12 @@ echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owner + agency read, revocation, rollback, concurrency).'
 
 # Use the same fixture and restricted login, not a second database or hosted data.
+# Require exactly one loopback mapping. Do not accept a wildcard or IPv6 fallback.
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
-test -n "$port"
+if [[ ! "$port" =~ ^[0-9]{1,5}$ ]] || (( 10#$port < 1 || 10#$port > 65535 )); then
+  echo 'Invalid disposable PostgreSQL loopback port' >&2
+  exit 1
+fi
 # SQL-only fixture helper still has EXECUTE here. The runtime must reject this extra
 # capability; then revoke fixture-only grants before testing the canonical adapter.
 MDE_RENTALS_QA_EXPECT_DRIFT=1 \
@@ -269,7 +278,8 @@ sql -c 'revoke execute on function public.qa_actor_token(uuid,timestamp with tim
 sql -c 'revoke execute on function public.qa_actor_token_at(uuid,timestamp with time zone,timestamp with time zone) from public,mde_business_login;' >/dev/null
 # SAN-1780 isolated actor candidate. The real dedicated login, not a SET ROLE
 # from a privileged session, resolves only the pinned native development issuer.
-sql -c "alter role mde_actor_resolver_login login password '$qa_password';" >/dev/null
+# Send the disposable random credential over stdin, never a process argument.
+printf "alter role mde_actor_resolver_login login password '%s';\n" "$qa_password" | sql >/dev/null
 sql <<'SQL' >/dev/null
 insert into public.profiles(id, identity_issuer, identity_subject, email) values
  ('11111111-1111-4111-8111-111111111112','mde-native-development','qa-native-a','native-a@example.invalid'),
@@ -297,6 +307,7 @@ for role in mde_business_login mde_rental_reader; do
 done
 
 # Negative role-drift test: reduce permissions in the disposable fixture.
+# Every failure exits through cleanup, which destroys the entire --rm container.
 sql -c 'grant mde_rental_reader to mde_business_login with set false, inherit false, admin false;' >/dev/null
 MDE_RENTALS_QA_EXPECT_DRIFT=1 \
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \

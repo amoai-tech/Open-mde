@@ -201,22 +201,32 @@ function pendingViewing(
   const state = record(snapshot);
   if (state?.status !== "suspended" || state.runId !== snapshotRunId)
     return null;
-  const label = record(record(state.resumeLabels)?.[toolCallId]);
-  if (!identifier(label?.stepId)) return null;
-  const step = record(record(state.context)?.[label.stepId]);
-  if (step?.status !== "suspended") return null;
+  // An absent tool call is an ordinary denial. A malformed persisted label or
+  // context is a compatibility/configuration failure, not bad user input.
+  // No snapshot data, IDs or raw errors are exposed.
+  const labels = record(state.resumeLabels);
+  if (!labels) throw new RentalError("CONFIGURATION");
+  if (!Object.hasOwn(labels, toolCallId)) return null;
+  const label = record(labels[toolCallId]);
+  const context = record(state.context);
+  if (!identifier(label?.stepId) || !context)
+    throw new RentalError("CONFIGURATION");
+  const step = record(context[label.stepId]);
+  if (!step) throw new RentalError("CONFIGURATION");
+  if (step.status !== "suspended") return null;
   const suspension = record(step.suspendPayload);
-  const pending = record(suspension?.requireToolApproval);
+  if (!suspension) throw new RentalError("CONFIGURATION");
+  // Other suspended tools/workflows remain ordinary denials.
+  if (suspension.__agentId !== "ask-mde") return null;
+  const pending = record(suspension.requireToolApproval);
   if (
-    suspension?.__agentId !== "ask-mde" ||
     pending?.toolName !== "requestViewing" ||
     pending.toolCallId !== toolCallId
   )
     return null;
   const input = RequestViewingInputSchema.safeParse(pending.args);
-  return input.success
-    ? Object.freeze({ toolCallId, input: Object.freeze(input.data) })
-    : null;
+  if (!input.success) throw new RentalError("CONFIGURATION");
+  return Object.freeze({ toolCallId, input: Object.freeze(input.data) });
 }
 
 /**
