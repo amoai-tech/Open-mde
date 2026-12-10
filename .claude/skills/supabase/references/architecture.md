@@ -59,12 +59,13 @@ sequenceDiagram
     P->>O: Verify native people/me and membership
     O-->>P: Verified issuer and subject
     P->>S: Restricted role calls ensure_profile
-    S-->>P: Stable profile UUID and audit
+    S->>S: Write profile provision audit receipt
+    S-->>P: Stable profile UUID only
     P-->>O: Authorized result
     Note over O,S: Repeat sign-in maps to same profile
 ```
 
-Reuse [existing profile adapter](../../../../examples/mde/data/README.md), [runtime contract](../../../../examples/mde/data/runtime.md), [identity.ts](../../../../examples/mde/data/identity.ts), [provision.ts](../../../../examples/mde/data/provision.ts), [profile-http.ts](../../../../examples/mde/data/profile-http.ts), [server.ts](../../../../examples/mde/data/server.ts). The adapter verifies the exact expected owner and callable RPCs before provisioning. Profile service login assumes only its profile capability; `ensure_profile(text,text,text,text)` maps issuer/subject and audits. The public same-origin route is distinct from private readiness. Preserve secure cookie/origin/request validation, bounded transactions and restricted TLS. Verify routing before enabling the existing Vite build-time sync flag. Do not make business authorization depend on a browser effect.
+Reuse [existing profile adapter](../../../../examples/mde/data/README.md), [runtime contract](../../../../examples/mde/data/runtime.md), [identity.ts](../../../../examples/mde/data/identity.ts), [provision.ts](../../../../examples/mde/data/provision.ts), [profile-http.ts](../../../../examples/mde/data/profile-http.ts), [server.ts](../../../../examples/mde/data/server.ts). The adapter verifies the exact expected owner and callable RPCs before provisioning. Profile service login assumes only its profile capability; `ensure_profile(text,text,text,text)` maps issuer/subject and audits. The public same-origin route is distinct from private readiness. Preserve secure cookie/origin/request validation, bounded transactions and restricted TLS. Verify routing first, enable the existing Vite build-time sync flag only in isolated QA, then enable it for shared users only after both genuine QA accounts pass. Do not make business authorization depend on a browser effect.
 
 Railway profile configuration names: `MDE_PROFILE_DATABASE_URL`, `MDE_PROFILE_CA_PEM`, `MDE_IDENTITY_ISSUER`, `MDE_OPENBOT_ORGANIZATION_ID`, `MDE_OPENBOT_ORIGIN`, `PORT`, `RAILWAY_DOCKERFILE_PATH`; check actual private service and target. Keep credential values in approved secret management. [SAN-1816](https://linear.app/amo100/issue/SAN-1816) owns readiness, routing and two-user profile proof.
 
