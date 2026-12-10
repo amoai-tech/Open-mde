@@ -260,7 +260,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
         ws.on("framesent", ({ payload }) => trace.join(payload));
         ws.on("framereceived", ({ payload }) => trace.ingest(payload));
       });
-      setStep(`rendering: ${scenario.name} send native prompt`);
+      setStep(`rendering: ${scenario.name} open conversation`);
       await page.goto(`${base}/channel/${conversation.id}`, {
         waitUntil: "domcontentloaded",
         timeout: 20_000,
@@ -271,12 +271,15 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
           new URL(page.url()).pathname === `/channel/${conversation.id}`,
         "Unexpected QA conversation destination",
       );
+      setStep(`rendering: ${scenario.name} fill native prompt`);
       await page
         .locator(editorSelector)
         .fill(scenario.prompt, { timeout: 20_000 });
+      setStep(`rendering: ${scenario.name} submit native prompt`);
       await page
         .locator('[data-slot="composer-send"]')
         .click({ timeout: 15_000 });
+      setStep(`rendering: ${scenario.name} wait for gateway run outcome`);
       await waitForOutcome(page, trace);
       const summary = trace.summarize();
       console.log(
