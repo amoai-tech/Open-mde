@@ -1,0 +1,27 @@
+agent-mastra/scripts/private-run-authority-probe.ts
+  s_5933a09328ceaf::t_6a9befc772e842 1-61
+agent-mastra/src/mastra/private-run-authority.test.ts
+  s_5933a09328ceaf::t_c590c54f4fd9dc 1-124
+agent-mastra/src/mastra/private-run-fixture.ts
+  s_5933a09328ceaf::t_cbf3c9e9983225 1-53
+scripts/mde-mastra-storage-smoke.sh
+  s_5933a09328ceaf::t_feee3fa6f8a79c 67-86
+agent-mastra/src/mastra/private-run-authority.ts
+  s_5933a09328ceaf::t_6e80d48f91baed 1-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dcf323fdc73ec3146f7067b55be3365dea42926f",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
