@@ -1,0 +1,26 @@
+.github/workflows/desktop-build.yml
+  h_19419f0c5aa8e2 86
+.github/workflows/desktop-macos-signing.yml
+  h_19419f0c5aa8e2 337
+.github/workflows/desktop-shell-updates.yml
+  h_19419f0c5aa8e2 72
+.github/workflows/desktop-signing.yml
+  h_19419f0c5aa8e2 146
+.github/workflows/desktop-upgrade.yml
+  h_19419f0c5aa8e2 122
+.github/workflows/desktop.yml
+  h_19419f0c5aa8e2 69,126
+.github/workflows/publish-release.yml
+  h_19419f0c5aa8e2 720
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c5a820f0ff7c8022a421dc5f8cc351a1945e2cbd",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
