@@ -20,6 +20,13 @@ Do not apply this package blindly to the existing Fintech volume: the current ma
 
 ## Native Mastra development activation (SAN-1720)
 
+For upgrades of existing services, follow the [MDE Railway deployment and recovery runbook](../../docs/mde/deployment.md).
+Deploy the reviewed Mastra revision first, then OpenBot, with the existing source connections,
+private network and persistent storage. Record previous compatible deployments and a recoverable backup.
+The read-only `scripts/mde-deployment-check.mjs` verifies both service revisions, configured model,
+bundled Core, native gateway, public/private health and Ask MDE capability authorization.
+It fails on drift without printing credentials or changing services. Run signed-in journey tests separately.
+
 The tenant uses native package interpolation, not a second bot or custom CopilotKit runtime.
 Keep `ask-mde` and its ten skill slugs unchanged. For an explicitly authorized development
 deployment, configure the OpenBot service with:
