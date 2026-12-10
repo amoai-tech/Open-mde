@@ -9,7 +9,6 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
-import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 import {
   CARD_DESCRIPTION,
   generativeUiProviderOptions,
@@ -19,6 +18,11 @@ import {
 } from "@/lib/copilot/a2ui";
 import { CHART_DESCRIPTION } from "@/lib/copilot/a2ui-chart";
 import { NATIVE_UI_GUIDANCE } from "@/lib/copilot/a2ui-guidance";
+import {
+  SurfaceLifecycle,
+  withPartsAppliedApart,
+} from "@/lib/copilot/surface-lifecycle";
+import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 beforeAll(() => GlobalRegistrator.register());
 afterEach(cleanup);
@@ -369,4 +373,177 @@ test("MDE discovery renders native listing, comparison and interactive itinerary
   expect(table.textContent).toContain("COP 3,200,000");
   await user.click(view.getByRole("tab", { name: "Day 1" }));
   expect(await view.findByText("Plaza Botero")).toBeTruthy();
+});
+
+function badRental() {
+  return {
+    id: "rental",
+    component: "EntityCard",
+    title: "QA rental replay",
+    description: ["Furnished", "Two bedrooms"],
+    href: "https://example.test/listing",
+    image: "https://example.test/fixture-photo.jpg",
+  };
+}
+
+function siblingRental() {
+  return {
+    id: "sibling",
+    component: "EntityCard",
+    title: "QA valid sibling",
+    description: "One bedroom",
+    image: "https://example.test/sibling.jpg",
+  };
+}
+
+function rentalOperations() {
+  return [
+    {
+      version: "1.0" as const,
+      createSurface: {
+        surfaceId: "rental-replay",
+        catalogId: OPENBOT_UI.id,
+        components: [
+          { id: "root", component: "Column", children: ["rental", "sibling"] },
+          badRental(),
+          siblingRental(),
+        ],
+      },
+    },
+  ];
+}
+
+function rentalUpdate() {
+  return {
+    version: "1.0" as const,
+    updateComponents: {
+      surfaceId: "rental-replay",
+      components: [{ ...badRental(), description: "Furnished · Two bedrooms" }],
+    },
+  };
+}
+
+type RentalStage = "bad" | "retry" | "corrected" | "repeated";
+
+function RentalReplay({
+  stage,
+  describe,
+}: {
+  stage: RentalStage;
+  describe: (value: unknown) => void;
+}) {
+  const runtime = useGenerativeUIRuntime();
+  useEffect(() => {
+    if (!runtime) return;
+    runtime.manager.setActiveThread(THREAD);
+    const content = {
+      surfaceId: "rental-replay",
+      target: "rental-replay",
+      catalogId: OPENBOT_UI.id,
+      status: stage === "retry" ? ("streaming" as const) : ("ready" as const),
+      rejected: [],
+      operations:
+        stage === "corrected" || stage === "repeated"
+          ? [...rentalOperations(), rentalUpdate()]
+          : rentalOperations(),
+    };
+    const before = structuredClone(content);
+    runtime.manager.ingest(THREAD, undefined, content);
+    expect(content).toEqual(before);
+    describe(runtime.manager.describeSurfaces(THREAD));
+  }, [runtime, stage, describe]);
+  return null;
+}
+
+test("MDE keeps live native rejection feedback and corrects the existing surface without losing photos", async () => {
+  let description: unknown;
+  const describe = (value: unknown) => {
+    description = value;
+  };
+  const surface = (stage: RentalStage) => (
+    <CopilotKitProvider {...generativeUiProviderOptions(true)}>
+      <SurfaceLifecycle />
+      <RentalReplay stage={stage} describe={describe} />
+      <GenerativeUISurface id="rental-replay" />
+    </CopilotKitProvider>
+  );
+  const view = render(surface("bad"));
+  expect(await view.findByText("QA valid sibling")).toBeTruthy();
+  expect(view.queryByText("QA rental replay")).toBeNull();
+  expect(description).toEqual({
+    "rental-replay": {
+      target: "rental-replay",
+      rejected: [
+        'operation 2: component "rental": description: Expected string, received array',
+      ],
+    },
+  });
+  expect(
+    view.container.querySelector('img[src="https://example.test/sibling.jpg"]'),
+  ).not.toBeNull();
+
+  // A later run opens the existing surface, then appends the corrected component.
+  view.rerender(surface("retry"));
+  view.rerender(surface("corrected"));
+  expect(await view.findByText("Furnished · Two bedrooms")).toBeTruthy();
+  expect(view.getByRole("link", { name: /QA rental replay/ })).toBeTruthy();
+  expect(
+    view.container.querySelector(
+      'img[src="https://example.test/fixture-photo.jpg"]',
+    ),
+  ).not.toBeNull();
+  expect(description).toEqual({ "rental-replay": { target: "rental-replay" } });
+  expect(view.getAllByText("QA valid sibling")).toHaveLength(1);
+
+  // Repeated delivery is idempotent, including the previously rejected operation.
+  view.rerender(surface("repeated"));
+  expect(view.getAllByText("Furnished · Two bedrooms")).toHaveLength(1);
+  expect(description).toEqual({ "rental-replay": { target: "rental-replay" } });
+  view.unmount();
+
+  // Fresh manager: replay the persisted native update, not a fabricated history repair.
+  const replay = render(surface("corrected"));
+  expect(await replay.findByText("Furnished · Two bedrooms")).toBeTruthy();
+  expect(replay.getAllByText("QA rental replay")).toHaveLength(1);
+  // An old rejection remains reportable when a fresh manager reconstructs a
+  // snapshot without render-call boundaries. Do not suppress this feedback.
+  expect(description).toEqual({
+    "rental-replay": {
+      target: "rental-replay",
+      rejected: [
+        'operation 2: component "rental": description: Expected string, received array',
+      ],
+    },
+  });
+  expect(
+    replay.container.querySelector(
+      'img[src="https://example.test/fixture-photo.jpg"]',
+    ),
+  ).not.toBeNull();
+});
+
+test("native lifecycle preserves component update payloads and only splits inline creates", () => {
+  const update = {
+    operations: [
+      {
+        version: "1.0",
+        updateComponents: {
+          surfaceId: "rental-replay",
+          components: [badRental()],
+        },
+      },
+    ],
+  };
+  const beforeUpdate = structuredClone(update);
+  expect(withPartsAppliedApart(update)).toBe(update);
+  expect(update).toEqual(beforeUpdate);
+  const content: { operations: unknown[] } = { operations: rentalOperations() };
+  const before = structuredClone(content);
+  const split = withPartsAppliedApart(content);
+  expect(split.operations).toHaveLength(4);
+  expect(split.operations[2]).toEqual({
+    version: "1.0",
+    updateComponents: { surfaceId: "rental-replay", components: [badRental()] },
+  });
+  expect(content).toEqual(before);
 });
