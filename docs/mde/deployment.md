@@ -1,12 +1,12 @@
 # MDE Railway deployment and verification
 
-Use the existing OpenBot tenant, native Mastra runtime and isolated operational storage. This is an operator runbook, not a new business approval gate. Development hosting does not authorize public launch.
+MDE-specific operator steps complement [shared OpenBot deployment](../deployment.md) and [configuration](../configuration.md); use those guides for image signatures, native volume mounts and database setup. Use the existing OpenBot tenant, native Mastra runtime and isolated operational storage. This is an operator runbook, not a new business approval gate. Development hosting does not authorize public launch.
 
 ## 1. Establish the candidate and recovery point
 
 - Select the clean, reviewed merged revision. Check required GitHub CI, model compatibility and security results. Record the full source SHA and pinned upstream image digest. The expected model comes from `examples/mde/model.yaml`; the expected Core version comes from `agent-mastra/package.json`.
 - Inspect the actual Railway project, environment, service sources, deployment IDs, Dockerfiles, readiness, private network, variable references, volume mounts and staged changes. Do not print environment values, credentials or browser states. Never accept another operator's staged changes.
-- Record previous compatible deployments and configuration references. Before a stateful change, prove backup restoration on separate storage. Keep the native PostgreSQL volume at `/var/lib/postgresql`, not its data subdirectory. Never attach a Fintech or legacy volume. Image rollback is not database rollback.
+- Record previous compatible deployments and configuration references. Before a stateful change, prove backup restoration on separate storage. Follow the shared deployment guide for the native PostgreSQL volume mount. Never attach a Fintech or legacy volume. Image rollback is not database rollback.
 - Use the existing GitHub source connection and reviewed SHA. If autodeploy is already building it, inspect that deployment rather than create another. A commit-pinned source does not automatically follow main. Do not upload a dirty worktree with an unscoped `railway up`. Preserve the profile service.
 
 ## 2. Configure the existing services
@@ -23,6 +23,7 @@ PORT=4213
 MDE_ASK_MDE_ENABLED=true
 OPENAI_BASE_URL=http://mde-openbot.railway.internal:3001/api/model-provider/v1
 MODEL_GATEWAY_TOKEN=${{mde-openbot.MODEL_GATEWAY_TOKEN}}
+MANAGED_AGENT_TOKEN=${{mde-openbot.MANAGED_AGENT_TOKEN}}
 OPENAI_API_KEY=${{mde-openbot.MODEL_GATEWAY_TOKEN}}
 ```
 
@@ -33,6 +34,7 @@ BOT_MODEL=gpt-6-luna
 PORT=3001
 TENANT_PACKAGE_DIR=../examples/mde
 OPENBOT_SINGLE_USER=false
+# MANAGED_AGENT_TOKEN: set the existing securely stored shared secret in Railway
 MDE_ASK_MDE_AGENT_TYPE=remote-mastra
 PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra
 PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213
@@ -54,7 +56,9 @@ bunx --bun bun@1.4.3 scripts/mde-deployment-check.mjs \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
 ```
 
-The verifier checks the newest deployment for each service (not an older success), full source SHA and runtime deployment identity, configured provider/model, actual bundled Mastra Core, native private gateway, exactly one Ask MDE agent, capability auth and guidance contract, public/private health, tenant mode and public origin. It repeats deployment identity checks at the end. It exits 1 on drift, failed or missing evidence, or a changing deployment; 0 means infrastructure verification only. It never prints raw CLI responses, environment values, headers, tokens, arbitrary errors or customer data. It performs read-only metadata and HTTP GET probes and does not deploy or mutate storage.
+The verifier uses scoped Railway deployment-list metadata and `railway ssh` to execute an inline Bun program inside both containers. The verifier checks the newest deployment for each service (not an older success), full source SHA and runtime deployment identity, configured provider/model, actual bundled Mastra Core, native private gateway, exactly one Ask MDE agent, capability auth and guidance contract, public/private health, tenant mode, native harness image, exact Mastra allowlist entry and public origin. It repeats deployment identity checks at the end. It exits 1 on drift, failed or missing evidence, or a changing deployment; 0 means infrastructure verification only. It never prints raw CLI responses, environment values, headers, tokens, arbitrary errors or customer data. It performs read-only metadata and HTTP GET probes and does not deploy or mutate storage.
+
+Each private request uses an independent bounded timeout, a fixed loopback or environment-private origin and no redirects. Railway documents WireGuard encryption for internal HTTP ([networking architecture](https://docs.railway.com/networking/private-networking/how-it-works)); credentials are never sent to public endpoints or health probes. Request errors, timeouts and invalid JSON become named failed checks; for example, gateway unavailability reports the Mastra gateway health check, not an SSH or identity failure. Missing or malformed probe evidence is reported separately from a CLI transport failure. The serialized remote program is regression-tested with local HTTP fixtures, including actual JSON parsing, denied authorization, and credential-redacted subprocess output.
 
 This checks the selected service instances, not every replica or actual model inference. Run a real signed-in request with a tool result continuation, verify actual provider/model usage, then run the existing private QA browser script for development with two separately authenticated test states. Verify history after refresh/restart, mobile 390px, user isolation, grounded search and authorized transactions with retry protection. No supported tool means an incomplete journey, not a successful booking.
 
@@ -63,7 +67,7 @@ This checks the selected service instances, not every replica or actual model in
 - Revision or latest deployment mismatch: inspect the scoped Railway deployment list and correct the source using the reviewed SHA. Do not accept an older success or retry a build already underway.
 - Model/gateway drift: compare the reviewed tenant model and both services' non-secret settings; repair the references, never copy a provider key into Mastra or disable TLS. Check private connectivity and managed-agent auth.
 - Readiness/capabilities failure: inspect the exact deployment logs with redaction. Verify configured ports, native service name, allowlisted endpoint and credentials. Stop promotion; do not increase timeout or disable auth blindly.
-- If the new release fails, restore previous compatible deployment images/configuration in a dependency-compatible order. Use the proven isolated database restore procedure if data recovery is required. Re-run the verifier against the restored reviewed configuration and repeat relevant customer acceptance. Never overwrite shared or Fintech data to recover a failed rollout.
+- If the new release fails, restore previous compatible deployment images/configuration in a dependency-compatible order. Use the proven isolated database restore procedure if data recovery is required. Re-run the verifier from the restored release configuration with `--sha` set to the restored release’s full source SHA; the failed candidate SHA must be rejected. If the previous services used different revisions, this same-revision verifier deliberately fails; verify each previous deployment separately and restore a compatible pair. Repeat relevant customer acceptance. Never overwrite shared or Fintech data to recover a failed rollout.
 
 ## 5. Production and completion
 

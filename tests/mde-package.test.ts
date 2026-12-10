@@ -127,6 +127,15 @@ test("Railway gateway guidance stays consistent without activating remote tools 
     ),
   ).toBe(false);
   expect(env).toContain(
+    "# PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra",
+  );
+  expect(env).toContain(
+    "# AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213",
+  );
+  expect(env).toContain(
+    `# MANAGED_AGENT_TOKEN=\${{mde-openbot.MANAGED_AGENT_TOKEN}}`,
+  );
+  expect(env).toContain(
     "# PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213",
   );
   expect(env).toContain(

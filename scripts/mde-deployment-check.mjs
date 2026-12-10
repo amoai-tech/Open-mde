@@ -1,54 +1,38 @@
 // Read-only infrastructure verification; run with the repository's pinned Bun.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
+import { file } from "bun";
 import { parse } from "yaml";
 
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fullSha = /^[a-f0-9]{40}$/;
-const roles = ["mastra", "openbot"];
-const checks = {
-  mastra: [
-    "identity",
-    "model",
-    "core",
-    "gateway",
-    "gatewayHealth",
-    "health",
-    "agent",
-    "authorization",
-    "guidance",
-  ],
-  openbot: [
-    "identity",
-    "model",
-    "tenant",
-    "multiuser",
-    "privateHealth",
-    "privateAgent",
-  ],
-};
 class CheckFailure extends Error {}
 function requireCheck(condition, message) {
   if (!condition) throw new CheckFailure(message);
 }
 
 export function parseTarget(args) {
-  const options = Object.fromEntries(
-    ["project", "environment", "openbot", "mastra", "url", "sha"].map(
-      (name) => [name, { type: "string" }],
-    ),
-  );
+  const options = {
+    project: { type: "string" },
+    environment: { type: "string" },
+    openbot: { type: "string" },
+    mastra: { type: "string" },
+    url: { type: "string" },
+    sha: { type: "string" },
+  };
   const { values } = parseArgs({
     args,
     options,
     strict: true,
     allowPositionals: false,
   });
-  for (const name of ["project", "environment", ...roles]) {
-    requireCheck(
-      uuid.test(values[name] ?? ""),
-      `Invalid or missing --${name} UUID`,
-    );
+  for (const [name, value] of Object.entries({
+    project: values.project,
+    environment: values.environment,
+    openbot: values.openbot,
+    mastra: values.mastra,
+  })) {
+    requireCheck(uuid.test(value ?? ""), `Invalid or missing --${name} UUID`);
   }
   requireCheck(
     values.openbot !== values.mastra,
@@ -89,27 +73,67 @@ function latestDeployment(rows, role, sha) {
   return latest.id;
 }
 
-export async function verifyDeployment(target, expected, io) {
-  const ids = {};
-  for (const role of roles) {
-    ids[role] = latestDeployment(await io.deployment(role), role, target.sha);
-    io.report(`${role}: reviewed revision deployed`);
+function serviceId(target, role) {
+  return role === "mastra" ? target.mastra : target.openbot;
+}
+
+function namedRuntimeChecks(role, result) {
+  const common = [
+    ["identity", result?.identity],
+    ["model", result?.model],
+  ];
+  const specific =
+    role === "mastra"
+      ? [
+          ["core", result?.core],
+          ["gateway", result?.gateway],
+          ["gatewayHealth", result?.gatewayHealth],
+          ["health", result?.health],
+          ["agent", result?.agent],
+          ["authorization", result?.authorization],
+          ["guidance", result?.guidance],
+        ]
+      : [
+          ["tenant", result?.tenant],
+          ["multiuser", result?.multiuser],
+          ["privateHealth", result?.privateHealth],
+          ["privateAgent", result?.privateAgent],
+        ];
+  return [...common, ...specific];
+}
+
+function runtimeChecks(role, result) {
+  for (const [name, passed] of namedRuntimeChecks(role, result)) {
+    requireCheck(passed === true, `${role} ${name} check failed`);
   }
-  for (const role of roles) {
-    const result = await io.probe(role, ids[role], expected);
-    for (const check of checks[role]) {
-      requireCheck(result?.[check] === true, `${role} ${check} check failed`);
-    }
+}
+
+async function checkedDeployment(target, io, role) {
+  const id = latestDeployment(await io.deployment(role), role, target.sha);
+  io.report(`${role}: reviewed revision deployed`);
+  return id;
+}
+
+export async function verifyDeployment(target, expected, io) {
+  const mastra = await checkedDeployment(target, io, "mastra");
+  const openbot = await checkedDeployment(target, io, "openbot");
+  for (const [role, id] of [
+    ["mastra", mastra],
+    ["openbot", openbot],
+  ]) {
+    runtimeChecks(role, await io.probe(role, id, expected));
     io.report(`${role}: runtime checks passed`);
   }
   requireCheck(
     (await io.publicHealth()) === true,
     "public health check failed",
   );
-  for (const role of roles) {
+  for (const [role, id] of [
+    ["mastra", mastra],
+    ["openbot", openbot],
+  ]) {
     requireCheck(
-      latestDeployment(await io.deployment(role), role, target.sha) ===
-        ids[role],
+      latestDeployment(await io.deployment(role), role, target.sha) === id,
       "Deployment changed during verification",
     );
   }
@@ -118,15 +142,122 @@ export async function verifyDeployment(target, expected, io) {
   );
 }
 
-// This function runs inside the explicitly selected service via Railway SSH.
-// It returns only named booleans, never the environment, token, response body,
-// arbitrary error text, customer data or model output. Endpoints are fixed.
-async function runtimeProbe(role, target, expected, deployment) {
+// Only fixed environment-private Railway endpoints or loopback are allowed.
+// Railway encrypts private network traffic with WireGuard; public health uses HTTPS.
+// https://docs.railway.com/networking/private-networking/how-it-works
+async function privateGet(origin, path, token, json = false) {
+  if (
+    ![
+      "http://127.0.0.1:4213",
+      "http://mde-mastra.railway.internal:4213",
+      "http://mde-openbot.railway.internal:3001",
+    ].includes(origin) ||
+    !["/health", "/api/agents", "/ask-mde/capabilities"].includes(path) ||
+    (token &&
+      (path === "/health" ||
+        origin === "http://mde-openbot.railway.internal:3001"))
+  ) {
+    return { status: 0, data: null };
+  }
+  try {
+    const response = await fetch(new URL(path, origin), {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+      headers: token ? { "x-openbot-agent-token": token } : {},
+    });
+    let data = null;
+    if (json && response.status === 200) {
+      try {
+        data = await response.json();
+      } catch {
+        /* Invalid evidence stays null. */
+      }
+    }
+    return { status: response.status, data };
+  } catch {
+    return { status: 0, data: null };
+  }
+}
+
+async function openbotProbe(target) {
+  const env = process.env;
+  const token = env.MANAGED_AGENT_TOKEN;
+  const mastra = "http://mde-mastra.railway.internal:4213";
+  const [health, agent] = await Promise.all([
+    privateGet(mastra, "/health"),
+    privateGet(mastra, "/ask-mde/capabilities", token),
+  ]);
+  return {
+    tenant:
+      env.TENANT_PACKAGE_DIR === "../examples/mde" &&
+      env.MDE_ASK_MDE_AGENT_TYPE === "remote-mastra" &&
+      env.PICKED_HARNESS_URL === mastra &&
+      env.PICKED_HARNESS_IMAGE === "ghcr.io/copilotkit/openbot-agent-mastra" &&
+      (env.AGENT_ENDPOINT_ALLOWED_HOSTS ?? "")
+        .split(",")
+        .map((host) => host.trim())
+        .includes("mde-mastra.railway.internal:4213") &&
+      env.OPENBOT_PUBLIC_URL?.replace(/\/$/, "") === target.url,
+    multiuser: env.OPENBOT_SINGLE_USER === "false",
+    privateHealth: health.status === 200,
+    privateAgent: Boolean(token) && agent.status === 200,
+  };
+}
+
+async function bundledCore(expected) {
+  try {
+    const manifest = await globalThis.Bun.file(
+      "/app/.mastra/output/node_modules/@mastra/core/package.json",
+    ).json();
+    return manifest?.version === expected.core;
+  } catch {
+    return false;
+  }
+}
+
+async function mastraProbe(expected) {
+  const env = process.env;
+  const token = env.MANAGED_AGENT_TOKEN;
+  const local = "http://127.0.0.1:4213";
+  const openbot = "http://mde-openbot.railway.internal:3001";
+  const [health, gatewayHealth, agents, capability, denied, core] =
+    await Promise.all([
+      privateGet(local, "/health"),
+      privateGet(openbot, "/health"),
+      privateGet(local, "/api/agents", token, true),
+      privateGet(local, "/ask-mde/capabilities", token, true),
+      privateGet(local, "/ask-mde/capabilities"),
+      bundledCore(expected),
+    ]);
+  return {
+    core,
+    gateway:
+      env.OPENAI_BASE_URL === `${openbot}/api/model-provider/v1` &&
+      Boolean(env.MODEL_GATEWAY_TOKEN) &&
+      env.OPENAI_API_KEY === env.MODEL_GATEWAY_TOKEN,
+    gatewayHealth: gatewayHealth.status === 200,
+    health: health.status === 200,
+    agent:
+      env.MDE_ASK_MDE_ENABLED === "true" &&
+      agents.status === 200 &&
+      agents.data !== null &&
+      typeof agents.data === "object" &&
+      Object.keys(agents.data).join(",") === "ask-mde",
+    authorization:
+      Boolean(token) && capability.status === 200 && denied.status === 401,
+    guidance: capability.data?.custom?.["openbot.runGuidance"]?.version === 1,
+  };
+}
+
+// Only named booleans leave the remote process. No secret or raw response body.
+export async function runtimeProbe(role, target, expected, deployment) {
   const env = process.env;
   const identity =
     env.RAILWAY_PROJECT_ID === target.project &&
     env.RAILWAY_ENVIRONMENT_ID === target.environment &&
-    env.RAILWAY_SERVICE_ID === target[role] &&
+    env.RAILWAY_SERVICE_ID ===
+      (role === "mastra" ? target.mastra : target.openbot) &&
     env.RAILWAY_DEPLOYMENT_ID === deployment &&
     env.RAILWAY_GIT_COMMIT_SHA === target.sha;
   const model =
@@ -138,71 +269,47 @@ async function runtimeProbe(role, target, expected, deployment) {
   return { identity, model, ...probes };
 }
 
-async function openbotProbe(target) {
-  const env = process.env;
-  const options = { redirect: "error", signal: AbortSignal.timeout(5000) };
-  const token = env.MANAGED_AGENT_TOKEN;
-  const headers = token ? { "x-openbot-agent-token": token } : {};
-  const askMde = "http://mde-mastra.railway.internal:4213";
-  const tenant =
-    env.TENANT_PACKAGE_DIR === "../examples/mde" &&
-    env.MDE_ASK_MDE_AGENT_TYPE === "remote-mastra" &&
-    env.PICKED_HARNESS_URL === askMde &&
-    env.OPENBOT_PUBLIC_URL?.replace(/\/$/, "") === target.url;
-  const health = await fetch(`${askMde}/health`, options);
-  const agent = await fetch(`${askMde}/ask-mde/capabilities`, {
-    ...options,
-    headers,
-  });
-  return {
-    tenant,
-    multiuser: env.OPENBOT_SINGLE_USER === "false",
-    privateHealth: health.status === 200,
-    privateAgent: Boolean(token) && agent.status === 200,
-  };
+// A completed probe reports booleans even when a check fails. Unexpected code
+// failure is distinct from transport failure; raw exceptions never leave SSH.
+export function buildProbeProgram(role, target, expected, deployment) {
+  const functions = [privateGet, openbotProbe, bundledCore, mastraProbe]
+    .map((fn) => fn.toString())
+    .join("\n");
+  const args = [role, target, expected, deployment]
+    .map((value) => JSON.stringify(value))
+    .join(",");
+  return (
+    functions +
+    "\n(" +
+    runtimeProbe.toString() +
+    ")(" +
+    args +
+    ').then(result => console.log("MDE_CHECK:"+JSON.stringify(result))).catch(() => console.log("MDE_CHECK:null"))'
+  );
 }
 
-async function mastraProbe(expected) {
-  const env = process.env;
-  const options = { redirect: "error", signal: AbortSignal.timeout(5000) };
-  const token = env.MANAGED_AGENT_TOKEN;
-  const headers = token ? { "x-openbot-agent-token": token } : {};
-  const base = "http://127.0.0.1:4213";
-  const health = await fetch(`${base}/health`, options);
-  const gatewayHealth = await fetch(
-    "http://mde-openbot.railway.internal:3001/health",
-    options,
+export function parseProbeEvidence(output, role) {
+  const lines = output
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("MDE_CHECK:"));
+  requireCheck(lines.length === 1, `${role} runtime evidence unavailable`);
+  let result;
+  try {
+    result = JSON.parse(lines[0].slice("MDE_CHECK:".length));
+  } catch {
+    throw new CheckFailure(`${role} runtime evidence malformed`);
+  }
+  requireCheck(
+    result !== null && typeof result === "object" && !Array.isArray(result),
+    `${role} runtime probe execution failed`,
   );
-  const agents = await fetch(`${base}/api/agents`, { ...options, headers });
-  const roster = agents.ok ? await agents.json() : {};
-  const capability = await fetch(`${base}/ask-mde/capabilities`, {
-    ...options,
-    headers,
-  });
-  const denied = await fetch(`${base}/ask-mde/capabilities`, options);
-  const guidance = capability.ok
-    ? (await capability.json()).custom?.["openbot.runGuidance"]?.version === 1
-    : false;
-  const core = await Bun.file(
-    "/app/.mastra/output/node_modules/@mastra/core/package.json",
-  ).json();
-  return {
-    core: core.version === expected.core,
-    gateway:
-      env.OPENAI_BASE_URL ===
-        "http://mde-openbot.railway.internal:3001/api/model-provider/v1" &&
-      Boolean(env.MODEL_GATEWAY_TOKEN) &&
-      env.OPENAI_API_KEY === env.MODEL_GATEWAY_TOKEN,
-    gatewayHealth: gatewayHealth.status === 200,
-    health: health.status === 200,
-    agent:
-      env.MDE_ASK_MDE_ENABLED === "true" &&
-      agents.status === 200 &&
-      Object.keys(roster).join(",") === "ask-mde",
-    authorization:
-      Boolean(token) && capability.status === 200 && denied.status === 401,
-    guidance,
-  };
+  const checks = namedRuntimeChecks(role, result);
+  requireCheck(
+    Object.keys(result).length === checks.length &&
+      checks.every(([, value]) => typeof value === "boolean"),
+    `${role} runtime evidence malformed`,
+  );
+  return result;
 }
 
 function railway(args) {
@@ -229,10 +336,10 @@ function createRailwayIo(target) {
     "--environment",
     target.environment,
     "--service",
-    target[role],
+    serviceId(target, role),
   ];
   return {
-    async deployment(role) {
+    deployment(role) {
       return JSON.parse(
         railway([
           "deployment",
@@ -244,22 +351,25 @@ function createRailwayIo(target) {
         ]),
       );
     },
-    async probe(role, id, expected) {
-      // All interpolated parameters are validated UUIDs, commit, HTTPS origin,
-      // and reviewed model/version strings. The remote program is repository code.
-      const code = `${openbotProbe.toString()}\n${mastraProbe.toString()}\n(${runtimeProbe.toString()})(${JSON.stringify(role)},${JSON.stringify(target)},${JSON.stringify(expected)},${JSON.stringify(id)}).then(result => console.log("MDE_CHECK:"+JSON.stringify(result))).catch(() => { console.log("MDE_CHECK:{}"); process.exitCode=1; })`;
-      const lines = railway(["ssh", ...scope(role), "--", "bun", "-e", code])
-        .split(/\r?\n/)
-        .filter((line) => line.startsWith("MDE_CHECK:"));
-      requireCheck(lines.length === 1, `${role} runtime evidence unavailable`);
-      return JSON.parse(lines[0].slice("MDE_CHECK:".length));
+    probe(role, id, expected) {
+      const code = buildProbeProgram(role, target, expected, id);
+      return parseProbeEvidence(
+        railway(["ssh", ...scope(role), "--", "bun", "-e", code]),
+        role,
+      );
     },
     async publicHealth() {
-      const response = await fetch(`${target.url}/health`, {
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      });
-      return response.status === 200 && (await response.json()).status === "ok";
+      try {
+        const response = await fetch(`${target.url}/health`, {
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+        });
+        return (
+          response.status === 200 && (await response.json()).status === "ok"
+        );
+      } catch {
+        return false;
+      }
     },
     report: (message) => console.log(message),
   };
@@ -268,11 +378,9 @@ function createRailwayIo(target) {
 async function main() {
   const target = parseTarget(process.argv.slice(2));
   const { model } = parse(
-    await Bun.file(
-      new URL("../examples/mde/model.yaml", import.meta.url),
-    ).text(),
+    await file(new URL("../examples/mde/model.yaml", import.meta.url)).text(),
   );
-  const manifest = await Bun.file(
+  const manifest = await file(
     new URL("../agent-mastra/package.json", import.meta.url),
   ).json();
   const expected = {
