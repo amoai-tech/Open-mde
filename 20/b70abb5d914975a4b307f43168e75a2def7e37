@@ -1,0 +1,18 @@
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 217-219
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 127-128
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 423-463
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20b70abb5d914975a4b307f43168e75a2def7e37",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
