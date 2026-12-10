@@ -53,7 +53,7 @@ export function decodeRunAssertionKey(value: unknown): Buffer | null {
 }
 
 /** Call only inside authenticated native service transport, with a deployment-owned Bot ID. */
-export function verifyPrivateRun(
+function verifySignedPrivateRun(
   body: unknown,
   scopedKey: unknown,
   expectedBotId: string,
@@ -122,7 +122,7 @@ export function verifyPrivateRun(
   if (
     !claims ||
     claims.botId !== botId ||
-    claims.runId !== request.runId ||
+    !identifier(claims.runId) ||
     claims.threadId !== memory.thread ||
     !identifier(claims.actorId) ||
     typeof claims.exp !== "number" ||
@@ -137,12 +137,47 @@ export function verifyPrivateRun(
   const run = Object.freeze({
     actorId: claims.actorId,
     botId,
-    runId: request.runId,
+    runId: claims.runId,
     threadId: memory.thread,
     exp: claims.exp,
   }) as VerifiedPrivateRun;
   verifiedRuns.add(run);
   return run;
+}
+
+/** A new stream must match the run id in its signed assertion. */
+export function verifyPrivateRun(
+  body: unknown,
+  scopedKey: unknown,
+  expectedBotId: string,
+  now = Date.now(),
+  rotation?: Readonly<{ previousKey: unknown; previousValidUntil: number }>,
+): VerifiedPrivateRun | null {
+  const run = verifySignedPrivateRun(
+    body,
+    scopedKey,
+    expectedBotId,
+    now,
+    rotation,
+  );
+  return run && record(body)?.runId === run.runId ? run : null;
+}
+
+/**
+ * Identity verification only. The native remote resume body uses the suspended
+ * Mastra snapshot run id, not necessarily the fresh signed AG-UI run id.
+ * Only the durable authorization owner may call this function, and must bind
+ * the result to the original persisted owner and atomically consume the run
+ * before any actor token can be issued.
+ */
+export function verifyPrivateResumeIdentity(
+  body: unknown,
+  scopedKey: unknown,
+  expectedBotId: string,
+  now = Date.now(),
+  rotation?: Readonly<{ previousKey: unknown; previousValidUntil: number }>,
+): VerifiedPrivateRun | null {
+  return verifySignedPrivateRun(body, scopedKey, expectedBotId, now, rotation);
 }
 
 export function isCurrentPrivateRun(

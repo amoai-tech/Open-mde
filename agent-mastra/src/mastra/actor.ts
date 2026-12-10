@@ -11,6 +11,10 @@ import {
   toRentalError,
 } from "../../../examples/mde/rentals/db";
 import { mintActorToken } from "../../../examples/mde/rentals/token";
+import {
+  type AuthorizedPrivateRun,
+  isCurrentAuthorizedRun,
+} from "./private-run-authority";
 import { isCurrentPrivateRun, type VerifiedPrivateRun } from "./verify-run";
 
 /** Create one resolver pool per owning runtime, not per request.
@@ -105,15 +109,16 @@ export async function resolvePrivateRunProfile(
 
 export async function tokenForPrivateRun(
   sql: SQL,
-  run: VerifiedPrivateRun,
+  run: AuthorizedPrivateRun,
   tokenKey: string,
 ): Promise<string | null> {
+  if (!isCurrentAuthorizedRun(run)) return null;
   const profileId = await resolvePrivateRunProfile(sql, run);
   const now = Date.now();
   // DB token timestamps are whole seconds; no positive lifetime remains in the same second.
   if (
     !profileId ||
-    !isCurrentPrivateRun(run, now) ||
+    !isCurrentAuthorizedRun(run, now) ||
     Math.floor(run.exp / 1000) <= Math.floor(now / 1000)
   )
     return null;

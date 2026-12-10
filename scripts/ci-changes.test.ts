@@ -526,6 +526,8 @@ describe("a pull request push", () => {
       "agent-mastra/src/mastra/mde-tools.ts",
       "agent-mastra/src/mastra/mde-rentals-native.integration.test.ts",
       "agent-mastra/src/mastra/actor.ts",
+      "agent-mastra/src/mastra/private-run-authority.ts",
+      "agent-mastra/src/mastra/private-run-fixture.ts",
       "agent-mastra/src/mastra/verify-run.ts",
       "agent-mastra/package.json",
       "agent-mastra/bun.lock",

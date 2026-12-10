@@ -5,6 +5,11 @@ import {
   resolvePrivateRunProfile,
   tokenForPrivateRun,
 } from "../agent-mastra/src/mastra/actor";
+import {
+  type AuthorizedPrivateRun,
+  authorizeInitialPrivateRun,
+} from "../agent-mastra/src/mastra/private-run-authority";
+import { createFixtureWorkflowStore } from "../agent-mastra/src/mastra/private-run-fixture";
 import { verifyPrivateRun } from "../agent-mastra/src/mastra/verify-run";
 import { RentalError } from "../examples/mde/rentals/db";
 
@@ -17,7 +22,7 @@ const tokenKey = "qa-actor-token-secret-0123456789abcdef";
 const a = "11111111-1111-4111-8111-111111111112";
 const b = "22222222-2222-4222-8222-222222222223";
 
-function verified(actorId: string, expiresAt = Date.now() + 60_000) {
+function signedBody(actorId: string, expiresAt = Date.now() + 60_000) {
   const payload = Buffer.from(
     JSON.stringify({
       botId: "qa-bot",
@@ -33,19 +38,22 @@ function verified(actorId: string, expiresAt = Date.now() + 60_000) {
     payload +
     "." +
     createHmac("sha256", scoped).update(payload).digest("base64url");
-  const result = verifyPrivateRun(
-    {
-      runId: "qa-run",
-      memory: { thread: "qa-thread" },
-      requestContext: {
-        "ag-ui": {
-          context: [
-            { description: "OpenBot Bot id", value: "qa-bot" },
-            { description: "OpenBot signed run assertion", value: assertion },
-          ],
-        },
+  return {
+    runId: "qa-run",
+    memory: { thread: "qa-thread" },
+    requestContext: {
+      "ag-ui": {
+        context: [
+          { description: "OpenBot Bot id", value: "qa-bot" },
+          { description: "OpenBot signed run assertion", value: assertion },
+        ],
       },
     },
+  };
+}
+function verified(actorId: string, expiresAt = Date.now() + 60_000) {
+  const result = verifyPrivateRun(
+    signedBody(actorId, expiresAt),
     scoped.toString("base64"),
     "qa-bot",
   );
@@ -112,7 +120,21 @@ test.skipIf(!resolverUrl || !businessUrl)(
       await expect(
         resolver`select mde_private.resolve_profile_actor('qa-native-a')`,
       ).rejects.toThrow();
-      const shortRun = verified("qa-native-a", Date.now() + 15_000);
+      const expiry = Date.now() + 15_000;
+      const unclaimed = verified("qa-native-a", expiry);
+      expect(
+        await tokenForPrivateRun(
+          resolver,
+          unclaimed as AuthorizedPrivateRun,
+          tokenKey,
+        ),
+      ).toBeNull();
+      const shortRun = await authorizeInitialPrivateRun(
+        await createFixtureWorkflowStore(),
+        signedBody("qa-native-a", expiry),
+        { scopedKey: scoped.toString("base64"), botId: "qa-bot" },
+      );
+      if (!shortRun) throw new Error("Fixture authorization failed");
       const token = await tokenForPrivateRun(resolver, shortRun, tokenKey);
       expect(token).not.toBeNull();
       const [encoded] = token!.split(".");

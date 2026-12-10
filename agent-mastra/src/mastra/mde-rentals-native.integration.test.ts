@@ -14,6 +14,13 @@ import {
   ViewingReceiptSchema,
 } from "../../../examples/mde/rentals/tools";
 import { createMdeRentalToolDefinitions } from "./mde-tools";
+import {
+  type AuthorizedViewingResume,
+  authorizeInitialPrivateRun,
+  authorizeViewingResume,
+  viewingConsentFor,
+} from "./private-run-authority";
+import { fixtureRunConfig, fixtureSignedRun } from "./private-run-fixture";
 
 const url = process.env.MDE_RENTALS_QA_URL;
 const listing = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -246,24 +253,24 @@ test.skipIf(!url)(
       requestKey: "",
       renterNotes: "Native QA approval",
     };
-    let operatorApproved = false;
+    let currentResume: AuthorizedViewingResume | null = null;
     let executions = 0;
     let resumedContext: unknown;
-    const service = createRentalTools({
-      database,
-      actorAuthority,
-      viewingConsent: {
-        allowsViewing: async (op) =>
-          operatorApproved &&
-          op.listingId === payload.listingId &&
-          op.scheduledAt === payload.scheduledAt &&
-          op.requestKey === payload.requestKey &&
-          op.renterNotes === payload.renterNotes &&
-          JSON.parse(
-            Buffer.from(op.actorToken.split(".")[0]!, "hex").toString("utf8"),
-          ).sub === actorId,
-      },
-    });
+    const service = createRentalTools({ database, actorAuthority });
+    const storage = new InMemoryStore({ id: "qa-approval" });
+    const store = await storage.getStore("workflows");
+    if (!store) throw new Error("Missing approval storage");
+    async function approvedService(
+      resume: AuthorizedViewingResume | null,
+      toolCallId: string | undefined,
+    ) {
+      const token = await actorAuthority.tokenForRun();
+      return createRentalTools({
+        database,
+        actorAuthority: { tokenForRun: async () => token },
+        viewingConsent: viewingConsentFor(resume, toolCallId, token),
+      });
+    }
     const tool = createTool({
       id: "requestViewing",
       description: "Request a viewing with approval.",
@@ -273,12 +280,14 @@ test.skipIf(!url)(
       execute: async (input, context) => {
         executions++;
         resumedContext = context.requestContext?.get("qa-phase");
-        return service.requestViewing(input);
+        return (
+          await approvedService(currentResume, context.agent?.toolCallId)
+        ).requestViewing(input);
       },
     });
     try {
       const agent = new Agent({
-        id: "qa-viewing-approval",
+        id: "ask-mde",
         name: "QA approval",
         instructions: "Request the viewing.",
         model: createOpenAI({
@@ -288,11 +297,11 @@ test.skipIf(!url)(
         tools: { requestViewing: tool },
       });
       new Mastra({
-        agents: { "qa-viewing-approval": agent },
-        storage: new InMemoryStore({ id: "qa-approval" }),
+        agents: { "ask-mde": agent },
+        storage,
       });
       for (const approved of [false, true]) {
-        operatorApproved = false;
+        currentResume = null;
         payload = {
           ...payload,
           requestKey: `rv:native-approval-${crypto.randomUUID()}`,
@@ -301,9 +310,17 @@ test.skipIf(!url)(
         const initialCount = executions;
         const requestContext = new RequestContext();
         requestContext.set("qa-phase", "initial");
+        const runId = crypto.randomUUID();
+        const initial = fixtureSignedRun(runId);
+        expect(
+          await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
+        ).not.toBeNull();
+        expect(
+          await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
+        ).toBeNull();
         const stream = await agent.stream(
           "Request the specified fixture viewing.",
-          { requestContext, maxSteps: 3 },
+          { runId, requestContext, maxSteps: 3 },
         );
         let approval:
           | { runId?: string; toolCallId?: string; args?: unknown }
@@ -315,7 +332,87 @@ test.skipIf(!url)(
         expect(approval?.args).toEqual(payload);
         expect(executions).toBe(initialCount);
         expect(await service.listMyViewings({ limit: 50 })).toEqual(before);
-        operatorApproved = approved;
+        expect(approval?.runId ?? stream.runId).toBe(runId);
+        function resumeBody(
+          decision: boolean,
+          actor = "qa-native-a",
+          thread = "qa-native-thread",
+          call = approval?.toolCallId,
+        ) {
+          return {
+            ...fixtureSignedRun(crypto.randomUUID(), actor, thread),
+            runId,
+            toolCallId: call,
+            resumeData: { approved: decision },
+          };
+        }
+        expect(
+          await authorizeViewingResume(
+            store,
+            resumeBody(approved, "qa-native-b"),
+            fixtureRunConfig,
+          ),
+        ).toBeNull();
+        expect(
+          await authorizeViewingResume(
+            store,
+            resumeBody(approved, "qa-native-a", "other-thread"),
+            fixtureRunConfig,
+          ),
+        ).toBeNull();
+        expect(
+          await authorizeViewingResume(
+            store,
+            resumeBody(
+              approved,
+              "qa-native-a",
+              "qa-native-thread",
+              "wrong-call",
+            ),
+            fixtureRunConfig,
+          ),
+        ).toBeNull();
+        const body = resumeBody(approved);
+        currentResume = await authorizeViewingResume(
+          store,
+          body,
+          fixtureRunConfig,
+        );
+        expect(currentResume).not.toBeNull();
+        expect(
+          await authorizeViewingResume(store, body, fixtureRunConfig),
+        ).toBeNull();
+        expect(
+          await authorizeViewingResume(
+            store,
+            resumeBody(!approved),
+            fixtureRunConfig,
+          ),
+        ).toBeNull();
+        expect(
+          await authorizeViewingResume(
+            store,
+            resumeBody(approved),
+            fixtureRunConfig,
+          ),
+        ).not.toBeNull();
+        await expect(
+          (await approvedService(null, approval?.toolCallId)).requestViewing(
+            payload,
+          ),
+        ).rejects.toThrow();
+        await expect(
+          (await approvedService(currentResume, "wrong-call")).requestViewing(
+            payload,
+          ),
+        ).rejects.toThrow();
+        await expect(
+          (
+            await approvedService(currentResume, approval?.toolCallId)
+          ).requestViewing({ ...payload, renterNotes: "altered" }),
+        ).rejects.toThrow();
+        expect(await service.listMyViewings({ limit: 50 })).toEqual(before);
+
         const continuation = new RequestContext();
         continuation.set("qa-phase", "resumed");
         const resumed = await agent.resumeStream(
@@ -340,7 +437,9 @@ test.skipIf(!url)(
             listingId: listing,
             showingStatus: "requested",
           });
-          const retry = await service.requestViewing(payload);
+          const retry = await (
+            await approvedService(currentResume, approval?.toolCallId)
+          ).requestViewing(payload);
           expect(retry.idempotentReplay).toBe(true);
           if (!receipt) throw new Error("Missing persisted viewing receipt");
           expect(retry.showingId).toBe(receipt.viewingId);
