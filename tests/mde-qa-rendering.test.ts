@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { renderTrace } from "../scripts/mde-qa-rendering.mjs";
+import {
+  classifyOperations,
+  renderTrace,
+} from "../scripts/mde-qa-rendering.mjs";
 
 function newTrace() {
   const value = renderTrace();
@@ -235,4 +238,56 @@ describe("Native rendering QA event contract", () => {
       surfaces: 0,
     });
   });
+});
+
+test("classifies the zero-operation incident without leaking argument values", () => {
+  expect(classifyOperations("{")).toBe("invalid_outer_json");
+  expect(classifyOperations('{"target":"chat"}')).toBe("missing_operations");
+  expect(classifyOperations('{"operations":[]}')).toBe("empty_operations");
+  expect(classifyOperations('{"operations":{}}')).toBe(
+    "invalid_operations_type",
+  );
+  expect(classifyOperations(JSON.stringify({ operations: "[" }))).toBe(
+    "malformed_operations_string",
+  );
+  expect(classifyOperations(JSON.stringify({ operations: "[]" }))).toBe(
+    "encoded_array",
+  );
+  expect(classifyOperations(JSON.stringify(valid))).toBe("array");
+  const trace = newTrace();
+  draw(
+    trace,
+    "bad",
+    { target: "chat", privateText: "never-log-this" },
+    rejected,
+  );
+  const summary = trace.summarize();
+  expect(summary.diagnostics).toMatchObject([
+    {
+      argumentShape: "missing_operations",
+      ended: true,
+      applied: 0,
+      rejected: 0,
+    },
+  ]);
+  expect(JSON.stringify(summary.diagnostics)).not.toContain("never-log-this");
+});
+
+test("live trace ignores unrelated and subagent terminal events", () => {
+  const trace = renderTrace({ live: true });
+  trace.join(JSON.stringify(["1", "1", "thread:test", "phx_join", {}]));
+  event(trace, { type: "RUN_FINISHED", runId: "old" });
+  expect(trace.outcome).toBeUndefined();
+  event(trace, { type: "RUN_STARTED", runId: "current" });
+  draw(trace, "good", valid, accepted);
+  event(trace, { type: "RUN_FINISHED", runId: "old" });
+  event(trace, {
+    type: "RUN_FINISHED",
+    runId: "current",
+    subagentRunId: "child",
+  });
+  expect(trace.outcome).toBeUndefined();
+  event(trace, { type: "RUN_FINISHED", runId: "current" });
+  expect(trace.outcome).toBe("finished");
+  expect(trace.summarize()).toMatchObject({ accepted: 1, invalid: 0 });
 });
