@@ -42,7 +42,11 @@ function fixtureMessage(call: number, result: unknown) {
       limit: 20,
     });
   if (call === 2) {
-    expect(result).toMatchObject({ returned: 1, listings: [expectedListing] });
+    expect(result).toMatchObject({
+      returned: 1,
+      truncated: false,
+      listings: [expectedListing],
+    });
     return toolCall("fixture-detail", "getRentalDetails", {
       listingId: listing,
     });

@@ -113,9 +113,18 @@ export const RentalListingSchema = z
   .strict();
 export type RentalListing = z.infer<typeof RentalListingSchema>;
 
+const SearchRentalListingSchema = RentalListingSchema.omit({
+  description: true,
+});
+
 export const SearchRentalsOutputSchema = z
   .object({
-    listings: z.array(RentalListingSchema).max(50),
+    listings: z.array(SearchRentalListingSchema).max(50),
+    truncated: z
+      .boolean()
+      .describe(
+        "True if the response byte budget omitted rows from this SQL page; narrow filters. False does not prove total inventory size.",
+      ),
     /** The number of rows on this bounded page, not a total. */
     returned: z.number().int().min(0).max(50),
     limit: z.number().int().min(1).max(50),
@@ -284,10 +293,13 @@ export function createRentalTools({
           limit: input.limit,
         });
         // Search is a compact index; the exact detail tool keeps longer descriptions.
-        const listings: RentalListing[] = [];
+        const listings: z.infer<typeof SearchRentalListingSchema>[] = [];
         let bytes = 0;
         for (const row of rows) {
-          const listing = mapRentalRow({ ...row, description: null });
+          const { description: _omitted, ...listing } = mapRentalRow({
+            ...row,
+            description: null,
+          });
           const size = Buffer.byteLength(JSON.stringify(listing), "utf8") + 1;
           if (bytes + size > 48_000) break;
           listings.push(listing);
@@ -296,6 +308,7 @@ export function createRentalTools({
         return SearchRentalsOutputSchema.parse({
           listings,
           returned: listings.length,
+          truncated: listings.length < rows.length,
           limit: input.limit,
           filters: {
             neighborhoodSlug: input.neighborhoodSlug ?? null,

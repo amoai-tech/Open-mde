@@ -123,7 +123,7 @@ export function createMdeRentalToolDefinitions(database: RentalDatabase) {
       "Search MDE's own rental inventory by neighborhood, monthly budget, currency, bedrooms and " +
       "furnishing. Returns real listings with a stable listing id, monthly price and currency, " +
       "bedrooms, size, amenities and a location only when the listing has both coordinates. " +
-      "`returned` counts this bounded page, not a total. Search omits long descriptions; retrieve exact details for more. An empty list is a real empty result, not an error. " +
+      "`returned` counts this bounded page, not a total. Search omits descriptions; retrieve exact details for them. If truncated is true, more rows exist on this SQL page; narrow filters, never claim a total. An empty list is a real empty result, not an error. " +
       "A requested budget filters only listings priced in that currency; it does not convert prices. " +
       "When the person states a monthly budget, always pass maxMonthly with the currency they stated " +
       "(COP for pesos, USD for dollars; never convert between them); omitting maxMonthly returns " +

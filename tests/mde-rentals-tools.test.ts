@@ -157,7 +157,10 @@ test("legacy PostgreSQL UUIDs map and validate in tool contracts", async () => {
     close: async () => {},
   };
   const service = createRentalTools({ database: db });
-  expect((await service.searchRentals({})).listings[0]?.ref.recordId).toBe(id);
+  const search = await service.searchRentals({});
+  expect(search.listings[0]?.ref.recordId).toBe(id);
+  expect(search.truncated).toBe(false);
+  expect(search.listings[0]).not.toHaveProperty("description");
   expect(
     (await service.getRentalDetails({ listingId: id })).listing?.listingId,
   ).toBe(id);
@@ -201,7 +204,8 @@ test("large UTF-8 search pages stay compact; exact details keep descriptions", a
   expect(Buffer.byteLength(JSON.stringify(result), "utf8")).toBeLessThan(
     49_000,
   );
-  expect(result.listings[0]?.description).toBeNull();
+  expect(result.truncated).toBe(true);
+  expect(result.listings[0]).not.toHaveProperty("description");
   expect(
     (await service.getRentalDetails({ listingId: LISTING_ID })).listing
       ?.description,
