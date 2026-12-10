@@ -1,0 +1,44 @@
+scripts/mde-qa-browser.mjs
+  s_5933a09328ceaf::t_5f647d161113bf 207
+app/tests/merge-stored-messages.test.ts
+  s_5933a09328ceaf::t_adbd9fb1600448 32-43
+  s_5933a09328ceaf::t_1ae9532f18bf3f 44-59
+tests/mde-qa-rendering.test.ts
+  s_5933a09328ceaf::t_455fb7c83e44ad 118-123,132-136,138-142,144-168,171-174,180-194,196-201,205-215
+  s_5933a09328ceaf::t_3eba75a4abc973 6,33-35,175,230-232
+  s_5933a09328ceaf::t_7458bd7e468bfa 5,7-9
+  s_5933a09328ceaf::t_ac2b11c90e97d5 4,69,85,101,111,124-131,137,143,169-170,176-179,195,202-204,218,229
+docs/development.md
+  s_5933a09328ceaf::t_5f647d161113bf 241,243-247,260-263,266-268
+tests/mde-qa-browser.test.ts
+  s_5933a09328ceaf::t_c8cd10b230db42 174-176,179-181
+scripts/mde-qa-rendering.mjs
+  s_5933a09328ceaf::t_94002f367f8892 124,127,173-175,178-179,181-184,187-191,260
+  s_5933a09328ceaf::t_455fb7c83e44ad 18-25,28-30,185-186
+  s_5933a09328ceaf::t_ff260f7a1c2817 11-13,31,34,37,45-49,107
+  s_5933a09328ceaf::t_b4e0540ae807a5 26-27,134-135,152,162,164
+  s_5933a09328ceaf::t_3eba75a4abc973 78,126,180
+  s_5933a09328ceaf::t_8fb5ca7d311a71 128,165,169,261,317,330,344
+app/tests/channel-history-refresh.test.tsx
+  s_5933a09328ceaf::t_91d8c8b4cff88c 355-366
+  s_5933a09328ceaf::t_43a8925083bdf0 367-371
+app/src/components/channels/channel-chat.tsx
+  s_5933a09328ceaf::t_8a27278b8990d7 551-567
+  s_5933a09328ceaf::t_35427449795452 568
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f626d93a13a57de6c18e462face43c936ab4f406",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
