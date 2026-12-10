@@ -133,11 +133,16 @@ async function open(
   const page = await browser.newPage({
     viewport: { width, height: 900 },
     deviceScaleFactor: 2,
+    serviceWorkers: "block",
   });
   page.on("pageerror", (error) => console.error(error));
   const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
-  await page.route(`${ORIGIN}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
+  // Every request is handled locally or blocked, including external images
+  // and links introduced by future fixtures.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort();
+    const path = url.pathname;
     if (path === "/")
       return route.fulfill({
         contentType: "text/html",
@@ -145,6 +150,11 @@ async function open(
       });
     if (path === "/frame.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
+    if (path === "/fixture-photo.svg" || path === "/rejected-photo.svg")
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="gray"/></svg>',
+      });
     // Figtree, which the app's stylesheet asks for at ./files/.
     const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
@@ -152,6 +162,12 @@ async function open(
     return route.fulfill({ status: 404 });
   });
   await page.goto(`${ORIGIN}/${query}`);
+  await applyFixtureStyles(page);
+  return page;
+}
+
+/** Reapply the actual cascade after every document navigation, including reload. */
+async function applyFixtureStyles(page: Page): Promise<void> {
   await page
     .locator("[data-generative-ui-chat-surface] .a2ui-surface [data-a2ui-std]")
     .first()
@@ -164,15 +180,39 @@ async function open(
     ),
   ]);
   // CopilotKit's stylesheet first, then the app's, as main.tsx imports them.
-  await page.addStyleTag({
+  const copilotStyle = await page.addStyleTag({
     content: readFileSync(
       packageStylesheet("@copilotkit/react-core/v2/styles.css"),
       "utf8",
     ),
   });
-  await page.addStyleTag({ content: await stylesheet(classes) });
+  const appStyle = await page.addStyleTag({
+    content: await stylesheet(classes),
+  });
+  await copilotStyle.evaluate((style) => {
+    if (!(style instanceof HTMLStyleElement))
+      throw new Error("Missing CopilotKit stylesheet");
+    style.setAttribute("data-fixture-styles", "copilot");
+  });
+  await appStyle.evaluate((style) => {
+    if (!(style instanceof HTMLStyleElement))
+      throw new Error("Missing app stylesheet");
+    style.setAttribute("data-fixture-styles", "app");
+  });
   await page.evaluate(() => document.fonts.ready);
-  return page;
+}
+
+async function verifyFixtureStyles(page: Page): Promise<void> {
+  expect(await page.locator("style[data-fixture-styles]").count()).toBe(2);
+  for (const name of ["copilot", "app"]) {
+    expect(
+      await page
+        .locator(`style[data-fixture-styles="${name}"]`)
+        .evaluate(
+          (style: HTMLStyleElement) => style.sheet?.cssRules.length ?? 0,
+        ),
+    ).toBeGreaterThan(0);
+  }
 }
 
 /**
@@ -287,6 +327,198 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       } finally {
         await page.close();
       }
+    }
+  }, 60_000);
+
+  test("unknown fixture selectors cannot select inherited object properties", async () => {
+    for (const selector of ["constructor", "__proto__"]) {
+      const page = await open(`?only=${selector}`);
+      try {
+        await page
+          .getByText(/Build an interactive weekend trip budget/)
+          .waitFor();
+        expect(
+          await page
+            .locator('[data-generative-ui-chat-surface="budget"]')
+            .count(),
+        ).toBe(1);
+      } finally {
+        await page.close();
+      }
+    }
+  }, 30_000);
+
+  test("MDE stored malformed cards report rejection and native updates restore photos and links", async () => {
+    for (const width of [680, 390]) {
+      const rejected = await open("?only=mde-replay", "light", width);
+      try {
+        const surface = rejected.locator(
+          '[data-generative-ui-chat-surface="mde-replay"]',
+        );
+        await surface
+          .getByText("QA valid apartment", { exact: true })
+          .waitFor();
+        expect(
+          await surface
+            .getByText("QA recovered apartment", { exact: true })
+            .count(),
+        ).toBe(0);
+        await surface.getByText("Part of this UI couldn't be shown.").waitFor();
+        expect(
+          await surface
+            .locator('img[src="http://openbot.test/rejected-photo.svg"]')
+            .count(),
+        ).toBe(0);
+      } finally {
+        await rejected.close();
+      }
+
+      const page = await open("?only=mde-replay&corrected=1", "light", width);
+      try {
+        const verify = async () => {
+          await verifyFixtureStyles(page);
+          const surface = page.locator(
+            '[data-generative-ui-chat-surface="mde-replay"]',
+          );
+          const recovered = surface.getByRole("link", {
+            name: /QA recovered apartment/,
+          });
+          await recovered
+            .getByText("Furnished · Two bedrooms", { exact: true })
+            .waitFor();
+          const image = recovered.locator(
+            'img[src="http://openbot.test/fixture-photo.svg"]',
+          );
+          await image.waitFor();
+          await image.evaluate((img: HTMLImageElement) => img.decode());
+          expect(
+            await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+          ).toBeGreaterThan(0);
+          await page.evaluate(() => {
+            window.open = (url) => {
+              document.body.dataset.openedLink = String(url);
+              return null;
+            };
+          });
+          await recovered.click();
+          expect(
+            await page.locator("body").getAttribute("data-opened-link"),
+          ).toBe("http://openbot.test/listing");
+          expect(
+            await surface
+              .getByText("QA valid apartment", { exact: true })
+              .count(),
+          ).toBe(1);
+          expect(await recovered.count()).toBe(1);
+          expect(
+            await surface
+              .locator('img[src="http://openbot.test/rejected-photo.svg"]')
+              .count(),
+          ).toBe(0);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          // Both facts are true on a fresh replay: the card was repaired and
+          // the old rejection is still reported by the pinned SDK.
+          expect(
+            await surface
+              .getByText("Part of this UI couldn't be shown.")
+              .count(),
+          ).toBe(1);
+        };
+        await verify();
+        if (shots) {
+          mkdirSync(shots, { recursive: true });
+          await page.screenshot({
+            path: join(shots, `mde-replay-${width}.png`),
+          });
+        }
+        await page.reload();
+        await applyFixtureStyles(page);
+        await verify();
+      } finally {
+        await page.close();
+      }
+    }
+  }, 60_000);
+
+  test("MDE explicit replacement of read-only results preserves history and retires only the superseded surface", async () => {
+    // The fixture represents two separate, recorded native calls, not an
+    // automated delete on browser error. Keep the old surface until verified.
+    const before = await open(
+      "?only=mde-replay&replacement=created",
+      "light",
+      390,
+    );
+    try {
+      const old = before.locator(
+        '[data-generative-ui-chat-surface="mde-replay"]',
+      );
+      const fresh = before.locator(
+        '[data-generative-ui-chat-surface="mde-replacement"]',
+      );
+      await old.getByText("QA valid apartment", { exact: true }).waitFor();
+      await fresh
+        .getByText("QA recovered apartment", { exact: true })
+        .waitFor();
+      expect(
+        await old.getByText("Part of this UI couldn't be shown.").count(),
+      ).toBe(1);
+      expect(
+        await fresh.getByText("Part of this UI couldn't be shown.").count(),
+      ).toBe(0);
+      expect(
+        await fresh.getByText("QA valid apartment", { exact: true }).count(),
+      ).toBe(1);
+    } finally {
+      await before.close();
+    }
+    const page = await open(
+      "?only=mde-replay&replacement=retired",
+      "light",
+      390,
+    );
+    try {
+      const verify = async () => {
+        await verifyFixtureStyles(page);
+        const fresh = page.locator(
+          '[data-generative-ui-chat-surface="mde-replacement"]',
+        );
+        await fresh
+          .getByText("QA recovered apartment", { exact: true })
+          .waitFor();
+        expect(
+          await page.getByText("QA valid apartment", { exact: true }).count(),
+        ).toBe(1);
+        expect(
+          await page
+            .getByText("QA recovered apartment", { exact: true })
+            .count(),
+        ).toBe(1);
+        expect(
+          await page.getByText("Part of this UI couldn't be shown.").count(),
+        ).toBe(0);
+        expect(
+          await page
+            .getByText("Show the synthetic QA rental results.", { exact: true })
+            .count(),
+        ).toBeGreaterThan(0);
+        const image = fresh
+          .locator('img[src="http://openbot.test/fixture-photo.svg"]')
+          .first();
+        await image.evaluate((img: HTMLImageElement) => img.decode());
+        expect(
+          await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+        ).toBeGreaterThan(0);
+      };
+      await verify();
+      await page.reload();
+      await applyFixtureStyles(page);
+      await verify();
+    } finally {
+      await page.close();
     }
   }, 60_000);
 

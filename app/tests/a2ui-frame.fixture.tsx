@@ -8,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { ChatTranscript } from "@/components/channels/chat-transcript";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generativeUiProviderOptions, OPENBOT_UI } from "@/lib/copilot/a2ui";
+import { SurfaceLifecycle } from "@/lib/copilot/surface-lifecycle";
 import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 /**
@@ -134,23 +135,124 @@ const SURFACES: Record<string, Component[]> = {
   ],
 };
 
-const only = new URLSearchParams(location.search).get("only");
+const REPLAY: Component[] = [
+  { id: "root", component: "Column", children: ["broken", "valid"] },
+  {
+    id: "broken",
+    component: "EntityCard",
+    title: "QA recovered apartment",
+    description: ["Furnished", "Two bedrooms"],
+    href: "http://openbot.test/listing",
+    image: "http://openbot.test/rejected-photo.svg",
+  },
+  {
+    id: "valid",
+    component: "EntityCard",
+    title: "QA valid apartment",
+    description: "One bedroom",
+    image: "http://openbot.test/fixture-photo.svg",
+    meta: "COP 2,400,000/month",
+  },
+];
+
+// Stored native operations from two calls. Do not rewrite the rejected original.
+function rentalReplay(corrected: boolean, retired = false): Message {
+  const original = {
+    version: "1.0",
+    createSurface: {
+      surfaceId: "mde-replay",
+      catalogId: OPENBOT_UI.id,
+      components: REPLAY,
+    },
+  };
+  const repair = {
+    version: "1.0",
+    updateComponents: {
+      surfaceId: "mde-replay",
+      components: [
+        {
+          ...REPLAY[1],
+          description: "Furnished · Two bedrooms",
+          // Both images are local fixtures; this update uses the replacement photo.
+          image: "http://openbot.test/fixture-photo.svg",
+        },
+      ],
+    },
+  };
+  const operations: Record<string, unknown>[] = [original];
+  if (corrected || retired) operations.push(repair);
+  if (retired) {
+    operations.push({
+      version: "1.0",
+      deleteSurface: { surfaceId: "mde-replay" },
+    });
+  }
+  return {
+    id: "activity-mde-replay",
+    role: "activity",
+    activityType: "generative-ui-surface",
+    content: {
+      surfaceId: "mde-replay",
+      target: "chat",
+      catalogId: OPENBOT_UI.id,
+      status: "ready",
+      rejected: [],
+      operations,
+    },
+  };
+}
+const STARTER_BY_SURFACE = new Map([
+  [
+    "mde-discovery",
+    "Show the synthetic QA apartments, compare them, and plan two itinerary days.",
+  ],
+  ["mde-replay", "Show the synthetic QA rental results."],
+]);
+const SURFACE_BY_NAME = new Map<string, Record<string, Component[]>>([
+  ["mde-discovery", { "mde-discovery": MDE_DISCOVERY_COMPONENTS }],
+  ["mde-replay", { "mde-replay": REPLAY }],
+]);
+const requested = new URLSearchParams(location.search).get("only");
+const only =
+  requested &&
+  (SURFACE_BY_NAME.has(requested) || Object.hasOwn(SURFACES, requested))
+    ? requested
+    : null;
+const replacement = new URLSearchParams(location.search).get("replacement");
+const replacing =
+  only === "mde-replay" &&
+  (replacement === "created" || replacement === "retired");
 const messages: Message[] = [
   {
     id: "u1",
     role: "user",
     content:
-      only === "mde-discovery"
-        ? "Show the synthetic QA apartments, compare them, and plan two itinerary days."
-        : "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
+      STARTER_BY_SURFACE.get(only ?? "") ??
+      "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
   },
-  ...Object.entries(
-    only === "mde-discovery"
-      ? { "mde-discovery": MDE_DISCOVERY_COMPONENTS }
-      : SURFACES,
-  )
+  ...Object.entries(SURFACE_BY_NAME.get(only ?? "") ?? SURFACES)
     .filter(([name]) => !only || name === only)
-    .map(([name, components]) => surface(name, components)),
+    .map(([name, components]) =>
+      name === "mde-replay"
+        ? rentalReplay(
+            new URLSearchParams(location.search).has("corrected") || replacing,
+            replacement === "retired",
+          )
+        : surface(name, components),
+    ),
+  ...(replacing
+    ? [
+        surface("mde-replacement", [
+          REPLAY[0],
+          {
+            ...REPLAY[1],
+            description: "Furnished · Two bedrooms",
+            image: "http://openbot.test/fixture-photo.svg",
+          },
+          REPLAY[2],
+        ]),
+      ]
+    : []),
 ];
 
 const queryClient = new QueryClient({
@@ -165,6 +267,7 @@ if (root) {
         runtimeUrl="/api/copilotkit"
         {...generativeUiProviderOptions(true)}
       >
+        <SurfaceLifecycle />
         <CopilotChatConfigurationProvider agentId="default" threadId={THREAD}>
           <TooltipProvider>
             <div
