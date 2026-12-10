@@ -4,6 +4,7 @@ import {
   parseProbeEvidence,
   parseTarget,
   privateEndpoint,
+  railwayFailureHint,
   verifyDeployment,
 } from "./mde-deployment-check.mjs";
 
@@ -193,19 +194,23 @@ test("fails closed on each runtime check, including missing booleans and public 
   );
 });
 
-test("rejects a rollout that changes deployment ID during verification", async () => {
-  const { io } = fixture();
-  const original = io.deployment;
-  let mastraReads = 0;
-  io.deployment = (role) => {
-    const rows = original(role);
-    if (role === "mastra" && ++mastraReads === 2) rows[0].id = ids.openbot;
-    return rows;
-  };
-  await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
-    "changed during verification",
-  );
-});
+for (const changingRole of ["mastra", "openbot"] as const) {
+  test(`rejects a rollout that changes ${changingRole} deployment ID during verification`, async () => {
+    const { io } = fixture();
+    const original = io.deployment;
+    let reads = 0;
+    io.deployment = (role) => {
+      const rows = original(role);
+      if (role === changingRole && ++reads === 2) {
+        rows[0].id = changingRole === "mastra" ? ids.openbot : ids.mastra;
+      }
+      return rows;
+    };
+    await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
+      "changed during verification",
+    );
+  });
+}
 
 test("requires true booleans and rejects absent or malformed deployment evidence", async () => {
   const { io } = fixture();
@@ -263,8 +268,10 @@ type Failure =
   | "guidance"
   | "bad-json"
   | "core"
+  | "core-bug"
   | "core-json"
   | "core-version"
+  | "relocated-core"
   | "private-agent"
   | "timeout"
   | "redirect"
@@ -304,6 +311,9 @@ function mastraFixture(request: Request, failure: Failure) {
 
 function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
   return {
+    ...(failure === "relocated-core"
+      ? { MASTRA_PROJECT_ROOT: "/fixture/relocated" }
+      : {}),
     RAILWAY_PROJECT_ID: project,
     RAILWAY_ENVIRONMENT_ID: environment,
     RAILWAY_SERVICE_ID: role === "mastra" ? mastra : openbot,
@@ -360,7 +370,8 @@ function fixturePrelude(
     " return originalFetch(new URL(u.pathname, 'http://127.0.0.1:'+port), options);",
     "};",
     "globalThis.Bun.file = path => {",
-    " if (path !== '/app/.mastra/output/node_modules/@mastra/core/package.json' || fixture.failure === 'core') throw Error('fixture missing manifest');",
+    " if (fixture.failure === 'core-bug') throw new ReferenceError('fixture programming error');",
+    " if (path !== (fixture.failure === 'relocated-core' ? '/fixture/relocated' : '/app') + '/.mastra/output/node_modules/@mastra/core/package.json' || fixture.failure === 'core') throw Error('fixture missing manifest');",
     " return {json: () => fixture.failure === 'core-json' ? Promise.reject(new Error('invalid manifest')) : Promise.resolve({version: fixture.failure === 'core-version' ? '0.0.0' : fixture.core})};",
     "};",
     "",
@@ -405,6 +416,7 @@ async function executeProbe(
         stdout: "pipe",
         stderr: "pipe",
         timeout: 8000,
+        killSignal: "SIGKILL",
       },
     );
     const [stdout, stderr, code] = await Promise.all([
@@ -426,6 +438,9 @@ async function executeProbe(
 test("serialized remote probes execute both real HTTP contracts in a clean subprocess", async () => {
   const { io } = fixture();
   expect(await executeProbe("mastra")).toEqual(io.probe("mastra", ids.mastra));
+  expect(await executeProbe("mastra", "relocated-core")).toEqual(
+    io.probe("mastra", ids.mastra),
+  );
   expect(await executeProbe("openbot")).toEqual(
     io.probe("openbot", ids.openbot),
   );
@@ -519,4 +534,58 @@ test("private probe routes cannot be replaced by caller URLs or prototype keys",
   ]) {
     expect(privateEndpoint(invalid)).toBeNull();
   }
+});
+
+test("pinned Bun timeout terminates a hanging subprocess", async () => {
+  const child = Bun.spawn(
+    [process.execPath, "-e", "setInterval(() => {}, 1000)"],
+    {
+      stdout: "ignore",
+      stderr: "ignore",
+      timeout: 100,
+      killSignal: "SIGKILL",
+    },
+  );
+  // Independent watchdog guarantees cleanup even if the native option regresses.
+  let watchdogFired = false;
+  const watchdog = setTimeout(() => {
+    watchdogFired = true;
+    child.kill("SIGKILL");
+  }, 2000);
+  try {
+    await child.exited;
+    expect(watchdogFired).toBe(false);
+    expect(child.signalCode).toBe("SIGKILL");
+  } finally {
+    clearTimeout(watchdog);
+    if (child.exitCode === null && child.signalCode === null)
+      child.kill("SIGKILL");
+  }
+}, 5000);
+
+test("Railway CLI error diagnostics reveal only bounded status or known OS codes", () => {
+  expect(railwayFailureHint({ status: 255 })).toBe("exit 255");
+  expect(railwayFailureHint({ code: "ENOENT" })).toBe(
+    "CLI executable not found",
+  );
+  expect(railwayFailureHint({ code: "ETIMEDOUT" })).toBe(
+    "CLI request timed out",
+  );
+  expect(railwayFailureHint({ code: "EACCES" })).toBe(
+    "CLI execution permission denied",
+  );
+  const privateValue = crypto.randomUUID();
+  expect(
+    railwayFailureHint({
+      code: privateValue,
+      status: privateValue,
+      stderr: privateValue,
+    }),
+  ).toBe("transport error");
+});
+
+test("unexpected Core probe programming errors are not mistaken for missing manifests", async () => {
+  await expect(executeProbe("mastra", "core-bug")).rejects.toThrow(
+    "mastra runtime probe execution failed",
+  );
 });

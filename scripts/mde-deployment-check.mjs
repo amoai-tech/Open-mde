@@ -63,7 +63,9 @@ export function parseTarget(args) {
 }
 
 function latestDeployment(rows, role, sha) {
-  // Railway returns newest first. Never search backwards for an older SUCCESS.
+  // Official Railway CLI contract: --limit 1 returns the latest deployment.
+  // https://docs.railway.com/cli/deployment
+  // Never search backwards for an older SUCCESS, even at the same SHA.
   const latest = Array.isArray(rows) ? rows[0] : undefined;
   requireCheck(
     latest?.status === "SUCCESS" && uuid.test(latest.id ?? ""),
@@ -104,7 +106,11 @@ function namedRuntimeChecks(role, result) {
 
 function runtimeChecks(role, result) {
   for (const [name, passed] of namedRuntimeChecks(role, result)) {
-    requireCheck(passed === true, `${role} ${name} check failed`);
+    const hint =
+      name === "core"
+        ? "; verify MASTRA_PROJECT_ROOT and .mastra/output/node_modules/@mastra/core/package.json"
+        : "";
+    requireCheck(passed === true, `${role} ${name} check failed${hint}`);
   }
 }
 
@@ -224,15 +230,21 @@ async function openbotProbe(target) {
 }
 
 function bundledCore(expected) {
-  // Resolve both synchronous file-access errors and asynchronous JSON failures.
+  // Follow the project root set by the native Mastra Dockerfile.
+  const root = process.env.MASTRA_PROJECT_ROOT ?? "/app";
   return Promise.resolve()
     .then(() =>
       globalThis.Bun.file(
-        "/app/.mastra/output/node_modules/@mastra/core/package.json",
+        `${root}/.mastra/output/node_modules/@mastra/core/package.json`,
       ).json(),
     )
     .then((manifest) => manifest?.version === expected.core)
-    .catch(() => false);
+    .catch((error) => {
+      // Broken probe code must not masquerade as a missing or invalid manifest.
+      if (error instanceof ReferenceError || error instanceof TypeError)
+        throw error;
+      return false;
+    });
 }
 
 async function mastraProbe(expected) {
@@ -336,6 +348,21 @@ export function parseProbeEvidence(output, role) {
   return result;
 }
 
+// Only bounded numeric status or known OS error codes are safe to report.
+export function railwayFailureHint(error) {
+  if (error?.code === "ENOENT") return "CLI executable not found";
+  if (error?.code === "ETIMEDOUT") return "CLI request timed out";
+  if (error?.code === "EACCES") return "CLI execution permission denied";
+  if (
+    Number.isInteger(error?.status) &&
+    error.status >= 0 &&
+    error.status <= 255
+  ) {
+    return `exit ${error.status}`;
+  }
+  return "transport error";
+}
+
 function railway(args) {
   try {
     return execFileSync("railway", args, {
@@ -345,10 +372,10 @@ function railway(args) {
       stdio: ["ignore", "pipe", "pipe"],
       shell: false,
     });
-  } catch {
+  } catch (error) {
     // execFile errors may contain stderr/stdout and arguments; never print them.
     throw new CheckFailure(
-      "Railway CLI request failed; verify authentication, target, SSH and network",
+      `Railway CLI request failed (${railwayFailureHint(error)}); verify authentication, target, SSH and network`,
     );
   }
 }
