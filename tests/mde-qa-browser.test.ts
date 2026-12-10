@@ -18,9 +18,18 @@ const emails = {
   QA2_TEST_EMAIL: "qa-two@example.invalid",
 };
 
-function check(env: Record<string, string>, configOnly = true) {
+function check(
+  env: Record<string, string>,
+  configOnly = true,
+  flags: string[] = [],
+) {
   const result = Bun.spawnSync(
-    [process.execPath, runner, ...(configOnly ? ["--check-config"] : [])],
+    [
+      process.execPath,
+      runner,
+      ...(configOnly ? ["--check-config"] : []),
+      ...flags,
+    ],
     {
       env: {
         PATH: process.env.PATH ?? "",
@@ -148,4 +157,68 @@ describe("MDE QA state safety and diagnostics", () => {
       });
     },
   );
+});
+
+describe("Opt-in native rendering QA", () => {
+  test("one explicitly selected QA account is allowed only in rendering mode", () => {
+    const result = check({ QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL }, true, [
+      "--rendering",
+    ]);
+    expect(result.code).toBe(0);
+    expect(result.output).toContain(
+      "one rendering QA account (not isolation proof)",
+    );
+    expect(check({ QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL }).code).not.toBe(0);
+  });
+  test("rendering mode still requires an explicit QA identity", () => {
+    const result = check({}, true, ["--rendering"]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain("Missing QA variables: QA2_TEST_EMAIL");
+  });
+  test("research cannot be enabled on the default session replay", () => {
+    const result = check(emails, true, ["--research"]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain("--research requires --rendering");
+  });
+});
+
+test("independent rendering scenario and repetition are validated before network access", () => {
+  const env = { QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL };
+  const ok = check(env, true, [
+    "--rendering",
+    "--scenario",
+    "research",
+    "--repeat",
+    "3",
+  ]);
+  expect(ok.code).toBe(0);
+  expect(ok.output).toContain("scenario=research repeat=3");
+  for (const [flags, message] of [
+    [["--rendering", "--scenario", "wrong"], "Unknown rendering scenario"],
+    [["--rendering", "--repeat", "0"], "Repeat must be an integer"],
+    [["--rendering", "--repeat", "11"], "Repeat must be an integer"],
+    [["--rendering", "--scenario"], "--scenario requires a value"],
+    [["--scenario", "one"], "Scenario and repeat require --rendering"],
+    [["--rendering", "--scenario=one"], "Use separate flag and value"],
+    [["--rendering", "--repeat=3"], "Use separate flag and value"],
+    [
+      ["--rendering", "--research", "--scenario", "one"],
+      "--research can only be combined with --scenario research or no scenario",
+    ],
+    [
+      ["--rendering", "--research", "--scenario", "ten"],
+      "--research can only be combined with --scenario research or no scenario",
+    ],
+  ] as const) {
+    const result = check(env, true, [...flags]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain(message);
+  }
+});
+
+test("help explicitly distinguishes one-account rendering from two-account checks", () => {
+  const result = check({}, false, ["--help"]);
+  expect(result.code).toBe(0);
+  expect(result.output).toContain("NOT isolation proof");
+  expect(result.output).toContain("--check-config checks configuration only");
 });

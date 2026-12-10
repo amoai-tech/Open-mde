@@ -352,6 +352,56 @@ test("generated UI actions run the actual channel agent and thread with edited v
     },
   });
 });
+test("a stored card completes a surface whose gateway replay stopped after creation", async () => {
+  const complete = tripForm("1.0");
+  const partial: Message = {
+    ...complete,
+    content: {
+      ...complete.content,
+      operations: complete.content.operations.slice(0, 1),
+    },
+  };
+  const view = mounting(async () => stored([complete]), [partial], null, true);
+  await view.findByRole("textbox", { name: "Destination" });
+  expect(
+    currentAgent().messages.find((message) => message.id === complete.id),
+  ).toMatchObject({
+    content: { operations: complete.content.operations },
+  });
+});
+test.each(["lagging", "divergent"])(
+  "a %s stored surface cannot overwrite the complete gateway replay",
+  async (kind) => {
+    const complete = tripForm("1.0");
+    const older = tripForm("1.0");
+    if (kind === "lagging")
+      older.content.operations = older.content.operations.slice(0, 1);
+    else
+      older.content.operations = [...older.content.operations]
+        .reverse()
+        .concat(older.content.operations.slice(0, 1));
+    // The new durable message proves the history merge completed before checking the surface.
+    const marker = {
+      id: "stored-qa-history",
+      role: "assistant",
+      content: "Stored QA history read",
+    };
+    const view = mounting(
+      async () => stored([older, marker]),
+      [complete],
+      null,
+      true,
+    );
+    await view.findByText(marker.content);
+    const destination = await view.findByRole("textbox", {
+      name: "Destination",
+    });
+    expect((destination as HTMLInputElement).value).toBe("Paris");
+    expect(
+      currentAgent().messages.find((message) => message.id === complete.id),
+    ).toMatchObject({ content: { operations: complete.content.operations } });
+  },
+);
 /*
  * CopilotKit 1.83 wrote A2UI 1.0's version as "v1.0", and every interface a Bot drew on it is stored
  * that way. 1.84 reads only "1.0" (CopilotKit #8155), so a conversation from before the upgrade lost

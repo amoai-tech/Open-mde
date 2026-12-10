@@ -348,6 +348,37 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
     }
   }, 30_000);
 
+  test("MDE research QA rejects the wrong actual native card destination", async () => {
+    // The runner is JavaScript; bind its public test interface to the existing typed browser fixture.
+    const { verifyCards } = require("../../scripts/mde-qa-rendering.mjs") as {
+      verifyCards(
+        page: Page,
+        titles: string[],
+        links: Map<string, string>,
+      ): Promise<void>;
+    };
+    const page = await open("?only=mde-replay&corrected=1", "light", 390);
+    try {
+      const title = "QA recovered apartment";
+      await expect(
+        verifyCards(
+          page,
+          [title],
+          new Map([[title, "http://openbot.test/wrong-listing"]]),
+        ),
+      ).rejects.toThrow(
+        "Research card destination does not match its rendered source URL",
+      );
+      await verifyCards(
+        page,
+        [title],
+        new Map([[title, "http://openbot.test/listing"]]),
+      );
+    } finally {
+      await page.close();
+    }
+  }, 30_000);
+
   test("MDE stored malformed cards report rejection and native updates restore photos and links", async () => {
     for (const width of [680, 390]) {
       const rejected = await open("?only=mde-replay", "light", width);

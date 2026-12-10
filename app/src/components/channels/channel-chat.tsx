@@ -548,6 +548,27 @@ export function mergeStoredMessages(
   let lengthened = false;
   const current = local.map((message) => {
     const later = storedFor.get(message.id);
+    if (
+      message.role === "activity" &&
+      later?.role === "activity" &&
+      message.activityType === "generative-ui-surface" &&
+      later.activityType === message.activityType &&
+      isRecord(message.content) &&
+      isRecord(later.content) &&
+      message.content.surfaceId === later.content.surfaceId &&
+      message.content.target === later.content.target &&
+      message.content.catalogId === later.content.catalogId &&
+      Array.isArray(message.content.operations) &&
+      Array.isArray(later.content.operations) &&
+      later.content.operations.length > message.content.operations.length &&
+      sameJson(
+        later.content.operations.slice(0, message.content.operations.length),
+        message.content.operations,
+      )
+    ) {
+      lengthened = true;
+      return { ...message, content: later.content };
+    }
     if (message.role !== "assistant" || later?.role !== "assistant")
       return message;
     const content =
@@ -575,6 +596,30 @@ export function mergeStoredMessages(
     ]),
     ...pending,
   ];
+}
+
+/** Equality for the JSON-only operation values stored in a generative UI activity. */
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right))
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => sameJson(value, right[index]))
+    );
+  if (!left || !right || typeof left !== "object" || typeof right !== "object")
+    return false;
+  const a = Object.entries(left);
+  const b = right as Record<string, unknown>;
+  return (
+    a.length === Object.keys(b).length &&
+    a.every(([key, value]) => Object.hasOwn(b, key) && sameJson(value, b[key]))
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 type ToolCalls = Extract<Message, { role: "assistant" }>["toolCalls"];

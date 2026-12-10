@@ -233,3 +233,65 @@ runs offline configuration regressions, not an authenticated journey.
 Two administrator sessions do not prove restricted customer authorization,
 conversation isolation, AI tool execution or business transactions.
 See [SAN-1766](https://linear.app/amo100/issue/SAN-1766).
+
+### Native rendering regression (SAN-1819)
+
+For a targeted rendering check use the existing **dedicated QA account 2**
+and its private state file. The default two-account replay is unchanged.
+These opt-in modes create persistent QA conversations in the existing Railway
+development tenant and invoke the real model (and, with --research, public
+Exa research). The prompts request no booking, payment, contact or business
+write, but the runner does not restrict or audit all tools the bot may call.
+The runner is intentionally restricted to the existing Railway development tenant;
+use only its designated QA accounts and approved synthetic/read-only fixtures,
+then verify side effects through the tenant's audit/data records. Do not point
+this runner at production or another tenant. Retain the QA conversations needed to
+diagnose replay; remove them through the native conversation UI after review.
+
+```sh
+node scripts/mde-qa-browser.mjs --rendering --check-config
+node scripts/mde-qa-browser.mjs --rendering
+node scripts/mde-qa-browser.mjs --rendering --research
+node scripts/mde-qa-browser.mjs --rendering --scenario one --repeat 3
+node scripts/mde-qa-browser.mjs --rendering --scenario ten --repeat 3
+node scripts/mde-qa-browser.mjs --rendering --scenario research --repeat 3
+bun test tests/mde-qa-browser.test.ts tests/mde-qa-rendering.test.ts
+```
+
+The rendering mode requires QA2_TEST_EMAIL and the corresponding authenticated
+private account2 state. When the authorized QA email is configured only on
+Railway, use the verified development service/environment with `railway run`
+to supply the existing variable without displaying values. Railway injects the
+full service environment (including secrets) into the local process, not just
+the QA email. Prefer providing only the QA email from the authorized credential
+source. If Railway is necessary, use a trusted local process and pass only
+allowlisted variables to the runner/browser. Never dump environment variables
+or derive the expected identity from cookies.
+`--scenario` runs just one selected case; `--repeat` accepts 1–10 fresh
+conversations and stops on the first failure. `--check-config` does not contact
+the application or verify authentication. Use separated flag values (not `=`);
+`--research` cannot be combined with scenario one or ten. The rendering mode
+checks one and ten synthetic native cards, completed
+AG-UI arguments and tool receipts, accepted surface activity, unique card
+titles, actual browser visibility, refresh and 390px layout. Research additionally
+requires a non-null Exa tool result and one to three native candidate cards,
+each with an external HTTP(S) source URL in its render operation and a clickable
+rendered card whose actual open destination matches the operation URL without
+visiting the external site. It does not match the URL or card claims to Exa result content,
+so provenance and grounding still require manual review.
+Any malformed or rejected draw fails the check even if a later draw succeeds;
+the summary distinguishes invalid and accepted calls without exposing payloads.
+For each draw it reports argument shape, byte length, stream completion,
+operation count, allowlisted receipt status and counts. A valid JSON-encoded
+array is noncanonical model output even if native recovery renders it. Live
+traces correlate the first top-level run ID and ignore unrelated terminal
+IDs; run IDs and raw arguments are not logged. A missing live start or
+terminal event is a diagnostic failure, not proof of a renderer defect.
+A public research case with no candidate cards fails the run because the required
+research data is missing; that failure alone does not prove a renderer bug.
+This is a bounded diagnostic, not a guarantee of
+model compliance or verified inventory, availability, authorized media, full
+two-account isolation or production readiness. Repeat in fresh conversations
+when testing reproducibility; use the default two-account mode for its original
+scope. Do not change native validation or provider configuration to make a
+failing test pass.
