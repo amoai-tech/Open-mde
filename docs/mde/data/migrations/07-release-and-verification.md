@@ -30,7 +30,7 @@ bash supabase/probes/run_supabase_rebuild_local.sh
 ```
 Use the pinned CLI and isolated targets; never point these scripts at hosted. PR #85/#86 recorded managed rebuild/upgrade and ACL evidence. Re-run only the relevant checks for new work; preserve required CI.
 
-**2.3** [A/B/C corrective sequence](05-profile-resolver-repair.md#correct-one-behavior-at-a-time): A and B are released. C requires a separately verified unsafe role, excess grant or fail-closed replay defect; do not invent a new migration to complete the historical plan. The remaining leaked-password protection warning relates to Supabase Auth, not the native OpenBot login; assess it separately.
+**2.3** [A/B/C corrective sequence](05-profile-resolver-repair.md#correct-one-behavior-at-a-time): A and B are released. C requires a separately verified unsafe role, excess grant or fail-closed replay defect; do not invent a new migration to complete the historical plan. The remaining leaked-password protection warning relates to Supabase Auth, not the native OpenBot login. December 9 read-back confirms the organization is on Free; [Supabase password security](https://supabase.com/docs/guides/auth/password-security) requires Pro or above for this feature. Review separately; no paid upgrade or hosted Auth setting change in this docs PR.
 
 ## 3 — Integrate existing GitHub Actions, not another deployment pipeline
 
@@ -72,12 +72,12 @@ flowchart TD
 
 Use this checklist for implementation and hosted acceptance, not as new commercial eligibility gates. Documentation approval does not certify production. Public launch still requires explicit owner authorization.
 
-- [x] SAN-1763: five historical files recovered; M15–M17 committed in #85/#86 and reported applied (17/17).
+- [x] SAN-1763: five historical files recovered; M15–M17 committed in #85/#86 and independently verified by migration version/name (17/17; zero missing/pending).
 - [x] SAN-1763: recorded release evidence reports permission isolation, private readiness 200 and preserved checked data. This documentation PR did not independently repeat those hosted runtime tests.
 - [x] SAN-1763: managed rebuild, types, drift, backup/restore and CI release evidence recorded in #85/#86.
 - [ ] Conditional C only if a new unsafe role, ACL or fail-closed replay defect is verified. Leaked-password protection review remains separate.
 - [ ] SAN-1816: verify private mde-profile uses the existing restricted session-pooler URL, trusted CA, verify-full, bounded pool (four connections), exact issuer and organization, one replica until shared limiter. Verify /ready 200; anonymous valid POST 401, real authorized POST 200, wrong origin denied, unrelated routes unchanged. After the route works, build VITE_MDE_PROFILE_SYNC=1 only for isolated QA. Enable it for shared users only after both genuine QA accounts pass the isolated end-to-end proof in [06 §2.3](06-railway-and-agent-connections.md#2--san-1816-customer-identity-through-mde-profile).
-- [ ] SAN-1817: verify separate business and resolver logins, TLS, exact permitted RPCs and native managed-agent token; confirm actual bundled AG-UI version and signed actor transport (SAN-1780), no duplicate receiver. Register only typed business tools; exact SQL listing IDs and prices match normal Ask MDE results; no model-controlled actor/token.
+- [ ] SAN-1817: provision the missing dedicated resolver credential and mandatory URL/CA per [06 §3](06-railway-and-agent-connections.md#3--san-1817-mastra-business-connection), then verify separate business and resolver logins, TLS, exact permitted RPCs and native managed-agent token; confirm actual bundled AG-UI version and signed actor transport (SAN-1780), no duplicate receiver. Register only typed business tools; exact SQL listing IDs and prices match normal Ask MDE results; no model-controlled actor/token.
 - [ ] SAN-1766: independent real customer A/B evidence, no cross-user leaks, explicit consent, one lead/showing/receipt, idempotent retry, rollback, correct broker, mobile and refresh. Correlate actual deployed SHA and tool trace with DB read-back; no secret or customer PII in reports.
 - [ ] Public-launch-only: production target separation, verified restore/rollback, monitoring/alerts, capacity and security review, lawful data/media and owner authorization. Not prerequisites for development feature work.
 

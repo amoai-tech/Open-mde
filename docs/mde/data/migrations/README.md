@@ -17,6 +17,14 @@ Keep the database. At the December 7 audit, 9 migration files existed on main an
 | Advisors | Historical initplan warning addressed by scoped policy correction; leaked-password protection warning remains reported |
 | Runtime | Private Profile readiness 200 reported after release; public profile POST still 404; actual two-account journey pending |
 
+## December 9 independent read-back
+
+The current hosted migration ledger and GitHub main migration filenames were compared by version and name: **17/17 matched, zero missing and zero pending versions**. All 16 business tables (12 public and 4 mde_private) have RLS enabled. The six core private functions exist: search/details execute only for the rental reader among the inspected runtime roles; viewing/history execute only for the business login; ensure_profile only for profile runtime; resolve_profile_actor only for the dedicated resolver capability. The profile runtime has no resolver EXECUTE grant. Both lookup and provisioning owners have actor-scoped SELECT policies. Aggregate counts: 45 apartments, 7 profiles, 5 leads, 5 showings and 5 idempotency records. This is read-only ledger/catalog evidence, not fresh replay, full SQL-body parity or live customer acceptance.
+
+The sole reported warning from the current security/performance/health checks is leaked-password protection disabled. The organization is on Free; [Supabase password security](https://supabase.com/docs/guides/auth/password-security) documents this feature as Pro and above. Review separately if password authentication is used; no paid upgrade or setting change is authorized by this PR.
+
+The remaining application prerequisite is the [dedicated resolver credential and TLS setup](06-railway-and-agent-connections.md#3--san-1817-mastra-business-connection). The login role exists, but Railway's Mastra service does not yet have the resolver URL variable. Do not re-run migrations or substitute broader credentials.
+
 ## Numbered reading order
 
 | Document | Migration scope | Purpose |
@@ -25,7 +33,7 @@ Keep the database. At the December 7 audit, 9 migration files existed on main an
 | [02 Core schema](02-core-schema.md) | M03 | Identity, RLS, business relationships and ERD |
 | [03 Rental catalog](03-rental-catalog.md) | M04–M07 | Neighborhood import, reader grants, search version and schema parity |
 | [04 Viewing transactions](04-viewing-transactions.md) | M09 | Actor token, idempotency, broker routing and atomic writes |
-| [05 Profile resolver repair](05-profile-resolver-repair.md) | M10–M14 | Individual forensic failures, role separation and forward correction |
+| [05 Profile resolver repair](05-profile-resolver-repair.md) | M10–M17 | Historical findings and completed forward corrections |
 | [06 Railway and agent connections](06-railway-and-agent-connections.md) | Runtime dependencies | Current topology, exact files, functions, variables and workflows |
 | [07 Release and verification](07-release-and-verification.md) | All versions | Existing CI, declarative workflow, release steps and acceptance |
 
