@@ -90,6 +90,11 @@ test.skipIf(process.platform === "win32")(
         expect(result.stderr).toContain("must not start with a dash");
         expect(existsSync(f.calls)).toBe(false);
       }
+      for (const flag of ["full", "--ful"]) {
+        const result = f.run("build", flag);
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain("build [--full]");
+      }
       expect(f.run("build").status).toBe(0);
       expect(readFileSync(f.calls, "utf8")).toBe("extract\n.\n--code-only\n");
       const scan = readFileSync(f.scan, "utf8");
@@ -131,6 +136,14 @@ test.skipIf(process.platform === "win32")(
     const first = fixture();
     const second = fixture();
     try {
+      const abandoned = join(
+        first.root,
+        ".mde-dev-tools/graphify-build-abandoned",
+      );
+      mkdirSync(abandoned);
+      writeFileSync(join(abandoned, "old-source.ts"), "export const old = 1;");
+      const link = join(first.root, ".mde-dev-tools/graphify-build-link");
+      symlinkSync(second.root, link);
       const locked = spawnSync(
         "python3",
         [
@@ -144,8 +157,12 @@ test.skipIf(process.platform === "win32")(
       expect(locked.status).not.toBe(0);
       expect(locked.stderr).toContain("busy");
       expect(existsSync(first.graph)).toBe(false);
+      expect(existsSync(abandoned)).toBe(true);
       expect(second.run("build").status).toBe(0);
       expect(first.run("build").status).toBe(0);
+      expect(existsSync(abandoned)).toBe(false);
+      expect(existsSync(link)).toBe(true);
+      expect(existsSync(second.graph)).toBe(true);
       const before = readFileSync(second.graph, "utf8");
       first.file("agent-mastra/source.ts", "export const model = 3;");
       expect(first.run("build").status).toBe(0);

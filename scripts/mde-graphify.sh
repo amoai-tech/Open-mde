@@ -15,7 +15,7 @@ case "${1:-}" in
     [[ ! -L "$root/.mde-dev-tools" && ! -L "$venv" ]] || { echo "Refusing symlink tool directories." >&2; exit 1; }
     command -v uv >/dev/null || { echo "Install uv first: https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; }
     if [[ ! -x "$venv/bin/python" ]]; then
-      uv venv --python 3.12 "$venv"
+      uv venv --no-project --python 3.12 "$venv"
     fi
     uv pip install --python "$venv/bin/python" "graphifyy[sql]==0.9.123" "tree-sitter-sql==0.3.13"
     "$venv/bin/python" -c 'import tree_sitter_sql'
@@ -27,7 +27,10 @@ case "${1:-}" in
       build)
         scope=focused
         if [[ $# == 2 && "$2" == --full ]]; then scope=full
-        elif [[ $# != 1 ]]; then exit 2; fi
+        elif [[ $# != 1 ]]; then
+          echo "Usage: bash scripts/mde-graphify.sh build [--full]" >&2
+          exit 2
+        fi
         "$venv/bin/python" scripts/mde-graphify.py build "$scope"
         ;;
       query)

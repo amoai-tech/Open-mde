@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -114,13 +115,23 @@ def check():
     print(f"Fresh {state['scope']} graph: {len(graph['nodes'])} nodes, {len(graph['links'])} links.", flush=True)
 
 
-def build(scope):
+def clear_abandoned_snapshots():
+    # Only our reserved worktree-local directories; never follow a symlink.
+    for stage in TOOLS.glob("graphify-build-*"):
+        if not stage.is_symlink() and stage.is_dir():
+            shutil.rmtree(stage)
+
+
+def build(scope, lock_fd):
     # A private snapshot keeps untracked files and sibling worktrees out of the scan.
     # The CLI writes to a temporary tree, so a failed rebuild cannot replace the good graph.
     with tempfile.TemporaryDirectory(prefix="graphify-build-", dir=TOOLS) as folder:
         stage = Path(folder)
         state = snapshot(scope, stage)
-        subprocess.run([str(CLI), "extract", ".", "--code-only"], cwd=stage, check=True)
+        subprocess.run(
+            [str(CLI), "extract", ".", "--code-only"], cwd=stage, check=True,
+            pass_fds=(lock_fd,),
+        )
         graph = read_graph(stage / "graphify-out/graph.json")
         if state != snapshot(scope):
             raise ValueError("Source changed during extraction; previous graph retained.")
@@ -148,15 +159,19 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise ValueError("Graphify is busy in this worktree; retry after the current command.") from None
+        clear_abandoned_snapshots()
         if args.action == "build":
             if args.value not in {None, "focused", "full"}:
                 raise ValueError("Unknown build scope.")
-            build(args.value or "focused")
+            build(args.value or "focused", lock.fileno())
         elif args.action == "status":
             check()
         else:
             check()
-            subprocess.run([str(CLI), "query", args.value], cwd=ROOT, check=True)
+            subprocess.run(
+                [str(CLI), "query", args.value], cwd=ROOT, check=True,
+                pass_fds=(lock.fileno(),),
+            )
 
 
 if __name__ == "__main__":
