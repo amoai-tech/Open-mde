@@ -1278,6 +1278,28 @@ bun scripts/model-compat.ts --env-file .env --harness agent-claude-sdk --provide
 
 ### Model lock
 
+**MDE fork cost policy (amoai-tech/Open-mde).** Regular pull requests, including those
+labeled `full-ci`, do not run paid model-lock certification. Keep all normal CI and the
+deterministic lock/pin tests. Upstream model-lock behavior remains unchanged.
+
+For an intentional small live check, first create a separate, budget-limited OpenAI test project
+with only the configured MDE model allowed. Restrict the GitHub environment
+`mde-paid-model-test` to main and store its project key in the environment secret
+`MDE_MODEL_TEST_OPENAI_API_KEY`. Do not reuse the application's API key. After reviewing the
+workflow on main, an operator can dispatch **Model lock** with `confirm_mde_paid=true`.
+The smoke tests only the source Mastra image with GPT-6 Luna (one row, at most two harness
+attempts including the retry); absent credentials or missing/failing evidence fail the job.
+This is not a dollar cap or a guarantee about SDK-internal retry counts; enforce spend/model
+limits in the separate OpenAI project. Never use the smoke artifact to rewrite the full lock.
+
+For a changed client pin or full release certification, use the existing model-compat command
+on the exact reviewed candidate, with explicitly authorized test-only provider credentials,
+a reviewed scope and a planned `--max-probes` ceiling. Preserve the full lock and the
+deterministic pin check; do not claim full certification from the scoped smoke or a skipped
+job. Do not run a catalogue sweep merely because a PR was updated. The scheduled upstream
+Model compatibility workflow already excludes MDE.
+
+
 The picker offers a model only when this check has proven it on the Bot's harness.
 `shared/model-lock.json` holds, per harness, the model clients its `source` image carried and, per
 provider, the models that answered and the ones refused, in the provider's words. The server's model

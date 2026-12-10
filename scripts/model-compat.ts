@@ -31,6 +31,7 @@
  *
  *   bun scripts/model-compat.ts [--env-file .env] [--harness agent-claude-sdk,...]
  *     [--provider anthropic,...] [--model <regex>] [--tags latest,source] [--concurrency 6]
+ *     [--max-probes <positive integer>]
  *     [--out results.json] [--exit-zero]
  *   bun scripts/model-compat.ts report --summary <file> [--issue <file>] results/*.json
  *   bun scripts/model-compat.ts lock [--lock shared/model-lock.json] [--date YYYY-MM-DD] results/*.json
@@ -442,6 +443,20 @@ export function buildMatrix(options: {
   return rows;
 }
 
+/** A failed live row can be attempted twice. Refuse an over-budget matrix before
+ * preparing images or running a harness; provider SDK-internal retries are separate. */
+export function assertProbeBudget(
+  matrix: readonly MatrixRow[],
+  maxProbes: number | undefined,
+): void {
+  if (maxProbes === undefined) return;
+  const worstCase = matrix.filter((row) => row.kind === "run").length * 2;
+  if (worstCase > maxProbes)
+    throw new Error(
+      `Probe budget exceeded: up to ${worstCase} harness attempts, limit ${maxProbes}. Narrow --harness, --provider, --model or --tags.`,
+    );
+}
+
 // ---------------------------------------------------------------------------------------------
 // Reading a run.
 // ---------------------------------------------------------------------------------------------
@@ -721,6 +736,7 @@ type Options = {
   model?: RegExp;
   tags: string[];
   concurrency: number;
+  maxProbes?: number;
   out?: string;
   exitZero: boolean;
 };
@@ -750,7 +766,13 @@ function parseOptions(argv: string[]): Options {
     else if (flag === "--tags") options.tags = list(value());
     else if (flag === "--concurrency")
       options.concurrency = Math.max(1, Number(value()) || 1);
-    else if (flag === "--out") options.out = value();
+    else if (flag === "--max-probes") {
+      const raw = value();
+      const max = Number(raw);
+      if (!/^[1-9]\d*$/.test(raw) || !Number.isSafeInteger(max))
+        throw new Error("--max-probes must be a positive safe integer");
+      options.maxProbes = max;
+    } else if (flag === "--out") options.out = value();
     else if (flag === "--exit-zero") options.exitZero = true;
     else throw new Error(`Unknown option ${flag}`);
   }
@@ -1170,6 +1192,8 @@ async function check(argv: string[]): Promise<number> {
   }).filter(
     (row) => !options.providers || options.providers.includes(row.provider),
   );
+
+  assertProbeBudget(matrix, options.maxProbes);
 
   const results: Result[] = [];
   const label = (id: string) => provider(id).label;
