@@ -1,0 +1,19 @@
+agent-mastra/src/mastra/verify-run.ts
+  s_5933a09328ceaf::t_39bd965cc0ace2 1-177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1a457184128b3fcdbd873b46db637eed891ae8da",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
