@@ -1639,6 +1639,8 @@ jobs:
           bun-version: 1.4.3
       - run: bun install --frozen-lockfile
         working-directory: agent-mastra
+      - run: bun install --frozen-lockfile
+      - run: bash supabase/probes/run_rental_reads_local.sh
       - run: bash scripts/mde-mastra-storage-smoke.sh mde-mastra:ci-smoke
       - if: failure()
         uses: $/.github/actions/stop-on-failure
