@@ -1,0 +1,20 @@
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  h_19419f0c5aa8e2 45-49
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 126
+agent-mastra/src/mastra/rental-contract.ts
+  h_19419f0c5aa8e2 116-119,122-127,296,299-302,311
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 160-163,207-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5ccf9d63b4b953f063add6b779cc799a04c6c635",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
