@@ -1,0 +1,18 @@
+docs/mde/deployment.md
+  h_19419f0c5aa8e2 59
+scripts/mde-deployment-check.mjs
+  h_19419f0c5aa8e2 66-68,109-113,233-234,238,242-247,351-365,375,378
+scripts/mde-deployment-check.test.ts
+  h_19419f0c5aa8e2 7,197-213,271,274,314-316,373-374,419,441-443,538-591
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4123dd8ec80c4c7df9841ec237c578ea8c06ec6",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
