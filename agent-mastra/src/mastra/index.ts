@@ -350,7 +350,8 @@ type MdePackageFailure =
   | "unreadable_file"
   | "invalid_yaml"
   | "invalid_agents"
-  | "invalid_prompt";
+  | "invalid_prompt"
+  | "invalid_tools";
 
 class MdePackageError extends Error {
   constructor(readonly reason: MdePackageFailure) {
@@ -414,8 +415,13 @@ if (process.env.MDE_ASK_MDE_ENABLED === "true") {
   // Refuse startup if the explicitly enabled tenant cannot register. Expose
   // only Ask MDE so native discovery can resolve Bots without a remote agent ID.
   const prompt = mdeTenantPrompt();
-  const { mdeRentalTools } = await import("./mde-tools");
-  agents["ask-mde"] = managedAgent("ask-mde", prompt, mdeRentalTools);
+  try {
+    const { mdeRentalTools } = await import("./mde-tools");
+    agents["ask-mde"] = managedAgent("ask-mde", prompt, mdeRentalTools);
+  } catch {
+    // Refuse a broken enabled tenant without exposing module paths or import errors.
+    throw new MdePackageError("invalid_tools");
+  }
 } else {
   // Stock deployments retain the upstream managed agent and do not load MDE.
   agents.openbot = managedAgent("openbot");

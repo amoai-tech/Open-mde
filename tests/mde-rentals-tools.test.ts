@@ -282,3 +282,26 @@ test("the amenity preview accounts for escaped JSON characters", async () => {
     Buffer.byteLength(JSON.stringify(result.listings[0]?.amenities), "utf8"),
   ).toBeLessThanOrEqual(4096);
 });
+
+test("canonical slug validation accepts only bounded lowercase hyphenated segments", () => {
+  for (const slug of ["laureles", "qa-laureles", "a1-b2", "a".repeat(200)]) {
+    expect(
+      SearchRentalsInputSchema.safeParse({ neighborhoodSlug: slug }).success,
+    ).toBe(true);
+  }
+  for (const slug of [
+    "",
+    "-a",
+    "a-",
+    "a--b",
+    "a b",
+    "A",
+    "a\n",
+    "a".repeat(201),
+    "a-".repeat(50000),
+  ]) {
+    expect(
+      SearchRentalsInputSchema.safeParse({ neighborhoodSlug: slug }).success,
+    ).toBe(false);
+  }
+});

@@ -41,6 +41,13 @@ async function rentalCode(run: () => Promise<unknown>): Promise<string> {
 
 describe("MDE rental tools", () => {
   test("invalid input is refused by the tool schema before any database call", async () => {
+    let opens = 0;
+    const invalidDatabase = createRentalDatabaseAccess(() => {
+      opens++;
+      throw new Error("invalid input must not open the database");
+    });
+    const { searchRentalsTool, getRentalDetailsTool } =
+      createMdeRentalToolDefinitions(invalidDatabase);
     for (const result of [
       await required(searchRentalsTool.execute?.bind(searchRentalsTool))(
         { currency: "COP", limit: 0 },
@@ -56,6 +63,7 @@ describe("MDE rental tools", () => {
         (result as { validationErrors?: unknown }).validationErrors,
       ).toBeDefined();
     }
+    expect(opens).toBe(0);
   });
 
   test("missing configuration answers CONFIGURATION, not a driver error", async () => {
@@ -257,5 +265,29 @@ test("a hung close times out without abandoning an uncertain pool", async () => 
   } finally {
     gate.resolve(0);
     await access.close();
+  }
+});
+
+test("closing one access owner leaves an independent owner usable", async () => {
+  const make = () =>
+    createRentalDatabaseAccess(() => ({
+      searchRentals: () => Promise.resolve([]),
+      getRentalDetails: () => Promise.resolve(null),
+      close: () => Promise.resolve(),
+    }));
+  const first = make();
+  const second = make();
+  const id = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  try {
+    expect(await first.getRentalDetails(id)).toBeNull();
+    expect(await second.getRentalDetails(id)).toBeNull();
+    await first.close();
+    expect(await rentalCode(() => first.getRentalDetails(id))).toBe(
+      "UNAVAILABLE",
+    );
+    expect(await second.getRentalDetails(id)).toBeNull();
+  } finally {
+    await first.close();
+    await second.close();
   }
 });

@@ -61,7 +61,7 @@ function fixtureMessage(call: number, result: unknown) {
 function fixtureProvider() {
   let calls = 0;
   const results: unknown[] = [];
-  let providerError: unknown;
+  let providerError: Error | undefined;
   const provider = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -98,7 +98,10 @@ function fixtureProvider() {
           usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
         });
       } catch (error) {
-        providerError = error;
+        providerError =
+          error instanceof Error
+            ? error
+            : new Error("Fixture provider threw a non-Error value");
         return new Response("Fixture failed", { status: 500 });
       }
     },

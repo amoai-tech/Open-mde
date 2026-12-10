@@ -29,8 +29,16 @@ export const SearchRentalsInputSchema = z
     /** Canonical neighborhood slug, e.g. `laureles`. Omit to search every area. */
     neighborhoodSlug: z
       .string()
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      .min(1)
       .max(200)
+      .refine(
+        (value) =>
+          !/[^a-z0-9-]/.test(value) &&
+          !value.startsWith("-") &&
+          !value.endsWith("-") &&
+          !value.includes("--"),
+        "must be a canonical neighborhood slug",
+      )
       .describe("Canonical MDE neighborhood slug, for example laureles.")
       .optional(),
     /** Monthly budget ceiling. It is a hard filter only for `currency`. */
@@ -232,7 +240,7 @@ function toAmenities(value: string[] | null): string[] {
  * cannot be parsed becomes null (unknown) instead of 0. Throws a Zod error only when the row itself
  * is structurally impossible (e.g. no id or no title), which the caller reports as UNAVAILABLE.
  */
-export function mapRentalRow(row: SearchRentalRow): RentalListing {
+function mapRentalFields(row: SearchRentalRow) {
   // The canonical apartments.title is NOT NULL; a malformed RPC result is an outage, not a nullable listing.
   if (typeof row.title !== "string") throw new RentalError("UNAVAILABLE");
   const price = toNumber(row.price_monthly);
@@ -240,7 +248,7 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
     row.currency !== null && currencyCode.safeParse(row.currency).success
       ? row.currency
       : null;
-  const listing = {
+  return {
     listingId: row.id,
     ref: {
       provider: "mde" as const,
@@ -248,8 +256,6 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
       recordId: row.id,
     },
     title: row.title.slice(0, 1000),
-    description:
-      row.description === null ? null : row.description.slice(0, 20_000),
     neighborhood: row.neighborhood?.slice(0, 200) ?? null,
     city: row.city?.slice(0, 200) ?? null,
     bedrooms: toInteger(row.bedrooms),
@@ -265,7 +271,14 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
     photoCount: toPhotoCount(row.image_paths),
     updatedAt: row.updated_at ?? null,
   };
-  return RentalListingSchema.parse(listing);
+}
+
+export function mapRentalRow(row: SearchRentalRow): RentalListing {
+  return RentalListingSchema.parse({
+    ...mapRentalFields(row),
+    description:
+      row.description === null ? null : row.description.slice(0, 20_000),
+  });
 }
 
 // Budget the serialized array (including JSON escaping and separators), not JS code units.
@@ -285,10 +298,7 @@ function searchAmenityPreview(amenities: string[]): string[] {
 }
 
 function mapSearchRentalRow(row: SearchRentalRow): SearchRentalListing {
-  const { description: _omitted, ...listing } = mapRentalRow({
-    ...row,
-    description: null,
-  });
+  const listing = mapRentalFields(row);
   const amenities = searchAmenityPreview(listing.amenities);
   return {
     ...listing,
@@ -297,10 +307,7 @@ function mapSearchRentalRow(row: SearchRentalRow): SearchRentalListing {
   };
 }
 
-export type RentalTools = {
-  searchRentals(input: unknown): Promise<SearchRentalsOutput>;
-  getRentalDetails(input: unknown): Promise<GetRentalDetailsOutput>;
-};
+export type RentalTools = ReturnType<typeof createRentalTools>;
 
 function parseInput<S extends z.ZodType>(
   schema: S,
@@ -311,13 +318,9 @@ function parseInput<S extends z.ZodType>(
   return result.data;
 }
 
-export function createRentalTools({
-  database,
-}: {
-  database: RentalDatabase;
-}): RentalTools {
+export function createRentalTools({ database }: { database: RentalDatabase }) {
   return {
-    async searchRentals(raw) {
+    async searchRentals(raw: unknown): Promise<SearchRentalsOutput> {
       const input = parseInput(SearchRentalsInputSchema, raw);
       try {
         const rows = await database.searchRentals({
@@ -356,7 +359,7 @@ export function createRentalTools({
       }
     },
 
-    async getRentalDetails(raw) {
+    async getRentalDetails(raw: unknown): Promise<GetRentalDetailsOutput> {
       const input = parseInput(GetRentalDetailsInputSchema, raw);
       try {
         const row = await database.getRentalDetails(input.listingId);

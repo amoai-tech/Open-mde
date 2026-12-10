@@ -468,12 +468,23 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
         enabled: true,
       },
       {
+        reason: "invalid_tools",
+        contents: "agents: [{id: ask-mde, system_prompt: 'valid fixture'}]",
+        enabled: true,
+      },
+      {
         reason: null,
         contents: "agents: [ PRIVATE_FIXTURE_MARKER",
         enabled: false,
       },
     ];
     for (const fixture of fixtures) {
+      if (fixture.reason === "invalid_tools") {
+        writeFileSync(
+          join(directory, "agent-mastra/src/mastra/mde-tools.ts"),
+          'throw new Error("PRIVATE_FIXTURE_MARKER");',
+        );
+      }
       const path = join(packageDir, "agents.yaml");
       rmSync(path, { recursive: true, force: true });
       if (fixture.reason === "unreadable_file") mkdirSync(path);
