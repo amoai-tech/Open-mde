@@ -102,11 +102,20 @@ for mode in enabled disabled invalid; do
           if(result.ok&&(await result.json()).custom?.["openbot.runGuidance"]?.version!==1)throw Error("Missing guidance contract");
         }
       }
+      const {existsSync}=await import("node:fs");
+      for(const path of ["/app/node_modules","/app/.mastra/.build","/app/.mastra/output/node_modules/mastra","/app/.mastra/output/node_modules/@mastra/platform","/app/.mastra/output/node_modules/e2b","/app/.mastra/output/node_modules/tar"]){
+        if(existsSync(path))throw Error("Unexpected build-only package or directory: "+path);
+      }
       const expected=await Bun.file("/app/package.json").json();
       const installed=await Bun.file("/app/.mastra/output/node_modules/@mastra/core/package.json").json();
       if(installed.version!==expected.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
       console.log("Core "+installed.version+" "+(enabled?"enabled":"disabled")+": health, roster, authentication and guidance PASS");
     '
+  fi
+  if [[ "$mode" != invalid ]]; then
+    docker stop --time 10 "$name" >/dev/null
+    test "$(docker inspect -f '{{.State.ExitCode}}' "$name")" = 0
+    echo "$mode: graceful shutdown PASS"
   fi
   docker rm -f "$name" >/dev/null
 done

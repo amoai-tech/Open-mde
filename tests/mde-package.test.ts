@@ -107,6 +107,20 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
   });
 });
 
+test("MDE selects GPT-6 Luna consistently through native deployment settings", () => {
+  const model = parse(read("model.yaml")).model;
+  expect(model).toMatchObject({
+    provider: "openai",
+    default_model: "gpt-6-luna",
+  });
+  expect(read("Dockerfile")).toContain(
+    `ENV BOT_PROVIDER=${model.provider} BOT_MODEL=${model.default_model}`,
+  );
+  expect(read(".env.example")).toContain(
+    `BOT_PROVIDER=${model.provider}\nBOT_MODEL=${model.default_model}\n`,
+  );
+});
+
 test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
   const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));

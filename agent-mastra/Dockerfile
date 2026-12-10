@@ -1,6 +1,6 @@
 # Mastra, as a Bot: its native HTTP server runs in Bun.
 # OpenBot translates AG-UI through its managed bridge; there is no AG-UI route here.
-FROM oven/bun:1.4-alpine
+FROM oven/bun:1.4-alpine AS build
 
 WORKDIR /app
 COPY agent-mastra/package.json agent-mastra/bun.lock ./
@@ -29,11 +29,18 @@ RUN ln -s /app/node_modules /examples/node_modules \
 # start would put a build step in front of a person waiting for a Bot.
 RUN bunx mastra build --dir src/mastra
 
-ENV PORT=4213
+# Mastra's standalone output includes its own production dependencies.
+# Keep the CLI/platform tree and intermediate artifacts in the build stage.
+FROM oven/bun:1.4-alpine
+WORKDIR /app
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/.mastra/output ./.mastra/output
+COPY --from=build /app/src/mastra/provider-env.ts ./src/mastra/provider-env.ts
+COPY --from=build /app/examples/mde/agents.yaml ./examples/mde/agents.yaml
+
+ENV PORT=4213 NODE_ENV=production MASTRA_PROJECT_ROOT=/app
 EXPOSE 4213
-# The built harness only needs read access to its bundle and tenant package.
 USER bun
-# CLI imports its bundled provider clients before it loads the agent entry.
-# Preload the same normalization used by source-mode imports; call the pinned
-# installed CLI bin directly so startup never downloads another version.
-CMD ["bun", "--preload", "/app/src/mastra/provider-env.ts", "/app/node_modules/mastra/dist/index.js", "start"]
+# Preserve the CLI's production working directory and provider normalization.
+WORKDIR /app/.mastra/output
+CMD ["bun", "--preload", "/app/src/mastra/provider-env.ts", "index.mjs"]
