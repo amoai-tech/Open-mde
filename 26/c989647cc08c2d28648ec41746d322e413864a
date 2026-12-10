@@ -1,0 +1,2958 @@
+.claude/skills/INDEX.md
+  h_19419f0c5aa8e2 14
+.claude/skills/evals.json
+  h_19419f0c5aa8e2 9,69-70,76,79-81,84-125,133,139-144
+.claude/skills/implement/SKILL.md
+  h_19419f0c5aa8e2 8,10,17
+.claude/skills/linear-task/SKILL.md
+  h_19419f0c5aa8e2 11-12
+.claude/skills/next-task/SKILL.md
+  h_19419f0c5aa8e2 3,8-12
+.claude/skills/openbot-copy/SKILL.md
+  h_19419f0c5aa8e2 46-48,59,75,150
+.claude/skills/openbot-data-access/SKILL.md
+  h_19419f0c5aa8e2 245,248-251,254-264,387-388,424-425
+.claude/skills/openbot-screen-layout/SKILL.md
+  h_19419f0c5aa8e2 161-163
+.claude/skills/review/SKILL.md
+  h_19419f0c5aa8e2 12
+.claude/skills/review/references/ci-review.md
+  h_19419f0c5aa8e2 9
+.claude/skills/tasks/SKILL.md
+  h_19419f0c5aa8e2 10-12,16
+.claude/skills/tasks/references/delivery.md
+  h_19419f0c5aa8e2 5-17,19-25,27
+.claude/skills/testing/SKILL.md
+  h_19419f0c5aa8e2 12
+.env.example
+  h_19419f0c5aa8e2 42-46,113-137,545-550,606-614
+.github/ci-budgets.json
+  h_19419f0c5aa8e2 3,8,11,39
+.github/published-images.json
+  h_19419f0c5aa8e2 13
+.github/workflows/ci.yml
+  h_19419f0c5aa8e2 545-546,589,621,672-674,801-802,809,811,813-815,818,825,841-842,845,848,850,852-854,857,866,870,875-876,889,896,901,906,912,914,927-929,932-933,936,942,949,956,958-959,961,963-966,968,970,976,988-989,991,996,1001,1358
+.openbot-upstream.json
+  h_19419f0c5aa8e2 3-4
+AGENTS.md
+  h_19419f0c5aa8e2 3-6,10,80-92
+CHANGELOG.md
+  h_19419f0c5aa8e2 17-399
+README.md
+  h_19419f0c5aa8e2 291,295-296,318,340,559,581,597-600,613,640,701,714-715,718,732
+agent-adk/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 26,145-147
+agent-ag2/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 16,73-75
+agent-agno/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 17,74-76
+agent-claude-sdk/src/adapter.py
+  h_19419f0c5aa8e2 114-121,134,136-137,149-152
+agent-claude-sdk/tests/fixtures/server-instructions.json
+  h_19419f0c5aa8e2 6
+agent-claude-sdk/tests/test_how_do_i_upfront.py
+  h_19419f0c5aa8e2 1-119
+agent-crewai/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 16,81-83
+agent-langgraph-agui/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 20,113-115
+agent-langgraph-ts/Dockerfile
+  h_19419f0c5aa8e2 11
+agent-langgraph-ts/src/context-room.ts
+  h_19419f0c5aa8e2 133-167,170-172,181-183,220,224-238,354-360,491-494,500-501,503-518
+agent-langgraph-ts/src/progress-reminder.ts
+  h_19419f0c5aa8e2 23-26,46-52,67-70,177,179-213,218,222,225-229
+agent-langgraph-ts/src/prompt-cache-key.ts
+  h_19419f0c5aa8e2 1-72
+agent-langgraph-ts/src/run.ts
+  h_19419f0c5aa8e2 23-25,56-64,85-86,119,138-142,193-196,198-199,211-215,226-230,241,244-251,253-258,261,264,408-412,426,556-593,688-689,691,694,744-750,787-792,802,813,815-819,1049-1050,1063,1066,1069-1072,1086,1111,1129-1130
+agent-langgraph-ts/test/context-room.test.ts
+  h_19419f0c5aa8e2 340,344,372,489-490,511,513-523,525-526,765-856
+agent-langgraph-ts/test/fixtures/provider-usage/anthropic-messages-stream-cache-write.sse
+  h_19419f0c5aa8e2 1-20
+agent-langgraph-ts/test/fixtures/provider-usage/openai-chat-stream.sse
+  h_19419f0c5aa8e2 1-10
+agent-langgraph-ts/test/plan-reminder.test.ts
+  h_19419f0c5aa8e2 1-188
+agent-langgraph-ts/test/prompt-cache.test.ts
+  h_19419f0c5aa8e2 11-13,116-275
+agent-langgraph-ts/test/token-usage.test.ts
+  h_19419f0c5aa8e2 1-150
+agent-langroid/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 16,79-81
+agent-llamaindex/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 16,73-75
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 9-14,20,29
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 364,387-388,390-392,1505-1506,1518,1520,1522,1524,1589,1592,1636-1641,1644-1650,1752-1754,1795,1800-1801,1889,1909,1989-2024
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 318,409-411,413,417,420,422-424
+agent-mastra/src/mastra/progress-reminder.ts
+  h_19419f0c5aa8e2 21-24,41-47,59-61,63,175,177-193,196-199,201-212
+agent-microsoft/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 16,102-104
+agent-pydantic-ai/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 19-20,76-80
+agent-strands-harness/Dockerfile
+  h_19419f0c5aa8e2 1-26
+agent-strands-harness/requirements-test.in
+  h_19419f0c5aa8e2 1-6
+agent-strands-harness/requirements-test.txt
+  h_19419f0c5aa8e2 1-74
+agent-strands-harness/requirements.in
+  h_19419f0c5aa8e2 1-15
+agent-strands-harness/requirements.txt
+  h_19419f0c5aa8e2 1-3099
+agent-strands-harness/src/main.py
+  h_19419f0c5aa8e2 1-92
+agent-strands-harness/tests/strands_bot_suite.py
+  h_19419f0c5aa8e2 1-30
+agent-strands-harness/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 1-9
+agent-strands-harness/tests/test_forwarded_props_stay_out.py
+  h_19419f0c5aa8e2 1-9
+agent-strands-harness/tests/test_harness.py
+  h_19419f0c5aa8e2 1-142
+agent-strands-harness/tests/test_learning_delivery.py
+  h_19419f0c5aa8e2 1-14
+agent-strands-harness/tests/test_main.py
+  h_19419f0c5aa8e2 1-9
+agent-strands/Dockerfile
+  h_19419f0c5aa8e2 14-16
+agent-strands/src/main.py
+  h_19419f0c5aa8e2 6-8,10-11,13,18,21-22,25-26,29,31-33,35
+agent-strands/src/reminders.py
+  h_19419f0c5aa8e2 7,36
+agent-strands/tests/test_conversation_contract.py
+  h_19419f0c5aa8e2 17,222-228
+api/README.md
+  h_19419f0c5aa8e2 45
+api/client-boundary.allow.ts
+  h_19419f0c5aa8e2 179-184,283-288,352-354
+api/openapi-bots.test.ts
+  h_19419f0c5aa8e2 73-77
+api/openapi-schedules.test.ts
+  h_19419f0c5aa8e2 78-79
+api/openapi.yaml
+  h_19419f0c5aa8e2 152-155,219,241-266,657,664-666,682-731,4043,4106,4663,6669,6874-6927,11211,11650,11988-12033,12093,12101-12110,12194-12425,12882,13628,13642-13652,13780-13847,14367,14388,14451-14496,14541-14573,15115,15221,15667,15674,16935,16942-16943,16959-17008,17685-17742,18440,18476-18522,18988,18995-19009,19373-19429,21190,21193,21197-21199,21208,21217,21220,21226,21231,21234,21238-21240,21253,21255,21257,21260,21269,21272,21280,21297,21301,21304-21307,21311,21315,21342,21349-21351,21361,21370,21373,21396,21403-21405,21418,21420,21422-21424,21426-21427,21430,21439,21442,21469,21476-21698,23365-23437,23440,23443-23449,23451,23459,23461-23469,23472,23479,23483,23488-23489,23494-23495,23498,23504-23506,23519,23521-23522,23525-23574,25381,25388-25394,25424-25425,27135-27295,27306,30583-30585,30587,30589,30608,30613,30624-30625,30633,30652-30659,30675-30681,30723-30730,30776-30783,31038-31620,31752,32027-32058,32355-32365,32396-32420,32554-32561,32695-32705,32939-32987,33014-33018,33397,33940,33972-33976,34004-34005,34478-34480,34484-34486,34493-34495,34509-34511,34530-34532,34542-34544,34556-34558,34587-34591,34675-34678,36335-36387,36455-36504,37105-37163,37251-37252,37907,38132,38830-38852,41702,42239-42284,42362-42371,42390-42396,42418-42425,42465-42469,42471,42473,42475-42568,42669-42676,42681,43615-43640,43938-43943,43966-44033,44045-44050,44052,44062-44079,46370-46422,47112-47143,47389-47409,48018-48055,49113-49147,50198-50351,51978,52750-52833,54860-54869,55026-55499,58990-59010,59728,59741,59774-59794,62215-62246,62773-62793,63316-63357,64232,64284-64315,64446-64508,64789,64906,64919,64927,64935,65373-65392,66228-66240,67229-67267,67335-67343,67359-67381,67799-67836,68338-68357,68592-68617,68688-68703,68844-68851,69014-69021,69291-69333,70080-70108,70713-70729,70768-70950
+api/openapi/accounts.yaml
+  h_19419f0c5aa8e2 1608-1613,1635-1636,1704-1766,2057-2101,2112,2156-2164,2196-2197,2541-2615,2654-2663,2667-2669,2679-2707,2856-2878,3110,3123,3735-3771,3793,3928
+api/openapi/admin-settings.yaml
+  h_19419f0c5aa8e2 1363-1371,1377-1383,1398-1407,1417-1422,1462-1468,1518-1536,1562-1571,1618-1630,1778-1786,2884,2895,2903,2910
+api/openapi/agents.yaml
+  h_19419f0c5aa8e2 780
+api/openapi/approvals.yaml
+  h_19419f0c5aa8e2 17-18,133-135,601-605,611,746-747,2013-2017,2023-2024,2040-2097,2816-2830,2869-2902,5048-5092,6466-6485
+api/openapi/apps.yaml
+  h_19419f0c5aa8e2 174-176,406-470,1162-1183,2193-2204
+api/openapi/audit-events.yaml
+  h_19419f0c5aa8e2 191-198,204-206,222-278,564-607,727-771,982-1001
+api/openapi/bots.yaml
+  h_19419f0c5aa8e2 16-19,50-80,405-469,1192-1195,1231-1282,2029-2058,2297,2569-2587,3081-3106,3334-3349
+api/openapi/browsers.yaml
+  h_19419f0c5aa8e2 418-535,1433-1463,1752-1759
+api/openapi/bug-reports.yaml
+  h_19419f0c5aa8e2 1-7,20-37,45-49,52-55,73-76,81-84,95-96,104,122-125,127-135,138-140,155-166,207-210,212-218,265-268,270-275,526-541,638-672,674-677,698-714
+api/openapi/chief-of-staff.yaml
+  h_19419f0c5aa8e2 1-958
+api/openapi/common.yaml
+  h_19419f0c5aa8e2 192-193,201,293,373,377-379,400,411,413,444,457,473,488,518-519,558-559,616-618,671-679,878
+api/openapi/computers.yaml
+  h_19419f0c5aa8e2 21-23,29-50,437-500,3025-3066,3590-3597
+api/openapi/conversations.yaml
+  h_19419f0c5aa8e2 251-443,1075-1078,1156-1162,2002-2003,2741-2789,2864-2874,2948-2989,3795-3879,4041-4085,4743-4790,5219-5235,5260-5265
+api/openapi/memory.yaml
+  h_19419f0c5aa8e2 34-37,43-53,83-84,977-1000
+api/openapi/model-connections.yaml
+  h_19419f0c5aa8e2 2227,2238
+api/openapi/organizations.yaml
+  h_19419f0c5aa8e2 332-335,337-338,354-367,399-470,1105-1130
+api/openapi/passwords-and-recorder.yaml
+  h_19419f0c5aa8e2 1193-1353,1355-1362,1364-1371,1912-2059,2279-2313,2677-2719
+api/openapi/schedules.yaml
+  h_19419f0c5aa8e2 67,507-508,845-889,956-959,967-976,1055-1288,1730-1731,2603,3232-3394,3479-3501,3633-3641,3646-3649,4527-4548,4703-4772
+api/openapi/token-usage.yaml
+  h_19419f0c5aa8e2 1-476
+api/redocly/rules.mjs
+  h_19419f0c5aa8e2 32-34,42-44
+api/redocly/rules.test.ts
+  h_19419f0c5aa8e2 112-115,122-123
+app/bunfig.toml
+  h_19419f0c5aa8e2 16
+app/index.html
+  h_19419f0c5aa8e2 116-117,125-126,130,133,139,142,173,177,187,199-200,203,206,209-210,213-214
+app/package.json
+  h_19419f0c5aa8e2 36,56
+app/public/manifest-staging.webmanifest
+  h_19419f0c5aa8e2 8-9
+app/public/manifest.webmanifest
+  h_19419f0c5aa8e2 8-9
+app/scripts/web-icons.ts
+  h_19419f0c5aa8e2 2,4-8,25,41
+app/src/artifacts-host/boot.tsx
+  h_19419f0c5aa8e2 50-64,81
+app/src/artifacts-host/host-page.tsx
+  h_19419f0c5aa8e2 2-8,15,29,44,49,59-89,92-98,100,102,115,138-145,152-160,164-274,276-277,285,345,350,353,368-377
+app/src/components/admin/admin-sections.ts
+  h_19419f0c5aa8e2 5,60,233-247,249-250,255,257,259-262,282-283,292
+app/src/components/admin/admin-sidebar.tsx
+  h_19419f0c5aa8e2 4,6,19,41-42,59-66,76
+app/src/components/admin/controls/capabilities-section.tsx
+  h_19419f0c5aa8e2 7-8,45,47,67,103-106,202-204,218,224-239,243-248,250-251,302-313,340-341
+app/src/components/admin/controls/computer-sections.tsx
+  h_19419f0c5aa8e2 1,6-7,64-67,279-283,610-623,636,704,718-719,758-759,764,766-768,775,871-877
+app/src/components/admin/controls/controls-section.tsx
+  h_19419f0c5aa8e2 1,6-9,31-41,44-69,102,159
+app/src/components/admin/controls/mcp-allowlist-section.tsx
+  h_19419f0c5aa8e2 58-62,68,70-71,82,86-93,209-210,216-217,222-224
+app/src/components/admin/controls/model-sections.tsx
+  h_19419f0c5aa8e2 520,522
+app/src/components/admin/controls/open-apps-section.tsx
+  h_19419f0c5aa8e2 57-58,60-61,88-89
+app/src/components/admin/controls/recording-section.tsx
+  h_19419f0c5aa8e2 24,40
+app/src/components/admin/controls/sign-in-section.tsx
+  h_19419f0c5aa8e2 44,49,55,58-59
+app/src/components/admin/controls/skill-sharing-section.tsx
+  h_19419f0c5aa8e2 19,34
+app/src/components/agents/agent-card.tsx
+  h_19419f0c5aa8e2 3,19-20,22,24,26-27,30
+app/src/components/agents/bot-orb.tsx
+  h_19419f0c5aa8e2 264-266,287
+app/src/components/agents/bot-typeahead.tsx
+  h_19419f0c5aa8e2 1-590
+app/src/components/agents/callback-token-panel.tsx
+  h_19419f0c5aa8e2 103-104
+app/src/components/agents/custom-agent-cta.tsx
+  h_19419f0c5aa8e2 3
+app/src/components/agents/handoff-panel.tsx
+  h_19419f0c5aa8e2 1-8,10-11,29-34,36-37,52-60,65-67,69-101,104-121,124,126-127,135-146,149,174-175,178,183,188-214,245-246
+app/src/components/agents/new-bot-sheet.tsx
+  h_19419f0c5aa8e2 1-4,17,25-31,46-53,87,101,104-109,118-121,127,133-134,150,239-245,273,275-277,313-314,317-333,349-360,363-372,374-376,386-390,392-427,470-473,475-488,491-492,501-502,504,509,517-518,556-560,611-627,640-648,821-832,870-877,884-963,1009,1013-1014,1033-1038,1044,1048-1049,1052-1054,1151-1220,1520-1523
+app/src/components/app-sidebar/bots-panel.tsx
+  h_19419f0c5aa8e2 20,199-200,248-249,257-265,326-327,397-426,430,488,500
+app/src/components/app-sidebar/channel-item-content.tsx
+  h_19419f0c5aa8e2 14-16,21-22,26,73
+app/src/components/app-sidebar/channel-pagination.tsx
+  h_19419f0c5aa8e2 8
+app/src/components/app-sidebar/conversations-panel.tsx
+  h_19419f0c5aa8e2 1-5,33-34,39,59,62-63,67-69,212,219-224,237-244,435-463,492-493,496-514,615,631-673
+app/src/components/app-sidebar/report-bug-item.tsx
+  h_19419f0c5aa8e2 4,8-9,13-14
+app/src/components/app-sidebar/section-strip.tsx
+  h_19419f0c5aa8e2 1-5,20,27,81-91,98,104,106,108-110,112-113,117-118,124,128-129,133,216-223,258-260,275-282,308-309,340
+app/src/components/app-sidebar/virtual-roster.tsx
+  h_19419f0c5aa8e2 1-406
+app/src/components/approvals/bot-approval-notice.tsx
+  h_19419f0c5aa8e2 1-164
+app/src/components/approvals/bot-rules.tsx
+  h_19419f0c5aa8e2 20,34,99
+app/src/components/approvals/conversation-allowances.tsx
+  h_19419f0c5aa8e2 58
+app/src/components/approvals/describe-rules.tsx
+  h_19419f0c5aa8e2 1-6,16,36,63-67,83-87,163-164,167-168
+app/src/components/approvals/guidance-backtest.tsx
+  h_19419f0c5aa8e2 9
+app/src/components/approvals/inline-approval.tsx
+  h_19419f0c5aa8e2 23,124-128,132
+app/src/components/approvals/rules.tsx
+  h_19419f0c5aa8e2 2-6,39-40,64-82,136,144-154,201,219
+app/src/components/approvals/settings.tsx
+  h_19419f0c5aa8e2 41-47,70,259,288
+app/src/components/approvals/shared-use-requests.tsx
+  h_19419f0c5aa8e2 1-6,9,23-24,51-66,68-74,109,115-117,120,127-129
+app/src/components/approvals/team-settings.tsx
+  h_19419f0c5aa8e2 41-47,102,241
+app/src/components/artifacts/artifact-tool-cards.tsx
+  h_19419f0c5aa8e2 19-20,45,594-645,797-798
+app/src/components/artifacts/artifacts-page.tsx
+  h_19419f0c5aa8e2 370
+app/src/components/artifacts/comments/comment-composer.tsx
+  h_19419f0c5aa8e2 1,5,16-19,22,34-35,50
+app/src/components/artifacts/comments/comment-thread.tsx
+  h_19419f0c5aa8e2 20-24,64-69,126,128-131
+app/src/components/artifacts/comments/comments-panel.tsx
+  h_19419f0c5aa8e2 7,133
+app/src/components/artifacts/comments/send-to-bot.tsx
+  h_19419f0c5aa8e2 2,4-7,11-16,19,23-27,43-47,49,51,53-107,112-114,120-122,143-144,156-158
+app/src/components/artifacts/kinds/table.tsx
+  h_19419f0c5aa8e2 13,116-117,120-125,128,130-132,139,141-143,145,147-148
+app/src/components/artifacts/page-consent/page-consent-dialog.tsx
+  h_19419f0c5aa8e2 23-29,79-82,92-105,107-108,110-111,113-119,142,147-216
+app/src/components/artifacts/share/artifact-share-body.tsx
+  h_19419f0c5aa8e2 1,12,66,439-445,482-484,486-489,491,493
+app/src/components/artifacts/viewer/artifact-viewer.tsx
+  h_19419f0c5aa8e2 395-398,400,402-411
+app/src/components/audit/audit-cells.tsx
+  h_19419f0c5aa8e2 388-393,1739,1747-1749
+app/src/components/audit/audit-filters.tsx
+  h_19419f0c5aa8e2 45-51,225-249,537-613,621-622,629-631,633-638,643-646,655,661-663,666,668,677,679-691,695,789,799-800,802-811,814-817,832-835,853-856,858-887,913-914
+app/src/components/audit/audit-table.tsx
+  h_19419f0c5aa8e2 1,34,91-97,212,217,430,432,438
+app/src/components/auth/app-opened.tsx
+  h_19419f0c5aa8e2 1-14
+app/src/components/auth/being-deleted-page.tsx
+  h_19419f0c5aa8e2 1-2,15,20-21,80-114,118,121,123-124,126-127
+app/src/components/bot-profile/access.tsx
+  h_19419f0c5aa8e2 3,157-158,246-253,266-307,322-323,334,336,375-381,393-432
+app/src/components/bot-profile/activity.tsx
+  h_19419f0c5aa8e2 3,9,51-55,230-235,278,301-348,512,545-548,558-564,596-597,603-612,614-632,664-671,679-792
+app/src/components/bot-profile/attention.tsx
+  h_19419f0c5aa8e2 147,164-169,327
+app/src/components/bot-profile/browser-sign-ins.tsx
+  h_19419f0c5aa8e2 1-2,4,8,14,19-22,24-47,50-58,60-69,71-74,76,78-80,82-85,87-94,97,100-103,105-129,131-137
+app/src/components/bot-profile/pause-banner.tsx
+  h_19419f0c5aa8e2 2,6,14-16,23-42
+app/src/components/bot-profile/profile.tsx
+  h_19419f0c5aa8e2 39,117-118,145-158,160-207,210-246
+app/src/components/bot-profile/settings-rows.tsx
+  h_19419f0c5aa8e2 5,11,31-32,36,43-47,58,80-81,91-93,108-133,165-187,221-236
+app/src/components/bot-profile/setup-fields.tsx
+  h_19419f0c5aa8e2 68-69
+app/src/components/bot-profile/sharing.tsx
+  h_19419f0c5aa8e2 16-18,65,79-83,92-109,246-251,259,320-321,401-404,406-407,410,416-423,425,531,542,600,606-618,622-625,627-633,655-695
+app/src/components/bots/bot-roster.tsx
+  h_19419f0c5aa8e2 1-6,15-20,30,40-45,69-92,96,98,105-106,110,117-118,125,127-131,134-135,147-172,180,190,196,202,208-211,242-331,345,350,354-357,372,375-380
+app/src/components/bots/bots-navigation.tsx
+  h_19419f0c5aa8e2 1-45
+app/src/components/bots/page-new-bot-sheet.tsx
+  h_19419f0c5aa8e2 1-48
+app/src/components/bots/template-details.tsx
+  h_19419f0c5aa8e2 1-2,5,9,12,19,23-29,32-43,45-53,57-59,61-66,68,70-76,78-79,81-87,91-117,122-123,125-140
+app/src/components/bots/template-library.tsx
+  h_19419f0c5aa8e2 1-153
+app/src/components/bug-reports/report-bug-page.tsx
+  h_19419f0c5aa8e2 2,10,29-30,43,45-51,59-62,64-65,68-73,75-76,79-83,86-92,96-104,110,112-114,121-122,132-141,147,153,156,158-167,283-292
+app/src/components/channels/avatar.tsx
+  h_19419f0c5aa8e2 28,78-79
+app/src/components/channels/canvas-panel.tsx
+  h_19419f0c5aa8e2 1-78
+app/src/components/channels/canvas.tsx
+  h_19419f0c5aa8e2 1-360
+app/src/components/channels/channel-chat.tsx
+  h_19419f0c5aa8e2 11,18,30,75,110-111,120,163,188,190-191,194,196,198-202,227,331-332,639-644,862-869,990-1050,1070-1081,1226,1230-1233,1469-1473,1485-1491,1659-1662,1789-1794,1800-1807,1837,1841-1847,1930,1972,2038-2044,2164-2234,2389-2398,2401-2411,2413,2418-2419,2433,2435,2437-2438,2441-2450,2458,2540-2544,2547-2554,2718-2726,2779-2780,3298-3308,3311,3329,3336-3352,3368-3391,3393,3415-3472,3810-3828,3896-3905,3935-3936,3945-3948,3962-3971,4052,4080-4086,4180-4182,4185,4198-4201,4205-4217
+app/src/components/channels/chat-messages.ts
+  h_19419f0c5aa8e2 12-13,86-92,508-517,547-548
+app/src/components/channels/chat-report-action.tsx
+  h_19419f0c5aa8e2 1-92
+app/src/components/channels/chat-transcript.tsx
+  h_19419f0c5aa8e2 32-36,62,65,68,71-72,86,92,106,132,135-140,200,203,208,218,246-251,253-257,306-311,367-414,638-639,646-647,711-721,1235-1455,1523-1553,1638-1648,1802-1808,2274-2282,2287-2291,2294-2295,2347-2369,2378-2384,2386-2387,2567-2577,2580-2623,2628-2664,3191,3292-3294,3362-3365,3522,3525-3537,3541-3546,3548-3549,3552,3807,3838-3842,3848,3850-3854,3904-3912,4014-4018,4094-4099,4153-4156
+app/src/components/channels/composer/composer.tsx
+  h_19419f0c5aa8e2 99,473,496-507,1687-1712,1756,1765-1767,2616-2627
+app/src/components/channels/composer/model-picker-parts.tsx
+  h_19419f0c5aa8e2 91-96
+app/src/components/channels/composer/model-picker-simple.tsx
+  h_19419f0c5aa8e2 7,22,43,94-180,192-195,217,224-225,409-424
+app/src/components/channels/composer/model-picker.tsx
+  h_19419f0c5aa8e2 27,55,105,108-113,308,359-361,367,372-373,375-379,412,818
+app/src/components/channels/composer/queue-store.ts
+  h_19419f0c5aa8e2 1-172
+app/src/components/channels/composer/queue.test.ts
+  h_19419f0c5aa8e2 696-736
+app/src/components/channels/composer/queue.ts
+  h_19419f0c5aa8e2 23-31,44-48,75-80,119-129,415-465
+app/src/components/channels/composer/saved-draft.ts
+  h_19419f0c5aa8e2 62
+app/src/components/channels/composer/triggers.tsx
+  h_19419f0c5aa8e2 53-64,78,85,116,124,141-142
+app/src/components/channels/conversation-view.tsx
+  h_19419f0c5aa8e2 9,14,25,29-35,44-53,91-92,97,194-206,226-227,259-260,263-271,317-324,327,329-332,340-359,361-364,367-378,380-385,387-406,408-409,411-421,426-427,433-436,491-492,517-520,528-539,604,623-638,652-668,746,810,839-854,894-904,923,929,1047-1048,1067-1217
+app/src/components/channels/drawn-answers.ts
+  h_19419f0c5aa8e2 86-90,94-142,147-152,160-163,165-166,168,175-183
+app/src/components/channels/group-chat.tsx
+  h_19419f0c5aa8e2 28,62-64,81-106,154-211,267-277,289-328,363
+app/src/components/channels/group-people.tsx
+  h_19419f0c5aa8e2 1-6,8,31-32,56-76,113-115,128-132,143,167-176
+app/src/components/channels/own-browser-page-card.tsx
+  h_19419f0c5aa8e2 1-72
+app/src/components/channels/plan-turns.ts
+  h_19419f0c5aa8e2 6-7,25-26,32-34,37
+app/src/components/channels/telemetry-assistant-message.tsx
+  h_19419f0c5aa8e2 13,24,26-39
+app/src/components/channels/tool-activity.tsx
+  h_19419f0c5aa8e2 1249,1253-1267
+app/src/components/channels/tool-boundary.tsx
+  h_19419f0c5aa8e2 1,4,10-20,24,28-30,33,35-36,54-60,66-68,74-77,95,107-127
+app/src/components/channels/transcript-pages.ts
+  h_19419f0c5aa8e2 37-48,66-67,80-81,90,94-109
+app/src/components/channels/transcript-turns.ts
+  h_19419f0c5aa8e2 2,21-22
+app/src/components/channels/working-now.tsx
+  h_19419f0c5aa8e2 3,44-45
+app/src/components/chief-of-staff/coverage-rows.tsx
+  h_19419f0c5aa8e2 1-181
+app/src/components/chief-of-staff/instructions.tsx
+  h_19419f0c5aa8e2 1-233
+app/src/components/chief-of-staff/off-notice.tsx
+  h_19419f0c5aa8e2 1-45
+app/src/components/chief-of-staff/overview.tsx
+  h_19419f0c5aa8e2 1-374
+app/src/components/chief-of-staff/settings-row.tsx
+  h_19419f0c5aa8e2 1-59
+app/src/components/computer/computer-view.tsx
+  h_19419f0c5aa8e2 327,340-343,345-346,365-370,373,518-519,1024-1027,1637-1638,1689-1692,1699
+app/src/components/computer/live-screen.tsx
+  h_19419f0c5aa8e2 100-106,213-217,248,252-253,289-291,1019-1031,1033,1035,1039-1059,1103-1106,1108-1109,1111,1123,1193-1212
+app/src/components/connections/add-server-page.tsx
+  h_19419f0c5aa8e2 19,32,95-96,107-116,178-199,226,257-261,387-425,428-440,442,448-449,459,463-522
+app/src/components/connections/apps-toolbar.tsx
+  h_19419f0c5aa8e2 92-96,103,112-113,126
+app/src/components/discovery/DiscoveryPage.tsx
+  h_19419f0c5aa8e2 1-451
+app/src/components/discovery/discovery-fixture.ts
+  h_19419f0c5aa8e2 1-108
+app/src/components/discovery/use-discovery-results.ts
+  h_19419f0c5aa8e2 1-66
+app/src/components/filters/choices.ts
+  h_19419f0c5aa8e2 1-70
+app/src/components/filters/paged-picker.tsx
+  h_19419f0c5aa8e2 1-310
+app/src/components/gallery/form.tsx
+  h_19419f0c5aa8e2 326
+app/src/components/icons/index.tsx
+  h_19419f0c5aa8e2 224-225,635-636
+app/src/components/layout/detail-panel.tsx
+  h_19419f0c5aa8e2 5,10,37-82,168-183,191,237-238,244-245,249-257,261,320-422
+app/src/components/layout/page-parts.tsx
+  h_19419f0c5aa8e2 2,49,54-61,63-68,83
+app/src/components/layout/page-shell.tsx
+  h_19419f0c5aa8e2 1-6,9,85-91,110-114,127-136,166
+app/src/components/layout/route-error.tsx
+  h_19419f0c5aa8e2 2,11,29,76-78,105-137
+app/src/components/manage/app-tool-rows.tsx
+  h_19419f0c5aa8e2 1-309
+app/src/components/manage/audit-page.tsx
+  h_19419f0c5aa8e2 5,18-29,47,61,186-212,307-311,314-315,317-320,322-336,345-379,564,566
+app/src/components/manage/bot-picker.tsx
+  h_19419f0c5aa8e2 1-180
+app/src/components/manage/bot-switch-rows.tsx
+  h_19419f0c5aa8e2 30,68,72-82,117-120,131-136,176,180-182,185-192,207,283-286,290,294-299,317,319-320,332-333
+app/src/components/manage/component-bots-page.tsx
+  h_19419f0c5aa8e2 5,25,75-102
+app/src/components/manage/computer-retention-notice.tsx
+  h_19419f0c5aa8e2 1-101
+app/src/components/manage/computers-page.tsx
+  h_19419f0c5aa8e2 3-9,11,17-23,40,59,61,65-68,71,80-81,149-161,192-209,211-212,243-263,266-272,298-302,373-383,425-426,444-459,473-477,527,536-538,543-545,550,561,576-587,639-641,649-651,690,699,785-788,806-807,859,864,869-871,912,919,944,949
+app/src/components/manage/host-token-page.tsx
+  h_19419f0c5aa8e2 1-305
+app/src/components/manage/new-skill-page.tsx
+  h_19419f0c5aa8e2 9
+app/src/components/manage/paged-bots.tsx
+  h_19419f0c5aa8e2 1-220
+app/src/components/manage/plugin-bot-page.tsx
+  h_19419f0c5aa8e2 1-3,44,120-121,125,175,209,269-270
+app/src/components/manage/plugin-page.tsx
+  h_19419f0c5aa8e2 19,22-26,37,63-69,71,98,119,123,153-162,164,194-198,203,330-331,352-356,358,408-415,420,422-424,426-431,533-534,536-539,541-542,544-570,581-606,767-771,773,775-776,778-783,786,790-799,883-893,1257-1258,1260-1263,1278-1280,1313-1348,1735,1738,1740,1782-1792,1804,1810-1811,1813-1861,1895-1899,2042,2047-2079,2095-2136,2265,2268,2270-2275
+app/src/components/manage/plugin-tool-page.tsx
+  h_19419f0c5aa8e2 3,15,25,61,76-81,199-205,209-274
+app/src/components/manage/skill-page.tsx
+  h_19419f0c5aa8e2 16,77,241-247,251-307
+app/src/components/manage/skills-page.tsx
+  h_19419f0c5aa8e2 4,12,44-48,93-94,96-112,131-135
+app/src/components/manage/workspace-snapshots-section.tsx
+  h_19419f0c5aa8e2 67-75
+app/src/components/memory/memories.tsx
+  h_19419f0c5aa8e2 1,3-16,35,48,52,55,156-163,172-179,185-223,227-244,246,248-261,268-276,281-513
+app/src/components/navigation/command-menu.tsx
+  h_19419f0c5aa8e2 1,13,28,30-35,52-55,110-112,128-129,184-190,194-195,228-247,276-283,435-442,452-453,460,478-519
+app/src/components/needs-you/board-row.tsx
+  h_19419f0c5aa8e2 228-234,245-251,272-284,286-295
+app/src/components/needs-you/board.tsx
+  h_19419f0c5aa8e2 16-17,22,31-45,62-66,87-106,108-109,116,119-122,126,135-138,142-145,160,220,240,246,248-253,257-263,273-277,328-331,335-348,355-358,370-384,404,417,431
+app/src/components/needs-you/needs-you.tsx
+  h_19419f0c5aa8e2 3,15,30-31,33-34,110-113,162
+app/src/components/onboarding/onboarding-frame.tsx
+  h_19419f0c5aa8e2 103,211
+app/src/components/organizations/organization-settings-page.tsx
+  h_19419f0c5aa8e2 1-6,57,61,431-452,477,532-533,578,613
+app/src/components/passwords/sign-in-form.tsx
+  h_19419f0c5aa8e2 22-25,64,69-70,218-231,238-240,253-274,286,288,293,297-301
+app/src/components/plugins/account-mode-dialog.tsx
+  h_19419f0c5aa8e2 3,18,55-59
+app/src/components/plugins/app-access-action.tsx
+  h_19419f0c5aa8e2 34,44,592,594-596,645,853-856,859,1021-1022
+app/src/components/plugins/shared-approval-fields.tsx
+  h_19419f0c5aa8e2 2-3,97-100,110-116,134-137,152-158,186
+app/src/components/plugins/use-directory-press.ts
+  h_19419f0c5aa8e2 13,69-74,77,96,106-107,110
+app/src/components/responsibilities/triggers.tsx
+  h_19419f0c5aa8e2 74
+app/src/components/routines/routine-detail-missing.tsx
+  h_19419f0c5aa8e2 12
+app/src/components/routines/routine-row.tsx
+  h_19419f0c5aa8e2 14-18,108,110-116,134,138-143,151-152,158-162,165,234-236,241,249-253,276-277,279,281-284,286,307
+app/src/components/routines/routines-home.tsx
+  h_19419f0c5aa8e2 59
+app/src/components/routines/routines-list.tsx
+  h_19419f0c5aa8e2 262,324
+app/src/components/settings-tools/activity-card.tsx
+  h_19419f0c5aa8e2 1-436
+app/src/components/settings-tools/admin-card-parts.tsx
+  h_19419f0c5aa8e2 3,24,210-215,267,290-292,362-368
+app/src/components/settings-tools/admin-tool-results.ts
+  h_19419f0c5aa8e2 53-55,63-70,84-116,120-176,179-180,182-184,190-193
+app/src/components/settings-tools/approval-rules-card.tsx
+  h_19419f0c5aa8e2 1-430
+app/src/components/settings-tools/bot-card-frame.tsx
+  h_19419f0c5aa8e2 1-160
+app/src/components/settings-tools/bot-tool-results.ts
+  h_19419f0c5aa8e2 1-264
+app/src/components/settings-tools/boundaries-card.tsx
+  h_19419f0c5aa8e2 1-484
+app/src/components/settings-tools/get-learned-skills-card.tsx
+  h_19419f0c5aa8e2 1-398
+app/src/components/settings-tools/get-my-memories-card.tsx
+  h_19419f0c5aa8e2 1-223
+app/src/components/settings-tools/get-my-settings-card.tsx
+  h_19419f0c5aa8e2 107
+app/src/components/settings-tools/get-my-skills-card.tsx
+  h_19419f0c5aa8e2 1-182
+app/src/components/settings-tools/get-organization-settings-card.tsx
+  h_19419f0c5aa8e2 103
+app/src/components/settings-tools/governance-card-parts.tsx
+  h_19419f0c5aa8e2 1-257
+app/src/components/settings-tools/governance-tool-results.ts
+  h_19419f0c5aa8e2 1-707
+app/src/components/settings-tools/how-do-i-card.tsx
+  h_19419f0c5aa8e2 2-7,9,21-31,33,40-44,47-51,90-95,125-159,180,183
+app/src/components/settings-tools/manage-app-for-org-card.tsx
+  h_19419f0c5aa8e2 1-445
+app/src/components/settings-tools/manage-bot-card.tsx
+  h_19419f0c5aa8e2 1-436
+app/src/components/settings-tools/manage-memory-card.tsx
+  h_19419f0c5aa8e2 1-369
+app/src/components/settings-tools/manage-my-connections-card.tsx
+  h_19419f0c5aa8e2 1-486
+app/src/components/settings-tools/manage-my-membership-card.tsx
+  h_19419f0c5aa8e2 1-229
+app/src/components/settings-tools/manage-organization-card.tsx
+  h_19419f0c5aa8e2 1-521
+app/src/components/settings-tools/manage-people-card.tsx
+  h_19419f0c5aa8e2 1,3-5,10,12,15-23,29-38,41-46,53,57-61,68,74-93,96,98-99,103,106,108,116-117,121,129,136,165-309
+app/src/components/settings-tools/manage-skills-card.tsx
+  h_19419f0c5aa8e2 1-301
+app/src/components/settings-tools/manage-teams-card.tsx
+  h_19419f0c5aa8e2 3-4,17-25,33-34,39-41
+app/src/components/settings-tools/offer-model-choice-card.tsx
+  h_19419f0c5aa8e2 1-453
+app/src/components/settings-tools/organization-card-parts.tsx
+  h_19419f0c5aa8e2 1-306
+app/src/components/settings-tools/organization-tool-results.ts
+  h_19419f0c5aa8e2 1-386
+app/src/components/settings-tools/own-rows.tsx
+  h_19419f0c5aa8e2 1-76
+app/src/components/settings-tools/protection-badge.tsx
+  h_19419f0c5aa8e2 1-118
+app/src/components/settings-tools/registry.ts
+  h_19419f0c5aa8e2 80-92
+app/src/components/settings-tools/review-learned-skills-card.tsx
+  h_19419f0c5aa8e2 1-510
+app/src/components/settings-tools/routines-tool-cards.tsx
+  h_19419f0c5aa8e2 1-568
+app/src/components/settings-tools/screen-link.tsx
+  h_19419f0c5aa8e2 2,7-16
+app/src/components/settings-tools/search-openbot-docs-card.tsx
+  h_19419f0c5aa8e2 1-239
+app/src/components/settings-tools/settings-change-card.tsx
+  h_19419f0c5aa8e2 41-45,142-144
+app/src/components/settings-tools/settings-tool-card.tsx
+  h_19419f0c5aa8e2 3,14-17,19-29,34-41,48-54,61-64,69-70,72-85,87-89,94-95,100-107,127
+app/src/components/settings-tools/settings-tool-cards-bots.tsx
+  h_19419f0c5aa8e2 1-21
+app/src/components/settings-tools/settings-tool-cards-docs.tsx
+  h_19419f0c5aa8e2 1-7
+app/src/components/settings-tools/settings-tool-cards-governance.tsx
+  h_19419f0c5aa8e2 1-85
+app/src/components/settings-tools/settings-tool-cards-mine.tsx
+  h_19419f0c5aa8e2 1-15
+app/src/components/settings-tools/settings-tool-cards-model.tsx
+  h_19419f0c5aa8e2 1-10
+app/src/components/settings-tools/settings-tool-cards-organization.tsx
+  h_19419f0c5aa8e2 1-34
+app/src/components/settings-tools/settings-tool-cards-routines.tsx
+  h_19419f0c5aa8e2 1-35
+app/src/components/settings-tools/settings-tool-cards-skills.tsx
+  h_19419f0c5aa8e2 1-38
+app/src/components/settings-tools/share-bot-card.tsx
+  h_19419f0c5aa8e2 1-305
+app/src/components/settings-tools/skills-card-parts.tsx
+  h_19419f0c5aa8e2 1-433
+app/src/components/settings-tools/update-my-settings-card.tsx
+  h_19419f0c5aa8e2 1,3,10,27-36,57-58,61-65,97,130-136,149,161,166-169,174-200
+app/src/components/settings-tools/what-if-card.tsx
+  h_19419f0c5aa8e2 1-272
+app/src/components/settings/ai-connection-chooser.tsx
+  h_19419f0c5aa8e2 591,598-609,618,625-626,628-631,633,636,652,1186,1199
+app/src/components/settings/browser-notifications.tsx
+  h_19419f0c5aa8e2 101-104,107-109
+app/src/components/settings/check-ins.tsx
+  h_19419f0c5aa8e2 47,52,59,65,70
+app/src/components/settings/delete-account.tsx
+  h_19419f0c5aa8e2 41,66,69-70,298-303,341,365,367-372
+app/src/components/settings/devices.tsx
+  h_19419f0c5aa8e2 1-6,28,104-108,136,141,153-156,158,162,192-209
+app/src/components/settings/learning-review.tsx
+  h_19419f0c5aa8e2 213-218,307
+app/src/components/settings/learning-sharing.tsx
+  h_19419f0c5aa8e2 2,33,84-94,156-166,201-202,228,335,341-343,394,425
+app/src/components/settings/linked-accounts.tsx
+  h_19419f0c5aa8e2 1-2,417
+app/src/components/settings/provider-pages.tsx
+  h_19419f0c5aa8e2 168-178
+app/src/components/settings/settings-area-switch.tsx
+  h_19419f0c5aa8e2 1-54
+app/src/components/settings/settings-sidebar.tsx
+  h_19419f0c5aa8e2 1-3,9,16,32,67-68,75,129-139,231-233,235-236,245-252,262
+app/src/components/settings/update-routing.tsx
+  h_19419f0c5aa8e2 38,67,160-164,216-220,264-265,321,344-348
+app/src/components/skills/skill-agents.tsx
+  h_19419f0c5aa8e2 1-9,11-22,25-76,89-92,102-117,119-120,122-147,151-167,174-197,199-203,210,212,218-265
+app/src/components/suggestions/check-in-page.tsx
+  h_19419f0c5aa8e2 51,56,61-62,82,93,95-96,118-119,123,125,139,141,145-151,161-166,180,185,188,198,212-225,231-237,243-245,275-279,324,337
+app/src/components/suggestions/item-feedback.tsx
+  h_19419f0c5aa8e2 1-159
+app/src/components/suggestions/origin-bots.tsx
+  h_19419f0c5aa8e2 1-55
+app/src/components/suggestions/proactive-panel.tsx
+  h_19419f0c5aa8e2 54,137,150-160,163-171,208,212-213,219,229,242,246,311,441,524,539,547
+app/src/components/suggestions/proactivity-page.tsx
+  h_19419f0c5aa8e2 1-163
+app/src/components/suggestions/suggestion-row.tsx
+  h_19419f0c5aa8e2 11-14,33,40-42,44-46,52-54,72-78,84,88-93,110-114,149,171-174
+app/src/components/tasks/task-thread.tsx
+  h_19419f0c5aa8e2 723,732-769
+app/src/components/tasks/turn-work.ts
+  h_19419f0c5aa8e2 3-6,102-116,157-161,225-235,237-269,315-352
+app/src/components/team-grants/team-grants-row.tsx
+  h_19419f0c5aa8e2 4-5,34-35,128-131,135,139,168,225,227-229,231-232,234-238,251-257,269
+app/src/components/teams/new-team-page.tsx
+  h_19419f0c5aa8e2 3,24,26,44-46,48,64,159,168-173,175-181
+app/src/components/teams/team-checklist.tsx
+  h_19419f0c5aa8e2 1-182
+app/src/components/teams/team-combobox.tsx
+  h_19419f0c5aa8e2 1-352
+app/src/components/teams/team-page.tsx
+  h_19419f0c5aa8e2 5,67,83,92,116,119,126-131,191-194,228,258-273,276-281,338,377,554,584,589-597
+app/src/components/teams/use-teams.ts
+  h_19419f0c5aa8e2 1-135
+app/src/components/ui/alert.tsx
+  h_19419f0c5aa8e2 1-99
+app/src/components/ui/badge.tsx
+  h_19419f0c5aa8e2 8-11,13-25,28,32-33,35,37,39-42,44-47
+app/src/components/ui/bubble.tsx
+  h_19419f0c5aa8e2 75
+app/src/components/ui/button.tsx
+  h_19419f0c5aa8e2 6-16,18,30,36-37,40-41
+app/src/components/ui/chart.tsx
+  h_19419f0c5aa8e2 1-394
+app/src/components/ui/checkbox.tsx
+  h_19419f0c5aa8e2 13-24,31,40-44
+app/src/components/ui/combobox.tsx
+  h_19419f0c5aa8e2 237
+app/src/components/ui/input-group.tsx
+  h_19419f0c5aa8e2 14,123,139
+app/src/components/ui/input.tsx
+  h_19419f0c5aa8e2 12
+app/src/components/ui/item.tsx
+  h_19419f0c5aa8e2 36-41,43
+app/src/components/ui/questionnaire.tsx
+  h_19419f0c5aa8e2 106,169
+app/src/components/ui/radio-group.tsx
+  h_19419f0c5aa8e2 1-54
+app/src/components/ui/select.tsx
+  h_19419f0c5aa8e2 54
+app/src/components/ui/sidebar.tsx
+  h_19419f0c5aa8e2 26,33-34
+app/src/components/ui/switch.tsx
+  h_19419f0c5aa8e2 17
+app/src/components/ui/table.tsx
+  h_19419f0c5aa8e2 2-6,40-42,45,76,82,90-128,139-147
+app/src/components/ui/tabs.tsx
+  h_19419f0c5aa8e2 53-59,65,67,76,82,90
+app/src/components/ui/textarea.tsx
+  h_19419f0c5aa8e2 10
+app/src/components/ui/toast.tsx
+  h_19419f0c5aa8e2 101,159,162,201,205-216,223-226,243-250
+app/src/components/ui/tooltip.tsx
+  h_19419f0c5aa8e2 33-43,69
+app/src/components/usage/usage-report.tsx
+  h_19419f0c5aa8e2 1-585
+app/src/components/vault/saved-logins.tsx
+  h_19419f0c5aa8e2 1,20-23,37-44,117
+app/src/components/what-if/action-chips.tsx
+  h_19419f0c5aa8e2 34,36-38,55,58-61,64-68,72,103-142,144-163,165-170,174-211,368-566
+app/src/components/what-if/why-button.tsx
+  h_19419f0c5aa8e2 51-57,64-65
+app/src/lib/account-deletion/being-deleted.ts
+  h_19419f0c5aa8e2 61-62,76-95,119,122
+app/src/lib/account-deletion/mutations.ts
+  h_19419f0c5aa8e2 5-11,21-47,51-59,64,77-80,82-84
+app/src/lib/agents/mutations.ts
+  h_19419f0c5aa8e2 1-5,26-27,29-34,51,56-128,137-140,160-162,165-166,178-181,193-198,210-213,248-258,269-271,281-284,288-291,294-302,320-323,336-340,342-345,347-358,372-384
+app/src/lib/agents/owners.ts
+  h_19419f0c5aa8e2 121-133,201-234
+app/src/lib/agents/queries.ts
+  h_19419f0c5aa8e2 1,6,13-14,127-223
+app/src/lib/agents/search.ts
+  h_19419f0c5aa8e2 1-25
+app/src/lib/ai-connection/can-connect.ts
+  h_19419f0c5aa8e2 4,22-43,52-62
+app/src/lib/ai-connection/mutations.ts
+  h_19419f0c5aa8e2 1-6,38,40,43-47,71-78,123,147-151,156-176,181-188,190-200,202-206,210-231,247-251,273-286,304-308,425-428,431-436,462,465-472,527-533,538,542-561,576-580,591-594,611,613-626
+app/src/lib/ai-connection/paths.ts
+  h_19419f0c5aa8e2 130-137
+app/src/lib/ai-connection/providers.ts
+  h_19419f0c5aa8e2 84,86,88,134
+app/src/lib/ai-connection/queries.ts
+  h_19419f0c5aa8e2 193-198,203,206-210,214-215
+app/src/lib/api-keys/mutations.ts
+  h_19419f0c5aa8e2 8-9,36-48,64-71,91-96
+app/src/lib/api/generated/agents/agents.zod.ts
+  h_19419f0c5aa8e2 323
+app/src/lib/api/generated/approvals/approvals.ts
+  h_19419f0c5aa8e2 115,524,2259,3104
+app/src/lib/api/generated/approvals/approvals.zod.ts
+  h_19419f0c5aa8e2 7,399,1229,1254-1258,1269-1277,1630
+app/src/lib/api/generated/apps/apps.msw.ts
+  h_19419f0c5aa8e2 15,259-273,563-592,782
+app/src/lib/api/generated/apps/apps.ts
+  h_19419f0c5aa8e2 38,48,466,1105-1345
+app/src/lib/api/generated/apps/apps.zod.ts
+  h_19419f0c5aa8e2 619,1520-1637
+app/src/lib/api/generated/audit-events/audit-events.msw.ts
+  h_19419f0c5aa8e2 12,52-73,196-221,281
+app/src/lib/api/generated/audit-events/audit-events.ts
+  h_19419f0c5aa8e2 28,30,35,564-580,584,589,593,601-604,607,614,623,639,644-647,665,676,685,711,720,746,755,777,786,803-1054
+app/src/lib/api/generated/audit-events/audit-events.zod.ts
+  h_19419f0c5aa8e2 489,502-522,590-700
+app/src/lib/api/generated/bots/bots.msw.ts
+  h_19419f0c5aa8e2 11,22-23,157-186,465,468-486,695-724,1184-1213,1286,1302
+app/src/lib/api/generated/bots/bots.ts
+  h_19419f0c5aa8e2 25,38-39,52,58,124,1108-1254,3466,3672-3935
+app/src/lib/api/generated/bots/bots.zod.ts
+  h_19419f0c5aa8e2 7,22-25,44-63,431,1277-1512,3379,3563-3665
+app/src/lib/api/generated/browsers/browsers.msw.ts
+  h_19419f0c5aa8e2 9-10,153-167,525-593,846-847
+app/src/lib/api/generated/browsers/browsers.ts
+  h_19419f0c5aa8e2 22-23,54,1177-1580
+app/src/lib/api/generated/browsers/browsers.zod.ts
+  h_19419f0c5aa8e2 986-1093
+app/src/lib/api/generated/bug-reports/bug-reports.msw.ts
+  h_19419f0c5aa8e2 26-30
+app/src/lib/api/generated/bug-reports/bug-reports.ts
+  h_19419f0c5aa8e2 26,74,76,78-80,142,194,216,264-268,438-439,488-492,662-663,713-717,923-924
+app/src/lib/api/generated/bug-reports/bug-reports.zod.ts
+  h_19419f0c5aa8e2 7,9,11-13,167-168,220-233,240-244,257-259,274-281,303-304,370-383,400-404,421-422,474-487,494-498
+app/src/lib/api/generated/check-ins/check-ins.msw.ts
+  h_19419f0c5aa8e2 8,12,14,20,22,139-161,226-279,489-521,560-563,568-571,575-578,627-791,824,828-832
+app/src/lib/api/generated/check-ins/check-ins.ts
+  h_19419f0c5aa8e2 22,24,30,32,40,44,60-61,64,1185-1406,1572,1579,1608-1613,1660,1666,1677-1679,1694,1888-2814
+app/src/lib/api/generated/check-ins/check-ins.zod.ts
+  h_19419f0c5aa8e2 741-780,797-910,991-1030,1044,1079-1091,1137-1176,1200-1206,1298-1487,1494-1685,1741-1744,1811-1824,1833
+app/src/lib/api/generated/chief-of-staff/chief-of-staff.msw.ts
+  h_19419f0c5aa8e2 1-484
+app/src/lib/api/generated/chief-of-staff/chief-of-staff.ts
+  h_19419f0c5aa8e2 1-2004
+app/src/lib/api/generated/chief-of-staff/chief-of-staff.zod.ts
+  h_19419f0c5aa8e2 1-969
+app/src/lib/api/generated/computers/computers.msw.ts
+  h_19419f0c5aa8e2 32,131-138,520-549,1402
+app/src/lib/api/generated/computers/computers.ts
+  h_19419f0c5aa8e2 55,72,156,1447-1716
+app/src/lib/api/generated/computers/computers.zod.ts
+  h_19419f0c5aa8e2 7,20-25,34-50,507-583
+app/src/lib/api/generated/conversations/conversations.msw.ts
+  h_19419f0c5aa8e2 15-16,28,33,227-239,1066-1185,1345-1347
+app/src/lib/api/generated/conversations/conversations.ts
+  h_19419f0c5aa8e2 36-38,48,73-74,88-89,106,2534,2791,4745-5237
+app/src/lib/api/generated/conversations/conversations.zod.ts
+  h_19419f0c5aa8e2 1021,1228-1301,1318,1851-2057
+app/src/lib/api/generated/goals/goals.ts
+  h_19419f0c5aa8e2 1348
+app/src/lib/api/generated/goals/goals.zod.ts
+  h_19419f0c5aa8e2 996
+app/src/lib/api/generated/index.ts
+  h_19419f0c5aa8e2 21,58
+app/src/lib/api/generated/index.zod.ts
+  h_19419f0c5aa8e2 21,58
+app/src/lib/api/generated/memory/memory.ts
+  h_19419f0c5aa8e2 36,104,142,195,207,240,273,302
+app/src/lib/api/generated/memory/memory.zod.ts
+  h_19419f0c5aa8e2 7,32-34,43-50
+app/src/lib/api/generated/model/accountDeletion.ts
+  h_19419f0c5aa8e2 14-18
+app/src/lib/api/generated/model/accountDeletionIncompleteProblem.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/accountDeletionIncompleteResponse.ts
+  h_19419f0c5aa8e2 4,9-10
+app/src/lib/api/generated/model/accountDeletionProblem.ts
+  h_19419f0c5aa8e2 8,13-17
+app/src/lib/api/generated/model/accountDeletionReceipt.ts
+  h_19419f0c5aa8e2 1-28
+app/src/lib/api/generated/model/accountDeletionReceiptNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/accountDeletionReceiptSystem.ts
+  h_19419f0c5aa8e2 1-17
+app/src/lib/api/generated/model/aiConnectionProvider.ts
+  h_19419f0c5aa8e2 6
+app/src/lib/api/generated/model/aiConnectionProviderAnswer.ts
+  h_19419f0c5aa8e2 6
+app/src/lib/api/generated/model/appToolPage.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/api/generated/model/auditVocabularyBot.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/auditVocabularyBotIdParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/auditVocabularyBotOwner.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/auditVocabularyBotPage.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/auditVocabularyBotSearchParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/auditVocabularyOmitParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/auditVocabularySinceParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/botActivity.ts
+  h_19419f0c5aa8e2 16-20
+app/src/lib/api/generated/model/botAgentHarness.ts
+  h_19419f0c5aa8e2 25
+app/src/lib/api/generated/model/botBrowserSignIn.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/botBrowserSignIns.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/botBrowserSignOutRequest.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/botCheckInUsage.ts
+  h_19419f0c5aa8e2 23
+app/src/lib/api/generated/model/botCheckInUsageItems.ts
+  h_19419f0c5aa8e2 19-28
+app/src/lib/api/generated/model/botCompletedActivityPage.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/botsRead.ts
+  h_19419f0c5aa8e2 1-18
+app/src/lib/api/generated/model/botsReadResult.ts
+  h_19419f0c5aa8e2 1-7
+app/src/lib/api/generated/model/botsReadScope.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/bugReport.ts
+  h_19419f0c5aa8e2 30-37
+app/src/lib/api/generated/model/bugReportsOffOrOrganizationNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/bugReportsUnavailableResponse.ts
+  h_19419f0c5aa8e2 7
+app/src/lib/api/generated/model/carriedOnConversation.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/carryOnConversationHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/carryOnConversationRequest.ts
+  h_19419f0c5aa8e2 1-29
+app/src/lib/api/generated/model/checkInBotNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/checkInItem.ts
+  h_19419f0c5aa8e2 4-5,55-58
+app/src/lib/api/generated/model/checkInItemFeedback.ts
+  h_19419f0c5aa8e2 1-20
+app/src/lib/api/generated/model/checkInItemFeedbackRequest.ts
+  h_19419f0c5aa8e2 1-20
+app/src/lib/api/generated/model/checkInItemFeedbackRequestReasonsItem.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/checkInItemFeedbackRequestVerdict.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/checkInItemOriginBot.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/checkInItemWorkConversation.ts
+  h_19419f0c5aa8e2 12,14-15
+app/src/lib/api/generated/model/checkInNote.ts
+  h_19419f0c5aa8e2 1-26
+app/src/lib/api/generated/model/checkInNoteResponse.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/checkInPause.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/checkInPauseAnswer.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/chiefOfStaff.ts
+  h_19419f0c5aa8e2 1-32
+app/src/lib/api/generated/model/chiefOfStaffClosedItem.ts
+  h_19419f0c5aa8e2 1-20
+app/src/lib/api/generated/model/chiefOfStaffClosedItemPage.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/chiefOfStaffClosedOutcome.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/chiefOfStaffCoverage.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/chiefOfStaffCoverageChange.ts
+  h_19419f0c5aa8e2 1-17
+app/src/lib/api/generated/model/chiefOfStaffCoveragePage.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/chiefOfStaffCoveredBot.ts
+  h_19419f0c5aa8e2 1-26
+app/src/lib/api/generated/model/chiefOfStaffInstructionVersion.ts
+  h_19419f0c5aa8e2 1-20
+app/src/lib/api/generated/model/chiefOfStaffInstructionVersionPage.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/chiefOfStaffInstructions.ts
+  h_19419f0c5aa8e2 1-22
+app/src/lib/api/generated/model/chiefOfStaffInstructionsSource.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/chiefOfStaffNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/chiefOfStaffOffBy.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/chiefOfStaffRefusedResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/chiefOfStaffRoute.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/chiefOfStaffRouteAnswer.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/chiefOfStaffState.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/computerRetention.ts
+  h_19419f0c5aa8e2 1-33
+app/src/lib/api/generated/model/conversationGrantConversationParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/conversationMessage.ts
+  h_19419f0c5aa8e2 8,60
+app/src/lib/api/generated/model/conversationNotWorkingResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/createBotRequestHarness.ts
+  h_19419f0c5aa8e2 25
+app/src/lib/api/generated/model/createRoutineRequest.ts
+  h_19419f0c5aa8e2 33
+app/src/lib/api/generated/model/deleteCheckInPauseHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/deletedAccount.ts
+  h_19419f0c5aa8e2 4,12-16
+app/src/lib/api/generated/model/deployment.ts
+  h_19419f0c5aa8e2 25-26,29-30,35-36,41-42,55-56,63-64,72-73,95-99
+app/src/lib/api/generated/model/exportTokenUsageParams.ts
+  h_19419f0c5aa8e2 1-29
+app/src/lib/api/generated/model/finishRecorderBrowserTaskHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/getAuditEventVocabularyParams.ts
+  h_19419f0c5aa8e2 1-18
+app/src/lib/api/generated/model/getComputerRetentionParams.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/getTokenUsageParams.ts
+  h_19419f0c5aa8e2 1-49
+app/src/lib/api/generated/model/getWhatIfVocabularyParams.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/giveCheckInItemFeedbackHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/index.ts
+  h_19419f0c5aa8e2 12,16-18,190,353-357,359,362,414-416,422,488-490,572,610-612,623,626-629,631,637-638,641-642,652-669,754,830,845,962,1052,1055,1061,1066,1080-1081,1095,1167,1284,1293,1298,1301-1302,1310-1312,1377,1392,1407-1409,1427-1431,1490-1491,1586,1589,1597,1603-1608,1700,1793-1794,1822-1823,1868,1925,1966-1975,1989,2030-2031,2033-2036,2056,2139-2143,2145,2175,2178
+app/src/lib/api/generated/model/invalidChiefOfStaffResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/listAppToolsParams.ts
+  h_19419f0c5aa8e2 1-27
+app/src/lib/api/generated/model/listAuditVocabularyBotsParams.ts
+  h_19419f0c5aa8e2 1-36
+app/src/lib/api/generated/model/listBotCompletedActivityParams.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/api/generated/model/listBotsGroup.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/listBotsOrderBy.ts
+  h_19419f0c5aa8e2 1-11
+app/src/lib/api/generated/model/listBotsParams.ts
+  h_19419f0c5aa8e2 6-7,19-32
+app/src/lib/api/generated/model/listBugReportsParams.ts
+  h_19419f0c5aa8e2 13-18
+app/src/lib/api/generated/model/listChiefOfStaffClosedItemsParams.ts
+  h_19419f0c5aa8e2 1-28
+app/src/lib/api/generated/model/listChiefOfStaffCoverageParams.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/api/generated/model/listChiefOfStaffInstructionVersionsParams.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/api/generated/model/listComputersParams.ts
+  h_19419f0c5aa8e2 8-20
+app/src/lib/api/generated/model/listConversationGrantsParams.ts
+  h_19419f0c5aa8e2 4,9-15
+app/src/lib/api/generated/model/listMemoriesParams.ts
+  h_19419f0c5aa8e2 8-13
+app/src/lib/api/generated/model/listOrganizationMembersParams.ts
+  h_19419f0c5aa8e2 6,15-20
+app/src/lib/api/generated/model/listWhatIfVocabularyBotsParams.ts
+  h_19419f0c5aa8e2 1-36
+app/src/lib/api/generated/model/memoryListUnavailableResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/midTurnMessage.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/midTurnMessageNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/midTurnMessageResponse.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/modelPicker.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/modelPickerManualMode.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/modelPickerManualModeAnswer.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/modelPickerMode.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/modelPickerModeAnswer.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/organizationMembers.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/organizationMembersRequest.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/organizationSettingValues.ts
+  h_19419f0c5aa8e2 33-36
+app/src/lib/api/generated/model/preferences.ts
+  h_19419f0c5aa8e2 5,32-33
+app/src/lib/api/generated/model/readBotsHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/readOrganizationMembersHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/recordAppOpenHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/recorderBrowserElement.ts
+  h_19419f0c5aa8e2 1-26
+app/src/lib/api/generated/model/recorderBrowserPage.ts
+  h_19419f0c5aa8e2 1-36
+app/src/lib/api/generated/model/recorderBrowserTask.ts
+  h_19419f0c5aa8e2 1-68
+app/src/lib/api/generated/model/recorderBrowserTaskNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+app/src/lib/api/generated/model/recorderBrowserTaskResult.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/recorderBrowserTaskResultOutcome.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/resetChiefOfStaffInstructionsHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/sendMidTurnMessageHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/sendMidTurnMessageRequest.ts
+  h_19419f0c5aa8e2 1-20
+app/src/lib/api/generated/model/setUpChiefOfStaffHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/setUpChiefOfStaffRequest.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/signOutOfBotBrowserSiteHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/takeRecorderBrowserTaskParams.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/tokenCounts.ts
+  h_19419f0c5aa8e2 1-49
+app/src/lib/api/generated/model/tokenUsageFromParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/tokenUsageGroup.ts
+  h_19419f0c5aa8e2 1-33
+app/src/lib/api/generated/model/tokenUsageGroupByParameter.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/tokenUsageGroupTotal.ts
+  h_19419f0c5aa8e2 1-19
+app/src/lib/api/generated/model/tokenUsageIntervalParameter.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/tokenUsagePeriod.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/api/generated/model/tokenUsagePersonParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/tokenUsageReport.ts
+  h_19419f0c5aa8e2 1-31
+app/src/lib/api/generated/model/tokenUsageToParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/turnOrigin.ts
+  h_19419f0c5aa8e2 1-35
+app/src/lib/api/generated/model/updateCheckInNoteHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/updateCheckInNoteRequest.ts
+  h_19419f0c5aa8e2 1-11
+app/src/lib/api/generated/model/updateChiefOfStaffCoverageHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/updateChiefOfStaffCoverageRequest.ts
+  h_19419f0c5aa8e2 1-12
+app/src/lib/api/generated/model/updateChiefOfStaffInstructionsHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/updateChiefOfStaffInstructionsRequest.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/updateModelPicker.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/updatePreferencesRequest.ts
+  h_19419f0c5aa8e2 8,24
+app/src/lib/api/generated/model/whatIfVocabularyBot.ts
+  h_19419f0c5aa8e2 1-15
+app/src/lib/api/generated/model/whatIfVocabularyBotIdParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/whatIfVocabularyBotOwner.ts
+  h_19419f0c5aa8e2 1-14
+app/src/lib/api/generated/model/whatIfVocabularyBotPage.ts
+  h_19419f0c5aa8e2 1-16
+app/src/lib/api/generated/model/whatIfVocabularyBotSearchParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/whatIfVocabularyOmitParameter.ts
+  h_19419f0c5aa8e2 1-8
+app/src/lib/api/generated/model/withdrawMidTurnMessageHeaders.ts
+  h_19419f0c5aa8e2 1-13
+app/src/lib/api/generated/model/workOnCheckInItemRequest.ts
+  h_19419f0c5aa8e2 1-11
+app/src/lib/api/generated/models/models.zod.ts
+  h_19419f0c5aa8e2 114,523,575,681,731,783,871,923,1013,1069,1133,1162,1236,1288,1344,1408,1437,1495,1551,1615,1644,1709,1744,1826,1929,2007,2157,2210,2373,2486,2519,2586,2674,2764,2926,2979,3166
+app/src/lib/api/generated/organization-settings/organization-settings.msw.ts
+  h_19419f0c5aa8e2 30,41,50,56
+app/src/lib/api/generated/organization-settings/organization-settings.zod.ts
+  h_19419f0c5aa8e2 46-47,70-75,82-87,100-105,112-117,149-154,173-178,215-220,302-308,468,649,797
+app/src/lib/api/generated/organizations/organizations.msw.ts
+  h_19419f0c5aa8e2 20-21,101-116,366-401,692
+app/src/lib/api/generated/organizations/organizations.ts
+  h_19419f0c5aa8e2 51-52,65,530,1062-1220
+app/src/lib/api/generated/organizations/organizations.zod.ts
+  h_19419f0c5aa8e2 188,206-207,226-239,430-533
+app/src/lib/api/generated/people/people.msw.ts
+  h_19419f0c5aa8e2 14,178,189,227-282,857-882,902
+app/src/lib/api/generated/people/people.ts
+  h_19419f0c5aa8e2 28-29,3126,3414-3621
+app/src/lib/api/generated/people/people.zod.ts
+  h_19419f0c5aa8e2 1203-1225,1315-1327,1405-1427,1593-1598,1605,1659-1712,1734-1803
+app/src/lib/api/generated/product-events/product-events.msw.ts
+  h_19419f0c5aa8e2 45-63,167
+app/src/lib/api/generated/product-events/product-events.ts
+  h_19419f0c5aa8e2 23,191-323
+app/src/lib/api/generated/product-events/product-events.zod.ts
+  h_19419f0c5aa8e2 41-58
+app/src/lib/api/generated/recorder/recorder.msw.ts
+  h_19419f0c5aa8e2 11-12,103-114,393-456,467-468
+app/src/lib/api/generated/recorder/recorder.ts
+  h_19419f0c5aa8e2 27,39-41,56,1857-2291
+app/src/lib/api/generated/recorder/recorder.zod.ts
+  h_19419f0c5aa8e2 567-821
+app/src/lib/api/generated/routines/routines.ts
+  h_19419f0c5aa8e2 308,1592
+app/src/lib/api/generated/routines/routines.zod.ts
+  h_19419f0c5aa8e2 155,228,950
+app/src/lib/api/generated/tasks/tasks.ts
+  h_19419f0c5aa8e2 98
+app/src/lib/api/generated/tasks/tasks.zod.ts
+  h_19419f0c5aa8e2 7
+app/src/lib/api/generated/token-usage/token-usage.msw.ts
+  h_19419f0c5aa8e2 1-163
+app/src/lib/api/generated/token-usage/token-usage.ts
+  h_19419f0c5aa8e2 1-535
+app/src/lib/api/generated/token-usage/token-usage.zod.ts
+  h_19419f0c5aa8e2 1-429
+app/src/lib/api/generated/what-if/what-if.msw.ts
+  h_19419f0c5aa8e2 14,33-54,193-218,310
+app/src/lib/api/generated/what-if/what-if.ts
+  h_19419f0c5aa8e2 26,29,44,73-89,93,98,102,110-113,116,123,132,147-148,153,171,182,191,217,226,252,261,283,292,309-560
+app/src/lib/api/generated/what-if/what-if.zod.ts
+  h_19419f0c5aa8e2 7,20-34,88-202
+app/src/lib/app-access/mutations.ts
+  h_19419f0c5aa8e2 15-26,36-75,77-114,165-181,201-209,226-232,264-270,303-313,339-346,350-357,377-385,403-404
+app/src/lib/app-access/queries.ts
+  h_19419f0c5aa8e2 167-168,174-175
+app/src/lib/app-grants/mutations.ts
+  h_19419f0c5aa8e2 4,14-89,122-126,128,134
+app/src/lib/app-opened.ts
+  h_19419f0c5aa8e2 1-74
+app/src/lib/approval-rules/mutations.ts
+  h_19419f0c5aa8e2 5-12,24-27,41-55,58-59
+app/src/lib/approvals.ts
+  h_19419f0c5aa8e2 35,37,213-215,329-336,338,340,346,364-367,701-744,749-774,776-794,798,800-804,809-816,824-831,833-853,857,862-878,885,893-900,907,909-935,940,942-957,975-980,985-995,997-999,1006-1009,1012-1013
+app/src/lib/apps/mutations.ts
+  h_19419f0c5aa8e2 1-5,10,19-25,27-32,41-43,46-54,81-84,157-277,288-329,337-340,352-358,371-372,374,378,388-390,395-398,414-421,451-456,477-490,509-524,579,589-602
+app/src/lib/apps/queries.ts
+  h_19419f0c5aa8e2 7,12,35-37,40-79
+app/src/lib/artifacts/artifact-links.ts
+  h_19419f0c5aa8e2 1-7,9-22,24-25,28-30,32,34-44,46,50-55,58-64,66-94,96-120,122-129,131-136
+app/src/lib/artifacts/bridge/wire.ts
+  h_19419f0c5aa8e2 38
+app/src/lib/artifacts/collaboration-settings/mutations.ts
+  h_19419f0c5aa8e2 5,11-16,30-33,35-39
+app/src/lib/artifacts/comments/draft.ts
+  h_19419f0c5aa8e2 1-181
+app/src/lib/artifacts/comments/mutations.ts
+  h_19419f0c5aa8e2 11-17,21-53,80,99,118-132,159,181
+app/src/lib/artifacts/live.ts
+  h_19419f0c5aa8e2 57-78
+app/src/lib/artifacts/mutations.ts
+  h_19419f0c5aa8e2 8-13,15-16,21-40,51-52,74-75,93-97,103-105,116-126,140-152,155,164-172
+app/src/lib/artifacts/page-permissions/mutations.ts
+  h_19419f0c5aa8e2 8,35-38,42-46,50-53,67-83
+app/src/lib/artifacts/sharing/mutations.ts
+  h_19419f0c5aa8e2 26-27,52-71,85,105,127,145,164,184-185,202,221,244-248,255-261,267-269
+app/src/lib/artifacts/tokens.css
+  h_19419f0c5aa8e2 5-6,8,10-11,13-18,20-25,32-34,37-40,45-65,72-75,77-79
+app/src/lib/artifacts/tool-view.ts
+  h_19419f0c5aa8e2 57-58,249-250
+app/src/lib/audit/queries.ts
+  h_19419f0c5aa8e2 3,8,12,22-23,33-45,50-96
+app/src/lib/auth/mutations.ts
+  h_19419f0c5aa8e2 22,27,225-228,239-255
+app/src/lib/bot-browser/mutations.ts
+  h_19419f0c5aa8e2 13,21-22,38-52,79,101-102,120,140,160-203
+app/src/lib/bot-browser/queries.ts
+  h_19419f0c5aa8e2 3-7,14,17-36
+app/src/lib/bot-lifecycle/mutations.ts
+  h_19419f0c5aa8e2 10-13,20-22,42-62,78-84,100-103,107-112,127-129,132,136-154,166,181,185-205,208,211,213,219-232,244-245,251-255
+app/src/lib/bot-lifecycle/queries.ts
+  h_19419f0c5aa8e2 1,6,62-63,155-191
+app/src/lib/bot-templates/library.ts
+  h_19419f0c5aa8e2 1-86
+app/src/lib/browser/mutations.ts
+  h_19419f0c5aa8e2 26,33-44,56-59,103,150-152,168,179,190,204-208,210
+app/src/lib/bug-reports/mutations.ts
+  h_19419f0c5aa8e2 1,45-49
+app/src/lib/capability-changes/mutations.ts
+  h_19419f0c5aa8e2 6,36-39,41-46,49-53
+app/src/lib/channels/live-check-in.ts
+  h_19419f0c5aa8e2 1-21
+app/src/lib/channels/mid-turn.ts
+  h_19419f0c5aa8e2 1-118
+app/src/lib/channels/mutations.ts
+  h_19419f0c5aa8e2 8,18,25,29,34-67,109-114,119-120,152-184,223-227,248-259,263-266,278-279,289-291,348-351,355-356
+app/src/lib/channels/queries.ts
+  h_19419f0c5aa8e2 189-289,311-315,321,323-348,352-360
+app/src/lib/channels/refused-turns.ts
+  h_19419f0c5aa8e2 3,73-74
+app/src/lib/channels/roster-head.ts
+  h_19419f0c5aa8e2 1-336
+app/src/lib/channels/start.ts
+  h_19419f0c5aa8e2 13,225-230
+app/src/lib/channels/use-channel-events.ts
+  h_19419f0c5aa8e2 41,43,486-543,548-550,552-554,556-562,574,576,580-584,587-593,836-837
+app/src/lib/check-in-items/queries.ts
+  h_19419f0c5aa8e2 2-3,5,7-13,15-17,20-34
+app/src/lib/chief-of-staff/mutations.ts
+  h_19419f0c5aa8e2 1-115
+app/src/lib/chief-of-staff/queries.ts
+  h_19419f0c5aa8e2 1-138
+app/src/lib/components/mutations.ts
+  h_19419f0c5aa8e2 13-14,21-24,30-32,35-65,88-101,123-136,151-157,189-206,259,281,294
+app/src/lib/computers/host-access.ts
+  h_19419f0c5aa8e2 13,67-96,113,115,123-131,137,147-158,172-176
+app/src/lib/computers/mutations.ts
+  h_19419f0c5aa8e2 1-5,17-18,22-24,26,46-90,139-148,152,175-203,232-242,285-289
+app/src/lib/computers/panel-view.ts
+  h_19419f0c5aa8e2 108-118,128-129,132-137
+app/src/lib/computers/queries.ts
+  h_19419f0c5aa8e2 1,8,16,122-124,132-134,166-192,211-216,218-221,223,225-246,248
+app/src/lib/computers/sent-file.ts
+  h_19419f0c5aa8e2 44-62
+app/src/lib/copilot/a2ui-bi.tsx
+  h_19419f0c5aa8e2 1-519
+app/src/lib/copilot/a2ui-chart.tsx
+  h_19419f0c5aa8e2 1-799
+app/src/lib/copilot/a2ui-guidance.ts
+  h_19419f0c5aa8e2 17-21,37,47-48
+app/src/lib/copilot/a2ui-table.tsx
+  h_19419f0c5aa8e2 91-105,129-130,137-138
+app/src/lib/copilot/a2ui.ts
+  h_19419f0c5aa8e2 7,9-19,25,91-99,103,113-117,124-150
+app/src/lib/copilot/bot-agent.ts
+  h_19419f0c5aa8e2 1-70
+app/src/lib/copilot/bot-raised-interrupts.ts
+  h_19419f0c5aa8e2 1-107
+app/src/lib/copilot/carried-turn.ts
+  h_19419f0c5aa8e2 117-131
+app/src/lib/copilot/carry-on-group.ts
+  h_19419f0c5aa8e2 88-91,96-114,121-122,169-172,177,179,183-195
+app/src/lib/copilot/carry-on.ts
+  h_19419f0c5aa8e2 20,22-29
+app/src/lib/copilot/check-in-offer-tool.tsx
+  h_19419f0c5aa8e2 131,138-139
+app/src/lib/copilot/conversation.tsx
+  h_19419f0c5aa8e2 8,25,33-37,42-43
+app/src/lib/copilot/kept-transcripts.ts
+  h_19419f0c5aa8e2 52-57,99-100,107-112,130-134
+app/src/lib/copilot/next-step-tool.tsx
+  h_19419f0c5aa8e2 1-338
+app/src/lib/copilot/own-browser-tools.tsx
+  h_19419f0c5aa8e2 1-111
+app/src/lib/copilot/provider.tsx
+  h_19419f0c5aa8e2 30,32,38,96-100,120-121,128-129
+app/src/lib/copilot/run-parts.ts
+  h_19419f0c5aa8e2 8-11,17-92,183-203,215-230,234-236,238,240-246,257-267,271,318
+app/src/lib/copilot/sign-in-tool.tsx
+  h_19419f0c5aa8e2 5,150,163,169-170,177,190-197,202-208,211,221,236-240
+app/src/lib/copilot/surface-lifecycle.ts
+  h_19419f0c5aa8e2 1-102
+app/src/lib/copilot/thread-messages.ts
+  h_19419f0c5aa8e2 3-6,43-53,56-58,87-92,171-178,181-216,222-223,226,246-270,276-292,302,304-310,320-321,326,342-350,424-426,428,432-433,456,460-467,472,474,492-585
+app/src/lib/credentials/mutations.ts
+  h_19419f0c5aa8e2 7-8,22-36,46-51,64-69
+app/src/lib/delivery.ts
+  h_19419f0c5aa8e2 2,21,104-118,120,122-136,264-285,288,290,297,326-339
+app/src/lib/deployment/queries.ts
+  h_19419f0c5aa8e2 67-84,106-110,142-148,155-166,209-233,245,248,257,422-434,475-476,481-483,486-491,552-560,571-599
+app/src/lib/desktop/ai-connection.ts
+  h_19419f0c5aa8e2 22
+app/src/lib/desktop/mutations.ts
+  h_19419f0c5aa8e2 2-3,5,9,17-19,25-31,45-47,52,110-113,120-122,126-129,134-145,157,159-161,175-182,196-217
+app/src/lib/desktop/onepassword.ts
+  h_19419f0c5aa8e2 6,87-99
+app/src/lib/dictation/live.ts
+  h_19419f0c5aa8e2 26-35,89-120,287-288,291-297,334,338-348,367-368,371-376,384-390,402,404-408,411-422,446-450,473,479-498,506
+app/src/lib/enterprise/mutations.ts
+  h_19419f0c5aa8e2 7-12,21,25,27,32,45-124,127,131,145-164,168-187,190-191,196-218,227-230,234,238-239,244,247,249-251,255-256,263-266,280-284,286-291,307,315-332,336-341,365-378
+app/src/lib/enterprise/queries.ts
+  h_19419f0c5aa8e2 86-89,393
+app/src/lib/error-context.ts
+  h_19419f0c5aa8e2 2,83
+app/src/lib/error-reporting.tsx
+  h_19419f0c5aa8e2 184-187,196-204,210-211
+app/src/lib/groups.ts
+  h_19419f0c5aa8e2 20,27,32-39,115-116,129,131-134,141-226,232-239,242,244-264,266-297,299-301,309-340,404-457,461-468,481-492,496-517,522,524-525,529,534-569,573-580,585,587,597-610,612-613
+app/src/lib/history-trail.ts
+  h_19419f0c5aa8e2 1-167
+app/src/lib/hotkeys/app-hotkeys.tsx
+  h_19419f0c5aa8e2 1-4,7-18,29,36-76,79-86
+app/src/lib/hotkeys/hotkeys.ts
+  h_19419f0c5aa8e2 1-2,12,31,33-43,52,61-102,107-109,118-146,155-157,163-165,179-181,198-202,205-210
+app/src/lib/hotkeys/use-hotkey.ts
+  h_19419f0c5aa8e2 3,26,37-38,40-41
+app/src/lib/identity-providers/mutations.ts
+  h_19419f0c5aa8e2 7-12,16-31,64-66,68-76,78-84,107-111
+app/src/lib/identity/mutations.ts
+  h_19419f0c5aa8e2 8-9,46-50,52-54
+app/src/lib/in-background.ts
+  h_19419f0c5aa8e2 1-23
+app/src/lib/learning/mutations.ts
+  h_19419f0c5aa8e2 29-30,33,36-38,41-43,89-119,128-136,140,156-164,168-193,212-219,223-227,237-246,271-296,312-318,322-325,338-344,363,365-367,371-375,383-389,393-399,418-426,428-430,434-437,451-456,460-465,478-488
+app/src/lib/live/apply-hints.ts
+  h_19419f0c5aa8e2 6-7,108-110,116,133
+app/src/lib/management/mutations.ts
+  h_19419f0c5aa8e2 6,8-13,17-19,22-31,35-37,41-42,46-57,60,68-70,81-82
+app/src/lib/markdown.tsx
+  h_19419f0c5aa8e2 26-29,44-45,166-193,195,197-198,221-225,240-262,267-268,270,274-322,324,348-349,352-353,358-359,361-362,366,368,370-371,407-417,425,527,529
+app/src/lib/mde/discovery-domains.ts
+  h_19419f0c5aa8e2 1-122
+app/src/lib/mde/discovery-route.tsx
+  h_19419f0c5aa8e2 1-64
+app/src/lib/memory.ts
+  h_19419f0c5aa8e2 2-3,28,30-35,55-70,73-111,228-279,281,285-286,288-325,327-347,351-355,358-369,373-376,379-388,391-412
+app/src/lib/models/mutations.ts
+  h_19419f0c5aa8e2 4,35-39,46-50,52-56
+app/src/lib/models/picker-mode-account-sync.tsx
+  h_19419f0c5aa8e2 1-82
+app/src/lib/models/picker-mode.ts
+  h_19419f0c5aa8e2 1,14-20,26,28,37-38,66-110,127-130
+app/src/lib/moves/mutations.ts
+  h_19419f0c5aa8e2 11,147,149-153
+app/src/lib/navigation.ts
+  h_19419f0c5aa8e2 1-2,6-7,19-25,49-50,61-62,167-171,187,189-207,212
+app/src/lib/onboarding/mutations.ts
+  h_19419f0c5aa8e2 7-11,13,36-48,61,80-81,83-85,90-91
+app/src/lib/optimistic-lists.ts
+  h_19419f0c5aa8e2 1-111
+app/src/lib/optimistic.ts
+  h_19419f0c5aa8e2 1-75
+app/src/lib/organizations/mutations.ts
+  h_19419f0c5aa8e2 18,20-25,32-33,53-115,133-146,165-168,187-190,211-214,218-264,278-287,291-296,302,313-322,326-332,336-343,347-349,359-381,430-450,489-494,497-498,511-514,516,519-537
+app/src/lib/organizations/queries.ts
+  h_19419f0c5aa8e2 20,22,81-83,400-423,425-444,448-469,472-475,484-488
+app/src/lib/own-browser/answer.ts
+  h_19419f0c5aa8e2 1-2,4-5,7-9,11-17,19-25,28-34,36-51,53,55,57-83
+app/src/lib/page-translators.ts
+  h_19419f0c5aa8e2 1-82
+app/src/lib/passwords/mutations.ts
+  h_19419f0c5aa8e2 19-26,32-37,43-48,79,98,117,126-130,139-143,152-156,160-166,169,175-190,220-221
+app/src/lib/people/mutations.ts
+  h_19419f0c5aa8e2 8-13,18-27,30-41,44,56-67,71-76,82-86,90,105-108
+app/src/lib/plugins/confirm-on-return.ts
+  h_19419f0c5aa8e2 10-11,19-20,22,41-43,59,64,66-91,133-139,141-153
+app/src/lib/plugins/enablement-notes.ts
+  h_19419f0c5aa8e2 32
+app/src/lib/plugins/form.ts
+  h_19419f0c5aa8e2 39-44,47-53,72-87
+app/src/lib/plugins/mutations.ts
+  h_19419f0c5aa8e2 5,25,30,34-36,39-46,95-103,134-211,288-289,296-317,321-410,632-633,704-734,736-745,774-777,780-784,805-809,813-848,867-887,1027-1040,1104-1105
+app/src/lib/plugins/shared-use.ts
+  h_19419f0c5aa8e2 19,107-112,115,131-141,158-161,179-192
+app/src/lib/proactive.ts
+  h_19419f0c5aa8e2 9,11-13,18,25,28-29,36-37,55-69,113-114,117-170,187,246,253,257,261,285-292,307-311,314-316,328,330-334,336-337,342-412
+app/src/lib/recorder/mutations.ts
+  h_19419f0c5aa8e2 1-4,16,37-55,94-97,99-101,121-124,126,129
+app/src/lib/responsibilities.ts
+  h_19419f0c5aa8e2 40,42,277,279-281,292-301,308-313,318-330,341-344,348-372,375-398,400-404,427-432,438,443,445-468,483-490,514-517,524-530,534-540,543-555
+app/src/lib/reviewer-guidance/mutations.ts
+  h_19419f0c5aa8e2 7,12-21,36,50
+app/src/lib/routines/box.ts
+  h_19419f0c5aa8e2 94,101
+app/src/lib/routines/mutations.ts
+  h_19419f0c5aa8e2 25,42,58-79,449-462,477-480,501-508,516-518,526
+app/src/lib/routines/rules.ts
+  h_19419f0c5aa8e2 13,37
+app/src/lib/sections.tsx
+  h_19419f0c5aa8e2 123-128
+app/src/lib/service-terms/mutations.ts
+  h_19419f0c5aa8e2 4,15-17,34-37
+app/src/lib/settings/message-list.ts
+  h_19419f0c5aa8e2 1-5,162-202
+app/src/lib/setup/mutations.ts
+  h_19419f0c5aa8e2 4,11-12,22-25
+app/src/lib/skills/mutations.ts
+  h_19419f0c5aa8e2 1,3,6-8,10-15,42-60,69,87-200,202-248,261-262
+app/src/lib/skills/queries.ts
+  h_19419f0c5aa8e2 4,49
+app/src/lib/tasks/mutations.ts
+  h_19419f0c5aa8e2 10,16-26,29,56,73,91
+app/src/lib/team-bots.ts
+  h_19419f0c5aa8e2 22,69-72,74,77-91,105-109,111,114-116,118-119,130-134,146-185
+app/src/lib/team-grants/mutations.ts
+  h_19419f0c5aa8e2 5,10-21,43-44,69-70
+app/src/lib/teams/mutations.ts
+  h_19419f0c5aa8e2 1-5,21,25,27,47-54,63-66,85-88,116-123,130-131,143-145,149,165-182,186-189,193-197,199-205,208-216,232-233,245-246,250-278,281,294-310
+app/src/lib/teams/queries.ts
+  h_19419f0c5aa8e2 17,62-64,66-67,95-101,126-127,152-220,368-395
+app/src/lib/token-usage/queries.ts
+  h_19419f0c5aa8e2 1-108
+app/src/lib/token-usage/view.ts
+  h_19419f0c5aa8e2 1-189
+app/src/lib/voice/archive.ts
+  h_19419f0c5aa8e2 14-15,141-144
+app/src/lib/what-if/handover.ts
+  h_19419f0c5aa8e2 1,12-16,21-53,77-84,97-108,113-129,132
+app/src/lib/what-if/known.ts
+  h_19419f0c5aa8e2 1-85
+app/src/lib/what-if/queries.ts
+  h_19419f0c5aa8e2 2-8,14-15,19-25,31-98
+app/src/lib/windows-computer/machines.ts
+  h_19419f0c5aa8e2 18,64-90,101-103,117-119,136-147,149
+app/src/lib/windows-computer/mutations.ts
+  h_19419f0c5aa8e2 17-18,25-41,51-52,67-68,86-87,105-106
+app/src/main.tsx
+  h_19419f0c5aa8e2 10,16-18
+app/src/routeTree.gen.ts
+  h_19419f0c5aa8e2 29,33,59,66,79,125,143,150-151,158,256-260,276-280,409-413,443-448,513-517,763-768,870-875,912-923,960-965,1061,1065,1090,1095,1108,1149,1173,1180,1187,1195,1218,1222,1247,1253,1266,1306,1330,1337,1344,1352,1379,1383,1408,1414,1427,1469,1493,1500,1507,1515,1542,1546,1571,1576,1589,1630,1654,1661,1668,1676,1699,1703,1728,1734,1747,1787,1811,1818,1825,1833,1859,1863,1888,1894,1907,1949,1973,1980,1987,1995,2136-2142,2164-2170,2346-2352,2395-2401,2486-2492,2808-2814,2934-2940,2983-2996,3039-3045,3158,3181,3205,3228,3267,3280,3283,3301,3314,3317-3318,3344,3348,3387,3394,3401,3414,3418,3457,3465,3475
+app/src/router.tsx
+  h_19419f0c5aa8e2 5,45-47
+app/src/routes/_authed.tsx
+  h_19419f0c5aa8e2 5,55,355-356,363-364
+app/src/routes/_authed/_app/bot.tsx
+  h_19419f0c5aa8e2 4,31,141-146,148,151-155,167-172,174-178
+app/src/routes/_authed/_app/bots.$agentId.computer.tsx
+  h_19419f0c5aa8e2 1,4,8,12-14,22-26,30-34,41
+app/src/routes/_authed/_app/bots.$agentId.proactivity.tsx
+  h_19419f0c5aa8e2 1-23
+app/src/routes/_authed/_app/bots.$agentId.routines.tsx
+  h_19419f0c5aa8e2 17
+app/src/routes/_authed/_app/bots.index.tsx
+  h_19419f0c5aa8e2 5-6,22,52-57,88,91-92
+app/src/routes/_authed/_app/bots.templates.$templateId.tsx
+  h_19419f0c5aa8e2 1-44
+app/src/routes/_authed/_app/bots.templates.index.tsx
+  h_19419f0c5aa8e2 1-78
+app/src/routes/_authed/_app/channel/$channelId.tsx
+  h_19419f0c5aa8e2 4,16-21,27,58-59,86,163-166,168-169,176,182-187,190-236,238-256,258-334,336-340,344,346,349-366
+app/src/routes/_authed/_app/events.tsx
+  h_19419f0c5aa8e2 2-3,5-7
+app/src/routes/_authed/_app/index.tsx
+  h_19419f0c5aa8e2 26,442-445,449,458-463,479-513,515,518-592,595,653,667,675,678-684,686-689,693-694,701,704,709,711-714,721,739-740,752,757-758,780-784
+app/src/routes/_authed/_app/memory.tsx
+  h_19419f0c5aa8e2 6-9,26,28
+app/src/routes/_authed/_app/rentals.tsx
+  h_19419f0c5aa8e2 2-3,5-7
+app/src/routes/_authed/admin/components/$name.tsx
+  h_19419f0c5aa8e2 1-6,16-19,48,50,63,87-103,113-123,188,191-198,200-209,213,218-255,292,324,327-329,333,336-345,403-407,444,466,594-598,614
+app/src/routes/_authed/admin/learning.tsx
+  h_19419f0c5aa8e2 28-29,49-50,214-292,393-397,399-420,495,498,503-534,536,538-541,568-577,579-581
+app/src/routes/_authed/admin/people.tsx
+  h_19419f0c5aa8e2 1-6,45,47,158-176,194,290-291
+app/src/routes/_authed/admin/permissions_.describe.tsx
+  h_19419f0c5aa8e2 23,62-77,174,183,192-193
+app/src/routes/_authed/admin/plugins/$key_.host-token.tsx
+  h_19419f0c5aa8e2 2,4-7,10-11
+app/src/routes/_authed/admin/proactive.tsx
+  h_19419f0c5aa8e2 18,51,97-119,158,162,169,212,220,225,228-229,237,259,305-308,310-317,337-338,345,369-370,389,393,395,421,423,448,450,461-464,472,511,516-520,522,535,566,577-583,666,675
+app/src/routes/_authed/admin/usage.tsx
+  h_19419f0c5aa8e2 1-47
+app/src/routes/_authed/admin/what-if.tsx
+  h_19419f0c5aa8e2 5,24-32,47-52,99-130,164,174-228,236-238,332-333,336
+app/src/routes/_authed/settings/chief-of-staff.tsx
+  h_19419f0c5aa8e2 1-37
+app/src/routes/_authed/settings/chief-of-staff_.instructions.tsx
+  h_19419f0c5aa8e2 2,4-7
+app/src/routes/_authed/settings/index.tsx
+  h_19419f0c5aa8e2 26-32,63,108,110,118-135,140
+app/src/routes/_authed/settings/notifications.tsx
+  h_19419f0c5aa8e2 2,30
+app/src/routes/_authed/settings/usage.tsx
+  h_19419f0c5aa8e2 1-43
+app/src/skins/opendots/frame.tsx
+  h_19419f0c5aa8e2 14-24,46,64,287-290,292,302-315
+app/src/skins/openfuse/bots-sheet.tsx
+  h_19419f0c5aa8e2 5,8-12,21-26,36-50,55-58,62-71,74-80,98-115,123-139,142,145,147-154,157-179,219-272
+app/src/skins/openfuse/menu-sheet.tsx
+  h_19419f0c5aa8e2 253
+app/src/skins/openfuse/screens/ideas.tsx
+  h_19419f0c5aa8e2 34
+app/src/skins/openfuse/ui.tsx
+  h_19419f0c5aa8e2 206
+app/src/styles.css
+  h_19419f0c5aa8e2 634-648,669-671,675,764-773,775-777,779-780,786-802,808-811,815-820,837-838
+app/src/theme.css
+  h_19419f0c5aa8e2 17-18,20,22-23,25-30,32-37,44-46,49-51,55,57,71-91,98-101,103-105,181
+app/tests/a2ui-bi.fixture.tsx
+  h_19419f0c5aa8e2 1-369
+app/tests/a2ui-bi.test.tsx
+  h_19419f0c5aa8e2 1-634
+app/tests/a2ui-canvas.fixture.tsx
+  h_19419f0c5aa8e2 1-245
+app/tests/a2ui-canvas.test.tsx
+  h_19419f0c5aa8e2 1-1034
+app/tests/a2ui.test.tsx
+  h_19419f0c5aa8e2 20,104,111,175-197
+app/tests/admin-bot-lists-paged.test.tsx
+  h_19419f0c5aa8e2 1-548
+app/tests/admin-computers-paging.test.tsx
+  h_19419f0c5aa8e2 1-283
+app/tests/admin-personal-edition.test.tsx
+  h_19419f0c5aa8e2 258-261,264
+app/tests/admin-switches-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-498
+app/tests/admin-switches-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-90
+app/tests/ai-connection-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-993
+app/tests/ai-connection-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-124
+app/tests/ai-connection-dialog.test.tsx
+  h_19419f0c5aa8e2 463
+app/tests/answer-after-steps-layout.fixture.tsx
+  h_19419f0c5aa8e2 1-68
+app/tests/answer-after-steps-layout.test.tsx
+  h_19419f0c5aa8e2 1-342
+app/tests/answer-after-steps.replay.ts
+  h_19419f0c5aa8e2 1-124
+app/tests/answer-after-steps.test.tsx
+  h_19419f0c5aa8e2 1-165
+app/tests/answers-at-once-vault-computers.fixture.tsx
+  h_19419f0c5aa8e2 1-98
+app/tests/answers-at-once-vault-computers.ts
+  h_19419f0c5aa8e2 1-573
+app/tests/app-access-mutations.test.ts
+  h_19419f0c5aa8e2 11,14-15,150-161
+app/tests/app-access-press.fixture.tsx
+  h_19419f0c5aa8e2 1-95
+app/tests/app-access-press.test.tsx
+  h_19419f0c5aa8e2 1-651
+app/tests/app-account-presses-browser.test.tsx
+  h_19419f0c5aa8e2 1-393
+app/tests/app-error-reporting.test.tsx
+  h_19419f0c5aa8e2 10,95,105-108,124-200
+app/tests/app-grant-switch-browser.test.tsx
+  h_19419f0c5aa8e2 1-316
+app/tests/app-navigation.test.tsx
+  h_19419f0c5aa8e2 206-207,220,231,706
+app/tests/app-opened.test.tsx
+  h_19419f0c5aa8e2 1-215
+app/tests/app-page-many-tools.test.tsx
+  h_19419f0c5aa8e2 1-342
+app/tests/app-presses-harness.ts
+  h_19419f0c5aa8e2 1-337
+app/tests/app-presses.fixture.tsx
+  h_19419f0c5aa8e2 1-120
+app/tests/approval-card-says-what-and-where.test.tsx
+  h_19419f0c5aa8e2 120-127,142,151-152,161,197-204,326,333,356-358
+app/tests/approval-rule-line.test.tsx
+  h_19419f0c5aa8e2 113-118,128-134
+app/tests/approval-words.test.tsx
+  h_19419f0c5aa8e2 101-133,207-230
+app/tests/approvals-api.ts
+  h_19419f0c5aa8e2 183-188,192-196,198
+app/tests/approvals-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-748
+app/tests/approvals-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-129
+app/tests/apps-api.ts
+  h_19419f0c5aa8e2 395-423
+app/tests/arcade-directory-screen.test.tsx
+  h_19419f0c5aa8e2 160
+app/tests/artifact-comments-panel.test.tsx
+  h_19419f0c5aa8e2 27-28,31,98-125,129,131-132,134-141,170-173,175,224-308,444,448-500
+app/tests/artifact-links-open-in-app.test.tsx
+  h_19419f0c5aa8e2 1-229
+app/tests/artifact-page-consent.test.tsx
+  h_19419f0c5aa8e2 30,50-71,75-88,156,165-204
+app/tests/artifact-tool-cards-browser.test.tsx
+  h_19419f0c5aa8e2 213,302-306
+app/tests/artifact-tool-cards.data.ts
+  h_19419f0c5aa8e2 9,159-197
+app/tests/artifact-tool-cards.fixture.tsx
+  h_19419f0c5aa8e2 37-38,55
+app/tests/artifact-tool-cards.test.tsx
+  h_19419f0c5aa8e2 219,260,499-558,685-686
+app/tests/artifacts-browser.ts
+  h_19419f0c5aa8e2 33-39,218-282,334-336
+app/tests/artifacts-host-own-artifact.test.tsx
+  h_19419f0c5aa8e2 1-179
+app/tests/artifacts-screens.harness.ts
+  h_19419f0c5aa8e2 225-243
+app/tests/artifacts-screens.test.tsx
+  h_19419f0c5aa8e2 915-1003
+app/tests/audit-approval-trace-layout.fixture.tsx
+  h_19419f0c5aa8e2 15,37
+app/tests/audit-bot-work-layout.fixture.tsx
+  h_19419f0c5aa8e2 15,40
+app/tests/audit-change-outcome-layout.fixture.tsx
+  h_19419f0c5aa8e2 15,37
+app/tests/audit-computer-limit-layout.fixture.tsx
+  h_19419f0c5aa8e2 15,38
+app/tests/audit-event-words.test.tsx
+  h_19419f0c5aa8e2 447-465
+app/tests/audit-people-named.test.tsx
+  h_19419f0c5aa8e2 1-199
+app/tests/audit-try-a-change-browser.test.tsx
+  h_19419f0c5aa8e2 1-310
+app/tests/audit-try-a-change.fixture.tsx
+  h_19419f0c5aa8e2 1-74
+app/tests/back-navigation.fixture.tsx
+  h_19419f0c5aa8e2 1-152
+app/tests/back-navigation.test.tsx
+  h_19419f0c5aa8e2 1-388
+app/tests/board-row-layout.fixture.tsx
+  h_19419f0c5aa8e2 9,11,19-21,66-104,121-123
+app/tests/board-row-layout.test.tsx
+  h_19419f0c5aa8e2 201-237,299-347,358
+app/tests/bot-activity-actions.test.tsx
+  h_19419f0c5aa8e2 110
+app/tests/bot-activity-groups.test.tsx
+  h_19419f0c5aa8e2 261
+app/tests/bot-activity-show-more.test.tsx
+  h_19419f0c5aa8e2 1-190
+app/tests/bot-approval-resume.test.tsx
+  h_19419f0c5aa8e2 1-397
+app/tests/bot-browser-sign-ins-layout.fixture.tsx
+  h_19419f0c5aa8e2 1-173
+app/tests/bot-browser-sign-ins-layout.test.tsx
+  h_19419f0c5aa8e2 1-284
+app/tests/bot-browser-sign-ins.test.tsx
+  h_19419f0c5aa8e2 1-234
+app/tests/bot-delete-stops-reads.test.tsx
+  h_19419f0c5aa8e2 35-40,202,206-212,216-225
+app/tests/bot-file-links-browser.fixture.tsx
+  h_19419f0c5aa8e2 17-23,27-28,73-109
+app/tests/bot-file-links-browser.test.tsx
+  h_19419f0c5aa8e2 6,43-44,167-177,264-301
+app/tests/bot-file-links.data.ts
+  h_19419f0c5aa8e2 5-23
+app/tests/bot-file-links.test.tsx
+  h_19419f0c5aa8e2 169-267
+app/tests/bot-handoff-panel.test.tsx
+  h_19419f0c5aa8e2 3-5,8-15,20-22,35,38-46,52-86,88,90-106,108,117,127,134,136,138-145,150-241,243,247,251-267
+app/tests/bot-needs-you.test.tsx
+  h_19419f0c5aa8e2 100-107
+app/tests/bot-not-synced-browser.test.tsx
+  h_19419f0c5aa8e2 1-427
+app/tests/bot-not-synced.fixture.tsx
+  h_19419f0c5aa8e2 1-85
+app/tests/bot-owner-lists-layout.test.tsx
+  h_19419f0c5aa8e2 21,205-209,211-217,293,512
+app/tests/bot-owner-lists.test.tsx
+  h_19419f0c5aa8e2 45,224-230
+app/tests/bot-raised-interrupts.test.ts
+  h_19419f0c5aa8e2 1-114
+app/tests/bot-roster.test.tsx
+  h_19419f0c5aa8e2 19,21-22,98-99,117-121,264-267,283-285,287-301,306,490-631
+app/tests/bot-route-default-agent.fixture.tsx
+  h_19419f0c5aa8e2 50-54
+app/tests/bot-route-default-agent.test.tsx
+  h_19419f0c5aa8e2 260-262,264-267
+app/tests/bot-screen-full-size-browser.test.tsx
+  h_19419f0c5aa8e2 1-546
+app/tests/bot-settings-rows.test.tsx
+  h_19419f0c5aa8e2 18-21,45-48,52-53,95,107-126,229,246,266,277-304,331-350,391-445
+app/tests/bot-setup-name-layout.test.tsx
+  h_19419f0c5aa8e2 1-269
+app/tests/bot-sharing-teams-layout.test.tsx
+  h_19419f0c5aa8e2 1-429
+app/tests/bot-sharing.test.tsx
+  h_19419f0c5aa8e2 28,78-79,123,135,137-139,312-406,488-498,526-527,529-535,537
+app/tests/bot-template-library.test.ts
+  h_19419f0c5aa8e2 1-89
+app/tests/bot-templates-library.fixture.tsx
+  h_19419f0c5aa8e2 1-339
+app/tests/bot-templates-library.test.tsx
+  h_19419f0c5aa8e2 1-702
+app/tests/bots-api.ts
+  h_19419f0c5aa8e2 116-117,119-124,129-133,136-147,149-192,194-195
+app/tests/bots-generated-client.test.tsx
+  h_19419f0c5aa8e2 110-114,116,118-122
+app/tests/bots-list-server.ts
+  h_19419f0c5aa8e2 1-216
+app/tests/bots-nav-badge.test.tsx
+  h_19419f0c5aa8e2 279
+app/tests/bots-panel-order.test.ts
+  h_19419f0c5aa8e2 225-229,234-238
+app/tests/bots-panel-start-conversation.test.tsx
+  h_19419f0c5aa8e2 6,34-35,745-751
+app/tests/bots-panel-waiting-arcs.test.tsx
+  h_19419f0c5aa8e2 350,355-357,360-368,374-375,388-389,392,400,424,428,438,450-455,457-459,469-472,477-481,483,485,492-495,527-529,537,563-566,568,591-593,601,606,609,614-620,622-650,655-656,661-662,679-681,733-735,746,887-888,908,911-915,917-920,923-924
+app/tests/bots-panel.test.tsx
+  h_19419f0c5aa8e2 184,232,440-470
+app/tests/bots-rail-page-browser.test.tsx
+  h_19419f0c5aa8e2 1-386
+app/tests/bots-rail-page.fixture.tsx
+  h_19419f0c5aa8e2 1-111
+app/tests/bug-reports-layout.fixture.tsx
+  h_19419f0c5aa8e2 2-5,7-8,10-11,22,25-26,50-56,60-80,100,112-154,164-178
+app/tests/bug-reports-layout.test.tsx
+  h_19419f0c5aa8e2 9,12-18,188-190,226-227,237-329,399,402-405,407-413
+app/tests/bug-reports.test.tsx
+  h_19419f0c5aa8e2 2,8-14,17,36,38-39,41-47,49-53,56,70-77,80,82-83,103,137-146,150,157-176,203,261-264,267,271-332,334-337,367,412,415-416,421-428,431,457-459,461,471
+app/tests/built-in-tool-steps.test.tsx
+  h_19419f0c5aa8e2 153-157,159,162,164-168,185-186,256-257,265-268
+app/tests/can-connect-providers.test.tsx
+  h_19419f0c5aa8e2 6-9,87-147
+app/tests/carried-turn.test.tsx
+  h_19419f0c5aa8e2 110-111,347-369,471,1113-1232
+app/tests/channel-menu-mutations.test.ts
+  h_19419f0c5aa8e2 9-14,24-32,36-45,63,66-69,73-104,116-133,135,153-168,171-178,181,195-199
+app/tests/channel-opens-history-first.test.tsx
+  h_19419f0c5aa8e2 758-761,763,779-786
+app/tests/check-in-offer-card.test.tsx
+  h_19419f0c5aa8e2 126,132
+app/tests/check-in-row.test.tsx
+  h_19419f0c5aa8e2 21,24,26-31,40,94-98,131,134-138,146,156,166-168,280,284,287,295,310,313,322-324,328,333-437
+app/tests/check-ins-admin-owners-by-id.test.tsx
+  h_19419f0c5aa8e2 1-223
+app/tests/check-ins-admin.test.tsx
+  h_19419f0c5aa8e2 75-85,115,132,213,216-219,230,237-239,245,255,259,282
+app/tests/check-ins-settings.test.tsx
+  h_19419f0c5aa8e2 128,146,175,186,200
+app/tests/chief-of-staff-layout.fixture.tsx
+  h_19419f0c5aa8e2 1-381
+app/tests/chief-of-staff-layout.test.tsx
+  h_19419f0c5aa8e2 1-284
+app/tests/chief-of-staff.test.tsx
+  h_19419f0c5aa8e2 1-468
+app/tests/chunk-recovery.test.tsx
+  h_19419f0c5aa8e2 520-521
+app/tests/command-menu.test.tsx
+  h_19419f0c5aa8e2 86-122,126,139-140,250,253,264-265,270-326,346,350,375-376,395
+app/tests/compact-conversations.test.tsx
+  h_19419f0c5aa8e2 201,213,221-223,227-228
+app/tests/component-bots-layout.test.tsx
+  h_19419f0c5aa8e2 13,142-146,148-154,389
+app/tests/composer-dictate-again.fixture.tsx
+  h_19419f0c5aa8e2 1-137
+app/tests/composer-dictate-again.test.tsx
+  h_19419f0c5aa8e2 1-341
+app/tests/composer-dictation-notice.fixture.tsx
+  h_19419f0c5aa8e2 19-20,55-58,65,67-71
+app/tests/composer-first-letter.test.tsx
+  h_19419f0c5aa8e2 1-113
+app/tests/composer-keeps-every-key-browser.test.tsx
+  h_19419f0c5aa8e2 1-748
+app/tests/computer-fleet-pages.test.ts
+  h_19419f0c5aa8e2 4,11-14,32,50-62,64-79,81-87
+app/tests/computer-retention-notice.test.tsx
+  h_19419f0c5aa8e2 1-221
+app/tests/computers-press-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-378
+app/tests/connect-return-browser.test.tsx
+  h_19419f0c5aa8e2 1-423
+app/tests/connect-return.fixture.tsx
+  h_19419f0c5aa8e2 1-287
+app/tests/connect-several-apps.test.tsx
+  h_19419f0c5aa8e2 89,93,104-114,116-118,122-130,132-135,145,236-285
+app/tests/connect-your-ai.test.tsx
+  h_19419f0c5aa8e2 3183-3184,3196-3279
+app/tests/consent-return-params.test.tsx
+  h_19419f0c5aa8e2 17,113-115
+app/tests/conversation-allowances.test.tsx
+  h_19419f0c5aa8e2 22-23,37,39,70,122-124,131-154
+app/tests/delete-account-at-once.test.tsx
+  h_19419f0c5aa8e2 23,136-137
+app/tests/delete-account-layout.test.tsx
+  h_19419f0c5aa8e2 13-14,54,239-246,334-340
+app/tests/delete-account.fixture.tsx
+  h_19419f0c5aa8e2 37-39,216-239
+app/tests/delete-account.test.tsx
+  h_19419f0c5aa8e2 66-68,129-138,152-181,229-235,244,267-269,301-306,311-312,314,335-337,342-345,433-435,451,487-497,508,513-528,531-532,547-565,790,805,813,817-852,855-867,870-873,876-877,887-891,900,904,917,920-929,932-935,938-950,1161,1189-1190
+app/tests/describe-rules-bot-picker.test.tsx
+  h_19419f0c5aa8e2 1-117
+app/tests/design-tokens.test.ts
+  h_19419f0c5aa8e2 82-83,90
+app/tests/desktop-confirm-on-return.test.ts
+  h_19419f0c5aa8e2 60-61,90,170-202
+app/tests/detail-pane-resize-browser.test.tsx
+  h_19419f0c5aa8e2 1-250
+app/tests/detail-pane-resize.fixture.tsx
+  h_19419f0c5aa8e2 1-38
+app/tests/discovery-page.test.tsx
+  h_19419f0c5aa8e2 1-369
+app/tests/failed-send-attachments.test.tsx
+  h_19419f0c5aa8e2 23,244-245
+app/tests/group-pages.test.ts
+  h_19419f0c5aa8e2 1-185
+app/tests/group-people-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-267
+app/tests/group-people-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-25
+app/tests/group-people.test.tsx
+  h_19419f0c5aa8e2 55-69,74-76,82-83,129,209-316
+app/tests/home-fallback-routing.test.tsx
+  h_19419f0c5aa8e2 264-267,272-276
+app/tests/host-access.test.ts
+  h_19419f0c5aa8e2 43-45,70-77,81,85,87
+app/tests/host-token-admin.test.tsx
+  h_19419f0c5aa8e2 1-439
+app/tests/ios-safari-speech.fixture.ts
+  h_19419f0c5aa8e2 1-118
+app/tests/learning-admin-paged-bots.test.tsx
+  h_19419f0c5aa8e2 1-244
+app/tests/learning-admin.test.tsx
+  h_19419f0c5aa8e2 200,205
+app/tests/learning-organization-words.test.tsx
+  h_19419f0c5aa8e2 167-173
+app/tests/learning-sharing.test.tsx
+  h_19419f0c5aa8e2 310-311,320,322-323
+app/tests/live-check-in-turn.test.tsx
+  h_19419f0c5aa8e2 1-293
+app/tests/long-conversation-browser.fixture.tsx
+  h_19419f0c5aa8e2 1-122
+app/tests/long-conversation-browser.test.tsx
+  h_19419f0c5aa8e2 1-495
+app/tests/long-conversation.test.tsx
+  h_19419f0c5aa8e2 1-250
+app/tests/long-names-layout.test.tsx
+  h_19419f0c5aa8e2 192-198
+app/tests/make-artifact-browser.test.tsx
+  h_19419f0c5aa8e2 62-65,132,278-279,373-377,396,471,748-893
+app/tests/make-artifact.fixture.tsx
+  h_19419f0c5aa8e2 80-86,90-99
+app/tests/mark-read-in-background.test.ts
+  h_19419f0c5aa8e2 1-76
+app/tests/memory-paging.test.tsx
+  h_19419f0c5aa8e2 1-428
+app/tests/memory-show-more-browser.test.tsx
+  h_19419f0c5aa8e2 1-368
+app/tests/memory-show-more.fixture.tsx
+  h_19419f0c5aa8e2 1-50
+app/tests/model-picker-connect-more.test.tsx
+  h_19419f0c5aa8e2 1-271
+app/tests/model-picker-mode-account.test.tsx
+  h_19419f0c5aa8e2 1-309
+app/tests/moved-apps-reconnect.test.tsx
+  h_19419f0c5aa8e2 705
+app/tests/moved-elsewhere.test.tsx
+  h_19419f0c5aa8e2 420
+app/tests/name-the-admins.test.tsx
+  h_19419f0c5aa8e2 143-144,159-160,308,311-352
+app/tests/narrow-sidebar-sheet.test.tsx
+  h_19419f0c5aa8e2 256-260,263-266,268-283,286
+app/tests/native-ui-guidance.test.tsx
+  h_19419f0c5aa8e2 196-199
+app/tests/needs-you-board-layout.test.tsx
+  h_19419f0c5aa8e2 169-284,289-290,297-299,303-304,306-308,315,318-322,425-430,436,456-461,476-500,723-911
+app/tests/needs-you.test.tsx
+  h_19419f0c5aa8e2 94-95,177-185,187-190,194-195,202-206,222-226,233-235,238,327,329-344,349,368-370,475-476,487-548,598-665,669-670,692-712,760-774,1436-1556,1572,1583,1601,1617,1628,1678
+app/tests/new-bot-name-required-layout.test.tsx
+  h_19419f0c5aa8e2 1-339
+app/tests/new-bot-sheet.test.tsx
+  h_19419f0c5aa8e2 11,36,128-198,233-236,305-306,338-345,347-352,398-406,408,422-427,1080-1365
+app/tests/new-routine-form.test.tsx
+  h_19419f0c5aa8e2 486,609,628,641,670,673,690,694,1315
+app/tests/next-step-card.test.tsx
+  h_19419f0c5aa8e2 1-289
+app/tests/no-check-in-on-screens.test.tsx
+  h_19419f0c5aa8e2 1-503
+app/tests/no-fixed-settle-waits.test.ts
+  h_19419f0c5aa8e2 34-37,122-125
+app/tests/notifications-check-ins.test.tsx
+  h_19419f0c5aa8e2 84,86,91
+app/tests/offer-model-choice-card-layout.fixture.tsx
+  h_19419f0c5aa8e2 1-198
+app/tests/offer-model-choice-card-layout.test.tsx
+  h_19419f0c5aa8e2 1-446
+app/tests/organization-invitations.test.tsx
+  h_19419f0c5aa8e2 37-40,49,431-441,776,779,781-784,1011,1027
+app/tests/organization-moving.test.tsx
+  h_19419f0c5aa8e2 26
+app/tests/organization-notices-browser.ts
+  h_19419f0c5aa8e2 464
+app/tests/organizations-api.ts
+  h_19419f0c5aa8e2 4-9,19,41-57,60-62,67,72-85,90-91,94-138
+app/tests/organizations.test.tsx
+  h_19419f0c5aa8e2 39,326,348-352,385-450
+app/tests/own-browser-card-layout.test.tsx
+  h_19419f0c5aa8e2 1-378
+app/tests/own-row-presses-browser.test.tsx
+  h_19419f0c5aa8e2 1-546
+app/tests/own-row-presses.fixture.tsx
+  h_19419f0c5aa8e2 1-201
+app/tests/own-row-presses.server.ts
+  h_19419f0c5aa8e2 1-501
+app/tests/page-opens-at-its-top.test.tsx
+  h_19419f0c5aa8e2 1-94
+app/tests/people-at-once-browser.fixture.tsx
+  h_19419f0c5aa8e2 1-67
+app/tests/people-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-781
+app/tests/personal-app-page.test.tsx
+  h_19419f0c5aa8e2 26,39,48,122-123,133-135,171,174,468,578-580,585
+app/tests/personal-settings.test.tsx
+  h_19419f0c5aa8e2 244-248
+app/tests/plan-live.test.tsx
+  h_19419f0c5aa8e2 1-137
+app/tests/plugin-grants.test.ts
+  h_19419f0c5aa8e2 2,104-105,107-131
+app/tests/plugin-mutation-refresh.test.ts
+  h_19419f0c5aa8e2 18,125-134,163,259-260,289-290
+app/tests/plugin-tool-page-key.test.tsx
+  h_19419f0c5aa8e2 23,84,86-87,89-90,92-93,95-96,98-99,102,114
+app/tests/press-at-once.harness.ts
+  h_19419f0c5aa8e2 1-302
+app/tests/presses-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-1491
+app/tests/presses-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-261
+app/tests/proactivity-learning.test.tsx
+  h_19419f0c5aa8e2 1-303
+app/tests/proactivity-page-layout.fixture.tsx
+  h_19419f0c5aa8e2 1-114
+app/tests/proactivity-page-layout.test.tsx
+  h_19419f0c5aa8e2 1-294
+app/tests/profile.test.tsx
+  h_19419f0c5aa8e2 9,46-54,73-76
+app/tests/queue-mid-turn.test.tsx
+  h_19419f0c5aa8e2 1-263
+app/tests/queue-survives-switch-browser.test.tsx
+  h_19419f0c5aa8e2 1-598
+app/tests/queue-survives-switch.fixture.tsx
+  h_19419f0c5aa8e2 1-136
+app/tests/reached-as-the-person-browser.fixture.tsx
+  h_19419f0c5aa8e2 5,7,9,12,39-40,86-93,131,138-168,170
+app/tests/reached-as-the-person-browser.test.tsx
+  h_19419f0c5aa8e2 131,137,163-169,290-352
+app/tests/recent-deliveries.test.tsx
+  h_19419f0c5aa8e2 102-160
+app/tests/refusals-said-browser.test.tsx
+  h_19419f0c5aa8e2 1-536
+app/tests/responsibility-action-refresh.test.ts
+  h_19419f0c5aa8e2 1-2,13-18,21-28,32-35,37,41-43
+app/tests/roster-refresh-reads-first-page.test.tsx
+  h_19419f0c5aa8e2 1-407
+app/tests/route-loaders.test.ts
+  h_19419f0c5aa8e2 12-15,38-42,179,192,198-208,221,224
+app/tests/routine-box-component.test.tsx
+  h_19419f0c5aa8e2 425
+app/tests/routine-box.test.ts
+  h_19419f0c5aa8e2 151,177,207
+app/tests/routine-plan-mutation.test.ts
+  h_19419f0c5aa8e2 347
+app/tests/routines-discovery.test.tsx
+  h_19419f0c5aa8e2 70
+app/tests/routines-merged.test.tsx
+  h_19419f0c5aa8e2 260
+app/tests/routines-tool-cards.fixture.tsx
+  h_19419f0c5aa8e2 1-387
+app/tests/routines-tool-cards.test.tsx
+  h_19419f0c5aa8e2 1-433
+app/tests/run-ended-unheard.fixture.tsx
+  h_19419f0c5aa8e2 24,82
+app/tests/run-parts-app.tsx
+  h_19419f0c5aa8e2 42-45,100-105,215-218,253,259,270-272
+app/tests/schedules-generated-client.test.ts
+  h_19419f0c5aa8e2 247-251
+app/tests/second-organization.test.tsx
+  h_19419f0c5aa8e2 66-71,363-382,449-454
+app/tests/section-strip-routines.test.tsx
+  h_19419f0c5aa8e2 24-27,256-258,269,293,311,317-318,320-321,327-336,364,369,373-374,376,383,387-388,390,402-403,410-412,430
+app/tests/section-strip.test.tsx
+  h_19419f0c5aa8e2 250,285,288,312,315-316,324-325,328,330-331,338,345-346,350-356,358,360-385,387-388,392-408
+app/tests/seed-audit-page.ts
+  h_19419f0c5aa8e2 2-3,5,22-38
+app/tests/send-paints-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-905
+app/tests/service-terms.fixture.tsx
+  h_19419f0c5aa8e2 13,27-28,30
+app/tests/service-terms.test.tsx
+  h_19419f0c5aa8e2 654-820
+app/tests/settings-admin-switch-browser.test.tsx
+  h_19419f0c5aa8e2 1-364
+app/tests/settings-admin-switch.fixture.tsx
+  h_19419f0c5aa8e2 1-129
+app/tests/settings-switches-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-377
+app/tests/settings-switches-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-75
+app/tests/settings-tool-card-bundles.test.ts
+  h_19419f0c5aa8e2 1-67
+app/tests/settings-tool-card.test.tsx
+  h_19419f0c5aa8e2 106-129,162-163,228-271
+app/tests/settings-tool-cards-admin-layout.test.tsx
+  h_19419f0c5aa8e2 89
+app/tests/settings-tool-cards-admin.calls.ts
+  h_19419f0c5aa8e2 59-60,62,65-66,84,105,123,139
+app/tests/settings-tool-cards-admin.test.tsx
+  h_19419f0c5aa8e2 137,177,196
+app/tests/settings-tool-cards-bots-layout.test.tsx
+  h_19419f0c5aa8e2 1-499
+app/tests/settings-tool-cards-bots.calls.ts
+  h_19419f0c5aa8e2 1-11,13-26,28,30-45,47-59,61-64,66-72,74-81,83-91,93-106,108-124,126-136,138-162,164-181,183-190,192-208,210-213,215-219,221-476,478-502
+app/tests/settings-tool-cards-bots.fixture.tsx
+  h_19419f0c5aa8e2 1-177
+app/tests/settings-tool-cards-bots.test.tsx
+  h_19419f0c5aa8e2 1-328
+app/tests/settings-tool-cards-core.fixture.tsx
+  h_19419f0c5aa8e2 224-263,287-288
+app/tests/settings-tool-cards-core.test.tsx
+  h_19419f0c5aa8e2 226-233,241,265,318-319,422-468,501-502
+app/tests/settings-tool-cards-docs.answers.json
+  h_19419f0c5aa8e2 1-67
+app/tests/settings-tool-cards-docs.fixture.tsx
+  h_19419f0c5aa8e2 1-164
+app/tests/settings-tool-cards-docs.test.tsx
+  h_19419f0c5aa8e2 1-420
+app/tests/settings-tool-cards-governance-layout.test.tsx
+  h_19419f0c5aa8e2 1-672
+app/tests/settings-tool-cards-governance.calls.ts
+  h_19419f0c5aa8e2 1-942
+app/tests/settings-tool-cards-governance.fixture.tsx
+  h_19419f0c5aa8e2 1-357
+app/tests/settings-tool-cards-governance.test.tsx
+  h_19419f0c5aa8e2 1-565
+app/tests/settings-tool-cards-mine-layout.test.tsx
+  h_19419f0c5aa8e2 1-442
+app/tests/settings-tool-cards-mine-screens.fixture.tsx
+  h_19419f0c5aa8e2 1-206
+app/tests/settings-tool-cards-mine.calls.ts
+  h_19419f0c5aa8e2 1-385
+app/tests/settings-tool-cards-mine.fixture.tsx
+  h_19419f0c5aa8e2 1-120
+app/tests/settings-tool-cards-mine.test.tsx
+  h_19419f0c5aa8e2 1-349
+app/tests/settings-tool-cards-organization-layout.test.tsx
+  h_19419f0c5aa8e2 1-484
+app/tests/settings-tool-cards-organization.calls.ts
+  h_19419f0c5aa8e2 1-1042
+app/tests/settings-tool-cards-organization.fixture.tsx
+  h_19419f0c5aa8e2 1-573
+app/tests/settings-tool-cards-organization.test.tsx
+  h_19419f0c5aa8e2 1-437
+app/tests/settings-tool-cards-personal-screens.fixture.tsx
+  h_19419f0c5aa8e2 170,179
+app/tests/settings-tool-cards-personal.fixture.tsx
+  h_19419f0c5aa8e2 164,174
+app/tests/settings-tool-cards-personal.test.tsx
+  h_19419f0c5aa8e2 334-338,640-642
+app/tests/settings-tool-cards-skills-layout.test.tsx
+  h_19419f0c5aa8e2 1-639
+app/tests/settings-tool-cards-skills-words.test.ts
+  h_19419f0c5aa8e2 1-70
+app/tests/settings-tool-cards-skills.calls.ts
+  h_19419f0c5aa8e2 1-736
+app/tests/settings-tool-cards-skills.fixture.tsx
+  h_19419f0c5aa8e2 1-199
+app/tests/settings-tool-cards-skills.test.tsx
+  h_19419f0c5aa8e2 1-426
+app/tests/settings-usage-data.test.tsx
+  h_19419f0c5aa8e2 32-35,43-44,56-57,135-186
+app/tests/sidebar-current-row.test.tsx
+  h_19419f0c5aa8e2 24-28,247,250-251
+app/tests/sidebar-long-roster.fixture.tsx
+  h_19419f0c5aa8e2 1-106
+app/tests/sidebar-long-roster.test.tsx
+  h_19419f0c5aa8e2 1-578
+app/tests/sidebar-window-buttons.test.tsx
+  h_19419f0c5aa8e2 220,433
+app/tests/sign-in-take-over-layout.test.tsx
+  h_19419f0c5aa8e2 1-286
+app/tests/sign-in-take-over.fixture.tsx
+  h_19419f0c5aa8e2 1-201
+app/tests/sign-in-take-over.test.tsx
+  h_19419f0c5aa8e2 1-281
+app/tests/skill-agents.test.tsx
+  h_19419f0c5aa8e2 1-178
+app/tests/skins-openduet-frame.test.tsx
+  h_19419f0c5aa8e2 595-596
+app/tests/skins-openfuse.test.tsx
+  h_19419f0c5aa8e2 27,436-437,498-503,816-861,1099
+app/tests/skins.test.ts
+  h_19419f0c5aa8e2 224-225
+app/tests/stored-thread.ts
+  h_19419f0c5aa8e2 1-67
+app/tests/task-thread.test.tsx
+  h_19419f0c5aa8e2 2-3,5,31,444-547
+app/tests/task-worked-for.test.tsx
+  h_19419f0c5aa8e2 6-9,252-301
+app/tests/tauri-opener-script.ts
+  h_19419f0c5aa8e2 1-14
+app/tests/team-grants-admin-rules.test.tsx
+  h_19419f0c5aa8e2 45,102,257,266-282,325,330-334
+app/tests/team-grants-api.ts
+  h_19419f0c5aa8e2 2,71-139
+app/tests/team-grants-app-row.test.tsx
+  h_19419f0c5aa8e2 43,63
+app/tests/team-grants-screens-layout.test.tsx
+  h_19419f0c5aa8e2 22,32,393-397,400-406,409-424,481-536,853-854,856-857,862,989
+app/tests/team-grants-shared-account.test.tsx
+  h_19419f0c5aa8e2 31,33,153-157,170-171
+app/tests/team-grants-skill-row.test.tsx
+  h_19419f0c5aa8e2 39,59
+app/tests/team-models.test.tsx
+  h_19419f0c5aa8e2 462-499
+app/tests/team-pickers-search.test.tsx
+  h_19419f0c5aa8e2 1-281
+app/tests/teams-presses-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-359
+app/tests/teams-screens-layout.test.tsx
+  h_19419f0c5aa8e2 597-598
+app/tests/teams.test.tsx
+  h_19419f0c5aa8e2 1181-1313
+app/tests/thread-messages.test.ts
+  h_19419f0c5aa8e2 5,7,10,12,610-725
+app/tests/token-usage-screens-layout.test.tsx
+  h_19419f0c5aa8e2 1-819
+app/tests/token-usage-screens.fixture.tsx
+  h_19419f0c5aa8e2 1-95
+app/tests/tool-activity.test.tsx
+  h_19419f0c5aa8e2 204-226
+app/tests/tool-card-fails-browser.test.tsx
+  h_19419f0c5aa8e2 1-353
+app/tests/tool-card-fails.data.ts
+  h_19419f0c5aa8e2 1-102
+app/tests/tool-card-fails.fixture.tsx
+  h_19419f0c5aa8e2 1-86
+app/tests/tool-name.test.ts
+  h_19419f0c5aa8e2 4,323-326,329-332
+app/tests/ui-look-guard.allowlist.json
+  h_19419f0c5aa8e2 24
+app/tests/ui-look-guard.test.ts
+  h_19419f0c5aa8e2 226,229
+app/tests/ui-look-theme.test.ts
+  h_19419f0c5aa8e2 9,18-19,21,53-57,60-62,70
+app/tests/ui-primitives-look.test.ts
+  h_19419f0c5aa8e2 11,22,70-78,107-132,138-236,247-397,421-480
+app/tests/vault-delete-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-181
+app/tests/vocabulary-pickers.test.tsx
+  h_19419f0c5aa8e2 1-433
+app/tests/what-if.test.tsx
+  h_19419f0c5aa8e2 3,19-24,385-439
+app/tests/workspace-snapshots-layout.fixture.tsx
+  h_19419f0c5aa8e2 10,16,30-33,37,128-156,227-231,255-260
+app/tests/workspace-snapshots-layout.test.tsx
+  h_19419f0c5aa8e2 114,137-139,207-233
+app/tests/writes-answer-at-once-browser.test.tsx
+  h_19419f0c5aa8e2 1-654
+app/tests/writes-answer-at-once.fixture.tsx
+  h_19419f0c5aa8e2 1-60
+backend-images.env
+  h_19419f0c5aa8e2 20
+biome.json
+  h_19419f0c5aa8e2 59
+bun.lock
+  h_19419f0c5aa8e2 46,66,2189,2235,2601-2602,2633-2634,2731-2732,3087-3088
+bunfig.toml
+  h_19419f0c5aa8e2 10-13,17
+desktop/bunfig.toml
+  h_19419f0c5aa8e2 12-14,19
+desktop/scripts/app-icons.test.ts
+  h_19419f0c5aa8e2 1-138
+desktop/scripts/upgrade-legs.test.ts
+  h_19419f0c5aa8e2 75-83
+desktop/scripts/upgrade-legs.ts
+  h_19419f0c5aa8e2 20,22,74
+desktop/src-tauri/Cargo.lock
+  h_19419f0c5aa8e2 3171
+desktop/src-tauri/Cargo.toml
+  h_19419f0c5aa8e2 3
+desktop/src-tauri/icons/README.md
+  h_19419f0c5aa8e2 1-7,9-72
+desktop/src-tauri/icons/generate.ts
+  h_19419f0c5aa8e2 1-114
+desktop/src-tauri/src/connected/fake_openbot_tests.rs
+  h_19419f0c5aa8e2 233-239,363-385,653-664,1161-1184
+desktop/src-tauri/src/connected/relay.rs
+  h_19419f0c5aa8e2 14-16,45-53,85,97-163,319-320,325-356,360,1355-1486
+desktop/src-tauri/src/connected/sign_in.rs
+  h_19419f0c5aa8e2 1371-1372,1374-1376,1386-1391
+desktop/src-tauri/src/connected/window_e2e_tests.rs
+  h_19419f0c5aa8e2 51-54,61-68,138,358,448-577
+desktop/src-tauri/src/connected_ipc_tests.rs
+  h_19419f0c5aa8e2 757-800
+desktop/src-tauri/src/desktop_connected.rs
+  h_19419f0c5aa8e2 1610-1630,1977-1994,2015-2021
+desktop/src-tauri/src/first_paint.rs
+  h_19419f0c5aa8e2 68,70-72,79-83,843-862,868-890,917-920,922-927
+desktop/src-tauri/src/host_access.rs
+  h_19419f0c5aa8e2 106-109,553-554,1634-1638,1640-1644,2952-2957,2963,2973-2975,3042-3044,3431,3547,3671,3718-3728,3731,3738-3741,3758,3772-3776,3835,3990,4172,5129
+desktop/src-tauri/src/main.rs
+  h_19419f0c5aa8e2 70-73,95-97,1832-1834,1836-1850,2068-2072,2074-2080,3328-3334,3337-3338,6230,6232-6234,8367-8369,8371,8373,8409,10437-10439,10442,10444-10447,10449-10479,10529-10536,10542-10543,10546,10601-10603,10630,10743,11152,11186-11196,14002-14004,14011-14013,14023-14050,14052-14079,14084-14087,14709-14745,14752,14759-14760,14825-14827,14876,14878,14880,14884-14926,15177-15212,15220,15225,15234-15237,15242-15243,15294-15295,15319,15324,15326,15422-15423,16070,17383-17461,22574-22578,22581,22584-22587,29527-29662
+desktop/src-tauri/src/provider.rs
+  h_19419f0c5aa8e2 5,168-169,306,314
+desktop/src-tauri/src/stack.rs
+  h_19419f0c5aa8e2 5099-5108,5110-5122,14739-14798
+desktop/src-tauri/src/stop_ipc_tests.rs
+  h_19419f0c5aa8e2 712-783
+desktop/src-tauri/src/telemetry.rs
+  h_19419f0c5aa8e2 117-141,315,406,718,771,803-809,819,4843-4845,4851
+desktop/src-tauri/src/tray.rs
+  h_19419f0c5aa8e2 1-2,5
+desktop/src/App.test.tsx
+  h_19419f0c5aa8e2 2462-2489,7054-7095
+desktop/src/App.tsx
+  h_19419f0c5aa8e2 68,1503-1504,1509-1515,1517-1525
+desktop/src/ConnectToOpenBot.tsx
+  h_19419f0c5aa8e2 381-382
+desktop/src/EarlyDownloads.test.tsx
+  h_19419f0c5aa8e2 281,283
+desktop/src/MoveToCloud.test.tsx
+  h_19419f0c5aa8e2 1203
+desktop/src/MoveToCloud.tsx
+  h_19419f0c5aa8e2 275-280
+desktop/src/ProviderPicker.test.tsx
+  h_19419f0c5aa8e2 85,89,1500-1501,1545,1557-1558,1613-1614
+desktop/src/ProviderPicker.tsx
+  h_19419f0c5aa8e2 108,114,555-565,576,584,592,1085-1096
+desktop/src/StatusWindow.test.tsx
+  h_19419f0c5aa8e2 642-770
+desktop/src/StatusWindow.tsx
+  h_19419f0c5aa8e2 37-38,161-171,179-188,190,197-204,210,245,250,285-291,300,305-306,310-311,314,347-352,373-379,383-384,408,426,443,482,495,508,520,559,580,583-584
+desktop/src/Welcome.tsx
+  h_19419f0c5aa8e2 484-491,505-506
+desktop/src/fakeNative/registry.ts
+  h_19419f0c5aa8e2 79
+desktop/src/fakeNative/states.ts
+  h_19419f0c5aa8e2 613,615
+desktop/src/setupLayout.browser.test.ts
+  h_19419f0c5aa8e2 1709
+desktop/src/statusWindowTold.ts
+  h_19419f0c5aa8e2 1-11
+desktop/src/styles.css
+  h_19419f0c5aa8e2 25-26,28,30-32,34-38,2520-2533
+docs/README.md
+  h_19419f0c5aa8e2 11,17,27,37
+docs/TELEMETRY.md
+  h_19419f0c5aa8e2 18-19,36,46,52,66,70-75
+docs/agent-frameworks.md
+  h_19419f0c5aa8e2 23-27
+docs/api-versioning.md
+  h_19419f0c5aa8e2 111,313,338-340
+docs/app-guidelines.md
+  h_19419f0c5aa8e2 20-21,23-25,36-38,60-61,226-227,249,365-372,375-380,384-385,387-388
+docs/approvals.md
+  h_19419f0c5aa8e2 15
+docs/architecture.md
+  h_19419f0c5aa8e2 20,24,27,31,131,388,482,494
+docs/automatic-learning.md
+  h_19419f0c5aa8e2 7,75,79
+docs/configuration.md
+  h_19419f0c5aa8e2 93,149-150,152,160,179-186,279-292,308,542,654-655,687,743,764,769,790-793,800,843-844,848-856,929-936,1285,1337,1439-1445,1500-1503,1708,1896-1898
+docs/coworkers.md
+  h_19419f0c5aa8e2 16,18-19,43-47,50,92,94-95,98,101-113
+docs/deployment.md
+  h_19419f0c5aa8e2 123
+docs/design-system.md
+  h_19419f0c5aa8e2 32-34,54-59,95-96,101-102,124-130,140-147,172-178,223
+docs/desktop-install.md
+  h_19419f0c5aa8e2 40-43
+docs/desktop-updates.md
+  h_19419f0c5aa8e2 5,14
+docs/development.md
+  h_19419f0c5aa8e2 119,169
+docs/how-openbot-works.md
+  h_19419f0c5aa8e2 47,75,171,203-204,208,228
+docs/installer-runbook.md
+  h_19419f0c5aa8e2 125-126,128
+docs/managed-upgrades.md
+  h_19419f0c5aa8e2 21-23
+docs/mde/README.md
+  h_19419f0c5aa8e2 19
+docs/mde/agent-rules.md
+  h_19419f0c5aa8e2 14-15,17
+docs/mde/development.md
+  h_19419f0c5aa8e2 1-28
+docs/mde/plan/00-openbot-adoption.md
+  h_19419f0c5aa8e2 47,49
+docs/mde/plan/01-discovery.md
+  h_19419f0c5aa8e2 1-478
+docs/mde/plan/README.md
+  h_19419f0c5aa8e2 9
+docs/mde/roadmap.md
+  h_19419f0c5aa8e2 55,296
+docs/personal-edition.md
+  h_19419f0c5aa8e2 21-22,103,116,120,163,168-169,171-175,187,194,198,203-207,217-219,232,241,252,254,258-262,264-266,268-271
+docs/plugins/arcade.md
+  h_19419f0c5aa8e2 169-170,178-181,225,229-230
+docs/plugins/composio.md
+  h_19419f0c5aa8e2 23-27,51,187,194,200-201,281,286-292,391-393,476,531-534,567,570,572-579,604,647-649,672-674,690,692-695,753
+docs/plugins/google-drive.md
+  h_19419f0c5aa8e2 14-16,66-71,73-76,78-82,92,103-106
+docs/plugins/mcp-by-url.md
+  h_19419f0c5aa8e2 5-10,17-25,32-40
+docs/plugins/notion.md
+  h_19419f0c5aa8e2 10-15,21,28,30-34,42-43,65,75,86-88
+docs/releasing.md
+  h_19419f0c5aa8e2 25-27,594-597,1050-1052,1138-1140,1146,1211-1212,1214-1215,1253
+docs/routines.md
+  h_19419f0c5aa8e2 10-15,22,24-25,35-36,40,42,45,56,60,62,67-70,84,93-94,100-102,138,145,148,171,173,176-178
+docs/testing/first-use-tour.md
+  h_19419f0c5aa8e2 4-5
+docs/upstream-upgrades.md
+  h_19419f0c5aa8e2 20,49,56-60,66,70
+docs/web-research.md
+  h_19419f0c5aa8e2 3,16-17,20,28,30,34,38
+docs/windows-signing.md
+  h_19419f0c5aa8e2 32-34,40
+examples/business-intelligence/.gitignore
+  h_19419f0c5aa8e2 1-3
+examples/business-intelligence/README.md
+  h_19419f0c5aa8e2 1-105
+examples/business-intelligence/eval/agents.ts
+  h_19419f0c5aa8e2 1-230
+examples/business-intelligence/eval/builtin-agent.ts
+  h_19419f0c5aa8e2 1-76
+examples/business-intelligence/eval/capture.ts
+  h_19419f0c5aa8e2 1-170
+examples/business-intelligence/eval/cases.ts
+  h_19419f0c5aa8e2 1-201
+examples/business-intelligence/eval/eval.test.ts
+  h_19419f0c5aa8e2 1-274
+examples/business-intelligence/eval/fixture-app.ts
+  h_19419f0c5aa8e2 1-250
+examples/business-intelligence/eval/from-app.ts
+  h_19419f0c5aa8e2 1-24
+examples/business-intelligence/eval/harness.ts
+  h_19419f0c5aa8e2 1-440
+examples/business-intelligence/eval/live.ts
+  h_19419f0c5aa8e2 1-299
+examples/business-intelligence/eval/mcp.ts
+  h_19419f0c5aa8e2 1-119
+examples/business-intelligence/eval/score.ts
+  h_19419f0c5aa8e2 1-599
+examples/business-intelligence/eval/scripted-model.ts
+  h_19419f0c5aa8e2 1-279
+examples/business-intelligence/eval/stand-ins.ts
+  h_19419f0c5aa8e2 1-216
+examples/business-intelligence/stock-agent/app.py
+  h_19419f0c5aa8e2 1-59
+examples/business-intelligence/stock-agent/pyproject.toml
+  h_19419f0c5aa8e2 1-15
+examples/business-intelligence/stock-agent/uv.lock
+  h_19419f0c5aa8e2 1-953
+examples/mde/Dockerfile
+  h_19419f0c5aa8e2 21,31,33,35-36
+examples/mde/README.md
+  h_19419f0c5aa8e2 15,17
+examples/mde/agents.yaml
+  h_19419f0c5aa8e2 7,9,12-13,20
+examples/mde/data/provision.ts
+  h_19419f0c5aa8e2 64-66
+examples/mde/skills.yaml
+  h_19419f0c5aa8e2 5-9,14-16,20-24,28-29,33-37
+extension/README.md
+  h_19419f0c5aa8e2 1-17
+extension/bunfig.toml
+  h_19419f0c5aa8e2 16
+extension/scripts/build.ts
+  h_19419f0c5aa8e2 15,98
+extension/scripts/store-package.test.ts
+  h_19419f0c5aa8e2 102-103
+extension/scripts/verify-dist.ts
+  h_19419f0c5aa8e2 80,82,88
+extension/src/background/bot-browser/index.ts
+  h_19419f0c5aa8e2 1-482
+extension/src/background/bot-browser/page-script.ts
+  h_19419f0c5aa8e2 1-189
+extension/src/background/bot-browser/rules.ts
+  h_19419f0c5aa8e2 1-116
+extension/src/background/bot-browser/sessions.ts
+  h_19419f0c5aa8e2 1-158
+extension/src/background/bot-browser/tabs.ts
+  h_19419f0c5aa8e2 1-314
+extension/src/background/index.ts
+  h_19419f0c5aa8e2 2,16-22
+extension/src/background/router.ts
+  h_19419f0c5aa8e2 15,46-48,51-53,103-114,116-119
+extension/src/content/bot-mark.ts
+  h_19419f0c5aa8e2 1-212
+extension/src/content/notice.ts
+  h_19419f0c5aa8e2 35
+extension/src/manifest.ts
+  h_19419f0c5aa8e2 94-98
+extension/src/pages/allow/allow-page.tsx
+  h_19419f0c5aa8e2 1-198
+extension/src/pages/allow/index.html
+  h_19419f0c5aa8e2 1-12
+extension/src/pages/allow/main.tsx
+  h_19419f0c5aa8e2 1-12
+extension/src/pages/options/options.tsx
+  h_19419f0c5aa8e2 37,41-45,188-195
+extension/src/pages/popup/popup.tsx
+  h_19419f0c5aa8e2 13,323-326,338-339,380-381
+extension/src/pages/ui/bot-browser.tsx
+  h_19419f0c5aa8e2 1-177
+extension/src/protocol/messages.ts
+  h_19419f0c5aa8e2 333-363,385-386
+extension/src/shared/generated/recorder.ts
+  h_19419f0c5aa8e2 245-388,589-593,641-653,972-1062
+extension/src/shared/storage.ts
+  h_19419f0c5aa8e2 105-130,167-172,268
+extension/tests/bot-browser-rules.test.ts
+  h_19419f0c5aa8e2 1-2,4-14,16,18-27,30-72,74-75,78,80-88,90-94,96-104,106-112,116,118-126,129-131
+extension/tests/build-config.test.ts
+  h_19419f0c5aa8e2 4,7-8,16-17,21-22,27-28,32-33,36
+extension/tests/manifest.test.ts
+  h_19419f0c5aa8e2 48-55
+extension/tests/options.test.tsx
+  h_19419f0c5aa8e2 67-69,73-75,208,263-293
+extension/tests/own-browser.browser.test.ts
+  h_19419f0c5aa8e2 1-632
+extension/tests/support/chrome-fake.ts
+  h_19419f0c5aa8e2 575,577,802-803,806
+extension/tests/support/devtools.ts
+  h_19419f0c5aa8e2 1-217
+extension/tests/verify-dist.test.ts
+  h_19419f0c5aa8e2 33-34
+mobile/README.md
+  h_19419f0c5aa8e2 35-37,47,50-52
+mobile/app.config.ts
+  h_19419f0c5aa8e2 36-37
+mobile/app/(tabs)/(account)/account.tsx
+  h_19419f0c5aa8e2 6,77-80,148-156
+mobile/app/(tabs)/(conversations)/index.tsx
+  h_19419f0c5aa8e2 20,27-31,35-40,53-54,56,90-91,115-127,161-164,166-167,174,177,213-229,290-293,370-376,378-393,396-397,402-410,414-415,417
+mobile/app/_layout.tsx
+  h_19419f0c5aa8e2 283-303,319-323
+mobile/app/approvals.tsx
+  h_19419f0c5aa8e2 7,23,30,32-33,160-196,198-244,246-293,295-324,326-336,338-382,384-387,393-396,400-416,453-454,473-490
+mobile/app/bot-proactivity.tsx
+  h_19419f0c5aa8e2 1-181
+mobile/app/bot-publish.tsx
+  h_19419f0c5aa8e2 22,24,54-55,119,131-132,134-151,154-164
+mobile/app/bot-reach.tsx
+  h_19419f0c5aa8e2 1,22,39,111-117,120-124,173-174,323,338-343
+mobile/app/bot-sharing.tsx
+  h_19419f0c5aa8e2 3-4,26-27,40,43,68-79,92,102,149,257,263-264,267-306
+mobile/app/bot.tsx
+  h_19419f0c5aa8e2 34,37,44,46,63,70,84,103-108,112-115,133-134,141,149,307-312,314,318-346,348-379,395-428,430-442,445-448,452-454,456,458-460,462-477,480,485-537,539-540,542-543,548,553-555,558-562,566-582,586-591,594-599,601-605,607-608,610-622,626-646,649-724
+mobile/app/check-in-item.tsx
+  h_19419f0c5aa8e2 1-77
+mobile/app/chief-of-staff-instructions.tsx
+  h_19419f0c5aa8e2 1-183
+mobile/app/chief-of-staff.tsx
+  h_19419f0c5aa8e2 1-352
+mobile/app/connections.tsx
+  h_19419f0c5aa8e2 2,16,36,50,52,118-121,123-135,150,276-279,286-288,409-413
+mobile/app/conversation.tsx
+  h_19419f0c5aa8e2 53,64,74,85,106,114,117-119,121,143,155,157,163-212,288-291,298-299,303,345,635-652,817,819-821,1216-1221,1422-1424,1684-1713,1840-1841,1926,1930,1940-1956,1958
+mobile/app/delete-account.tsx
+  h_19419f0c5aa8e2 13,79-81,115-135,139,141-142,144
+mobile/app/gallery.tsx
+  h_19419f0c5aa8e2 6,14,69,109-173,558-570
+mobile/app/item-feedback.tsx
+  h_19419f0c5aa8e2 1-131
+mobile/app/memory.tsx
+  h_19419f0c5aa8e2 17,19,21-23,32,68-69,72,81-83,86,89-92,108-110,120-163,165,171-208,210-217,219,221-234,236-252,254
+mobile/app/notification-settings.tsx
+  h_19419f0c5aa8e2 21,60,166,174,184
+mobile/app/routines.tsx
+  h_19419f0c5aa8e2 3,12,15,17-19,40,48,50,61,72-109,111-119,121-141
+mobile/app/signed-out.tsx
+  h_19419f0c5aa8e2 1-16
+mobile/app/skills.tsx
+  h_19419f0c5aa8e2 2,7,9,11,13-15,68-73,75,86-123,125-136,138
+mobile/global.css
+  h_19419f0c5aa8e2 36-37,39-43,45-49,52-55,57,62-69,71-72,77-110,112-113
+mobile/orval.config.ts
+  h_19419f0c5aa8e2 28
+mobile/src/account-deletion.ts
+  h_19419f0c5aa8e2 142-199
+mobile/src/api/generated/approvals/approvals.ts
+  h_19419f0c5aa8e2 51,144,513,663
+mobile/src/api/generated/apps/apps.ts
+  h_19419f0c5aa8e2 12,15,108,233-271
+mobile/src/api/generated/bots/bots.ts
+  h_19419f0c5aa8e2 8,19-20,23,52,243-287,634,648-686
+mobile/src/api/generated/check-ins/check-ins.ts
+  h_19419f0c5aa8e2 5,9,11,21,23,259-283,317,323,326-346,352-356,386-558
+mobile/src/api/generated/chief-of-staff/chief-of-staff.ts
+  h_19419f0c5aa8e2 1-367
+mobile/src/api/generated/computers/computers.ts
+  h_19419f0c5aa8e2 29,43,74,300-338
+mobile/src/api/generated/conversations/conversations.ts
+  h_19419f0c5aa8e2 12-13,30,35,587,613,899-1033
+mobile/src/api/generated/index.ts
+  h_19419f0c5aa8e2 8
+mobile/src/api/generated/memory/memory.ts
+  h_19419f0c5aa8e2 43
+mobile/src/api/generated/model/accountDeletion.ts
+  h_19419f0c5aa8e2 14-18
+mobile/src/api/generated/model/accountDeletionIncompleteProblem.ts
+  h_19419f0c5aa8e2 1-15
+mobile/src/api/generated/model/accountDeletionIncompleteResponse.ts
+  h_19419f0c5aa8e2 4,9-10
+mobile/src/api/generated/model/accountDeletionProblem.ts
+  h_19419f0c5aa8e2 8,13-17
+mobile/src/api/generated/model/accountDeletionReceipt.ts
+  h_19419f0c5aa8e2 1-28
+mobile/src/api/generated/model/accountDeletionReceiptNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/accountDeletionReceiptSystem.ts
+  h_19419f0c5aa8e2 1-17
+mobile/src/api/generated/model/aiConnectionProvider.ts
+  h_19419f0c5aa8e2 6
+mobile/src/api/generated/model/aiConnectionProviderAnswer.ts
+  h_19419f0c5aa8e2 6
+mobile/src/api/generated/model/appToolPage.ts
+  h_19419f0c5aa8e2 1-21
+mobile/src/api/generated/model/botActivity.ts
+  h_19419f0c5aa8e2 16-20
+mobile/src/api/generated/model/botCheckInUsage.ts
+  h_19419f0c5aa8e2 23
+mobile/src/api/generated/model/botCheckInUsageItems.ts
+  h_19419f0c5aa8e2 19-28
+mobile/src/api/generated/model/botCompletedActivityPage.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/botsRead.ts
+  h_19419f0c5aa8e2 1-18
+mobile/src/api/generated/model/botsReadResult.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/botsReadScope.ts
+  h_19419f0c5aa8e2 1-13
+mobile/src/api/generated/model/carriedOnConversation.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/carryOnConversationRequest.ts
+  h_19419f0c5aa8e2 1-29
+mobile/src/api/generated/model/checkInBotNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/checkInItem.ts
+  h_19419f0c5aa8e2 4-5,55-58
+mobile/src/api/generated/model/checkInItemFeedback.ts
+  h_19419f0c5aa8e2 1-20
+mobile/src/api/generated/model/checkInItemFeedbackRequest.ts
+  h_19419f0c5aa8e2 1-20
+mobile/src/api/generated/model/checkInItemFeedbackRequestReasonsItem.ts
+  h_19419f0c5aa8e2 1-12
+mobile/src/api/generated/model/checkInItemFeedbackRequestVerdict.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/checkInItemOriginBot.ts
+  h_19419f0c5aa8e2 1-13
+mobile/src/api/generated/model/checkInItemWorkConversation.ts
+  h_19419f0c5aa8e2 12,14-15
+mobile/src/api/generated/model/checkInNote.ts
+  h_19419f0c5aa8e2 1-26
+mobile/src/api/generated/model/checkInNoteResponse.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/checkInPause.ts
+  h_19419f0c5aa8e2 1-15
+mobile/src/api/generated/model/checkInPauseAnswer.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/chiefOfStaff.ts
+  h_19419f0c5aa8e2 1-32
+mobile/src/api/generated/model/chiefOfStaffClosedItem.ts
+  h_19419f0c5aa8e2 1-20
+mobile/src/api/generated/model/chiefOfStaffClosedItemPage.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/chiefOfStaffClosedOutcome.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/chiefOfStaffCoverage.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/chiefOfStaffCoverageChange.ts
+  h_19419f0c5aa8e2 1-17
+mobile/src/api/generated/model/chiefOfStaffCoveragePage.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/chiefOfStaffCoveredBot.ts
+  h_19419f0c5aa8e2 1-26
+mobile/src/api/generated/model/chiefOfStaffInstructionVersion.ts
+  h_19419f0c5aa8e2 1-20
+mobile/src/api/generated/model/chiefOfStaffInstructionVersionPage.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/chiefOfStaffInstructions.ts
+  h_19419f0c5aa8e2 1-22
+mobile/src/api/generated/model/chiefOfStaffInstructionsSource.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/chiefOfStaffNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/chiefOfStaffOffBy.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/chiefOfStaffRefusedResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/chiefOfStaffRoute.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/chiefOfStaffRouteAnswer.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/chiefOfStaffState.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/computerRetention.ts
+  h_19419f0c5aa8e2 1-33
+mobile/src/api/generated/model/conversationGrantConversationParameter.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/conversationMessage.ts
+  h_19419f0c5aa8e2 8,60
+mobile/src/api/generated/model/conversationNotWorkingResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/createBotRequestHarness.ts
+  h_19419f0c5aa8e2 25
+mobile/src/api/generated/model/createRoutineRequest.ts
+  h_19419f0c5aa8e2 33
+mobile/src/api/generated/model/deletedAccount.ts
+  h_19419f0c5aa8e2 4,12-16
+mobile/src/api/generated/model/deployment.ts
+  h_19419f0c5aa8e2 25-26,29-30,35-36,41-42,55-56,63-64,72-73,95-99
+mobile/src/api/generated/model/getComputerRetentionParams.ts
+  h_19419f0c5aa8e2 1-13
+mobile/src/api/generated/model/index.ts
+  h_19419f0c5aa8e2 10,14-16,163,208,271-273,277-278,285,288-291,293,299-300,303-304,311-328,406,475,490,557,580,617,620,623-624,629-631,674,689-691,706-710,737-738,840,856,938,951,953-954,960,976
+mobile/src/api/generated/model/invalidChiefOfStaffResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/listAppToolsParams.ts
+  h_19419f0c5aa8e2 1-27
+mobile/src/api/generated/model/listBotCompletedActivityParams.ts
+  h_19419f0c5aa8e2 1-21
+mobile/src/api/generated/model/listBotsGroup.ts
+  h_19419f0c5aa8e2 1-12
+mobile/src/api/generated/model/listBotsOrderBy.ts
+  h_19419f0c5aa8e2 1-11
+mobile/src/api/generated/model/listBotsParams.ts
+  h_19419f0c5aa8e2 6-7,19-32
+mobile/src/api/generated/model/listChiefOfStaffClosedItemsParams.ts
+  h_19419f0c5aa8e2 1-28
+mobile/src/api/generated/model/listChiefOfStaffCoverageParams.ts
+  h_19419f0c5aa8e2 1-21
+mobile/src/api/generated/model/listChiefOfStaffInstructionVersionsParams.ts
+  h_19419f0c5aa8e2 1-21
+mobile/src/api/generated/model/listComputersParams.ts
+  h_19419f0c5aa8e2 8-20
+mobile/src/api/generated/model/listConversationGrantsParams.ts
+  h_19419f0c5aa8e2 4,9-15
+mobile/src/api/generated/model/listMemoriesParams.ts
+  h_19419f0c5aa8e2 8-13
+mobile/src/api/generated/model/listOrganizationMembersParams.ts
+  h_19419f0c5aa8e2 6,15-20
+mobile/src/api/generated/model/memoryListUnavailableResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/midTurnMessage.ts
+  h_19419f0c5aa8e2 1-16
+mobile/src/api/generated/model/midTurnMessageNotFoundResponse.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/midTurnMessageResponse.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/modelPicker.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/modelPickerManualMode.ts
+  h_19419f0c5aa8e2 1-14
+mobile/src/api/generated/model/modelPickerManualModeAnswer.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/modelPickerMode.ts
+  h_19419f0c5aa8e2 1-15
+mobile/src/api/generated/model/modelPickerModeAnswer.ts
+  h_19419f0c5aa8e2 1-8
+mobile/src/api/generated/model/organizationMembers.ts
+  h_19419f0c5aa8e2 1-9
+mobile/src/api/generated/model/organizationMembersRequest.ts
+  h_19419f0c5aa8e2 1-15
+mobile/src/api/generated/model/organizationSettingValues.ts
+  h_19419f0c5aa8e2 33-36
+mobile/src/api/generated/model/preferences.ts
+  h_19419f0c5aa8e2 5,32-33
+mobile/src/api/generated/model/sendMidTurnMessageRequest.ts
+  h_19419f0c5aa8e2 1-20
+mobile/src/api/generated/model/setUpChiefOfStaffRequest.ts
+  h_19419f0c5aa8e2 1-12
+mobile/src/api/generated/model/turnOrigin.ts
+  h_19419f0c5aa8e2 1-35
+mobile/src/api/generated/model/updateCheckInNoteRequest.ts
+  h_19419f0c5aa8e2 1-11
+mobile/src/api/generated/model/updateChiefOfStaffCoverageRequest.ts
+  h_19419f0c5aa8e2 1-12
+mobile/src/api/generated/model/updateChiefOfStaffInstructionsRequest.ts
+  h_19419f0c5aa8e2 1-13
+mobile/src/api/generated/model/updateModelPicker.ts
+  h_19419f0c5aa8e2 1-13
+mobile/src/api/generated/model/updatePreferencesRequest.ts
+  h_19419f0c5aa8e2 8,24
+mobile/src/api/generated/model/workOnCheckInItemRequest.ts
+  h_19419f0c5aa8e2 1-11
+mobile/src/api/generated/organizations/organizations.ts
+  h_19419f0c5aa8e2 17-18,122,205-252
+mobile/src/api/generated/people/people.ts
+  h_19419f0c5aa8e2 7,594,650-671
+mobile/src/api/generated/routines/routines.ts
+  h_19419f0c5aa8e2 59,333
+mobile/src/api/generated/tasks/tasks.ts
+  h_19419f0c5aa8e2 43
+mobile/src/app-logos.ts
+  h_19419f0c5aa8e2 11,51-52
+mobile/src/approval-words.ts
+  h_19419f0c5aa8e2 69,80-81,84-196,224-230,355-360,382-392,414-420,755-783
+mobile/src/auth.ts
+  h_19419f0c5aa8e2 16,24,34,301-307,314-323,330-334,348,371,375-378,386-410
+mobile/src/bot-settings.ts
+  h_19419f0c5aa8e2 570
+mobile/src/brand-logo.tsx
+  h_19419f0c5aa8e2 8
+mobile/src/bug-reports.ts
+  h_19419f0c5aa8e2 1-11
+mobile/src/carry-on.ts
+  h_19419f0c5aa8e2 5-10,25-31,80,97-101,131,133,137-148
+mobile/src/chat-extras.ts
+  h_19419f0c5aa8e2 26-30,48-55
+mobile/src/check-ins.tsx
+  h_19419f0c5aa8e2 8,11-34,36-37,41-44,48-53,55-58,61-69,72-73,75,78,87-89,91-92,94-122,124-164,167-169,171,173,177-201,203-231,233-243,247-263,265-272,277-279,281-282,285-323,329-416
+mobile/src/chief-of-staff.tsx
+  h_19419f0c5aa8e2 1-199
+mobile/src/components/app-access-card.tsx
+  h_19419f0c5aa8e2 71,134-140
+mobile/src/components/composer.tsx
+  h_19419f0c5aa8e2 12,100,102-105
+mobile/src/components/index.ts
+  h_19419f0c5aa8e2 38,44,50,55
+mobile/src/components/message.tsx
+  h_19419f0c5aa8e2 1,94-122
+mobile/src/components/rows.tsx
+  h_19419f0c5aa8e2 46-77
+mobile/src/components/screen.tsx
+  h_19419f0c5aa8e2 15-16,170-176,187-198,212-249
+mobile/src/components/section.tsx
+  h_19419f0c5aa8e2 3,25,31-74
+mobile/src/components/team-picker.tsx
+  h_19419f0c5aa8e2 1-73
+mobile/src/connect-ai.tsx
+  h_19419f0c5aa8e2 25,297,329,333
+mobile/src/conversation-activity.ts
+  h_19419f0c5aa8e2 1-30
+mobile/src/conversation-events.ts
+  h_19419f0c5aa8e2 26-29,32-35,132-134,142-143,146
+mobile/src/conversation-search.ts
+  h_19419f0c5aa8e2 1-38
+mobile/src/directory-search.ts
+  h_19419f0c5aa8e2 1-37
+mobile/src/directory.ts
+  h_19419f0c5aa8e2 38-42
+mobile/src/held-files.ts
+  h_19419f0c5aa8e2 1-34
+mobile/src/icons.ts
+  h_19419f0c5aa8e2 12-13,32,46,65,76-77
+mobile/src/links.ts
+  h_19419f0c5aa8e2 2-8,10,16-32,35,50-57,62-66,73-81
+mobile/src/live-run.ts
+  h_19419f0c5aa8e2 19,637-638,640-643
+mobile/src/live-updates.ts
+  h_19419f0c5aa8e2 6-8,22,56
+mobile/src/load-pages.ts
+  h_19419f0c5aa8e2 2-4,17-18,37,49-89
+mobile/src/newest-pages.ts
+  h_19419f0c5aa8e2 1-249
+mobile/src/oauth.ts
+  h_19419f0c5aa8e2 148-149,171-201
+mobile/src/organization-admins.ts
+  h_19419f0c5aa8e2 1-39
+mobile/src/proactivity.ts
+  h_19419f0c5aa8e2 1-354
+mobile/src/queries.ts
+  h_19419f0c5aa8e2 24-36,41,45-49,66-81,134-139,141-145,147-185,232-239,251-354
+mobile/src/query-client.ts
+  h_19419f0c5aa8e2 13,57-121
+mobile/src/scheme.ts
+  h_19419f0c5aa8e2 6-7,9,11-12,14-19,21-26,33-35,38-40,43-63,70-73,75-77
+mobile/src/setup.ts
+  h_19419f0c5aa8e2 320,322,328,354-361
+mobile/src/shared-copy/tool-name.d.ts
+  h_19419f0c5aa8e2 4-5,83-88
+mobile/src/shared-copy/tool-name.js
+  h_19419f0c5aa8e2 2,813,1695-1714,3057-3062,3671-3673,4400-4407,4818,4830-4831,4904-4907,4950-4951,4964-4965,4968-4969,5258,5276,5548-5549,5552-5554,5559-5571,5732-5735,5808-5813,5944-5967,6110-6120,6125
+mobile/src/teams.ts
+  h_19419f0c5aa8e2 1-55
+mobile/src/turn-origin-line.ts
+  h_19419f0c5aa8e2 1-162
+mobile/src/use-newest-pages.ts
+  h_19419f0c5aa8e2 1-37
+mobile/src/use-settled.ts
+  h_19419f0c5aa8e2 1-11
+mobile/tests/account-deletion-sending-again.test.ts
+  h_19419f0c5aa8e2 1-72
+mobile/tests/account-settings.test.ts
+  h_19419f0c5aa8e2 36-51
+mobile/tests/approval-words.test.ts
+  h_19419f0c5aa8e2 27,160-312
+mobile/tests/carry-on.test.ts
+  h_19419f0c5aa8e2 1-61
+mobile/tests/conversation-events.test.ts
+  h_19419f0c5aa8e2 61-67,69-88
+mobile/tests/conversation-search.test.ts
+  h_19419f0c5aa8e2 1-25
+mobile/tests/held-files.test.ts
+  h_19419f0c5aa8e2 1-60
+mobile/tests/load-pages.test.ts
+  h_19419f0c5aa8e2 2-32
+mobile/tests/organization-admins.test.ts
+  h_19419f0c5aa8e2 1-96
+mobile/tests/proactivity.test.ts
+  h_19419f0c5aa8e2 1-431
+mobile/tests/setup.test.ts
+  h_19419f0c5aa8e2 19,286-306
+mobile/tests/turn-origin-line.test.ts
+  h_19419f0c5aa8e2 1-189
+mobile/tests/with-packages/fresh-sign-in.check.ts
+  h_19419f0c5aa8e2 71-72
+mobile/tests/with-packages/paging.check.ts
+  h_19419f0c5aa8e2 1-456
+mobile/tests/with-packages/rate-limited-sign-in.check.ts
+  h_19419f0c5aa8e2 68-69
+mobile/tests/with-packages/sign-out-browser-self-hosted.check.ts
+  h_19419f0c5aa8e2 1-7
+mobile/tests/with-packages/sign-out-browser.check.ts
+  h_19419f0c5aa8e2 1-260
+package.json
+  h_19419f0c5aa8e2 3
+prompt.txt
+  h_19419f0c5aa8e2 385-393
+release-policy.json
+  h_19419f0c5aa8e2 3,10-11,35,42-43
+scripts/browser-timings/chromium.json
+  h_19419f0c5aa8e2 48
+scripts/browser-timings/webkit.json
+  h_19419f0c5aa8e2 48
+scripts/check-mde-skills.test.ts
+  h_19419f0c5aa8e2 6-7,68-109
+scripts/ci-budget.test.ts
+  h_19419f0c5aa8e2 55-78
+scripts/ci-changes.test.ts
+  h_19419f0c5aa8e2 1744,1748,1856,1865
+scripts/ci-changes.ts
+  h_19419f0c5aa8e2 254
+scripts/generate-mobile-shared.ts
+  h_19419f0c5aa8e2 13-14,24,36
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 71-73,80,82
+scripts/model-compat.ts
+  h_19419f0c5aa8e2 335
+scripts/support-window-days.ts
+  h_19419f0c5aa8e2 1-29
+scripts/support-window.ts
+  h_19419f0c5aa8e2 33,35,70-73,78-79,378
+shared/artifacts/format.ts
+  h_19419f0c5aa8e2 45,70,90-93,97
+shared/artifacts/tools.ts
+  h_19419f0c5aa8e2 38-43,58,249-262,463-464,480,555-556,780-782
+shared/audit-words.ts
+  h_19419f0c5aa8e2 157,175
+shared/bot-browser.ts
+  h_19419f0c5aa8e2 57-61,64-83,175-186
+shared/bot-findings.ts
+  h_19419f0c5aa8e2 1-76
+shared/bot-prompt.ts
+  h_19419f0c5aa8e2 1912-1922
+shared/bot-templates.test.ts
+  h_19419f0c5aa8e2 1-79
+shared/bot-templates.ts
+  h_19419f0c5aa8e2 1-103
+shared/bot-templates/business-intelligence.ts
+  h_19419f0c5aa8e2 1-67
+shared/bot-templates/deep-research.ts
+  h_19419f0c5aa8e2 1-83
+shared/bot-templates/meeting-briefing.ts
+  h_19419f0c5aa8e2 1-107
+shared/bot-templates/plan-my-day.ts
+  h_19419f0c5aa8e2 1-95
+shared/bot-templates/status-update.ts
+  h_19419f0c5aa8e2 1-90
+shared/clock.ts
+  h_19419f0c5aa8e2 5-7,21-22
+shared/harness_contract.py
+  h_19419f0c5aa8e2 312-392,395-397,405-406,414-428,460-462,499-501
+shared/harnesses.json
+  h_19419f0c5aa8e2 172-185
+shared/harnesses.test.ts
+  h_19419f0c5aa8e2 26,66
+shared/live-check-in.test.ts
+  h_19419f0c5aa8e2 1-21
+shared/live-check-in.ts
+  h_19419f0c5aa8e2 1-37
+shared/marks.test.ts
+  h_19419f0c5aa8e2 37-59
+shared/marks/README.md
+  h_19419f0c5aa8e2 17
+shared/marks/privatemode.svg
+  h_19419f0c5aa8e2 1
+shared/mid-turn-message.test.ts
+  h_19419f0c5aa8e2 1-61
+shared/mid-turn-message.ts
+  h_19419f0c5aa8e2 1-125
+shared/model-lock.json
+  h_19419f0c5aa8e2 2,1207-1305
+shared/plan-reminder.ts
+  h_19419f0c5aa8e2 1-164
+shared/plan.ts
+  h_19419f0c5aa8e2 2,20-23,25-27,76
+shared/routine-firing.ts
+  h_19419f0c5aa8e2 42-48,50-52
+shared/run-parts.ts
+  h_19419f0c5aa8e2 35-45,76-78,81-84,299-303,311,348-349,364-386,396-401,406,415,417,475-506
+shared/run_model_key.py
+  h_19419f0c5aa8e2 43-46,52,349-460,488,496-505,513-521,590-591,595
+shared/stored-turns.ts
+  h_19419f0c5aa8e2 1-159
+shared/strands_bot.py
+  h_19419f0c5aa8e2 1-129
+shared/strands_system_prompt.py
+  h_19419f0c5aa8e2 208-213,215
+shared/tests/artifact-tools.test.ts
+  h_19419f0c5aa8e2 57-65,203-219
+shared/tests/plan-reminder.test.ts
+  h_19419f0c5aa8e2 1-153
+shared/tests/routines-tool-words.test.ts
+  h_19419f0c5aa8e2 1-39
+shared/tests/settings-ask-mine.test.ts
+  h_19419f0c5aa8e2 1-69
+shared/tool-name.ts
+  h_19419f0c5aa8e2 12,22,112-113,115-119,127-147,354-357,366,377-378,381-535,541-630,653-660,750-757,1277-1278,1299-1331,1496-1500,1576-1585,1741-1768
+shared/turn-origin.ts
+  h_19419f0c5aa8e2 1-144
+shared/user-preferences.ts
+  h_19419f0c5aa8e2 43-85,120-125,135
+supabase/README.md
+  h_19419f0c5aa8e2 22-90
+supabase/activation.md
+  h_19419f0c5aa8e2 6-62,87-88,116-120,150
+supabase/migrations/20261208051203_restrict_profile_runtime_resolver.sql
+  h_19419f0c5aa8e2 1-43
+supabase/migrations/20261208073613_actor_resolver_owner_role.sql
+  h_19419f0c5aa8e2 1-15
+supabase/migrations/20261208073713_isolate_actor_resolver_owner.sql
+  h_19419f0c5aa8e2 1-55
+supabase/probes/profile_resolver_acl.sql
+  h_19419f0c5aa8e2 1-125
+supabase/probes/run_supabase_rebuild_local.sh
+  h_19419f0c5aa8e2 37,61,80,90,100,107,119-169,211
+supabase/schemas/_custom/actor_resolver_owner.sql
+  h_19419f0c5aa8e2 1-15
+supabase/schemas/_custom/actor_resolver_roles.sql
+  h_19419f0c5aa8e2 1-35
+supabase/schemas/mde_private/functions/resolve_profile_actor.sql
+  h_19419f0c5aa8e2 1-14,18-26,29-35
+supabase/schemas/mde_private/schema.sql
+  h_19419f0c5aa8e2 4-7
+supabase/schemas/public/tables/profiles.sql
+  h_19419f0c5aa8e2 32-40,77-78
+tests/env-example.test.ts
+  h_19419f0c5aa8e2 104-182
+tests/macos-webkit.test.ts
+  h_19419f0c5aa8e2 1-230
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 55,76
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 86-98
+tests/no-intelligence-in-user-copy.test.ts
+  h_19419f0c5aa8e2 135-146,154-162
+tests/smoke/journey.test.ts
+  h_19419f0c5aa8e2 167-184
+tests/support-window.test.ts
+  h_19419f0c5aa8e2 98-125
+tests/support/macos-webkit.ts
+  h_19419f0c5aa8e2 1-154
+tests/support/webkit-guard-preload.ts
+  h_19419f0c5aa8e2 1-9
+tokens/src/scheme.ts
+  h_19419f0c5aa8e2 9-10,37-38,63-69,72-73,75,77-78,80-85,87,89-90,92-103,116-118,121-123,127-131,134-158,165-168,170-172
+tokens/tests/contrast.test.ts
+  h_19419f0c5aa8e2 12-13,19-21,23,39-40,44-68,71-73,77-86
+tokens/tests/generated.test.ts
+  h_19419f0c5aa8e2 64-65,95-98,101,104,108,110,112,114,118-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "26c989647cc08c2d28648ec41746d322e413864a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
