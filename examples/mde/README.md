@@ -10,7 +10,7 @@ docker build -f examples/mde/Dockerfile -t mde-openbot:dev .
 
 The Dockerfile builds the native OpenBot frontend from this checkout with the MDE tenant selected, then replaces the prebuilt web assets in the pinned server image. Branding is compile-time, so copying only brand.yaml is not sufficient. The build uses the pinned upstream Bun image and frozen lockfile; no provider keys are needed to build. The browser title and installable app name match MDE AI; upstream icons are retained.
 
-The base image is pinned to the official v1.2.7 release manifest. The model reference is inherited from the Fintech example; real provider access was verified with a synthetic completed chat in isolated QA; this does not prove MDE business integration. No secrets are included. Supply the deployment environment securely. Remove `TENANT_PACKAGE_DIR` from any copied environment to use the MDE image default, or explicitly set `TENANT_PACKAGE_DIR=../examples/mde`. An inherited Fintech value overrides the Dockerfile default and loads the wrong tenant. Never point operational database migrations at the MDE business Supabase database.
+The base image is pinned to the official v1.2.14 release manifest. MDE defaults to OpenAI GPT-6 Luna using the native model settings. The model was verified against the managed Mastra runtime; this does not prove MDE business integration. No secrets are included. Supply the deployment environment securely. Remove `TENANT_PACKAGE_DIR` from any copied environment to use the MDE image default, or explicitly set `TENANT_PACKAGE_DIR=../examples/mde`. An inherited Fintech value overrides the Dockerfile default and loads the wrong tenant. Never point operational database migrations at the MDE business Supabase database.
 
 This package is for isolated development QA only: do not connect private business records or expose it to customers until SAN-1719 and SAN-1720 prove actor authorization and transaction idempotency. The viewing and bookings skills are instructions only, with no business tools granted by this package.
 
@@ -25,6 +25,8 @@ Keep `ask-mde` and its ten skill slugs unchanged. For an explicitly authorized d
 deployment, configure the OpenBot service with:
 
 ```dotenv
+BOT_PROVIDER=openai
+BOT_MODEL=gpt-6-luna
 MDE_ASK_MDE_AGENT_TYPE=remote-mastra
 PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra
 PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213
@@ -41,8 +43,15 @@ Set the endpoint and managed-harness settings together; a remote package Bot wit
 is retired by the upstream loader. The matching `MANAGED_AGENT_TOKEN` and `MODEL_GATEWAY_TOKEN`
 must already be configured securely; use Railway references for the Mastra model gateway keys.
 Do not put credential values in the tenant. The selected native Mastra agent is `ask-mde`.
-Set `MDE_ASK_MDE_ENABLED=true` on the existing Mastra service
-before enabling the OpenBot opt-in. The image includes the fixed versioned tenant file at /app/examples/mde/agents.yaml; the
+On the existing Mastra service, set `BOT_PROVIDER=openai`, `BOT_MODEL=gpt-6-luna` and
+`MDE_ASK_MDE_ENABLED=true` before enabling the OpenBot opt-in. The managed harness reads its own
+deployment model settings; changing the OpenBot service alone is not sufficient. Use the existing
+private OpenBot model gateway and Responses API for Luna tool calls. Verify both services use
+Luna in a new signed-in Ask MDE conversation, including a tool call and its continuation.
+The OpenAI key and gateway credential remain deployment secrets. See
+https://developers.openai.com/api/docs/models/gpt-6-luna and the native
+[model settings](../../docs/configuration.md#the-model-list).
+The image includes the fixed versioned tenant file at `/app/examples/mde/agents.yaml`; the
 native Agent reads its `system_prompt` at startup and combines it with OpenBot's per-run standing
 role, tool guidance and learned skills. The generic `openbot` agent remains unchanged and no
 second customer-facing Bot or service is created. Deploy both images from the same reviewed tenant
@@ -75,4 +84,4 @@ For an existing deployment, inspect the current Ask MDE bot and ten skill record
 
 Native visual responses are the default for discovery, recommendations, comparisons, itineraries and supported workflows. Customers do not need to mention CopilotKit or ask for a component. In a dedicated signed-in QA conversation, test ordinary customer wording: "Plan a three-day Medellín trip", "Find a furnished two-bedroom apartment in Laureles under COP 4 million", "Compare the available apartments", and "Recommend a romantic restaurant". Verify the corresponding native surfaces when grounded results and render_ui are available. Also test "What does furnished mean?" for a concise text answer and an explicit text-only request. Use the native admin playground for separate renderer diagnostics, not as evidence of default agent behavior. Inspect actual `render_ui` calls, accepted operations, data sources and the committed chat surfaces. The synthetic fixture tests prove renderer behavior, not model tool choice, hosted skill update or real booking success. If a capability is absent, require a truthful text fallback. Record the actual deployed revision, mobile behavior and refresh/restart results before claiming completion.
 
-References: https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.7.
+References: https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.14.

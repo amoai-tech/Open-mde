@@ -34,6 +34,8 @@ FROM ghcr.io/copilotkit/openbot@sha256:708b648d6c233b20306bfd0dbc08f573efe18d367
 COPY examples/mde/ /app/examples/mde/
 # Keep customer bug reports local/off until external data handling is explicitly approved.
 ENV OPENBOT_BUG_REPORTS=off
+# Native MDE model default; an explicit deployment environment can override it.
+ENV BOT_PROVIDER=openai BOT_MODEL=gpt-6-luna
 ENV TENANT_PACKAGE_DIR=../examples/mde
 RUN rm -rf /app/app/dist
 COPY --from=web-build /src/app/dist/ /app/app/dist/
