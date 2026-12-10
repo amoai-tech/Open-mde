@@ -128,3 +128,56 @@ test("a malformed persisted suspended snapshot reports configuration drift", asy
     authorizeViewingResume(wrapped, resumed, fixtureRunConfig),
   ).rejects.toMatchObject({ code: "CONFIGURATION" });
 });
+
+test("other suspended steps and invalid viewing proposals are ordinary denials", async () => {
+  const store = await createFixtureWorkflowStore();
+  const initial = fixtureSignedRun("other-snapshot");
+  expect(
+    await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
+  ).not.toBeNull();
+  for (const suspendPayload of [
+    null,
+    {
+      __agentId: "ask-mde",
+      requireToolApproval: {
+        toolName: "requestViewing",
+        toolCallId: "fixture-call",
+        args: { scheduledAt: "invalid" },
+      },
+    },
+  ]) {
+    const wrapped = {
+      supportsGuardedSnapshotWrites: () =>
+        store.supportsGuardedSnapshotWrites(),
+      persistWorkflowSnapshot: store.persistWorkflowSnapshot.bind(store),
+      loadWorkflowSnapshot: async (
+        ...args: Parameters<typeof store.loadWorkflowSnapshot>
+      ) => {
+        if (args[0].workflowName === "agentic-loop") {
+          return {
+            runId: "other-snapshot",
+            status: "suspended",
+            resumeLabels: { "fixture-call": { stepId: "fixture-step" } },
+            context: {
+              "fixture-step": { status: "suspended", suspendPayload },
+            },
+          } as unknown as Awaited<
+            ReturnType<typeof store.loadWorkflowSnapshot>
+          >;
+        }
+        return store.loadWorkflowSnapshot(...args);
+      },
+    };
+    for (const approved of [true, false]) {
+      const body = {
+        ...fixtureSignedRun(crypto.randomUUID()),
+        runId: "other-snapshot",
+        toolCallId: "fixture-call",
+        resumeData: { approved },
+      };
+      expect(
+        await authorizeViewingResume(wrapped, body, fixtureRunConfig),
+      ).toBeNull();
+    }
+  }
+});

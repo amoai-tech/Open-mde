@@ -215,7 +215,7 @@ function pendingViewing(
   if (!step) throw new RentalError("CONFIGURATION");
   if (step.status !== "suspended") return null;
   const suspension = record(step.suspendPayload);
-  if (!suspension) throw new RentalError("CONFIGURATION");
+  if (!suspension) return null;
   // Other suspended tools/workflows remain ordinary denials.
   if (suspension.__agentId !== "ask-mde") return null;
   const pending = record(suspension.requireToolApproval);
@@ -225,7 +225,8 @@ function pendingViewing(
   )
     return null;
   const input = RequestViewingInputSchema.safeParse(pending.args);
-  if (!input.success) throw new RentalError("CONFIGURATION");
+  // Invalid proposed tool arguments are not deployment drift. Deny without writing.
+  if (!input.success) return null;
   return Object.freeze({ toolCallId, input: Object.freeze(input.data) });
 }
 
