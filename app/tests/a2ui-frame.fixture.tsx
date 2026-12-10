@@ -135,8 +135,6 @@ const SURFACES: Record<string, Component[]> = {
   ],
 };
 
-const only = new URLSearchParams(location.search).get("only");
-
 const REPLAY: Component[] = [
   { id: "root", component: "Column", children: ["broken", "valid"] },
   {
@@ -203,28 +201,36 @@ function rentalReplay(corrected: boolean, retired = false): Message {
     },
   };
 }
+const STARTER_BY_SURFACE = new Map([
+  [
+    "mde-discovery",
+    "Show the synthetic QA apartments, compare them, and plan two itinerary days.",
+  ],
+  ["mde-replay", "Show the synthetic QA rental results."],
+]);
+const SURFACE_BY_NAME = new Map<string, Record<string, Component[]>>([
+  ["mde-discovery", { "mde-discovery": MDE_DISCOVERY_COMPONENTS }],
+  ["mde-replay", { "mde-replay": REPLAY }],
+]);
+const requested = new URLSearchParams(location.search).get("only");
+const only =
+  requested &&
+  (SURFACE_BY_NAME.has(requested) || Object.hasOwn(SURFACES, requested))
+    ? requested
+    : null;
 const replacement = new URLSearchParams(location.search).get("replacement");
 const replacing =
   only === "mde-replay" &&
   (replacement === "created" || replacement === "retired");
-const STARTER_BY_SURFACE: Record<string, string> = {
-  "mde-discovery":
-    "Show the synthetic QA apartments, compare them, and plan two itinerary days.",
-  "mde-replay": "Show the synthetic QA rental results.",
-};
-const SURFACE_BY_NAME: Record<string, Record<string, Component[]>> = {
-  "mde-discovery": { "mde-discovery": MDE_DISCOVERY_COMPONENTS },
-  "mde-replay": { "mde-replay": REPLAY },
-};
 const messages: Message[] = [
   {
     id: "u1",
     role: "user",
     content:
-      STARTER_BY_SURFACE[only ?? ""] ??
+      STARTER_BY_SURFACE.get(only ?? "") ??
       "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
   },
-  ...Object.entries(SURFACE_BY_NAME[only ?? ""] ?? SURFACES)
+  ...Object.entries(SURFACE_BY_NAME.get(only ?? "") ?? SURFACES)
     .filter(([name]) => !only || name === only)
     .map(([name, components]) =>
       name === "mde-replay"

@@ -330,6 +330,24 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
     }
   }, 60_000);
 
+  test("unknown fixture selectors cannot select inherited object properties", async () => {
+    for (const selector of ["constructor", "__proto__"]) {
+      const page = await open(`?only=${selector}`);
+      try {
+        await page
+          .getByText(/Build an interactive weekend trip budget/)
+          .waitFor();
+        expect(
+          await page
+            .locator('[data-generative-ui-chat-surface="budget"]')
+            .count(),
+        ).toBe(1);
+      } finally {
+        await page.close();
+      }
+    }
+  }, 30_000);
+
   test("MDE stored malformed cards report rejection and native updates restore photos and links", async () => {
     for (const width of [680, 390]) {
       const rejected = await open("?only=mde-replay", "light", width);
