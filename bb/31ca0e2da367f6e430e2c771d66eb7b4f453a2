@@ -1,0 +1,14 @@
+agent-mastra/src/mastra/dependency-security.test.ts
+  h_19419f0c5aa8e2 2-3,7,15-16,20,32,34,42,73,75-76,78-79,82-85,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bb31ca0e2da367f6e430e2c771d66eb7b4f453a2",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
