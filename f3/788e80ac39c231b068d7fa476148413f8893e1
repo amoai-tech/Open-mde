@@ -1,0 +1,21 @@
+app/src/components/channels/channel-chat.tsx
+  s_5933a09328ceaf::t_2491ab3e77fd74 2,563,565-566
+app/tests/merge-stored-messages.test.ts
+  s_5933a09328ceaf::t_2491ab3e77fd74 59-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3788e80ac39c231b068d7fa476148413f8893e1",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
