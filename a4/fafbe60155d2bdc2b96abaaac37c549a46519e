@@ -1,0 +1,26 @@
+docs/mde/data/migrations/01-security-and-roles.md
+  h_19419f0c5aa8e2 56
+docs/mde/data/migrations/02-core-schema.md
+  h_19419f0c5aa8e2 30
+docs/mde/data/migrations/03-rental-catalog.md
+  h_19419f0c5aa8e2 13,57
+docs/mde/data/migrations/04-viewing-transactions.md
+  h_19419f0c5aa8e2 13,15
+docs/mde/data/migrations/06-railway-and-agent-connections.md
+  h_19419f0c5aa8e2 68
+docs/mde/data/migrations/07-release-and-verification.md
+  h_19419f0c5aa8e2 39,64,76,79,84
+docs/mde/data/migrations/README.md
+  h_19419f0c5aa8e2 56,71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4fafbe60155d2bdc2b96abaaac37c549a46519e",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
