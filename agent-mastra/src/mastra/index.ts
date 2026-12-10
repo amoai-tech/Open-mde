@@ -27,6 +27,7 @@ import {
   requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
+import { mdeRentalTools } from "./mde-tools";
 import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
@@ -319,6 +320,7 @@ function managedAgent(id: string, tenantInstructions?: string) {
   return new Agent({
     id,
     name: id,
+    ...(id === "ask-mde" ? { tools: mdeRentalTools } : {}),
     instructions: tenantInstructions
       ? (args) =>
           [tenantInstructions, buildOpenBotInstructions(args)].join("\n\n")

@@ -1,0 +1,178 @@
+import { describe, expect, test } from "bun:test";
+import {
+  type RentalDatabase,
+  RentalError,
+  type SearchRentalRow,
+} from "../examples/mde/rentals/db";
+import {
+  createRentalTools,
+  GetRentalDetailsInputSchema,
+  mapRentalRow,
+  SearchRentalsInputSchema,
+} from "../examples/mde/rentals/tools";
+
+const LISTING_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+function rentalRow(overrides: Partial<SearchRentalRow> = {}): SearchRentalRow {
+  return {
+    id: LISTING_ID,
+    title: "QA Laureles two-bedroom",
+    description: "Synthetic listing",
+    neighborhood: "Laureles",
+    city: "Medellín",
+    bedrooms: 2,
+    bathrooms: "2.000",
+    size_sqm: "80.50",
+    furnished: true,
+    price_monthly: "2400000.00",
+    currency: "COP",
+    amenities: ["balcony", "gym"],
+    pet_friendly: true,
+    latitude: "6.2442",
+    longitude: "-75.5812",
+    source_url: "https://example.invalid/listing",
+    image_paths: ["listings/a.jpg", "listings/b.jpg"],
+    updated_at: "2026-12-02T17:00:00.123456Z",
+    ...overrides,
+  };
+}
+
+describe("rental row mapping", () => {
+  test("parses PostgreSQL numerics and keeps a stable listing identity", () => {
+    const listing = mapRentalRow(rentalRow());
+    expect(listing.listingId).toBe(LISTING_ID);
+    expect(listing.ref).toEqual({
+      provider: "mde",
+      kind: "rental",
+      recordId: LISTING_ID,
+    });
+    expect(listing.priceMonthly).toBe(2_400_000);
+    expect(listing.bathrooms).toBe(2);
+    expect(listing.sizeSqm).toBe(80.5);
+    expect(listing.bedrooms).toBe(2);
+    expect(listing.location).toEqual({
+      latitude: 6.2442,
+      longitude: -75.5812,
+      accuracy: "unknown",
+    });
+    // Microseconds survive because the query projects UTC ISO text, not a JS Date.
+    expect(listing.updatedAt).toBe("2026-12-02T17:00:00.123456Z");
+  });
+
+  test("valid canonical measurements are not rejected by arbitrary adapter limits", () => {
+    const listing = mapRentalRow(
+      rentalRow({
+        bedrooms: 1001,
+        bathrooms: "999.9",
+        size_sqm: "1000001.25",
+      }),
+    );
+    expect(listing.listingId).toBe(LISTING_ID);
+    expect(listing.bedrooms).toBe(1001);
+    expect(listing.bathrooms).toBe(999.9);
+    expect(listing.sizeSqm).toBe(1000001.25);
+  });
+
+  test("unknown stays unknown instead of becoming zero or a guess", () => {
+    const listing = mapRentalRow(
+      rentalRow({
+        bedrooms: null,
+        bathrooms: "",
+        size_sqm: "not-a-number",
+        price_monthly: null,
+        currency: null,
+        latitude: null,
+        longitude: "-75.5812",
+        source_url: "http://example.invalid/insecure",
+        image_paths: null,
+        amenities: null,
+      }),
+    );
+    expect(listing.bedrooms).toBeNull();
+    expect(listing.bathrooms).toBeNull();
+    expect(listing.sizeSqm).toBeNull();
+    expect(listing.priceMonthly).toBeNull();
+    expect(listing.currency).toBeNull();
+    // One coordinate is not a place.
+    expect(listing.location).toBeNull();
+    // A renderable source is https with no credentials; anything else is omitted.
+    expect(listing.sourceUrl).toBeNull();
+    expect(listing.photoCount).toBe(0);
+    expect(listing.amenities).toEqual([]);
+  });
+
+  test("an unusable currency drops the price with it", () => {
+    const listing = mapRentalRow(
+      rentalRow({ currency: "cop", price_monthly: "2400000" }),
+    );
+    expect(listing.currency).toBeNull();
+    expect(listing.priceMonthly).toBeNull();
+  });
+
+  test("a fractional value in an integer column is unknown, not rounded", () => {
+    expect(mapRentalRow(rentalRow({ bedrooms: "2.5" })).bedrooms).toBeNull();
+  });
+
+  test("photo count drops blanks and stops at the bound without leaking keys", () => {
+    const paths = Array.from({ length: 60 }, (_, index) =>
+      index === 3 ? " " : `listings/${index}.jpg`,
+    );
+    const listing = mapRentalRow(rentalRow({ image_paths: paths }));
+    expect(listing.photoCount).toBe(50);
+    expect(JSON.stringify(listing)).not.toContain("listings/");
+  });
+
+  test("canonical long location names preserve the listing and bounded display fields", () => {
+    const listing = mapRentalRow(
+      rentalRow({ neighborhood: "N".repeat(201), city: "C".repeat(250) }),
+    );
+    expect(listing.listingId).toBe(LISTING_ID);
+    expect(listing.neighborhood).toHaveLength(200);
+    expect(listing.city).toHaveLength(200);
+    expect(listing.priceMonthly).toBe(2_400_000);
+  });
+
+  test("malformed required titles produce a controlled rental error", () => {
+    for (const title of [null, undefined, 42]) {
+      expect(() =>
+        mapRentalRow(rentalRow({ title: title as unknown as string })),
+      ).toThrow(new RentalError("UNAVAILABLE"));
+    }
+  });
+
+  test("a null record version and long title do not fail a real listing", () => {
+    const listing = mapRentalRow(
+      rentalRow({ updated_at: null, title: "x".repeat(1200) }),
+    );
+    expect(listing.updatedAt).toBeNull();
+    expect(listing.title).toHaveLength(1000);
+  });
+});
+
+test("legacy PostgreSQL UUIDs remain searchable and selectable", async () => {
+  const id = "01234567-89ab-cdef-0123-456789abcdef";
+  const db: RentalDatabase = {
+    searchRentals: async () => [rentalRow({ id })],
+    getRentalDetails: async (listingId) =>
+      listingId === id ? rentalRow({ id }) : null,
+    close: async () => {},
+  };
+  const service = createRentalTools({ database: db });
+  expect((await service.searchRentals({})).listings[0]?.ref.recordId).toBe(id);
+  expect(
+    (await service.getRentalDetails({ listingId: id })).listing?.listingId,
+  ).toBe(id);
+  expect(await service.getRentalDetails({ listingId: LISTING_ID })).toEqual({
+    found: false,
+    listing: null,
+  });
+  expect(
+    GetRentalDetailsInputSchema.safeParse({
+      listingId: id,
+      actorToken: "forged",
+    }).success,
+  ).toBe(false);
+  expect(SearchRentalsInputSchema.safeParse({ maxMonthly: -1 }).success).toBe(
+    false,
+  );
+  expect(SearchRentalsInputSchema.safeParse({ limit: 51 }).success).toBe(false);
+});
