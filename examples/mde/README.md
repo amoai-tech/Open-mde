@@ -20,6 +20,13 @@ Do not apply this package blindly to the existing Fintech volume: the current ma
 
 ## Native Mastra development activation (SAN-1720)
 
+For upgrades of existing services, follow the [MDE Railway deployment and recovery runbook](../../docs/mde/deployment.md).
+Deploy the reviewed Mastra revision first, then OpenBot, with the existing source connections,
+private network and persistent storage. Record previous compatible deployments and a recoverable backup.
+The read-only `scripts/mde-deployment-check.mjs` verifies both service revisions, configured model,
+bundled Core, native gateway, public/private health and Ask MDE capability authorization.
+It fails on drift without printing credentials or changing services. Run signed-in journey tests separately.
+
 The tenant uses native package interpolation, not a second bot or custom CopilotKit runtime.
 Keep `ask-mde` and its ten skill slugs unchanged. For an explicitly authorized development
 deployment, configure the OpenBot service with:
@@ -57,7 +64,7 @@ role, tool guidance and learned skills. The generic `openbot` agent remains unch
 second customer-facing Bot or service is created. Deploy both images from the same reviewed tenant
 revision. The short `role_description` is identical in both modes; no manual prompt override is
 needed. When Ask MDE is enabled, a missing, unreadable or invalid package refuses startup with a
-safe reason category (missing_file, unreadable_file, invalid_yaml, invalid_agents or invalid_prompt).
+safe reason category (missing_file, unreadable_file, invalid_yaml, invalid_agents, invalid_prompt or invalid_tools).
 Mastra registers its own /health before custom routes, so failing startup prevents a false
 healthy deployment. Unexpected programming errors also fail startup. Logs never quote the
 package contents. A disabled Ask MDE agent does not require the tenant file. The versioned source and bundle layouts are

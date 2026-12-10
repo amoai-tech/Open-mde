@@ -105,6 +105,49 @@ test("MDE selects GPT-6 Luna consistently through native deployment settings", (
   );
 });
 
+test("Railway gateway guidance stays consistent without activating remote tools in local QA", () => {
+  const env = read(".env.example");
+  const model = parse(read("model.yaml")).model;
+  const active = env.split("\n").filter((line) => /^[A-Z_]+=/.test(line));
+  expect(active.filter((line) => line.startsWith("BOT_PROVIDER="))).toEqual([
+    `BOT_PROVIDER=${model.provider}`,
+  ]);
+  expect(active.filter((line) => line.startsWith("BOT_MODEL="))).toEqual([
+    `BOT_MODEL=${model.default_model}`,
+  ]);
+  expect(active.filter((line) => line.startsWith("OPENAI_API_KEY="))).toEqual([
+    "OPENAI_API_KEY=",
+  ]);
+  expect(active).toContain("OPENBOT_SINGLE_USER=true");
+  expect(
+    active.some((line) =>
+      /^(OPENAI_BASE_URL|MODEL_GATEWAY_TOKEN|MANAGED_AGENT_TOKEN|PICKED_HARNESS_URL|MDE_ASK_MDE_ENABLED)=/.test(
+        line,
+      ),
+    ),
+  ).toBe(false);
+  expect(env).toContain(
+    "# PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra",
+  );
+  expect(env).toContain(
+    "# AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213",
+  );
+  expect(env).toContain(
+    `# MANAGED_AGENT_TOKEN=\${{mde-openbot.MANAGED_AGENT_TOKEN}}`,
+  );
+  expect(env).toContain(
+    "# PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213",
+  );
+  expect(env).toContain(
+    "# OPENAI_BASE_URL=http://mde-openbot.railway.internal:3001/api/model-provider/v1",
+  );
+  expect(env).toContain(
+    `# OPENAI_API_KEY=\${{mde-openbot.MODEL_GATEWAY_TOKEN}}`,
+  );
+  expect(env).toContain(
+    `# MODEL_GATEWAY_TOKEN=\${{mde-openbot.MODEL_GATEWAY_TOKEN}}`,
+  );
+});
 test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
   const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
