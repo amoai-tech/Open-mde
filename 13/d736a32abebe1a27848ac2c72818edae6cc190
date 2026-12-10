@@ -1,0 +1,16 @@
+agent-mastra/src/mastra/private-run-authority.test.ts
+  h_19419f0c5aa8e2 131-183
+agent-mastra/src/mastra/private-run-authority.ts
+  h_19419f0c5aa8e2 218,228-229
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13d736a32abebe1a27848ac2c72818edae6cc190",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
