@@ -42,28 +42,39 @@ export function createRentalDatabaseAccess(
 ): RentalDatabase {
   let connected: RentalDatabase | null = null;
   let closing: Promise<void> | null = null;
-  let closeFailed = false;
+  let retired: RentalDatabase | null = null;
   async function getDatabase(): Promise<RentalDatabase> {
     while (closing !== null) await closing;
-    if (closeFailed) throw new RentalError("UNAVAILABLE");
+    if (retired !== null) {
+      // Retry the same bounded close. Do not abandon an uncertain pool and open a second.
+      await closeRetired(retired);
+      if (retired !== null) throw new RentalError("UNAVAILABLE");
+    }
     if (connected === null) connected = open();
     return connected;
   }
-  function retire(database: RentalDatabase): Promise<void> {
-    if (connected !== database) return closing ?? Promise.resolve();
-    connected = null;
+  function closeRetired(database: RentalDatabase): Promise<void> {
+    if (closing !== null) return closing;
     const completion = Promise.resolve()
       .then(() => database.close())
+      .then(() => {
+        if (retired === database) retired = null;
+      })
       .catch(() => {
-        // The driver close has a five-second timeout; never emit its raw error.
-        closeFailed = true;
-        console.error("MDE rental pool close failed; restart required");
+        // Keep the retired pool until a subsequent bounded close succeeds.
+        console.error("MDE rental pool close failed; retry pending");
       })
       .finally(() => {
         if (closing === completion) closing = null;
       });
     closing = completion;
     return completion;
+  }
+  function retire(database: RentalDatabase): Promise<void> {
+    if (connected !== database) return closing ?? Promise.resolve();
+    connected = null;
+    retired = database;
+    return closeRetired(database);
   }
   async function withDatabase<T>(
     operation: (_db: RentalDatabase) => Promise<T>,
@@ -88,6 +99,8 @@ export function createRentalDatabaseAccess(
     close: async () => {
       if (connected !== null) await retire(connected);
       else if (closing !== null) await closing;
+      else if (retired !== null) await closeRetired(retired);
+      if (retired !== null) throw new RentalError("UNAVAILABLE");
     },
   };
 }
@@ -134,6 +147,7 @@ export function createMdeRentalToolDefinitions(database: RentalDatabase) {
 
   const requestViewingTool = createTool({
     id: "requestViewing",
+    requireApproval: true,
     description:
       "Request a viewing for one MDE listing at a specific future time. The signed-in customer is " +
       "identified by the server; never pass an identity and never ask for one. Returns the persisted " +

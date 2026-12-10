@@ -169,3 +169,46 @@ test("connection-loss recovery closes the old pool before opening one replacemen
   ]);
   await access.close();
 });
+
+test("a failed pool close can recover without opening overlapping pools", async () => {
+  let opens = 0;
+  let closes = 0;
+  const access = createRentalDatabaseAccess(() => {
+    const first = ++opens === 1;
+    return {
+      searchRentals: async () => {
+        if (first) throw new RentalError("UNAVAILABLE", true);
+        return [];
+      },
+      getRentalDetails: async () => null,
+      requestViewing: async () => {
+        throw new Error("unexpected write");
+      },
+      listMyViewings: async () => [],
+      close: async () => {
+        if (first && ++closes === 1) throw new Error("fixture close failure");
+      },
+    };
+  });
+  const query = {
+    neighborhoodSlug: null,
+    maxMonthly: null,
+    currency: "COP",
+    minBedrooms: null,
+    furnished: null,
+    limit: 10,
+  };
+  await expect(access.searchRentals(query)).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+  });
+  expect(opens).toBe(1);
+  expect(
+    await Promise.all([
+      access.searchRentals(query),
+      access.searchRentals(query),
+    ]),
+  ).toEqual([[], []]);
+  expect(closes).toBe(2);
+  expect(opens).toBe(2);
+  await access.close();
+});

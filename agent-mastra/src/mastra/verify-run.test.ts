@@ -61,6 +61,13 @@ describe("native v1.2.14 private-run candidate", () => {
       decodeRunAssertionKey(scoped.toString("base64url"))?.equals(scoped),
     ).toBe(true);
     expect(decodeRunAssertionKey(rootFixture)?.equals(scoped)).toBe(false);
+    const urlAlphabet = Buffer.alloc(32, 255);
+    expect(urlAlphabet.toString("base64url")).toContain("_");
+    expect(
+      decodeRunAssertionKey(urlAlphabet.toString("base64url"))?.equals(
+        urlAlphabet,
+      ),
+    ).toBe(true);
   });
   test("previous scoped key is accepted only during an explicit bounded overlap", () => {
     const current = Buffer.alloc(32, 11).toString("base64");

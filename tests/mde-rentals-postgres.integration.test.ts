@@ -88,10 +88,9 @@ async function viewingJourney(
   customerA: ReturnType<typeof createRentalTools>,
   customerB: ReturnType<typeof createRentalTools>,
   database: ReturnType<typeof createRentalDatabase>,
+  approved: { scheduledAt: string; requestKey: string },
 ): Promise<void> {
-  const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
-  // A fresh key per run: the QA database keeps earlier receipts, and a fixed key would replay.
-  const requestKey = `rv:integration-${crypto.randomUUID()}`;
+  const { scheduledAt, requestKey } = approved;
   const first = await customerA.requestViewing({
     listingId: LISTING,
     scheduledAt,
@@ -135,9 +134,33 @@ test.skipIf(!url)(
     assertTarget();
     const sql = new SQL({ url: url!, max: 2, connectionTimeout: 30 });
     const database = createRentalDatabase(sql);
+    // Fixture consent binds the one generated operation in viewingJourney; actual native
+    // customer approval is tested separately, never inferred from the token.
+    const scheduledAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    const requestKey = `rv:integration-${crypto.randomUUID()}`;
+    const approved = {
+      listingId: LISTING,
+      scheduledAt,
+      requestKey,
+      renterNotes: "Integration receipt",
+    };
     const customerA = createRentalTools({
       database,
       actorAuthority: authorityFor(CUSTOMER_A),
+      viewingConsent: {
+        allowsViewing: async (op) => {
+          const claims = JSON.parse(
+            Buffer.from(op.actorToken.split(".")[0]!, "hex").toString("utf8"),
+          );
+          return (
+            claims.sub === CUSTOMER_A &&
+            op.listingId === approved.listingId &&
+            op.scheduledAt === approved.scheduledAt &&
+            op.requestKey === approved.requestKey &&
+            op.renterNotes === approved.renterNotes
+          );
+        },
+      },
     });
     const customerB = createRentalTools({
       database,
@@ -150,7 +173,18 @@ test.skipIf(!url)(
           actorAuthority: unavailableActorAuthority(),
         }),
       );
-      await viewingJourney(customerA, customerB, database);
+      const before = await customerA.listMyViewings({ limit: 50 });
+      await expect(
+        createRentalTools({
+          database,
+          actorAuthority: authorityFor(CUSTOMER_A),
+        }).requestViewing(approved),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(
+        customerA.requestViewing({ ...approved, renterNotes: "Altered" }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await customerA.listMyViewings({ limit: 50 })).toEqual(before);
+      await viewingJourney(customerA, customerB, database, approved);
     } finally {
       await database.close();
     }
@@ -160,7 +194,7 @@ test.skipIf(!url)(
 
 // The disposable runner deliberately disables the SET option for this test.
 test.skipIf(!url || process.env.MDE_RENTALS_QA_EXPECT_DRIFT !== "1")(
-  "runtime refuses a reader membership without SET permission",
+  "runtime refuses a drifted restricted login",
   async () => {
     assertTarget();
     const database = createRentalDatabase(

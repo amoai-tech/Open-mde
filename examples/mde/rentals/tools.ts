@@ -117,7 +117,10 @@ export const ListMyViewingsInputSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if ((value.beforeAt != null) !== (value.beforeId != null)) {
+    if (
+      (value.beforeAt !== null && value.beforeAt !== undefined) !==
+      (value.beforeId !== null && value.beforeId !== undefined)
+    ) {
       ctx.addIssue({
         code: "custom",
         message: "beforeAt and beforeId are both required for a page cursor",
@@ -420,10 +423,28 @@ export type RentalTools = {
   listMyViewings(input: unknown): Promise<ListMyViewingsOutput>;
 };
 
+/** A trusted server checks a specific approved operation, independently of actor identity.
+ * No consent flag, actor ID or token is accepted from the model. Implementations must bind
+ * the approved native actor and exact normalized payload to a durable operation receipt.
+ */
+export interface ViewingConsentAuthority {
+  allowsViewing(
+    operation: Readonly<{
+      actorToken: string;
+      listingId: string;
+      scheduledAt: string;
+      renterNotes: string | null;
+      requestKey: string;
+    }>,
+  ): Promise<boolean>;
+}
+
 export type RentalToolDependencies = {
   database: RentalDatabase;
   /** Server-owned. Never constructed from tool input. */
   actorAuthority: ActorAuthority;
+  /** Missing consent authority always denies private writes. */
+  viewingConsent?: ViewingConsentAuthority;
 };
 
 function parseInput<S extends z.ZodType>(
@@ -466,6 +487,7 @@ async function requireActorToken(authority: ActorAuthority): Promise<string> {
 export function createRentalTools({
   database,
   actorAuthority,
+  viewingConsent,
 }: RentalToolDependencies): RentalTools {
   return {
     async searchRentals(raw) {
@@ -514,7 +536,7 @@ export function createRentalTools({
       const input = parseInput(RequestViewingInputSchema, raw);
       try {
         const token = await requireActorToken(actorAuthority);
-        const receipt = await database.requestViewing({
+        const operation = Object.freeze({
           actorToken: token,
           listingId: input.listingId,
           scheduledAt: input.scheduledAt,
@@ -522,6 +544,15 @@ export function createRentalTools({
           renterNotes: input.renterNotes ? input.renterNotes : null,
           requestKey: input.requestKey,
         });
+        let consent = false;
+        try {
+          consent = (await viewingConsent?.allowsViewing(operation)) === true;
+        } catch {
+          // The check failed before the transaction. Never leak raw approval or token details.
+          consent = false;
+        }
+        if (!consent) throw new RentalError("FORBIDDEN");
+        const receipt = await database.requestViewing(operation);
         return mapViewingReceipt(receipt);
       } catch (error) {
         throw toRentalError(error, { write: true });

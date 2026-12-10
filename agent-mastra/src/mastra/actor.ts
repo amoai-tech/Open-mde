@@ -13,6 +13,10 @@ import {
 import { mintActorToken } from "../../../examples/mde/rentals/token";
 import { isCurrentPrivateRun, type VerifiedPrivateRun } from "./verify-run";
 
+/** Create one resolver pool per owning runtime, not per request.
+ * The owner must call SQL.close({ timeout: 5 }) on retirement/shutdown.
+ * Do not create a replacement until the previous pool has closed.
+ */
 export function connectActorResolver(
   env: Record<string, string | undefined>,
 ): SQL {
@@ -105,6 +109,7 @@ export async function tokenForPrivateRun(
 ): Promise<string | null> {
   const profileId = await resolvePrivateRunProfile(sql, run);
   const now = Date.now();
+  // DB token timestamps are whole seconds; no positive lifetime remains in the same second.
   if (
     !profileId ||
     !isCurrentPrivateRun(run, now) ||

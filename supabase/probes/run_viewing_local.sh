@@ -258,6 +258,13 @@ echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owne
 # Use the same fixture and restricted login, not a second database or hosted data.
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 test -n "$port"
+# SQL-only fixture helper still has EXECUTE here. The runtime must reject this extra
+# capability; then revoke fixture-only grants before testing the canonical adapter.
+MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'
+sql -c 'revoke execute on function public.qa_actor_token(uuid,timestamp with time zone) from public,mde_business_login;' >/dev/null
+sql -c 'revoke execute on function public.qa_actor_token_at(uuid,timestamp with time zone,timestamp with time zone) from public,mde_business_login;' >/dev/null
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
   bun test tests/mde-rentals-postgres.integration.test.ts agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
 
@@ -278,4 +285,4 @@ MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${p
 sql -c 'grant mde_rental_reader to mde_business_login with set false, inherit false, admin false;' >/dev/null
 MDE_RENTALS_QA_EXPECT_DRIFT=1 \
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
-  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a reader membership'
+  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'

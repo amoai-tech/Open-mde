@@ -283,15 +283,18 @@ describe("actor tokens", () => {
     const person = await verifyOpenBotPerson(
       authority,
       "__Secure-better-auth.session_token=synthetic",
-      async () =>
-        Response.json({
-          person: {
-            id: "native-person-1",
-            email: "qa@example.invalid",
-            revoked: false,
-            name: null,
-          },
-        }),
+      Object.assign(
+        async () =>
+          Response.json({
+            person: {
+              id: "native-person-1",
+              email: "qa@example.invalid",
+              revoked: false,
+              name: null,
+            },
+          }),
+        { preconnect: () => {} },
+      ),
     );
     const token = await mintActorTokenForVerifiedPerson(
       person,
@@ -404,12 +407,39 @@ describe("rental tool services", () => {
     expect(database.requestViewing).not.toHaveBeenCalled();
   });
 
+  test("identity alone cannot authorize a viewing; missing consent never reaches the database", async () => {
+    const tools = createRentalTools({
+      database,
+      actorAuthority: { tokenForRun: async () => "fixture-actor-token" },
+    });
+    await expect(
+      tools.requestViewing({
+        listingId: LISTING_ID,
+        scheduledAt: "2026-12-08T15:00:00-05:00",
+        requestKey: "rv:consent",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(database.requestViewing).not.toHaveBeenCalled();
+  });
+
   test("the actor token reaches the database but never the output or an error", async () => {
     const token = "actor-token-value";
     const authority: ActorAuthority = {
       tokenForRun: async () => token,
     };
-    const tools = createRentalTools({ database, actorAuthority: authority });
+    // Explicit test-only consent for the two exact fixture operations.
+    const tools = createRentalTools({
+      database,
+      actorAuthority: authority,
+      viewingConsent: {
+        allowsViewing: async (op) =>
+          op.actorToken === token &&
+          op.listingId === LISTING_ID &&
+          op.scheduledAt === "2026-12-08T15:00:00-05:00" &&
+          op.renterNotes === null &&
+          (op.requestKey === "rv:1" || op.requestKey === "rv:2"),
+      },
+    });
     const output = await tools.requestViewing({
       listingId: LISTING_ID,
       scheduledAt: "2026-12-08T15:00:00-05:00",
@@ -455,6 +485,71 @@ describe("rental tool services", () => {
     expect(message).not.toContain(token);
     expect(message).not.toContain("postgresql");
     expect(message).not.toContain("select");
+  });
+
+  test("altered approved payload, wrong actor and broken consent checks cannot write", async () => {
+    const base = {
+      listingId: LISTING_ID,
+      scheduledAt: "2026-12-08T15:00:00-05:00",
+      requestKey: "rv:bound",
+      renterNotes: "Balcony",
+    };
+    const authority = { tokenForRun: async () => "fixture-actor" };
+    const consent = {
+      allowsViewing: async (
+        op: Readonly<{
+          actorToken: string;
+          listingId: string;
+          scheduledAt: string;
+          requestKey: string;
+          renterNotes: string | null;
+        }>,
+      ) =>
+        op.actorToken === "fixture-actor" &&
+        op.listingId === base.listingId &&
+        op.scheduledAt === base.scheduledAt &&
+        op.requestKey === base.requestKey &&
+        op.renterNotes === base.renterNotes,
+    };
+    const tools = createRentalTools({
+      database,
+      actorAuthority: authority,
+      viewingConsent: consent,
+    });
+    for (const patch of [
+      { renterNotes: "Changed" },
+      { scheduledAt: "2026-12-09T15:00:00-05:00" },
+      { requestKey: "rv:other" },
+      { listingId: "99999999-9999-4999-8999-999999999999" },
+    ]) {
+      await expect(
+        tools.requestViewing({ ...base, ...patch }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    await expect(
+      createRentalTools({
+        database,
+        actorAuthority: { tokenForRun: async () => "other-actor" },
+        viewingConsent: consent,
+      }).requestViewing(base),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      createRentalTools({
+        database,
+        actorAuthority: authority,
+        viewingConsent: {
+          allowsViewing: async () => {
+            throw new Error("fixture failure");
+          },
+        },
+      }).requestViewing(base),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(database.requestViewing).not.toHaveBeenCalled();
+    await expect(tools.requestViewing(base)).resolves.toMatchObject({
+      showingId: SHOWING_ID,
+      status: "requested",
+    });
+    expect(database.requestViewing).toHaveBeenCalledTimes(1);
   });
 
   test("a malformed committed receipt is unknown, not a clean failure", () => {

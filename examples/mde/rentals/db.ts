@@ -339,6 +339,22 @@ type TransactionMode = { readerRole: boolean; write: boolean };
 
 async function assertRestrictedLogin(tx: SQL): Promise<void> {
   const [login] = await tx<{ allowed: boolean }[]>`
+    with rpc as (
+      select p.oid, n.nspname, p.proname, oidvectortypes(p.proargtypes) as args
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public','mde_private')
+    ), permitted as (
+      select *,
+        nspname = 'mde_private' and (
+          (proname = 'request_viewing' and args = 'text, uuid, timestamp with time zone, text, text')
+          or (proname = 'list_my_viewings' and args = 'text, integer, timestamp with time zone, uuid')
+        ) as login_rpc,
+        nspname = 'mde_private' and (
+          (proname = 'search_rentals' and args = 'text, numeric, text, integer, boolean, integer')
+          or (proname = 'get_rental_details' and args = 'uuid')
+        ) as reader_rpc
+      from rpc
+    )
     select session_user = 'mde_business_login'
       and current_user = session_user
       and l.rolcanlogin and not (l.rolinherit or l.rolsuper or l.rolbypassrls
@@ -349,6 +365,15 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
       and exists (select 1 from pg_auth_members m where m.member = l.oid
         and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
       and not exists (select 1 from pg_auth_members m where m.member = r.oid)
+      and (select count(*) from permitted p where p.login_rpc
+        and has_function_privilege(l.oid,p.oid,'EXECUTE')) = 2
+      and (select count(*) from permitted p where p.reader_rpc
+        and has_function_privilege(r.oid,p.oid,'EXECUTE')) = 2
+      and not exists (select 1 from permitted p where
+        (has_function_privilege(l.oid,p.oid,'EXECUTE') and not p.login_rpc)
+        or (has_function_privilege(r.oid,p.oid,'EXECUTE') and not p.reader_rpc)
+        or has_function_privilege(l.oid,p.oid,'EXECUTE WITH GRANT OPTION')
+        or has_function_privilege(r.oid,p.oid,'EXECUTE WITH GRANT OPTION'))
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
         and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
