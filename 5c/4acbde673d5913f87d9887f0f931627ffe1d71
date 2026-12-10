@@ -1,0 +1,32 @@
+.github/workflows/desktop-build.yml
+  h_19419f0c5aa8e2 86
+.github/workflows/desktop-macos-signing.yml
+  h_19419f0c5aa8e2 337
+.github/workflows/desktop-shell-updates.yml
+  h_19419f0c5aa8e2 72
+.github/workflows/desktop-signing.yml
+  h_19419f0c5aa8e2 146
+.github/workflows/desktop-upgrade.yml
+  h_19419f0c5aa8e2 122
+.github/workflows/desktop.yml
+  h_19419f0c5aa8e2 69,126
+.github/workflows/publish-release.yml
+  h_19419f0c5aa8e2 720
+agent-mastra/bun.lock
+  h_19419f0c5aa8e2 22-25,201,203,541,1035,1323
+agent-mastra/package.json
+  h_19419f0c5aa8e2 18-21
+agent-mastra/src/mastra/dependency-security.test.ts
+  h_19419f0c5aa8e2 39-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5c4acbde673d5913f87d9887f0f931627ffe1d71",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
