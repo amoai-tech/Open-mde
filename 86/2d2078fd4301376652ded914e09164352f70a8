@@ -1,0 +1,22 @@
+docs/development.md
+  h_19419f0c5aa8e2 253-255,260-266,275-280
+scripts/mde-qa-browser.mjs
+  h_19419f0c5aa8e2 68,105,165-186,193-196,231-235
+scripts/mde-qa-rendering.mjs
+  h_19419f0c5aa8e2 9-30,36,72-89,121,123,125,130-136,139-154,202,224-225,228,264-269,283,297,299,309-315,332,371
+tests/mde-qa-browser.test.ts
+  h_19419f0c5aa8e2 184-205
+tests/mde-qa-rendering.test.ts
+  h_19419f0c5aa8e2 2-5,242-293
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "862d2078fd4301376652ded914e09164352f70a8",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
