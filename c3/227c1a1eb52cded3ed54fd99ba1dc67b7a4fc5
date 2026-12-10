@@ -1,0 +1,16 @@
+AGENTS.md
+  h_19419f0c5aa8e2 80
+docs/mde/railway.md
+  h_19419f0c5aa8e2 1-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c3227c1a1eb52cded3ed54fd99ba1dc67b7a4fc5",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
