@@ -1,0 +1,18 @@
+docs/mde-developer-tools.md
+  h_19419f0c5aa8e2 21
+scripts/mde-graphify.py
+  h_19419f0c5aa8e2 47-48
+scripts/mde-graphify.test.ts
+  h_19419f0c5aa8e2 6,10,48-54,114,132-137,181-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e3f5e391bfb5db0e95d6410872ada71f390b080",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
