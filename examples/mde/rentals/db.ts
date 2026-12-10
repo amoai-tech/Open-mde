@@ -214,9 +214,9 @@ export function toRentalError(error: unknown): RentalError {
         return new RentalError("INVALID_INPUT");
       case "P0002":
         return new RentalError("NOT_FOUND");
-      case "P0001":
-      case "23505":
-        return new RentalError("CONFLICT");
+      // Neither read RPC performs a viewing write. P0001 is a generic
+      // PL/pgSQL exception and 23505 a uniqueness violation; neither proves
+      // a viewing-key conflict here. Leave both to the safe UNAVAILABLE fallback.
       case "MDE05":
         // The listing exists; its broker has no active role, so it cannot be requested.
         return new RentalError("NOT_BOOKABLE");

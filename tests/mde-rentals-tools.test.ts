@@ -420,3 +420,44 @@ test("a pathological detail amenity array stays bounded and explicitly incomplet
     Buffer.byteLength(JSON.stringify(detail.amenities), "utf8"),
   ).toBeLessThanOrEqual(65536);
 });
+
+test("read failures never masquerade as a viewing conflict or empty search", async () => {
+  for (const code of ["P0001", "23505"]) {
+    const raw = Object.assign(new Error("private database detail"), { code });
+    const service = createRentalTools({
+      database: {
+        searchRentals: () => Promise.reject(raw),
+        getRentalDetails: () => Promise.reject(raw),
+        close: () => Promise.resolve(),
+      },
+    });
+    for (const operation of [
+      () => service.searchRentals({}),
+      () => service.getRentalDetails({ listingId: LISTING_ID }),
+    ]) {
+      await expect(operation()).rejects.toMatchObject({
+        code: "UNAVAILABLE",
+        connectionLost: false,
+        message: "The rental service is temporarily unavailable. Try again.",
+      });
+    }
+  }
+});
+
+test("structurally malformed rows fail the read contract instead of silently hiding matches", async () => {
+  const malformed = rentalRow({ title: null as unknown as string });
+  const service = createRentalTools({
+    database: {
+      searchRentals: () => Promise.resolve([rentalRow(), malformed]),
+      getRentalDetails: () => Promise.resolve(malformed),
+      close: () => Promise.resolve(),
+    },
+  });
+  await expect(service.searchRentals({})).rejects.toMatchObject({
+    code: "UNAVAILABLE",
+    connectionLost: false,
+  });
+  await expect(
+    service.getRentalDetails({ listingId: LISTING_ID }),
+  ).rejects.toMatchObject({ code: "UNAVAILABLE", connectionLost: false });
+});
