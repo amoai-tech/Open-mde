@@ -34,6 +34,30 @@ export const ids = {
   openbot: "55555555-5555-5555-5555-555555555555",
   mastra: "66666666-6666-6666-6666-666666666666",
 };
+type CommonProbe = {
+  identity: boolean;
+  deploymentIdentity: boolean;
+  revisionIdentity: boolean;
+  model: boolean;
+};
+export type ProbeResult = CommonProbe &
+  (
+    | {
+        core: boolean;
+        gateway: boolean;
+        gatewayHealth: boolean;
+        health: boolean;
+        agent: boolean;
+        authorization: boolean;
+        guidance: boolean;
+      }
+    | {
+        tenant: boolean;
+        multiuser: boolean;
+        privateHealth: boolean;
+        privateAgent: boolean;
+      }
+  );
 export function fixture() {
   const calls: string[] = [];
   const reports: string[] = [];
@@ -48,14 +72,13 @@ export function fixture() {
         },
       ];
     },
-    probe: (
-      role: "openbot" | "mastra",
-      deployment: string,
-    ): Record<string, unknown> => {
+    probe: (role: "openbot" | "mastra", deployment: string): ProbeResult => {
       calls.push(`probe:${role}:${deployment}`);
       return role === "mastra"
         ? {
             identity: true,
+            deploymentIdentity: true,
+            revisionIdentity: true,
             model: true,
             core: true,
             gateway: true,
@@ -67,6 +90,8 @@ export function fixture() {
           }
         : {
             identity: true,
+            deploymentIdentity: true,
+            revisionIdentity: true,
             model: true,
             tenant: true,
             multiuser: true,

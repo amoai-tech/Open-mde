@@ -71,6 +71,10 @@ function latestDeployment(rows, role, sha) {
     latest?.status === "SUCCESS" && uuid.test(latest.id ?? ""),
     `${role} deployment not ready`,
   );
+  requireCheck(
+    fullSha.test(latest.meta?.commitHash ?? ""),
+    `${role} source revision missing or invalid`,
+  );
   requireCheck(latest.meta?.commitHash === sha, `${role} revision mismatch`);
   return latest.id;
 }
@@ -82,6 +86,8 @@ function serviceId(target, role) {
 function namedRuntimeChecks(role, result) {
   const common = [
     ["identity", result?.identity],
+    ["deploymentIdentity", result?.deploymentIdentity],
+    ["revisionIdentity", result?.revisionIdentity],
     ["model", result?.model],
   ];
   const specific =
@@ -144,7 +150,7 @@ export async function verifyDeployment(target, expected, io) {
     );
   }
   io.report(
-    "PASS: infrastructure verified; not customer acceptance (run authenticated journey tests separately)",
+    "PASS: infrastructure verified; not customer acceptance (Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
   );
 }
 
@@ -223,7 +229,16 @@ async function openbotProbe(target) {
         .map((host) => host.trim())
         .includes("mde-mastra.railway.internal:4213") &&
       env.OPENBOT_PUBLIC_URL?.replace(/\/$/, "") === target.url,
-    multiuser: env.OPENBOT_SINGLE_USER === "false",
+    // MDE uses native Google sign-in. OpenBot ignores SINGLE_USER when a
+    // provider is configured; an explicit false alone does not prove auth.
+    multiuser:
+      env.OPENBOT_EDITION !== "personal" &&
+      !env.OPENBOT_ORGANIZATION_AUTH_URL &&
+      Boolean(env.GOOGLE_OAUTH_CLIENT_ID?.trim()) &&
+      Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()) &&
+      (env.BETTER_AUTH_SECRET?.length ?? 0) >= 32 &&
+      env.BETTER_AUTH_URL?.replace(/\/$/, "") === target.url &&
+      Boolean(env.INITIAL_ADMIN_EMAILS?.trim()),
     privateHealth: health.status === 200,
     privateAgent: Boolean(token) && agent.status === 200,
   };
@@ -287,16 +302,16 @@ export async function runtimeProbe(role, target, expected, deployment) {
     env.RAILWAY_PROJECT_ID === target.project &&
     env.RAILWAY_ENVIRONMENT_ID === target.environment &&
     env.RAILWAY_SERVICE_ID ===
-      (role === "mastra" ? target.mastra : target.openbot) &&
-    env.RAILWAY_DEPLOYMENT_ID === deployment &&
-    env.RAILWAY_GIT_COMMIT_SHA === target.sha;
+      (role === "mastra" ? target.mastra : target.openbot);
+  const deploymentIdentity = env.RAILWAY_DEPLOYMENT_ID === deployment;
+  const revisionIdentity = env.RAILWAY_GIT_COMMIT_SHA === target.sha;
   const model =
     env.BOT_PROVIDER === expected.provider && env.BOT_MODEL === expected.model;
   const probes =
     role === "openbot"
       ? await openbotProbe(target)
       : await mastraProbe(expected);
-  return { identity, model, ...probes };
+  return { identity, deploymentIdentity, revisionIdentity, model, ...probes };
 }
 
 // A completed probe reports booleans even when a check fails. Unexpected code
@@ -380,6 +395,20 @@ function railway(args) {
   }
 }
 
+export function parseDeploymentList(output, role) {
+  let rows;
+  try {
+    rows = JSON.parse(output);
+  } catch {
+    throw new CheckFailure(`${role} Railway deployment JSON invalid`);
+  }
+  requireCheck(
+    Array.isArray(rows),
+    `${role} Railway deployment response must be an array`,
+  );
+  return rows;
+}
+
 function createRailwayIo(target) {
   const scope = (role) => [
     "--project",
@@ -391,7 +420,7 @@ function createRailwayIo(target) {
   ];
   return {
     deployment(role) {
-      return JSON.parse(
+      return parseDeploymentList(
         railway([
           "deployment",
           "list",
@@ -400,6 +429,7 @@ function createRailwayIo(target) {
           "1",
           "--json",
         ]),
+        role,
       );
     },
     probe(role, id, expected) {

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  parseDeploymentList,
   parseTarget,
   railwayFailureHint,
   verifyDeployment,
@@ -11,6 +12,7 @@ import {
   ids,
   mastra,
   openbot,
+  type ProbeResult,
   sha,
   target,
   url,
@@ -79,7 +81,7 @@ test("fails stale revisions and missing deployment metadata before contacting ru
   ]) {
     io.deployment = () => [row];
     await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
-      "mastra revision mismatch",
+      "mastra source revision missing or invalid",
     );
   }
   expect(calls).toEqual([]);
@@ -90,6 +92,8 @@ test("fails closed on each runtime check, including missing booleans and public 
   const goodProbe = io.probe;
   for (const [role, field] of [
     ["mastra", "identity"],
+    ["mastra", "deploymentIdentity"],
+    ["mastra", "revisionIdentity"],
     ["mastra", "model"],
     ["mastra", "core"],
     ["mastra", "gateway"],
@@ -99,6 +103,8 @@ test("fails closed on each runtime check, including missing booleans and public 
     ["mastra", "authorization"],
     ["mastra", "guidance"],
     ["openbot", "identity"],
+    ["openbot", "deploymentIdentity"],
+    ["openbot", "revisionIdentity"],
     ["openbot", "model"],
     ["openbot", "tenant"],
     ["openbot", "multiuser"],
@@ -147,17 +153,19 @@ test("requires true booleans and rejects absent or malformed deployment evidence
   );
   io.deployment = deployment;
   const probe = io.probe;
-  io.probe = (role, id) => ({
-    ...probe(role, id),
-    identity: undefined,
-  });
+  io.probe = (role, id) =>
+    ({
+      ...probe(role, id),
+      identity: undefined,
+    }) as unknown as ProbeResult;
   await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
     "mastra identity",
   );
-  io.probe = (role, id) => ({
-    ...probe(role, id),
-    identity: "true",
-  });
+  io.probe = (role, id) =>
+    ({
+      ...probe(role, id),
+      identity: "true",
+    }) as unknown as ProbeResult;
   await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
     "mastra identity",
   );
@@ -200,4 +208,14 @@ test("Railway CLI error diagnostics reveal only bounded status or known OS codes
       stderr: privateValue,
     }),
   ).toBe("transport error");
+});
+
+test("invalid Railway JSON or response shape fails without leaking raw payload", () => {
+  expect(parseDeploymentList("[]", "mastra")).toEqual([]);
+  expect(() => parseDeploymentList("not JSON", "mastra")).toThrow(
+    "mastra Railway deployment JSON invalid",
+  );
+  expect(() => parseDeploymentList("{}", "openbot")).toThrow(
+    "openbot Railway deployment response must be an array",
+  );
 });

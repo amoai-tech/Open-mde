@@ -39,7 +39,14 @@ type Failure =
   | "timeout"
   | "redirect"
   | "harness"
-  | "allowlist";
+  | "allowlist"
+  | "wrong-deployment"
+  | "wrong-revision"
+  | "no-provider"
+  | "wrong-auth-origin"
+  | "short-auth-secret"
+  | "personal"
+  | "single-user-with-provider";
 const qaToken = crypto.randomUUID();
 const qaGateway = crypto.randomUUID();
 
@@ -80,8 +87,13 @@ function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
     RAILWAY_PROJECT_ID: project,
     RAILWAY_ENVIRONMENT_ID: environment,
     RAILWAY_SERVICE_ID: role === "mastra" ? mastra : openbot,
-    RAILWAY_DEPLOYMENT_ID: role === "mastra" ? ids.mastra : ids.openbot,
-    RAILWAY_GIT_COMMIT_SHA: sha,
+    RAILWAY_DEPLOYMENT_ID:
+      failure === "wrong-deployment"
+        ? "wrong"
+        : role === "mastra"
+          ? ids.mastra
+          : ids.openbot,
+    RAILWAY_GIT_COMMIT_SHA: failure === "wrong-revision" ? "b".repeat(40) : sha,
     BOT_PROVIDER: expected.provider,
     BOT_MODEL: expected.model,
     MANAGED_AGENT_TOKEN: qaToken,
@@ -102,7 +114,17 @@ function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
         ? "mde-mastra.railway.internal:9999"
         : "other.internal:4000, mde-mastra.railway.internal:4213",
     OPENBOT_PUBLIC_URL: url,
-    OPENBOT_SINGLE_USER: "false",
+    OPENBOT_SINGLE_USER:
+      failure === "single-user-with-provider" ? "true" : "false",
+    OPENBOT_EDITION: failure === "personal" ? "personal" : "team",
+    GOOGLE_OAUTH_CLIENT_ID:
+      failure === "no-provider" ? "" : crypto.randomUUID(),
+    GOOGLE_OAUTH_CLIENT_SECRET: crypto.randomUUID(),
+    BETTER_AUTH_SECRET:
+      failure === "short-auth-secret" ? "short" : crypto.randomUUID(),
+    BETTER_AUTH_URL:
+      failure === "wrong-auth-origin" ? "https://other.example.invalid" : url,
+    INITIAL_ADMIN_EMAILS: "admin@example.invalid",
   };
 }
 
@@ -204,6 +226,9 @@ test("serialized remote probes execute both real HTTP contracts in a clean subpr
   expect(await executeProbe("mastra", "relocated-core")).toEqual(
     io.probe("mastra", ids.mastra),
   );
+  expect(await executeProbe("openbot", "single-user-with-provider")).toEqual(
+    io.probe("openbot", ids.openbot),
+  );
   expect(await executeProbe("openbot")).toEqual(
     io.probe("openbot", ids.openbot),
   );
@@ -231,7 +256,7 @@ test("serialized Mastra probe identifies transport, HTTP, roster, denial, JSON a
       ...Object.fromEntries([[check, false]]),
     });
     io.probe = (role, id) =>
-      role === "mastra" ? result : { identity: id === ids.openbot };
+      role === "mastra" ? result : fixture().io.probe(role, id);
     await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
       `mastra ${check} check failed`,
     );
@@ -247,6 +272,12 @@ test("serialized OpenBot probe reports private health and auth failures without 
     ["private-agent", "privateAgent"],
     ["harness", "tenant"],
     ["allowlist", "tenant"],
+    ["wrong-deployment", "deploymentIdentity"],
+    ["wrong-revision", "revisionIdentity"],
+    ["no-provider", "multiuser"],
+    ["wrong-auth-origin", "multiuser"],
+    ["short-auth-secret", "multiuser"],
+    ["personal", "multiuser"],
   ] as const) {
     const result = await executeProbe("openbot", failure);
     expect(result).toEqual({
@@ -259,7 +290,7 @@ test("serialized OpenBot probe reports private health and auth failures without 
       `openbot ${check} check failed`,
     );
   }
-});
+}, 20000);
 
 test("missing, ambiguous or malformed SSH evidence fails without printing payloads", () => {
   expect(() => parseProbeEvidence("MDE_CHECK:null", "mastra")).toThrow(
