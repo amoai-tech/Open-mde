@@ -202,7 +202,7 @@ On failure: stop rollout, identify first failing boundary, preserve evidence, ha
 
 Record in existing Linear task/PR: full reviewed SHA, service/deployment IDs and actual runtime versions, CI links, source/trigger read-back, before/after health and data evidence, screenshots/traces stored privately, recovery reference, unresolved defects and next action. Do not mark Done from Online, health 200, local tests or one QA account alone. Delete only your own clean unused merged worktree after proving all commits preserved. No public launch without explicit owner authorization.
 
-Proposed follow-up (not implemented by this guide): extend the existing read-only verifier to name missing source branch, unexpected source pin, trigger evidence and CI gating; keep strict runtime revision proof intact. Test fixtures first, then observe a normal authorized release. Track under SAN-1820 rather than creating a duplicate release system.
+The existing verifier checks source branch, permanent pin, trigger evidence and CI gating before the strict runtime checks. Append `--source-policy-only` to the scoped verifier command in section 6 to inspect both services even during a temporary candidate deployment. This mode does not certify runtime, customer acceptance or Profile. Empty trigger evidence fails certification; inspect the dashboard and subsequent real deployment events. Track unresolved drift and the next observed normal release under SAN-1820.
 
 ## 10. Official references and how to use them
 
