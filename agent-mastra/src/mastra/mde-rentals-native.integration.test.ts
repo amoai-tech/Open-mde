@@ -7,22 +7,22 @@ import { InMemoryStore } from "@mastra/core/storage";
 import { createTool } from "@mastra/core/tools";
 import { SQL } from "bun";
 import { createRentalDatabase } from "../../../examples/mde/rentals/db";
-import { mintActorToken } from "../../../examples/mde/rentals/token";
 import {
   createRentalTools,
   RequestViewingInputSchema,
   ViewingReceiptSchema,
 } from "../../../examples/mde/rentals/tools";
+import { createViewingActorAuthority, tokenForPrivateRun } from "./actor";
 import { createMdeRentalToolDefinitions } from "./mde-tools";
 import {
   type AuthorizedViewingResume,
   authorizeInitialPrivateRun,
   authorizeViewingResume,
-  viewingConsentFor,
 } from "./private-run-authority";
 import { fixtureRunConfig, fixtureSignedRun } from "./private-run-fixture";
 
 const url = process.env.MDE_RENTALS_QA_URL;
+const resolverUrl = process.env.MDE_ACTOR_RESOLVER_QA_URL;
 const listing = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 /**
@@ -184,7 +184,7 @@ test.skipIf(!url)(
 
 // Actual pinned Mastra suspend/resume engine and restricted disposable SQL. The model and
 // operator decision are deterministic fixtures; this does not certify OpenBot session transport.
-test.skipIf(!url)(
+test.skipIf(!url || !resolverUrl)(
   "native approval pauses the exact viewing, denial does not write, approval returns persisted receipt",
   async () => {
     const target = new URL(url!);
@@ -198,14 +198,22 @@ test.skipIf(!url)(
     const database = createRentalDatabase(
       new SQL({ url: url!, max: 2, connectionTimeout: 5 }),
     );
-    const actorId = "11111111-1111-4111-8111-111111111111";
-    const actorAuthority = {
-      tokenForRun: async () =>
-        mintActorToken({
-          profileId: actorId,
-          key: "qa-actor-token-secret-0123456789abcdef",
-        }),
-    };
+    const resolverTarget = new URL(resolverUrl!);
+    if (
+      resolverTarget.protocol !== "postgresql:" ||
+      resolverTarget.hostname !== "127.0.0.1" ||
+      resolverTarget.pathname !== "/mde_viewing_qa" ||
+      resolverTarget.username !== "mde_actor_resolver_login"
+    )
+      throw new Error("Only the disposable resolver database is permitted");
+    const resolver = new SQL({
+      url: resolverUrl!,
+      max: 2,
+      connectionTimeout: 5,
+    });
+    const actorId = "11111111-1111-4111-8111-111111111112";
+    const otherId = "22222222-2222-4222-8222-222222222223";
+    const tokenKey = "qa-actor-token-secret-0123456789abcdef";
     const provider = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -256,7 +264,6 @@ test.skipIf(!url)(
     let currentResume: AuthorizedViewingResume | null = null;
     let executions = 0;
     let resumedContext: unknown;
-    const service = createRentalTools({ database, actorAuthority });
     const storage = new InMemoryStore({ id: "qa-approval" });
     const store = await storage.getStore("workflows");
     if (!store) throw new Error("Missing approval storage");
@@ -264,11 +271,14 @@ test.skipIf(!url)(
       resume: AuthorizedViewingResume | null,
       toolCallId: string | undefined,
     ) {
-      const token = await actorAuthority.tokenForRun();
       return createRentalTools({
         database,
-        actorAuthority: { tokenForRun: async () => token },
-        viewingConsent: viewingConsentFor(resume, toolCallId, token),
+        ...(await createViewingActorAuthority(
+          resolver,
+          resume,
+          toolCallId,
+          tokenKey,
+        )),
       });
     }
     const tool = createTool({
@@ -306,15 +316,50 @@ test.skipIf(!url)(
           ...payload,
           requestKey: `rv:native-approval-${crypto.randomUUID()}`,
         };
-        const before = await service.listMyViewings({ limit: 50 });
         const initialCount = executions;
         const requestContext = new RequestContext();
         requestContext.set("qa-phase", "initial");
         const runId = crypto.randomUUID();
         const initial = fixtureSignedRun(runId);
+        const initialRun = await authorizeInitialPrivateRun(
+          store,
+          initial,
+          fixtureRunConfig,
+        );
+        if (!initialRun) throw Error("Missing authorized initial run");
+        const token = await tokenForPrivateRun(resolver, initialRun, tokenKey);
+        if (!token) throw Error("Missing resolved actor token");
+        const claims = JSON.parse(
+          Buffer.from(token.split(".")[0]!, "hex").toString("utf8"),
+        );
+        expect(claims.sub).toBe(actorId);
+        const otherRun = await authorizeInitialPrivateRun(
+          store,
+          fixtureSignedRun(crypto.randomUUID(), "qa-native-b"),
+          fixtureRunConfig,
+        );
+        if (!otherRun) throw Error("Missing other authorized run");
+        const otherToken = await tokenForPrivateRun(
+          resolver,
+          otherRun,
+          tokenKey,
+        );
+        if (!otherToken) throw Error("Missing other actor token");
         expect(
-          await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
-        ).not.toBeNull();
+          JSON.parse(
+            Buffer.from(otherToken.split(".")[0]!, "hex").toString("utf8"),
+          ).sub,
+        ).toBe(otherId);
+        const service = createRentalTools({
+          database,
+          actorAuthority: { tokenForRun: async () => token },
+        });
+        const otherService = createRentalTools({
+          database,
+          actorAuthority: { tokenForRun: async () => otherToken },
+        });
+        const before = await service.listMyViewings({ limit: 50 });
+        const otherBefore = await otherService.listMyViewings({ limit: 50 });
         expect(
           await authorizeInitialPrivateRun(store, initial, fixtureRunConfig),
         ).toBeNull();
@@ -372,6 +417,73 @@ test.skipIf(!url)(
             fixtureRunConfig,
           ),
         ).toBeNull();
+        // A new signed continuation cannot revive an expired original authorization.
+        const expiredAt = initialRun.exp;
+        const expiredBody = {
+          ...fixtureSignedRun(
+            crypto.randomUUID(),
+            "qa-native-a",
+            "qa-native-thread",
+            expiredAt + 60_000,
+          ),
+          runId,
+          toolCallId: approval?.toolCallId,
+          resumeData: { approved },
+        };
+        expect(
+          await authorizeViewingResume(
+            store,
+            expiredBody,
+            fixtureRunConfig,
+            () => expiredAt,
+          ),
+        ).toBeNull();
+        // Missing/malformed persisted expiry must not open a genuine pending snapshot.
+        for (const expires of [
+          undefined,
+          "NaN",
+          "Infinity",
+          "1e20",
+          "",
+          "-1",
+        ]) {
+          const alteredStore = {
+            supportsGuardedSnapshotWrites: () =>
+              store.supportsGuardedSnapshotWrites(),
+            persistWorkflowSnapshot: store.persistWorkflowSnapshot.bind(store),
+            loadWorkflowSnapshot: async (
+              ...args: Parameters<typeof store.loadWorkflowSnapshot>
+            ) => {
+              const snapshot = await store.loadWorkflowSnapshot(...args);
+              if (
+                snapshot &&
+                expires === undefined &&
+                args[0].workflowName === "mde-native-private-run-v1"
+              ) {
+                const value = { ...snapshot.value };
+                delete value.expires;
+                return { ...snapshot, value };
+              }
+              return snapshot &&
+                args[0].workflowName === "mde-native-private-run-v1"
+                ? {
+                    ...snapshot,
+                    value: {
+                      ...snapshot.value,
+                      ...(expires === undefined ? {} : { expires }),
+                    },
+                  }
+                : snapshot;
+            },
+          };
+          expect(
+            await authorizeViewingResume(
+              alteredStore,
+              resumeBody(approved),
+              fixtureRunConfig,
+            ),
+          ).toBeNull();
+        }
         const body = resumeBody(approved);
         currentResume = await authorizeViewingResume(
           store,
@@ -379,6 +491,42 @@ test.skipIf(!url)(
           fixtureRunConfig,
         );
         expect(currentResume).not.toBeNull();
+        expect(currentResume?.expiresAt).toBeLessThanOrEqual(initialRun.exp);
+        const bound = await createViewingActorAuthority(
+          resolver,
+          currentResume,
+          approval?.toolCallId,
+          tokenKey,
+        );
+        const boundToken = await bound.actorAuthority.tokenForRun();
+        if (approved) {
+          if (!boundToken) throw Error("Missing bound actor token");
+          const boundClaims = JSON.parse(
+            Buffer.from(boundToken.split(".")[0]!, "hex").toString("utf8"),
+          );
+          expect(boundClaims.sub).toBe(actorId);
+          expect(boundClaims.exp * 1000).toBeLessThanOrEqual(initialRun.exp);
+          expect(
+            await bound.viewingConsent.allowsViewing({
+              ...payload,
+              actorToken: boundToken,
+            }),
+          ).toBe(true);
+        } else expect(boundToken).toBeNull();
+        expect(
+          await bound.viewingConsent.allowsViewing({
+            ...payload,
+            actorToken: otherToken,
+          }),
+        ).toBe(false);
+        await expect(
+          createRentalTools({
+            database,
+            actorAuthority: { tokenForRun: async () => otherToken },
+            viewingConsent: bound.viewingConsent,
+          }).requestViewing(payload),
+        ).rejects.toThrow();
+
         expect(
           await authorizeViewingResume(store, body, fixtureRunConfig),
         ).toBeNull();
@@ -427,6 +575,9 @@ test.skipIf(!url)(
         for await (const _chunk of resumed.fullStream) {
         }
         const after = await service.listMyViewings({ limit: 50 });
+        expect(await otherService.listMyViewings({ limit: 50 })).toEqual(
+          otherBefore,
+        );
         if (approved) {
           expect(executions).toBe(initialCount + 1);
           expect(resumedContext).toBe("resumed");
@@ -452,6 +603,7 @@ test.skipIf(!url)(
     } finally {
       provider.stop(true);
       await database.close();
+      await resolver.close({ timeout: 5 });
     }
   },
   30_000,

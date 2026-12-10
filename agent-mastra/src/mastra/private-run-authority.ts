@@ -13,7 +13,6 @@ import { RentalError } from "../../../examples/mde/rentals/db";
 import {
   type RequestViewingInput,
   RequestViewingInputSchema,
-  type ViewingConsentAuthority,
 } from "../../../examples/mde/rentals/tools";
 import {
   isCurrentPrivateRun,
@@ -37,7 +36,7 @@ export type PrivateRunConfig = Readonly<{
 
 const RUN_WORKFLOW = "mde-native-private-run-v1";
 const APPROVAL_WORKFLOW = "mde-native-viewing-consent-v1";
-const authorized = new WeakSet<object>();
+const authorized = new WeakMap<object, number>();
 declare const granted: unique symbol;
 export type AuthorizedPrivateRun = VerifiedPrivateRun & {
   readonly [granted]: true;
@@ -51,6 +50,7 @@ export type AuthorizedViewingResume = Readonly<{
   run: AuthorizedPrivateRun;
   snapshotRunId: string;
   decision: boolean;
+  expiresAt: number;
   viewing: PendingViewing;
 }>;
 const authorizedResumes = new WeakSet<object>();
@@ -143,15 +143,25 @@ async function load(store: Store, workflowName: string, id: string) {
   }
 }
 
-function grant(run: VerifiedPrivateRun): AuthorizedPrivateRun {
-  authorized.add(run);
+function grant(
+  run: VerifiedPrivateRun,
+  expiresAt = run.exp,
+): AuthorizedPrivateRun {
+  authorized.set(run, expiresAt);
   return run as AuthorizedPrivateRun;
 }
 export function isCurrentAuthorizedRun(
   value: unknown,
   now = Date.now(),
 ): value is AuthorizedPrivateRun {
-  return isCurrentPrivateRun(value, now) && authorized.has(value);
+  return isCurrentPrivateRun(value, now) && (authorized.get(value) ?? 0) > now;
+}
+
+/** Effective authority lifetime, including the original suspended run's bound. */
+export function authorizedRunExpiresAt(
+  run: AuthorizedPrivateRun,
+): number | null {
+  return authorized.get(run) ?? null;
 }
 
 /** Claim only once across replicas and restarts. No in-memory replay cache. */
@@ -159,8 +169,9 @@ export async function authorizeInitialPrivateRun(
   store: Store,
   body: unknown,
   config: PrivateRunConfig,
-  now = Date.now(),
+  clock: () => number = Date.now,
 ): Promise<AuthorizedPrivateRun | null> {
+  const now = clock();
   const run = verifyPrivateRun(
     body,
     config.scopedKey,
@@ -176,7 +187,7 @@ export async function authorizeInitialPrivateRun(
     { phase: "initial", owner: owner(run), expires: String(run.exp) },
     now,
   );
-  return claimed && isCurrentPrivateRun(run) ? grant(run) : null;
+  return claimed && isCurrentPrivateRun(run, clock()) ? grant(run) : null;
 }
 
 /** Extract only the actual pending viewing call from the pinned Core 1.87.0 snapshot.
@@ -221,8 +232,9 @@ export async function authorizeViewingResume(
   store: Store,
   body: unknown,
   config: PrivateRunConfig,
-  now = Date.now(),
+  clock: () => number = Date.now,
 ): Promise<AuthorizedViewingResume | null> {
+  const now = clock();
   const request = record(body);
   const snapshotRunId = request?.runId;
   const toolCallId = request?.toolCallId;
@@ -253,9 +265,17 @@ export async function authorizeViewingResume(
     original.value?.owner !== owner(run)
   )
     return null;
+  const rawExpiry = original.value?.expires;
+  if (typeof rawExpiry !== "string" || !/^[0-9]{1,16}$/.test(rawExpiry))
+    return null;
+  const originalExpiry = Number(rawExpiry);
+  if (!Number.isSafeInteger(originalExpiry) || originalExpiry <= now)
+    return null;
+  const expiresAt = Math.min(originalExpiry, run.exp);
   const snapshot = await load(store, "agentic-loop", snapshotRunId);
   const viewing = pendingViewing(snapshot, snapshotRunId, toolCallId);
-  if (!viewing) return null;
+  if (!viewing || !isCurrentPrivateRun(run, clock()) || expiresAt <= clock())
+    return null;
   const payloadHash = viewingHash(viewing.input);
   const scope = hash([
     owner(run),
@@ -271,7 +291,8 @@ export async function authorizeViewingResume(
     { phase: "resume", owner: owner(run), scope, expires: String(run.exp) },
     now,
   );
-  if (!claim) return null;
+  if (!claim || !isCurrentPrivateRun(run, clock()) || expiresAt <= clock())
+    return null;
   const approvalId = hash([run.botId, snapshotRunId, toolCallId]);
   const firstDecision = await insertReceipt(
     store,
@@ -285,36 +306,44 @@ export async function authorizeViewingResume(
     if (existing?.status !== "success" || existing.value?.scope !== scope)
       return null;
   }
-  if (!isCurrentPrivateRun(run)) return null;
+  const completedAt = clock();
+  if (!isCurrentPrivateRun(run, completedAt) || expiresAt <= completedAt)
+    return null;
   const result = Object.freeze({
-    run: grant(run),
+    run: grant(run, expiresAt),
     snapshotRunId,
     decision: decision.approved,
+    expiresAt,
     viewing,
   });
   authorizedResumes.add(result);
   return result;
 }
 
-/** Tool-bound capability: not a browser/model flag. A forged or altered
- * operation, another tool call or expired authorization always denies.
- */
-export function viewingConsentFor(
+/** A resume must be genuine, approved, current and bound to the pending tool. */
+export function isCurrentViewingResume(
   resume: AuthorizedViewingResume | null,
   toolCallId: string | undefined,
-  trustedActorToken: string,
-): ViewingConsentAuthority {
-  return {
-    async allowsViewing(operation) {
-      return (
-        !!resume &&
-        authorizedResumes.has(resume) &&
-        resume.decision &&
-        isCurrentAuthorizedRun(resume.run) &&
-        toolCallId === resume.viewing.toolCallId &&
-        operation.actorToken === trustedActorToken &&
-        viewingHash(operation) === viewingHash(resume.viewing.input)
-      );
-    },
-  };
+  now = Date.now(),
+): resume is AuthorizedViewingResume {
+  return (
+    !!resume &&
+    authorizedResumes.has(resume) &&
+    resume.decision &&
+    isCurrentAuthorizedRun(resume.run, now) &&
+    resume.expiresAt > now &&
+    toolCallId === resume.viewing.toolCallId
+  );
+}
+
+/** Payload comparison only; the actor module owns token issuance and consent. */
+export function matchesAuthorizedViewing(
+  resume: AuthorizedViewingResume | null,
+  toolCallId: string | undefined,
+  operation: Readonly<RequestViewingInput>,
+): boolean {
+  return (
+    isCurrentViewingResume(resume, toolCallId) &&
+    viewingHash(operation) === viewingHash(resume.viewing.input)
+  );
 }

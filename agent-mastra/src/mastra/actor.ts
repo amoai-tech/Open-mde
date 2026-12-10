@@ -10,10 +10,16 @@ import {
   RentalError,
   toRentalError,
 } from "../../../examples/mde/rentals/db";
+import type { ActorAuthority } from "../../../examples/mde/rentals/token";
 import { mintActorToken } from "../../../examples/mde/rentals/token";
+import type { ViewingConsentAuthority } from "../../../examples/mde/rentals/tools";
 import {
   type AuthorizedPrivateRun,
+  type AuthorizedViewingResume,
+  authorizedRunExpiresAt,
   isCurrentAuthorizedRun,
+  isCurrentViewingResume,
+  matchesAuthorizedViewing,
 } from "./private-run-authority";
 import { isCurrentPrivateRun, type VerifiedPrivateRun } from "./verify-run";
 
@@ -115,17 +121,54 @@ export async function tokenForPrivateRun(
   if (!isCurrentAuthorizedRun(run)) return null;
   const profileId = await resolvePrivateRunProfile(sql, run);
   const now = Date.now();
+  const expiry = authorizedRunExpiresAt(run);
   // DB token timestamps are whole seconds; no positive lifetime remains in the same second.
   if (
     !profileId ||
     !isCurrentAuthorizedRun(run, now) ||
-    Math.floor(run.exp / 1000) <= Math.floor(now / 1000)
+    expiry === null ||
+    !Number.isSafeInteger(expiry) ||
+    Math.floor(expiry / 1000) <= Math.floor(now / 1000)
   )
     return null;
   return mintActorToken({
     profileId,
     key: tokenKey,
     now: new Date(now),
-    expiresAtMs: run.exp,
+    expiresAtMs: expiry,
   });
+}
+
+/** Only this server-owned factory issues the actor token for an approved
+ * resume. No opaque caller-supplied token or profile id can establish consent.
+ * The token is capped at both native assertion expiries and never persisted.
+ */
+export async function createViewingActorAuthority(
+  sql: SQL,
+  resume: AuthorizedViewingResume | null,
+  toolCallId: string | undefined,
+  tokenKey: string,
+): Promise<{
+  actorAuthority: ActorAuthority;
+  viewingConsent: ViewingConsentAuthority;
+}> {
+  const token = isCurrentViewingResume(resume, toolCallId)
+    ? await tokenForPrivateRun(sql, resume.run, tokenKey)
+    : null;
+  return {
+    actorAuthority: {
+      async tokenForRun() {
+        return isCurrentViewingResume(resume, toolCallId) ? token : null;
+      },
+    },
+    viewingConsent: {
+      async allowsViewing(operation) {
+        return (
+          token !== null &&
+          operation.actorToken === token &&
+          matchesAuthorizedViewing(resume, toolCallId, operation)
+        );
+      },
+    },
+  };
 }

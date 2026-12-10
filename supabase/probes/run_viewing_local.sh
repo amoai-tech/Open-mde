@@ -267,9 +267,6 @@ MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${p
   bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'
 sql -c 'revoke execute on function public.qa_actor_token(uuid,timestamp with time zone) from public,mde_business_login;' >/dev/null
 sql -c 'revoke execute on function public.qa_actor_token_at(uuid,timestamp with time zone,timestamp with time zone) from public,mde_business_login;' >/dev/null
-MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
-  bun test tests/mde-rentals-postgres.integration.test.ts agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
-
 # SAN-1780 isolated actor candidate. The real dedicated login, not a SET ROLE
 # from a privileged session, resolves only the pinned native development issuer.
 sql -c "alter role mde_actor_resolver_login login password '$qa_password';" >/dev/null
@@ -281,7 +278,7 @@ insert into public.profiles(id, identity_issuer, identity_subject, email) values
 SQL
 MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
-  bun test tests/mde-rentals-actor-postgres.integration.test.ts
+  bun test tests/mde-rentals-actor-postgres.integration.test.ts tests/mde-rentals-postgres.integration.test.ts agent-mastra/src/mastra/mde-rentals-native.integration.test.ts agent-mastra/src/mastra/private-run-authority.test.ts
 
 # The resolver also needs schema USAGE on its capability role.
 sql -c 'revoke usage on schema mde_private from mde_actor_resolver;' >/dev/null
