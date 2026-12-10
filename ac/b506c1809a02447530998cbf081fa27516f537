@@ -1,0 +1,24 @@
+app/tests/a2ui-frame.fixture.tsx
+  h_19419f0c5aa8e2 161,194-202,206-209,217-219,231-234,237-249
+app/tests/a2ui-frame.test.tsx
+  h_19419f0c5aa8e2 369-375,392-467
+app/tests/a2ui.test.tsx
+  h_19419f0c5aa8e2 491-494
+examples/mde/README.md
+  h_19419f0c5aa8e2 78-112
+examples/mde/agents.yaml
+  h_19419f0c5aa8e2 35-39
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 185-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "acb506c1809a02447530998cbf081fa27516f537",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
