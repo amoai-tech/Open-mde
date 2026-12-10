@@ -1,0 +1,31 @@
+agent-mastra/Dockerfile
+  s_5933a09328ceaf::t_da9b5ceffe10cc 17
+agent-mastra/src/mastra/index.test.ts
+  s_5933a09328ceaf::t_8965f651f1087b 470-474,482-487
+agent-mastra/src/mastra/index.ts
+  s_5933a09328ceaf::t_2281f105c8614f 353-354,418-424
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  s_5933a09328ceaf::t_d1e101bab7e761 64,101-104
+agent-mastra/src/mastra/mde-tools.test.ts
+  s_5933a09328ceaf::t_9e203fa6177605 44-50,66,270-293
+agent-mastra/src/mastra/rental-contract.ts
+  s_5933a09328ceaf::t_1aabb0153f66fc 32,34-41,243,251,274-281,301,310,321,323,362
+tests/mde-rentals-tools.test.ts
+  s_5933a09328ceaf::t_08960ca24790a1 285-307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "884c1337ae8bed61c3090a9c6b2203f4dcfddb5e",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
