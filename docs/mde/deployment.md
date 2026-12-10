@@ -9,6 +9,40 @@ MDE-specific operator steps complement [shared OpenBot deployment](../deployment
 - Record previous compatible deployments and configuration references. Before a stateful change, prove backup restoration on separate storage. Follow the shared deployment guide for the native PostgreSQL volume mount. Never attach a Fintech or legacy volume. Image rollback is not database rollback.
 - Use the existing GitHub source connection and reviewed SHA. If autodeploy is already building it, inspect that deployment rather than create another. A commit-pinned source does not automatically follow main. Do not upload a dirty worktree with an unscoped `railway up`. Preserve the profile service.
 
+### Development automatic deployment and reliability
+
+Use Railway's existing source settings, not another deployment workflow. For a branch-following source, enable [Wait for CI](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) and verify it on the actual trigger. This checks GitHub Actions workflow conclusions, not external checks; cancelled or skipped workflows can allow a deployment, and unfinished checks can time out. For a controlled runtime release require the exact reviewed commit and mandatory checks separately. An empty trigger list or an inaccessible dashboard does not prove Wait for CI is enabled. Do not recreate an existing source or trigger just to obtain a visible setting.
+
+Keep the OpenBot and Mastra watch paths paired using the conservative union of their current Dockerfile inputs. Use [Railway watch paths](https://docs.railway.com/builds/build-configuration#configure-watch-paths) relative to the repository root, which remains the build context:
+
+```text
+/app/**
+/shared/**
+/tokens/**
+/agent-mastra/**
+/examples/mde/**
+/extension/package.json
+/management-agent/package.json
+/package.json
+/bun.lock
+/tsconfig.base.json
+/release-policy.json
+/scripts/generate-app-config.ts
+/.dockerignore
+!/examples/mde/README.md
+!/examples/mde/.env.example
+```
+
+Profile uses `/examples/mde/data/**` and `/.dockerignore` with its existing Dockerfile. The paired patterns conservatively include Profile changes under the tenant; Profile's own revision can otherwise remain independent if its API contract is compatible. Before changing a Dockerfile or build inputs, review the paths together and include new required files. Never broadly exclude Markdown: tenant prompts and skills may be runtime inputs. The patterns exclude the deployment runbook and standalone verifier/tests. A local pattern match checks intended coverage, not Railway's actual trigger behavior. Verify skipped and triggered deployments on normal future commits, including a tenant prompt and shared source change.
+
+Remove a stale Mastra source pin only for the next authorized compatible runtime rollout, after verifying source controls and CI. Connecting a repository may immediately build it and can change triggers across environments; do not reconnect while release controls are unverified. Automatic service deployments are independent, not atomic. If compatibility or recovery cannot be proved, use the controlled release in section 3; never weaken the verifier to hide drift. A docs-only SHA mismatch can be diagnosed per service without forcing a stateful restart.
+
+OpenBot has an attached native PostgreSQL volume, so [Railway healthchecks](https://docs.railway.com/deployments/healthchecks#services-with-attached-volumes) cannot guarantee zero downtime. Keep readiness checks and the private service topology; reduce unnecessary deployments rather than changing timeouts, adding replicas, or moving the database without evidence. Correlate 5xx with deployment transitions using scoped HTTP and runtime logs; investigate application endpoints separately. Healthchecks are startup checks, not continuous monitoring.
+
+Use the native [Observability dashboard](https://docs.railway.com/observability) with OpenBot-only memory and volume monitors (above 1.7 GB RAM and 0.4 GB disk for the existing 2 GB and 500 MB limits). Recheck thresholds when limits change; confirm monitor settings and alert delivery separately. Native monitors require Pro; do not purchase a plan or introduce an external alert destination without authorization. Use existing notification settings for deployment failures; a configured monitor does not prove notification delivery.
+
+Enable daily [volume backups](https://docs.railway.com/volumes/backups) on the mounted MDE operational volume only; daily backups currently retain six days and are billed incrementally. Confirm schedule and completed backups independently. Preserve existing manual recovery points and the matching encryption key. Reuse an isolated logical restore rehearsal only for the version/data it actually covers; a logical restore is not a physical volume or native startup recovery test. Never apply a test restore to the active volume. Keep the Fintech volume unchanged.
+
 ## 2. Configure the existing services
 
 Keep the names `mde-openbot` and `mde-mastra` in each isolated environment. Mastra is private on port 4213; OpenBot serves port 3001. Both use `/health`; the existing development timeouts are 120s and 600s respectively. Change timeouts only for a measured startup issue.
@@ -55,6 +89,8 @@ bunx --bun bun@1.4.3 scripts/mde-deployment-check.mjs \
   --openbot "$OPENBOT_SERVICE_ID" --mastra "$MASTRA_SERVICE_ID" \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
 ```
+
+Before runtime probes and again before final success, the CLI verifies the explicitly scoped environment configuration and GitHub deployment triggers for OpenBot and Mastra: MDE repository, main branch, no permanent source commit pin, one visible matching trigger and Wait for CI enabled. The scoped environment config scalar may contain variable data; the CLI captures it only in memory and never prints it. It reports only named failures; missing trigger evidence fails closed without asserting that autodeploy is disabled. Append `--source-policy-only` to the command above for read-only policy diagnosis (same explicit target arguments; no runtime probes). Profile is not covered by this two-service verifier. See [agent Railway reference](railway.md).
 
 The verifier uses scoped Railway deployment-list metadata and `railway ssh` to execute an inline Bun program inside both containers. Railway documents newest-first deployment listing and the `--limit 1` lookup ([CLI reference](https://docs.railway.com/cli/deployment)). The verifier checks the newest deployment for each service (not an older success), full source SHA and runtime deployment identity, configured provider/model, actual bundled Mastra Core (manifest under the runtime’s MASTRA_PROJECT_ROOT, default /app), native private gateway, exactly one Ask MDE agent, capability auth and guidance contract, public/private health, tenant mode and configured native Google OAuth (client ID and secret presence, Better Auth secret length and public origin, admin configuration; no secret values), native harness image, exact Mastra allowlist entry and public origin. It repeats deployment identity checks at the end. It exits 1 on drift, failed or missing evidence, or a changing deployment; 0 means infrastructure verification only. It never prints raw CLI responses, environment values, headers, tokens, arbitrary errors or customer data. It performs read-only metadata and HTTP GET probes and does not deploy or mutate storage.
 

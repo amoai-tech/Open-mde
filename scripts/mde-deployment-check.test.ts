@@ -4,6 +4,7 @@ import {
   parseTarget,
   railwayFailureHint,
   verifyDeployment,
+  verifySourcePolicy,
 } from "./mde-deployment-check.mjs";
 import {
   args,
@@ -227,4 +228,130 @@ test("invalid Railway JSON or response shape fails without leaking raw payload",
   expect(() => parseDeploymentList("{}", "openbot")).toThrow(
     "openbot Railway deployment response must be an array",
   );
+});
+
+const repo = "amoai-tech/Open-mde";
+
+function sourceEvidence() {
+  return {
+    data: {
+      environment: {
+        id: target.environment,
+        projectId: target.project,
+        config: {
+          services: Object.fromEntries(
+            [target.openbot, target.mastra].map((id) => [
+              id,
+              { source: { repo, branch: "main" } },
+            ]),
+          ),
+        },
+      },
+      openbot: {
+        edges: [
+          { node: { repository: repo, branch: "main", checkSuites: true } },
+        ],
+        pageInfo: { hasNextPage: false },
+      },
+      mastra: {
+        edges: [
+          { node: { repository: repo, branch: "main", checkSuites: true } },
+        ],
+        pageInfo: { hasNextPage: false },
+      },
+    },
+  };
+}
+
+test("source policy verifies both scoped main triggers without a source pin", () => {
+  const reports: string[] = [];
+  verifySourcePolicy(target, JSON.stringify(sourceEvidence()), (m: string) =>
+    reports.push(m),
+  );
+  expect(reports).toHaveLength(2);
+  expect(reports.every((m) => m.includes("source policy passed"))).toBe(true);
+});
+
+test("source policy names pins, missing trigger evidence and disabled Wait for CI without leaking data", () => {
+  const evidence = sourceEvidence();
+  const privateMarker = crypto.randomUUID();
+  const source =
+    evidence.data.environment.config.services[target.mastra].source;
+  Object.assign(source, { branch: privateMarker, commitSha: sha });
+  evidence.data.mastra.edges = [];
+  evidence.data.openbot.edges[0].node.checkSuites = false;
+  const reports: string[] = [];
+  expect(() =>
+    verifySourcePolicy(target, JSON.stringify(evidence), (m: string) =>
+      reports.push(m),
+    ),
+  ).toThrow("source policy verification failed");
+  const report = reports.join("\n");
+  expect(report).toContain("mastra source commit pin");
+  expect(report).toContain("mastra source branch");
+  expect(report).toContain("mastra trigger evidence missing");
+  expect(report).toContain("openbot Wait for CI disabled");
+  expect(report).not.toContain(privateMarker);
+  expect(report).not.toContain(sha);
+});
+
+test("source policy rejects wrong scope, missing or malformed evidence and ambiguous triggers", () => {
+  for (const mutate of [
+    (x: ReturnType<typeof sourceEvidence>) => {
+      x.data.environment.projectId = target.mastra;
+    },
+    (x: ReturnType<typeof sourceEvidence>) => {
+      delete (x.data.environment.config.services as Record<string, unknown>)[
+        target.openbot
+      ];
+    },
+    (x: ReturnType<typeof sourceEvidence>) => {
+      x.data.openbot.edges.push(x.data.openbot.edges[0]);
+    },
+    (x: ReturnType<typeof sourceEvidence>) => {
+      x.data.openbot.pageInfo.hasNextPage = true;
+    },
+    (x: ReturnType<typeof sourceEvidence>) => {
+      Object.assign(x.data.openbot.edges[0].node, { checkSuites: "true" });
+    },
+    (x: ReturnType<typeof sourceEvidence>) => {
+      x.data.openbot.edges[0].node.repository = "other/repo";
+    },
+  ]) {
+    const x = sourceEvidence();
+    mutate(x);
+    expect(() =>
+      verifySourcePolicy(target, JSON.stringify(x), () => {}),
+    ).toThrow();
+  }
+  for (const invalid of [
+    "not JSON",
+    "null",
+    "{}",
+    '{"errors":[{"message":"private marker"}]}',
+  ]) {
+    expect(() => verifySourcePolicy(target, invalid, () => {})).toThrow();
+  }
+});
+
+test("source-only mode retains explicit scoped target validation", () => {
+  expect(parseTarget([...args, "--source-policy-only"])).toEqual({
+    ...target,
+    "source-policy-only": true,
+  });
+});
+
+test("does not report runtime success if source policy fails its final readback", async () => {
+  const { io, reports } = fixture();
+  await expect(
+    verifyDeployment(target, expected, io, () => {
+      const drift = sourceEvidence();
+      Object.assign(
+        drift.data.environment.config.services[target.openbot].source,
+        { commitSha: sha },
+      );
+      verifySourcePolicy(target, JSON.stringify(drift), io.report);
+    }),
+  ).rejects.toThrow("source policy verification failed");
+  expect(reports.some((m) => m.startsWith("PASS:"))).toBe(false);
 });

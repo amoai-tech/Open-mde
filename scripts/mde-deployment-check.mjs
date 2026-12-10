@@ -19,6 +19,7 @@ export function parseTarget(args) {
     mastra: { type: "string" },
     url: { type: "string" },
     sha: { type: "string" },
+    "source-policy-only": { type: "boolean" },
   };
   const { values } = parseArgs({
     args,
@@ -138,7 +139,12 @@ async function checkedDeployment(target, io, role) {
   return id;
 }
 
-export async function verifyDeployment(target, expected, io) {
+export async function verifyDeployment(
+  target,
+  expected,
+  io,
+  recheckSource = () => {},
+) {
   const mastra = await checkedDeployment(target, io, "mastra");
   const openbot = await checkedDeployment(target, io, "openbot");
   for (const [role, id] of [
@@ -161,6 +167,7 @@ export async function verifyDeployment(target, expected, io) {
       "Deployment changed during verification",
     );
   }
+  await recheckSource();
   io.report(
     "PASS: infrastructure verified for selected instances; not customer acceptance (other replicas, Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
   );
@@ -424,6 +431,89 @@ export function parseDeploymentList(output, role) {
   return rows;
 }
 
+// The public ServiceSource type exposes only repo/image, not the source pin.
+// Read the explicitly scoped EnvironmentConfig scalar and project/trigger
+// metadata. The scalar may include secret references; never report raw JSON.
+export function verifySourcePolicy(target, output, report) {
+  let response;
+  try {
+    response = JSON.parse(output);
+  } catch {
+    throw new CheckFailure("Railway source policy JSON invalid");
+  }
+  requireCheck(!response?.errors?.length, "Railway source policy API error");
+  const data = response?.data;
+  const environment = data?.environment;
+  requireCheck(
+    environment?.id === target.environment &&
+      environment?.projectId === target.project,
+    "Railway source policy target mismatch or missing evidence",
+  );
+  const repo = "amoai-tech/Open-mde";
+  let failed = false;
+  for (const role of ["mastra", "openbot"]) {
+    const source =
+      environment.config?.services?.[serviceId(target, role)]?.source;
+    const connection = data[role];
+    const errors = [];
+    if (!source || typeof source !== "object" || Array.isArray(source)) {
+      errors.push("source configuration missing");
+    } else {
+      if (source.repo !== repo) errors.push("source repository mismatch");
+      if (source.branch !== "main") errors.push("source branch must be main");
+      if (source.commitSha != null) errors.push("source commit pin present");
+    }
+    const edges = connection?.edges;
+    if (!Array.isArray(edges) || connection?.pageInfo?.hasNextPage !== false) {
+      errors.push("trigger evidence incomplete or ambiguous");
+    } else if (edges.length === 0) {
+      errors.push("trigger evidence missing (absent or not visible)");
+    } else if (edges.length !== 1) {
+      errors.push("trigger evidence ambiguous");
+    } else {
+      const trigger = edges[0]?.node;
+      if (trigger?.repository !== repo || trigger?.branch !== "main") {
+        errors.push("trigger repository or branch mismatch");
+      }
+      if (trigger?.checkSuites === false) errors.push("Wait for CI disabled");
+      else if (trigger?.checkSuites !== true)
+        errors.push("Wait for CI evidence missing or invalid");
+    }
+    if (errors.length) {
+      failed = true;
+      for (const error of errors) report(`${role} ${error}`);
+    } else {
+      report(`${role}: source policy passed`);
+    }
+  }
+  requireCheck(!failed, "Railway source policy verification failed");
+}
+
+function sourcePolicy(target) {
+  // Fixed GraphQL document + validated scoped UUID arguments. The environment
+  // config scalar can contain variable data; keep it only in process memory.
+  // Never log it, query separate variables, or invoke a mutation. Live schema:
+  // environment.config, deploymentTriggers and DeploymentTrigger.checkSuites.
+  const query =
+    "query($e:String!,$p:String!,$o:String!,$m:String!){environment(id:$e){id projectId config} openbot:deploymentTriggers(projectId:$p,environmentId:$e,serviceId:$o,first:2){edges{node{repository branch checkSuites}} pageInfo{hasNextPage}} mastra:deploymentTriggers(projectId:$p,environmentId:$e,serviceId:$m,first:2){edges{node{repository branch checkSuites}} pageInfo{hasNextPage}}}";
+  verifySourcePolicy(
+    target,
+    railway([
+      "api",
+      query,
+      "--raw-var",
+      `e=${target.environment}`,
+      "--raw-var",
+      `p=${target.project}`,
+      "--raw-var",
+      `o=${target.openbot}`,
+      "--raw-var",
+      `m=${target.mastra}`,
+    ]),
+    (message) => console.log(message),
+  );
+}
+
 function createRailwayIo(target) {
   const scope = (role) => [
     "--project",
@@ -473,6 +563,13 @@ function createRailwayIo(target) {
 
 async function main() {
   const target = parseTarget(process.argv.slice(2));
+  sourcePolicy(target);
+  if (target["source-policy-only"]) {
+    console.log(
+      "PASS: source policy verified; runtime and customer acceptance not checked",
+    );
+    return;
+  }
   const { model } = parse(
     await file(new URL("../examples/mde/model.yaml", import.meta.url)).text(),
   );
@@ -490,7 +587,9 @@ async function main() {
       /^\d+\.\d+\.\d+$/.test(expected.core ?? ""),
     "Invalid reviewed tenant model or Core pin",
   );
-  await verifyDeployment(target, expected, createRailwayIo(target));
+  await verifyDeployment(target, expected, createRailwayIo(target), () =>
+    sourcePolicy(target),
+  );
 }
 
 if (import.meta.main) {

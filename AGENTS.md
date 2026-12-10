@@ -77,7 +77,7 @@ whoever gave you the task.
 
 ## MDE tenant rules
 
-MDE is prelaunch. Before editing identity, data, agents, UI, shared code or deployment, read the matching section of [full agent rules](docs/mde/agent-rules.md) and the exact Linear task. For tenant setup, see [quick start](README.md#mde-local-quick-start) and [tenant notes](examples/mde/README.md).
+MDE is prelaunch. Before editing identity, data, agents, UI, shared code or deployment, read the matching section of [full agent rules](docs/mde/agent-rules.md) and the exact Linear task. For tenant setup, see [quick start](README.md#mde-local-quick-start) and [tenant notes](examples/mde/README.md). Before Railway configuration or release work, read the [MDE Railway reference](docs/mde/railway.md) and [operator runbook](docs/mde/deployment.md).
 - **Build now, certify later.** No commercial eligibility, listing-claim paperwork, broker certification, property/photo rights approvals, moderation, publication, freshness or booking gates during development. Preserve lawful media and truthful provenance. Public launch needs explicit owner authorization.
 - **Security is mandatory.** Server-side authentication, authorization, verified roles, membership, actor/record ownership, RLS, privacy, two-user isolation, secrets, consent, atomicity, idempotency and audit remain intact. Shared bots/computers are not isolation boundaries. Never invent facts or expose private data to public research.
 - **Reuse before building:** native OpenBot (configure `examples/mde/` first), then CopilotKit/AG-UI, Mastra and Supabase as relevant. Use the matching specialist skill. One identity, one Ask MDE with ten skills, one CopilotKit runtime; preserve canonical data and upstream compatibility.
