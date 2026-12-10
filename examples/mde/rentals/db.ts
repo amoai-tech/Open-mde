@@ -30,9 +30,10 @@ export const BUSINESS_DATABASE_POOL_SIZE = 4;
  */
 const BUSINESS_PROJECT_REF = "gczueoawsjyockieqqqg";
 /** The verified session-pooler host and the project's own direct host. Nothing else. */
+const BUSINESS_DIRECT_HOST = `db.${BUSINESS_PROJECT_REF}.supabase.co`;
 const BUSINESS_HOSTS = new Set([
   "aws-2-us-east-1.pooler.supabase.com",
-  `db.${BUSINESS_PROJECT_REF}.supabase.co`,
+  BUSINESS_DIRECT_HOST,
 ]);
 
 export type BusinessDatabaseConfig = Readonly<{ url: URL; ca: string }>;
@@ -90,6 +91,12 @@ function restrictedDatabaseConfig(
   } catch {
     invalidConfiguration();
   }
+  const hostname = url.hostname.toLowerCase();
+  // Supavisor routes using the project suffix; direct PostgreSQL uses the role itself.
+  const expectedUsername =
+    hostname === BUSINESS_DIRECT_HOST
+      ? login
+      : `${login}.${BUSINESS_PROJECT_REF}`;
   if (
     (url.protocol !== "postgresql:" && url.protocol !== "postgres:") ||
     url.port !== "5432" ||
@@ -97,8 +104,8 @@ function restrictedDatabaseConfig(
     url.hash !== "" ||
     url.search !== "" ||
     !url.password ||
-    !BUSINESS_HOSTS.has(url.hostname.toLowerCase()) ||
-    username !== `${login}.${BUSINESS_PROJECT_REF}`
+    !BUSINESS_HOSTS.has(hostname) ||
+    username !== expectedUsername
   ) {
     invalidConfiguration();
   }

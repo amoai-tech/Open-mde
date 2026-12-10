@@ -90,6 +90,38 @@ describe("business database configuration", () => {
       ).toThrow(RentalError);
   });
 
+  test("direct and session pooler hosts require their respective restricted login format", () => {
+    const direct = "db.gczueoawsjyockieqqqg.supabase.co";
+    const resolver = "mde_actor_resolver_login";
+    expect(
+      businessDatabaseConfig(
+        env(url({ host: direct, role: "mde_business_login" })),
+      ).url.hostname,
+    ).toBe(direct);
+    expect(() => businessDatabaseConfig(env(url({ host: direct })))).toThrow(
+      RentalError,
+    );
+    expect(() =>
+      businessDatabaseConfig(env(url({ role: "mde_business_login" }))),
+    ).toThrow(RentalError);
+    const resolverEnv = (host: string, role: string) => ({
+      MDE_IDENTITY_ISSUER: "mde-native-development",
+      MDE_BUSINESS_CA_PEM: CA,
+      MDE_ACTOR_RESOLVER_DATABASE_URL: url({ host, role }),
+    });
+    expect(
+      actorResolverDatabaseConfig(resolverEnv(direct, resolver)).url.hostname,
+    ).toBe(direct);
+    expect(() =>
+      actorResolverDatabaseConfig(
+        resolverEnv(direct, `${resolver}.gczueoawsjyockieqqqg`),
+      ),
+    ).toThrow(RentalError);
+    expect(() =>
+      actorResolverDatabaseConfig(resolverEnv(HOST, resolver)),
+    ).toThrow(RentalError);
+  });
+
   test("never echoes the DSN or the password when it refuses", () => {
     const cases = [
       env(`not a url ${DSN_VALUE}`),

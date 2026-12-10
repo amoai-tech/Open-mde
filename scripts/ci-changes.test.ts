@@ -522,6 +522,13 @@ describe("a pull request push", () => {
       "tests/mde-profile-postgres.integration.test.ts",
       "tests/mde-rentals-postgres.integration.test.ts",
       "examples/mde/rentals/tools.ts",
+      "agent-mastra/src/mastra/index.ts",
+      "agent-mastra/src/mastra/mde-tools.ts",
+      "agent-mastra/src/mastra/mde-rentals-native.integration.test.ts",
+      "agent-mastra/src/mastra/actor.ts",
+      "agent-mastra/src/mastra/verify-run.ts",
+      "agent-mastra/package.json",
+      "agent-mastra/bun.lock",
     ]) {
       const decision = decide(
         "ci",

@@ -76,6 +76,20 @@ describe("rental row mapping", () => {
     expect(listing.updatedAt).toBe("2026-12-02T17:00:00.123456Z");
   });
 
+  test("valid canonical measurements are not rejected by arbitrary adapter limits", () => {
+    const listing = mapRentalRow(
+      rentalRow({
+        bedrooms: 1001,
+        bathrooms: "999.9",
+        size_sqm: "1000001.25",
+      }),
+    );
+    expect(listing.listingId).toBe(LISTING_ID);
+    expect(listing.bedrooms).toBe(1001);
+    expect(listing.bathrooms).toBe(999.9);
+    expect(listing.sizeSqm).toBe(1000001.25);
+  });
+
   test("unknown stays unknown instead of becoming zero or a guess", () => {
     const listing = mapRentalRow(
       rentalRow({

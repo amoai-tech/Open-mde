@@ -97,63 +97,76 @@ const database = createRentalDatabaseAccess(() => {
   return createRentalDatabase(connectBusinessDatabase(config));
 });
 
-const service = createRentalTools({
-  database,
-  actorAuthority: unavailableActorAuthority(),
-});
+/** Build definitions with an explicitly supplied database; private authority stays fail-closed. */
+export function createMdeRentalToolDefinitions(database: RentalDatabase) {
+  const service = createRentalTools({
+    database,
+    actorAuthority: unavailableActorAuthority(),
+  });
 
-export const searchRentalsTool = createTool({
-  id: "searchRentals",
-  description:
-    "Search MDE's own rental inventory by neighborhood, monthly budget, currency, bedrooms and " +
-    "furnishing. Returns real listings with a stable listing id, monthly price and currency, " +
-    "bedrooms, size, amenities and a location only when the listing has both coordinates. " +
-    "`returned` counts this page, not a total. An empty list is a real empty result, not an error. " +
-    "A requested budget filters only listings priced in that currency; it does not convert prices. " +
-    "When the person states a monthly budget, always pass maxMonthly with the currency they stated " +
-    "(COP for pesos, USD for dollars; never convert between them); omitting maxMonthly returns " +
-    "listings above their budget. " +
-    "Availability is never implied.",
-  inputSchema: SearchRentalsInputSchema,
-  outputSchema: SearchRentalsOutputSchema,
-  execute: async (input) => service.searchRentals(input),
-});
+  const searchRentalsTool = createTool({
+    id: "searchRentals",
+    description:
+      "Search MDE's own rental inventory by neighborhood, monthly budget, currency, bedrooms and " +
+      "furnishing. Returns real listings with a stable listing id, monthly price and currency, " +
+      "bedrooms, size, amenities and a location only when the listing has both coordinates. " +
+      "`returned` counts this page, not a total. An empty list is a real empty result, not an error. " +
+      "A requested budget filters only listings priced in that currency; it does not convert prices. " +
+      "When the person states a monthly budget, always pass maxMonthly with the currency they stated " +
+      "(COP for pesos, USD for dollars; never convert between them); omitting maxMonthly returns " +
+      "listings above their budget. " +
+      "Availability is never implied.",
+    inputSchema: SearchRentalsInputSchema,
+    outputSchema: SearchRentalsOutputSchema,
+    execute: async (input) => service.searchRentals(input),
+  });
 
-export const getRentalDetailsTool = createTool({
-  id: "getRentalDetails",
-  description:
-    "Read one MDE rental listing by the stable listing id returned by searchRentals. " +
-    "Deterministic: it never scans a search page and never substitutes another listing. " +
-    "`found: false` means this id is not an MDE listing; do not present it as one.",
-  inputSchema: GetRentalDetailsInputSchema,
-  outputSchema: GetRentalDetailsOutputSchema,
-  execute: async (input) => service.getRentalDetails(input),
-});
+  const getRentalDetailsTool = createTool({
+    id: "getRentalDetails",
+    description:
+      "Read one MDE rental listing by the stable listing id returned by searchRentals. " +
+      "Deterministic: it never scans a search page and never substitutes another listing. " +
+      "`found: false` means this id is not an MDE listing; do not present it as one.",
+    inputSchema: GetRentalDetailsInputSchema,
+    outputSchema: GetRentalDetailsOutputSchema,
+    execute: async (input) => service.getRentalDetails(input),
+  });
 
-export const requestViewingTool = createTool({
-  id: "requestViewing",
-  description:
-    "Request a viewing for one MDE listing at a specific future time. The signed-in customer is " +
-    "identified by the server; never pass an identity and never ask for one. Returns the persisted " +
-    "receipt with the lead id, showing id and stored status. The status `requested` is not a " +
-    "confirmation and the time is not verified availability. Reuse the same requestKey when " +
-    "retrying the same request; use a new requestKey for a new intent. If the result is unknown, " +
-    "retry with the same key before saying it failed.",
-  inputSchema: RequestViewingInputSchema,
-  outputSchema: ViewingReceiptSchema,
-  execute: async (input) => service.requestViewing(input),
-});
+  const requestViewingTool = createTool({
+    id: "requestViewing",
+    description:
+      "Request a viewing for one MDE listing at a specific future time. The signed-in customer is " +
+      "identified by the server; never pass an identity and never ask for one. Returns the persisted " +
+      "receipt with the lead id, showing id and stored status. The status `requested` is not a " +
+      "confirmation and the time is not verified availability. Reuse the same requestKey when " +
+      "retrying the same request; use a new requestKey for a new intent. If the result is unknown, " +
+      "retry with the same key before saying it failed.",
+    inputSchema: RequestViewingInputSchema,
+    outputSchema: ViewingReceiptSchema,
+    execute: async (input) => service.requestViewing(input),
+  });
 
-export const listMyViewingsTool = createTool({
-  id: "listMyViewings",
-  description:
-    "List the signed-in customer's own viewing requests, newest first, with their persisted " +
-    "showing and lead status. Scoped by the server to that customer. Pass the returned " +
-    "nextCursor's beforeAt and beforeId to read the next older page.",
-  inputSchema: ListMyViewingsInputSchema,
-  outputSchema: ListMyViewingsOutputSchema,
-  execute: async (input) => service.listMyViewings(input),
-});
+  const listMyViewingsTool = createTool({
+    id: "listMyViewings",
+    description:
+      "List the signed-in customer's own viewing requests, newest first, with their persisted " +
+      "showing and lead status. Scoped by the server to that customer. Pass the returned " +
+      "nextCursor's beforeAt and beforeId to read the next older page.",
+    inputSchema: ListMyViewingsInputSchema,
+    outputSchema: ListMyViewingsOutputSchema,
+    execute: async (input) => service.listMyViewings(input),
+  });
+
+  return {
+    searchRentalsTool,
+    getRentalDetailsTool,
+    requestViewingTool,
+    listMyViewingsTool,
+  };
+}
+
+const { searchRentalsTool, getRentalDetailsTool } =
+  createMdeRentalToolDefinitions(database);
 
 /** The tool map the Ask MDE agent receives. Stable keys, one per reviewed operation. */
 export const mdeRentalTools = {

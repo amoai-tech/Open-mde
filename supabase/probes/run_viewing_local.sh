@@ -259,7 +259,7 @@ echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owne
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 test -n "$port"
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
-  bun test tests/mde-rentals-postgres.integration.test.ts
+  bun test tests/mde-rentals-postgres.integration.test.ts agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
 
 # SAN-1780 isolated actor candidate. The real dedicated login, not a SET ROLE
 # from a privileged session, resolves only the pinned native development issuer.
