@@ -1,3 +1,4 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- Test-only paths come from mkdtempSync and fixed fixture names (or the checked-out skill index); no external path input. */
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
@@ -15,6 +16,49 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+function seedFixture(file: (path: string, contents: string) => void) {
+  file("agent-mastra/source.ts", "export const model = 1;");
+  file("supabase/schemas/example.sql", "select 1;");
+  file("supabase/.temp/local.sql", "select 2;");
+  file("supabase/SEED.SQL", "select 3;");
+  file("app/src/lib/mde/example.ts", "export const result = 1;");
+  file("agent-langgraph-ts/source.ts", "export const other = 1;");
+  file("app/src/lib/mdextra/example.ts", "export const other = 2;");
+  file("app/tests/mdextra/example.ts", "export const other = 3;");
+  file("tests/mdextra/example.ts", "export const other = 4;");
+  file("app/src/lib/apps/discovery.ts.bak.ts", "export const other = 5;");
+  file("app/src/lib/mde-discovery.ts", "export const discovery = 1;");
+  file("app/tests/mde-discovery.test.tsx", "export const discovery = 2;");
+  file("app/tests/discovery-contract.test.ts", "export const discovery = 3;");
+  file("tests/mde-identity.test.ts", "export const identity = 1;");
+  file(
+    "app/src/lib/api/generated/agents/agents.ts",
+    "export const generated = 1;",
+  );
+  file("app/src/lib/mde/generated/example.ts", "export const generated = 2;");
+  file("mobile/src/api/Generated/client.ts", "export const generated = 3;");
+  file("app/src/lib/api/handwritten.ts", "export const client = 1;");
+  file(".gitignore", ".mde-dev-tools/\ngraphify-out/\n");
+}
+
+function writeFakeCli(bin: string) {
+  writeFileSync(
+    join(bin, "graphify"),
+    `${[
+      "#!/bin/sh",
+      '[ "$GRAPHIFY_NO_AUTO_REFRESH" = 1 ] && [ "$GRAPHIFY_BACKEND" = none ] && [ "$GRAPHIFY_QUERY_LOG_DISABLE" = 1 ] || exit 99',
+      'printf "%s\\n" "$@" > "$(dirname "$0")/calls"',
+      'if [ "$1" = extract ]; then',
+      '  find . -type f | sort > "$(dirname "$0")/scan"',
+      '  [ ! -e "$(dirname "$0")/fail" ] || exit 9',
+      "  mkdir -p graphify-out",
+      '  printf \'%s\' \'{"nodes":[{"id":"example"}],"links":[]}\' > graphify-out/graph.json',
+      "fi",
+    ].join("\n")}\n`,
+    { mode: 0o700 },
+  );
+}
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "mde-graphify-test-"));
@@ -39,20 +83,7 @@ function fixture() {
   }
   const python = spawnSync("which", ["python3"], { encoding: "utf8" });
   symlinkSync(python.stdout.trim(), join(bin, "python"));
-  file("agent-mastra/source.ts", "export const model = 1;");
-  file("supabase/schemas/example.sql", "select 1;");
-  file("supabase/.temp/local.sql", "select 2;");
-  file("supabase/SEED.SQL", "select 3;");
-  file("app/src/lib/mde/example.ts", "export const result = 1;");
-  file("agent-langgraph-ts/source.ts", "export const other = 1;");
-  file(
-    "app/src/lib/api/generated/agents/agents.ts",
-    "export const generated = 1;",
-  );
-  file("app/src/lib/mde/generated/example.ts", "export const generated = 2;");
-  file("mobile/src/api/Generated/client.ts", "export const generated = 3;");
-  file("app/src/lib/api/handwritten.ts", "export const client = 1;");
-  file(".gitignore", ".mde-dev-tools/\ngraphify-out/\n");
+  seedFixture(file);
   git("init", "-q");
   git("add", ".");
   git(
@@ -65,21 +96,7 @@ function fixture() {
     "fixture",
   );
   file("agent-mastra/untracked.ts", "export const local = 1;");
-  writeFileSync(
-    join(bin, "graphify"),
-    `${[
-      "#!/bin/sh",
-      '[ "$GRAPHIFY_NO_AUTO_REFRESH" = 1 ] && [ "$GRAPHIFY_BACKEND" = none ] && [ "$GRAPHIFY_QUERY_LOG_DISABLE" = 1 ] || exit 99',
-      'printf "%s\\n" "$@" > "$(dirname "$0")/calls"',
-      'if [ "$1" = extract ]; then',
-      '  find . -type f | sort > "$(dirname "$0")/scan"',
-      '  [ ! -e "$(dirname "$0")/fail" ] || exit 9',
-      "  mkdir -p graphify-out",
-      '  printf \'%s\' \'{"nodes":[{"id":"example"}],"links":[]}\' > graphify-out/graph.json',
-      "fi",
-    ].join("\n")}\n`,
-    { mode: 0o700 },
-  );
+  writeFakeCli(bin);
   const run = (...args: string[]) =>
     spawnSync("bash", [join(scripts, "mde-graphify.sh"), ...args], {
       cwd: root,
@@ -93,7 +110,10 @@ test.skipIf(process.platform === "win32")(
   () => {
     const f = fixture();
     try {
-      expect(f.run("status").status).not.toBe(0);
+      for (const result of [f.run("status"), f.run("query", "managedAgent")]) {
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain("Build the local graph first");
+      }
       for (const flag of ["--help", "-v", "--"]) {
         const result = f.run("query", flag);
         expect(result.status).toBe(2);
@@ -115,11 +135,22 @@ test.skipIf(process.platform === "win32")(
       expect(scan).not.toContain("untracked.ts");
       expect(scan).not.toContain("supabase/.temp");
       expect(scan).not.toContain("agent-langgraph-ts/");
+      expect(scan).not.toContain("mdextra/");
+      expect(scan).not.toContain("discovery.ts.bak.ts");
+      expect(scan).toContain("app/src/lib/mde-discovery.ts");
+      expect(scan).toContain("app/tests/mde-discovery.test.tsx");
+      expect(scan).toContain("app/tests/discovery-contract.test.ts");
+      expect(scan).toContain("tests/mde-identity.test.ts");
       expect(statSync(f.graph).mode & 0o777).toBe(0o600);
       expect(f.run("status").status).toBe(0);
       const question = "managed Mastra adapter callers";
       expect(f.run("query", question).status).toBe(0);
       expect(readFileSync(f.calls, "utf8")).toBe(`query\n${question}\n`);
+      const literalQuestion = "managedAgent; echo NOT_A_COMMAND";
+      expect(f.run("query", literalQuestion).status).toBe(0);
+      expect(readFileSync(f.calls, "utf8")).toBe(`query
+${literalQuestion}
+`);
       const before = readFileSync(f.graph, "utf8");
       f.file("agent-mastra/source.ts", "export const model = 2;");
       expect(f.run("status").stderr).toContain("stale");
@@ -139,6 +170,13 @@ test.skipIf(process.platform === "win32")(
         "agent-langgraph-ts/source.ts",
       );
       expect(f.run("status").status).toBe(0);
+      const valid = JSON.parse(readFileSync(f.graph, "utf8"));
+      writeFileSync(
+        f.graph,
+        JSON.stringify({ ...valid, nodes: [], links: [] }),
+      );
+      expect(f.run("status").stderr).toContain("Graph has no nodes");
+      expect(f.run("query", question).status).not.toBe(0);
       writeFileSync(f.graph, "{}");
       expect(f.run("query", question).status).not.toBe(0);
     } finally {

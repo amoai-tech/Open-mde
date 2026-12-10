@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
+import subprocess  # nosec B404 - local CLI, reviewed fixed argv and no shell.
 import sys
 import tempfile
 
@@ -15,14 +15,22 @@ OUT = ROOT / "graphify-out"
 TOOLS = ROOT / ".mde-dev-tools"
 CLI = TOOLS / "graphify/bin/graphify"
 GRAPH = OUT / "graph.json"
-FOCUSED = (
+FOCUSED_DIRECTORIES = (
     "agent-mastra/", "examples/mde/", "supabase/schemas/",
     "supabase/migrations/", "supabase/probes/", "supabase/import/",
-    "shared/", "app/src/lib/mde", "app/src/components/mde/",
-    "app/src/components/discovery/", "app/src/lib/apps/discovery.ts",
-    "app/src/routes/_authed/_app/rentals.tsx", "app/src/routes/_authed/_app/events.tsx",
-    "app/tests/mde", "app/tests/discovery", "scripts/mde-", "tests/mde",
+    "shared/", "app/src/lib/mde/", "app/src/components/mde/",
+    "app/src/components/discovery/", "app/tests/mde/",
+    "app/tests/discovery/", "tests/mde/",
 )
+FOCUSED_FILES = {
+    "app/src/lib/mde-discovery.ts", "app/src/lib/apps/discovery.ts",
+    "app/src/routes/_authed/_app/rentals.tsx", "app/src/routes/_authed/_app/events.tsx",
+}
+FOCUSED_FILE_PREFIXES = {
+    "app/tests": ("mde-", "discovery-"),
+    "scripts": ("mde-",),
+    "tests": ("mde-",),
+}
 SOURCE_SUFFIXES = {
     ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".sql",
     ".sh", ".rs", ".go", ".java", ".kt", ".rb", ".swift", ".cs",
@@ -36,7 +44,22 @@ PRIVATE_PARTS = {
 
 
 def git(*args):
-    return subprocess.check_output(["git", *args], cwd=ROOT)
+    # Use the OS executable search path, not the caller's PATH or the repository.
+    executable = shutil.which("git", path=os.defpath)
+    if not executable or not Path(executable).is_absolute():
+        raise ValueError("Git is required on the system executable path.")
+    # All arguments come from fixed internal calls; no shell is involved.
+    # nosemgrep: dangerous-subprocess-use-audit
+    return subprocess.check_output([executable, *args], cwd=ROOT, shell=False)  # nosec B603
+
+
+def in_focused_scope(path):
+    name = path.as_posix()
+    return (
+        name.startswith(FOCUSED_DIRECTORIES)
+        or name in FOCUSED_FILES
+        or path.name.startswith(FOCUSED_FILE_PREFIXES.get(path.parent.as_posix(), ()))
+    )
 
 
 def selected(path, scope):
@@ -48,7 +71,7 @@ def selected(path, scope):
         return False
     if name.lower() == "supabase/seed.sql" or path.name.lower() in {"egress.env", "settings.local.json"}:
         return False
-    if scope == "focused" and not name.startswith(FOCUSED):
+    if scope == "focused" and not in_focused_scope(path):
         return False
     return path.suffix.lower() in SOURCE_SUFFIXES or path.name == "package.json"
 
@@ -93,11 +116,15 @@ def private_directory(path):
 def read_graph(path):
     if path.is_symlink():
         raise ValueError("Refusing symlink graph.")
-    graph = json.loads(path.read_text())
-    if not isinstance(graph, dict) or not graph.get("nodes") or not isinstance(graph.get("links"), list):
-        raise ValueError("Invalid or empty Graphify graph.")
-    if not isinstance(graph["nodes"], list):
-        raise ValueError("Invalid Graphify nodes.")
+    try:
+        graph = json.loads(path.read_text())
+    except FileNotFoundError:
+        raise ValueError("Build the local graph first: bash scripts/mde-graphify.sh build") from None
+    if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list) or not isinstance(graph.get("links"), list):
+        raise ValueError("Invalid Graphify graph: expected nodes and links lists.")
+    if not graph["nodes"]:
+        # The pinned upstream extractor also rejects zero-node graphs.
+        raise ValueError("Graph has no nodes; rebuild it or inspect source directly.")
     ids = {node["id"] for node in graph["nodes"] if isinstance(node, dict) and isinstance(node.get("id"), str)}
     if len(ids) != len(graph["nodes"]) or any(
         not isinstance(edge, dict) or edge.get("source") not in ids or edge.get("target") not in ids
@@ -130,8 +157,10 @@ def build(scope, lock_fd):
     with tempfile.TemporaryDirectory(prefix="graphify-build-", dir=TOOLS) as folder:
         stage = Path(folder)
         state = snapshot(scope, stage)
-        subprocess.run(
-            [str(CLI), "extract", ".", "--code-only"], cwd=stage, check=True,
+        # The executable is the pinned local venv CLI; argv is fixed, not shell code.
+        # nosemgrep: dangerous-subprocess-use-audit
+        subprocess.run(  # nosec B603
+            [str(CLI), "extract", ".", "--code-only"], cwd=stage, check=True, shell=False,
             pass_fds=(lock_fd,),
         )
         graph = read_graph(stage / "graphify-out/graph.json")
@@ -169,9 +198,13 @@ def main():
         elif args.action == "status":
             check()
         else:
+            if not args.value or args.value.startswith("-"):
+                raise ValueError("Provide one question that does not start with a dash.")
             check()
-            subprocess.run(
-                [str(CLI), "query", args.value], cwd=ROOT, check=True,
+            # One literal, validated positional question; no shell or extra options.
+            # nosemgrep: dangerous-subprocess-use-audit, dangerous-subprocess-use-tainted-env-args, dangerous-subprocess-use
+            subprocess.run(  # nosec B603
+                [str(CLI), "query", args.value], cwd=ROOT, check=True, shell=False,
                 pass_fds=(lock.fileno(),),
             )
 
