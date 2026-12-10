@@ -181,3 +181,25 @@ describe("Opt-in native rendering QA", () => {
     expect(result.output).toContain("--research requires --rendering");
   });
 });
+
+test("independent rendering scenario and repetition are validated before network access", () => {
+  const env = { QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL };
+  const ok = check(env, true, [
+    "--rendering",
+    "--scenario",
+    "research",
+    "--repeat",
+    "3",
+  ]);
+  expect(ok.code).toBe(0);
+  expect(ok.output).toContain("scenario=research repeat=3");
+  for (const flags of [
+    ["--rendering", "--scenario", "wrong"],
+    ["--rendering", "--repeat", "0"],
+    ["--rendering", "--repeat", "11"],
+    ["--rendering", "--scenario"],
+    ["--scenario", "one"],
+  ]) {
+    expect(check(env, true, flags).code).not.toBe(0);
+  }
+});

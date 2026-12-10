@@ -250,11 +250,20 @@ diagnose replay; remove them through the native conversation UI after review.
 node scripts/mde-qa-browser.mjs --rendering --check-config
 node scripts/mde-qa-browser.mjs --rendering
 node scripts/mde-qa-browser.mjs --rendering --research
+node scripts/mde-qa-browser.mjs --rendering --scenario one --repeat 3
+node scripts/mde-qa-browser.mjs --rendering --scenario ten --repeat 3
+node scripts/mde-qa-browser.mjs --rendering --scenario research --repeat 3
 bun test tests/mde-qa-browser.test.ts tests/mde-qa-rendering.test.ts
 ```
 
 The rendering mode requires QA2_TEST_EMAIL and the corresponding authenticated
-private account2 state. It checks one and ten synthetic native cards, completed
+private account2 state. When the authorized QA email is configured only on
+Railway, use the verified development service/environment with `railway run`
+to supply the existing variable to the runner without displaying values. Do
+not dump environment variables or derive the expected identity from cookies.
+`--scenario` runs just one selected case; `--repeat` accepts 1–10 fresh
+conversations and stops on the first failure. `--check-config` does not contact
+the application or verify authentication. It checks one and ten synthetic native cards, completed
 AG-UI arguments and tool receipts, accepted surface activity, unique card
 titles, actual browser visibility, refresh and 390px layout. Research additionally
 requires a non-null Exa tool result and one to three native candidate cards,
@@ -263,6 +272,12 @@ rendered card. It does not match the URL or card claims to Exa result content,
 so provenance and grounding still require manual review.
 Any malformed or rejected draw fails the check even if a later draw succeeds;
 the summary distinguishes invalid and accepted calls without exposing payloads.
+For each draw it reports argument shape, byte length, stream completion,
+operation count, allowlisted receipt status and counts. A valid JSON-encoded
+array is noncanonical model output even if native recovery renders it. Live
+traces correlate the first top-level run ID and ignore unrelated terminal
+IDs; run IDs and raw arguments are not logged. A missing live start or
+terminal event is a diagnostic failure, not proof of a renderer defect.
 A public research case with no candidate cards fails the run because the required
 research data is missing; that failure alone does not prove a renderer bug.
 This is a bounded diagnostic, not a guarantee of

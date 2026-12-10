@@ -6,12 +6,34 @@ const editorSelector = '[data-slot="composer-input"] [role="textbox"]';
 
 // Only retain native events for the fresh QA conversation. Raw arguments and
 // receipts are ephemeral; summaries and assertion messages never expose them.
-export function renderTrace() {
+export function classifyOperations(argsText) {
+  let args;
+  try {
+    args = JSON.parse(argsText);
+  } catch {
+    return "invalid_outer_json";
+  }
+  if (args?.operations === undefined) return "missing_operations";
+  if (typeof args.operations === "string") {
+    try {
+      return Array.isArray(JSON.parse(args.operations))
+        ? "encoded_array"
+        : "invalid_operations_type";
+    } catch {
+      return "malformed_operations_string";
+    }
+  }
+  if (!Array.isArray(args.operations)) return "invalid_operations_type";
+  return args.operations.length ? "array" : "empty_operations";
+}
+
+export function renderTrace({ live = false } = {}) {
   const calls = new Map();
   const seen = new Set();
   let topic;
   let frames = 0;
   let outcome;
+  let runId;
   let surfaces = 0;
   let replayComplete = false;
   return {
@@ -47,6 +69,24 @@ export function renderTrace() {
         if (seen.has(eventId)) return;
         seen.add(eventId);
       }
+      if (live) {
+        if (
+          event.type === "RUN_STARTED" &&
+          !event.subagentRunId &&
+          typeof event.runId === "string" &&
+          event.runId &&
+          !runId
+        )
+          runId = event.runId;
+        if (!runId || outcome) return;
+        if (event.runId && event.runId !== runId) return;
+        if (
+          event.subagentRunId &&
+          ["RUN_STARTED", "RUN_FINISHED", "RUN_ERROR"].includes(event.type)
+        )
+          return;
+        if (event.type === "RUN_FINISHED" && event.runId !== runId) return;
+      }
       const id = event.toolCallId;
       if (event.type === "TOOL_CALL_START" && typeof id === "string") {
         calls.set(id, { name: event.toolCallName, args: "", ended: false });
@@ -78,19 +118,40 @@ export function renderTrace() {
       const links = new Map();
       let accepted = 0,
         invalid = 0;
+      const diagnostics = [];
       for (const draw of draws) {
-        let args, receipt;
+        let parsedReceipt;
         try {
-          args = JSON.parse(draw.args);
-          receipt =
+          parsedReceipt =
             typeof draw.result === "string"
               ? JSON.parse(draw.result)
               : draw.result;
         } catch {
-          invalid++;
-          continue;
+          /* malformed receipt */
+        }
+        let args;
+        try {
+          args = JSON.parse(draw.args);
+        } catch {
+          /* incomplete JSON */
         }
         const ops = args?.operations;
+        diagnostics.push({
+          argumentShape: classifyOperations(draw.args),
+          argumentBytes: Buffer.byteLength(draw.args),
+          ended: draw.ended,
+          operationCount: Array.isArray(ops) ? ops.length : null,
+          receiptStatus: ["rendered", "error"].includes(parsedReceipt?.status)
+            ? parsedReceipt.status
+            : "unknown",
+          applied: Number.isInteger(parsedReceipt?.applied)
+            ? parsedReceipt.applied
+            : null,
+          rejected: Array.isArray(parsedReceipt?.rejected)
+            ? parsedReceipt.rejected.length
+            : null,
+        });
+        const receipt = parsedReceipt;
         if (
           !draw.ended ||
           !Array.isArray(ops) ||
@@ -138,6 +199,7 @@ export function renderTrace() {
         draws: draws.length,
         accepted,
         invalid,
+        diagnostics,
         guide: [...calls.values()].some(
           (c) => c.name === "read_ui_guide" && c.ended && c.result != null,
         ),
@@ -159,10 +221,11 @@ async function waitForOutcome(page, trace) {
   const deadline = Date.now() + 120_000;
   while (!trace.outcome && Date.now() < deadline)
     await page.waitForTimeout(500);
-  const { outcome, frames, topicBound, replayComplete } = trace.summarize();
+  const { outcome, frames, topicBound, replayComplete, diagnostics } =
+    trace.summarize();
   assert(
     outcome === "finished",
-    `Native rendering run did not finish successfully: ${JSON.stringify({ frames, topicBound, outcome, replayComplete })}`,
+    `Native rendering run did not finish successfully: ${JSON.stringify({ frames, topicBound, outcome, replayComplete, diagnostics })}`,
   );
 }
 
@@ -198,7 +261,12 @@ async function verifyCards(page, titles, links) {
   );
 }
 
-export async function verifyNativeRendering(ctx, base, research, setStep) {
+export async function verifyNativeRendering(
+  ctx,
+  base,
+  { research, scenario: selection, repeat },
+  setStep,
+) {
   const org = `${base}/api/v2/organizations/default`;
   setStep("rendering: native bot discovery");
   const roster = await ctx.request.get(`${org}/bots?search=Ask%20MDE`, {
@@ -212,6 +280,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
   assert(bots.length === 1, "Expected exactly one Ask MDE bot");
 
   const cases = [1, 10].map((count) => ({
+    key: count === 1 ? "one" : "ten",
     name: `${count} synthetic cards`,
     titles: Array.from(
       { length: count },
@@ -225,8 +294,9 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
       count +
       ". Each description is Furnished · 2 bedrooms. No search, image or transaction.",
   }));
-  if (research)
+  if (research || selection === "research")
     cases.push({
+      key: "research",
       name: "public research continuation",
       prompt:
         "QA read-only: search public web listings for furnished two-bedroom apartments " +
@@ -236,7 +306,13 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
         "Do not book or contact anyone.",
     });
 
-  for (const scenario of cases) {
+  const selected = selection
+    ? cases.filter((entry) => entry.key === selection)
+    : cases;
+  for (const scenario of Array.from(
+    { length: repeat },
+    () => selected,
+  ).flat()) {
     setStep(`rendering: ${scenario.name} create fresh QA conversation`);
     const created = await ctx.request.post(`${org}/conversations`, {
       data: { botIds: [bots[0].id] },
@@ -253,7 +329,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
     );
     const page = await ctx.newPage();
     try {
-      let trace = renderTrace();
+      let trace = renderTrace({ live: true });
       let pageErrors = 0;
       page.on("pageerror", () => pageErrors++);
       page.on("websocket", (ws) => {
@@ -292,6 +368,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
             invalid: summary.invalid,
             surfaces: summary.surfaces,
             cards: summary.titles.length,
+            diagnostics: summary.diagnostics,
           }),
       );
       // A later successful call must not conceal the original malformed call.

@@ -65,7 +65,7 @@ async function verify(
   account,
   label,
   rendering = false,
-  research = false,
+  renderingOptions = {},
 ) {
   step = `${label}: open browser context`;
   const ctx = await browser.newContext({
@@ -102,7 +102,7 @@ async function verify(
     };
     const subject = await identity();
     if (rendering) {
-      await verifyNativeRendering(ctx, base, research, (value) => {
+      await verifyNativeRendering(ctx, base, renderingOptions, (value) => {
         step = value;
       });
       assert(
@@ -162,12 +162,38 @@ async function main() {
   const rendering = process.argv.includes("--rendering");
   const research = process.argv.includes("--research");
   assert(!research || rendering, "--research requires --rendering");
+  const value = (flag) => {
+    const index = process.argv.indexOf(flag);
+    if (index < 0) return undefined;
+    const next = process.argv[index + 1];
+    assert(next && !next.startsWith("--"), `${flag} requires a value`);
+    return next;
+  };
+  const scenario = value("--scenario");
+  const repeatText = value("--repeat");
+  assert(
+    rendering || (!scenario && !repeatText),
+    "Scenario and repeat require --rendering",
+  );
+  assert(
+    !scenario || ["one", "ten", "research"].includes(scenario),
+    "Unknown rendering scenario",
+  );
+  const repeat = Number(repeatText ?? "1");
+  assert(
+    Number.isInteger(repeat) && repeat >= 1 && repeat <= 10,
+    "Repeat must be an integer from 1 to 10",
+  );
   const accounts = config(process.env, rendering);
   console.log(
     rendering
       ? "QA configuration: one rendering QA account (not isolation proof)"
       : "QA configuration: two email variables present; distinct accounts",
   );
+  if (rendering)
+    console.log(
+      `Rendering selection: scenario=${scenario ?? "all"} repeat=${repeat}`,
+    );
   if (process.argv.includes("--check-config")) return;
   step = "private browser state";
   const fingerprints = accounts.map((account) => privateState(account.state));
@@ -202,7 +228,11 @@ async function main() {
   });
   try {
     if (rendering) {
-      await verify(browser, accounts[0], "QA account 2", true, research);
+      await verify(browser, accounts[0], "QA account 2", true, {
+        research,
+        scenario,
+        repeat,
+      });
       console.log(
         "Native rendering QA passed. QA conversations retained for replay; business side effects and two-account isolation not verified.",
       );
