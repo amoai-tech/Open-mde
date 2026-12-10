@@ -231,6 +231,47 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
+test.skipIf(process.platform === "win32")(
+  "Graphify uses an installed Git on an absolute PATH but skips repo-local executables",
+  () => {
+    const f = fixture();
+    const bin = mkdtempSync(join(tmpdir(), "mde-graphify-git-"));
+    try {
+      const marker = join(bin, "used");
+      const realGit = spawnSync("which", ["git"], {
+        encoding: "utf8",
+      }).stdout.trim();
+      writeFileSync(join(f.root, "git"), "#!/bin/sh\nexit 99\n", {
+        mode: 0o700,
+      });
+      writeFileSync(
+        join(bin, "git"),
+        '#!/bin/sh\nprintf used > "$MDE_TEST_GIT_MARKER"\nexec "$MDE_TEST_REAL_GIT" "$@"\n',
+        { mode: 0o700 },
+      );
+      const result = spawnSync(
+        "bash",
+        [join(f.root, "scripts/mde-graphify.sh"), "build"],
+        {
+          cwd: f.root,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PATH: [".", f.root, bin, process.env.PATH].join(":"),
+            MDE_TEST_GIT_MARKER: marker,
+            MDE_TEST_REAL_GIT: realGit,
+          },
+        },
+      );
+      expect(result.status).toBe(0);
+      expect(readFileSync(marker, "utf8")).toBe("used");
+    } finally {
+      rmSync(bin, { recursive: true, force: true });
+      rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
 test("optional developer skills remain rows in the skill index table", () => {
   const index = readFileSync(
     join(import.meta.dir, "../.claude/skills/INDEX.md"),

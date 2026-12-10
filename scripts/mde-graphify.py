@@ -6,7 +6,8 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess  # nosec B404 - local CLI, reviewed fixed argv and no shell.
+# Local CLI: reviewed fixed argument vectors and no shell.
+import subprocess  # nosec B404
 import sys
 import tempfile
 
@@ -44,10 +45,19 @@ PRIVATE_PARTS = {
 
 
 def git(*args):
-    # Use the OS executable search path, not the caller's PATH or the repository.
-    executable = shutil.which("git", path=os.defpath)
+    # Honor installed tools on absolute PATH entries, not relative or repo-local ones.
+    directories = [
+        entry for entry in os.get_exec_path()
+        if Path(entry).is_absolute() and not Path(entry).resolve().is_relative_to(ROOT)
+    ]
+    executable = shutil.which("git", path=os.pathsep.join(directories) or os.defpath)
+    if not executable:
+        executable = shutil.which("git", path=os.defpath)
     if not executable or not Path(executable).is_absolute():
-        raise ValueError("Git is required on the system executable path.")
+        raise ValueError("Git is required on an absolute executable path.")
+    executable = str(Path(executable).resolve())
+    if Path(executable).is_relative_to(ROOT):
+        raise ValueError("Refusing a repository-local Git executable.")
     # All arguments come from fixed internal calls; no shell is involved.
     # nosemgrep: dangerous-subprocess-use-audit
     return subprocess.check_output([executable, *args], cwd=ROOT, shell=False)  # nosec B603
