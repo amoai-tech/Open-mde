@@ -133,11 +133,16 @@ async function open(
   const page = await browser.newPage({
     viewport: { width, height: 900 },
     deviceScaleFactor: 2,
+    serviceWorkers: "block",
   });
   page.on("pageerror", (error) => console.error(error));
   const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
-  await page.route(`${ORIGIN}/**`, (route) => {
-    const path = new URL(route.request().url()).pathname;
+  // Every request is handled locally or blocked, including external images
+  // and links introduced by future fixtures.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort();
+    const path = url.pathname;
     if (path === "/")
       return route.fulfill({
         contentType: "text/html",
@@ -145,7 +150,7 @@ async function open(
       });
     if (path === "/frame.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    if (path === "/fixture-photo.svg")
+    if (path === "/fixture-photo.svg" || path === "/rejected-photo.svg")
       return route.fulfill({
         contentType: "image/svg+xml",
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="gray"/></svg>',
@@ -157,6 +162,12 @@ async function open(
     return route.fulfill({ status: 404 });
   });
   await page.goto(`${ORIGIN}/${query}`);
+  await applyFixtureStyles(page);
+  return page;
+}
+
+/** Reapply the actual cascade after every document navigation, including reload. */
+async function applyFixtureStyles(page: Page): Promise<void> {
   await page
     .locator("[data-generative-ui-chat-surface] .a2ui-surface [data-a2ui-std]")
     .first()
@@ -169,15 +180,39 @@ async function open(
     ),
   ]);
   // CopilotKit's stylesheet first, then the app's, as main.tsx imports them.
-  await page.addStyleTag({
+  const copilotStyle = await page.addStyleTag({
     content: readFileSync(
       packageStylesheet("@copilotkit/react-core/v2/styles.css"),
       "utf8",
     ),
   });
-  await page.addStyleTag({ content: await stylesheet(classes) });
+  const appStyle = await page.addStyleTag({
+    content: await stylesheet(classes),
+  });
+  await copilotStyle.evaluate((style) => {
+    if (!(style instanceof HTMLStyleElement))
+      throw new Error("Missing CopilotKit stylesheet");
+    style.setAttribute("data-fixture-styles", "copilot");
+  });
+  await appStyle.evaluate((style) => {
+    if (!(style instanceof HTMLStyleElement))
+      throw new Error("Missing app stylesheet");
+    style.setAttribute("data-fixture-styles", "app");
+  });
   await page.evaluate(() => document.fonts.ready);
-  return page;
+}
+
+async function verifyFixtureStyles(page: Page): Promise<void> {
+  expect(await page.locator("style[data-fixture-styles]").count()).toBe(2);
+  for (const name of ["copilot", "app"]) {
+    expect(
+      await page
+        .locator(`style[data-fixture-styles="${name}"]`)
+        .evaluate(
+          (style: HTMLStyleElement) => style.sheet?.cssRules.length ?? 0,
+        ),
+    ).toBeGreaterThan(0);
+  }
 }
 
 /**
@@ -313,7 +348,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         await surface.getByText("Part of this UI couldn't be shown.").waitFor();
         expect(
           await surface
-            .locator('img[src="https://example.test/unverified.jpg"]')
+            .locator('img[src="http://openbot.test/rejected-photo.svg"]')
             .count(),
         ).toBe(0);
       } finally {
@@ -323,6 +358,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       const page = await open("?only=mde-replay&corrected=1", "light", width);
       try {
         const verify = async () => {
+          await verifyFixtureStyles(page);
           const surface = page.locator(
             '[data-generative-ui-chat-surface="mde-replay"]',
           );
@@ -349,7 +385,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
           await recovered.click();
           expect(
             await page.locator("body").getAttribute("data-opened-link"),
-          ).toBe("https://example.test/listing");
+          ).toBe("http://openbot.test/listing");
           expect(
             await surface
               .getByText("QA valid apartment", { exact: true })
@@ -358,7 +394,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
           expect(await recovered.count()).toBe(1);
           expect(
             await surface
-              .locator('img[src="https://example.test/unverified.jpg"]')
+              .locator('img[src="http://openbot.test/rejected-photo.svg"]')
               .count(),
           ).toBe(0);
           expect(
@@ -382,6 +418,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
           });
         }
         await page.reload();
+        await applyFixtureStyles(page);
         await verify();
       } finally {
         await page.close();
@@ -427,6 +464,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
     );
     try {
       const verify = async () => {
+        await verifyFixtureStyles(page);
         const fresh = page.locator(
           '[data-generative-ui-chat-surface="mde-replacement"]',
         );
@@ -459,6 +497,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       };
       await verify();
       await page.reload();
+      await applyFixtureStyles(page);
       await verify();
     } finally {
       await page.close();

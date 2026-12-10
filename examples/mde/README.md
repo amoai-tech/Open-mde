@@ -77,12 +77,14 @@ Native visual responses are the default for discovery, recommendations, comparis
 
 ### Recover a rejected rental card
 
-Use the native Inspector in an authorized development session (Generative UI → Surfaces,
-Catalog and Prompt). Compare the actual rejection and the installed catalog, not an assistant
-claim. In CopilotKit 1.88.0 an EntityCard description is a string. Correct the rejected part
+In an authorized development session, inspect the actual `render_ui` result and native
+rejection feedback, the deployment's capabilities and the installed catalog. Use browser
+developer tools and the existing authorized conversation replay for diagnostics; the app's
+CopilotProvider disables the SDK Inspector. In CopilotKit 1.88.0 an EntityCard description is a string. Correct the rejected part
 with a native `updateComponents` on its existing surface and component IDs. Retain verified
 record identity, prices, source links and trusted photos; omit unknown data. Never retry a
-viewing, payment or other transaction merely to repair its visual receipt.
+viewing, payment, booking or other transaction merely to repair its visual receipt.
+Retrieve the existing transaction result through an authorized read and correct only its presentation.
 
 After correction, verify the card in the current browser and after a fresh refresh/reconnect.
 The pinned SDK reconstructs saved operations without render-call boundaries and can report

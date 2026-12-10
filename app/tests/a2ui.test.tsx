@@ -19,7 +19,7 @@ import {
 import { CHART_DESCRIPTION } from "@/lib/copilot/a2ui-chart";
 import { NATIVE_UI_GUIDANCE } from "@/lib/copilot/a2ui-guidance";
 import {
-  readPartsApart,
+  SurfaceLifecycle,
   withPartsAppliedApart,
 } from "@/lib/copilot/surface-lifecycle";
 import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
@@ -375,43 +375,53 @@ test("MDE discovery renders native listing, comparison and interactive itinerary
   expect(await view.findByText("Plaza Botero")).toBeTruthy();
 });
 
-const BAD_RENTAL = {
-  id: "rental",
-  component: "EntityCard",
-  title: "QA rental replay",
-  description: ["Furnished", "Two bedrooms"],
-  href: "https://example.test/listing",
-  image: "https://example.test/fixture-photo.jpg",
-};
-const GOOD_RENTAL = { ...BAD_RENTAL, description: "Furnished · Two bedrooms" };
-const SIBLING = {
-  id: "sibling",
-  component: "EntityCard",
-  title: "QA valid sibling",
-  description: "One bedroom",
-  image: "https://example.test/sibling.jpg",
-};
-const RENTAL_OPERATIONS = [
-  {
-    version: "1.0" as const,
-    createSurface: {
-      surfaceId: "rental-replay",
-      catalogId: OPENBOT_UI.id,
-      components: [
-        { id: "root", component: "Column", children: ["rental", "sibling"] },
-        BAD_RENTAL,
-        SIBLING,
-      ],
+function badRental() {
+  return {
+    id: "rental",
+    component: "EntityCard",
+    title: "QA rental replay",
+    description: ["Furnished", "Two bedrooms"],
+    href: "https://example.test/listing",
+    image: "https://example.test/fixture-photo.jpg",
+  };
+}
+
+function siblingRental() {
+  return {
+    id: "sibling",
+    component: "EntityCard",
+    title: "QA valid sibling",
+    description: "One bedroom",
+    image: "https://example.test/sibling.jpg",
+  };
+}
+
+function rentalOperations() {
+  return [
+    {
+      version: "1.0" as const,
+      createSurface: {
+        surfaceId: "rental-replay",
+        catalogId: OPENBOT_UI.id,
+        components: [
+          { id: "root", component: "Column", children: ["rental", "sibling"] },
+          badRental(),
+          siblingRental(),
+        ],
+      },
     },
-  },
-];
-const RENTAL_UPDATE = {
-  version: "1.0" as const,
-  updateComponents: {
-    surfaceId: "rental-replay",
-    components: [GOOD_RENTAL],
-  },
-};
+  ];
+}
+
+function rentalUpdate() {
+  return {
+    version: "1.0" as const,
+    updateComponents: {
+      surfaceId: "rental-replay",
+      components: [{ ...badRental(), description: "Furnished · Two bedrooms" }],
+    },
+  };
+}
 
 type RentalStage = "bad" | "retry" | "corrected" | "repeated";
 
@@ -425,19 +435,21 @@ function RentalReplay({
   const runtime = useGenerativeUIRuntime();
   useEffect(() => {
     if (!runtime) return;
-    readPartsApart(runtime.manager);
     runtime.manager.setActiveThread(THREAD);
-    runtime.manager.ingest(THREAD, undefined, {
+    const content = {
       surfaceId: "rental-replay",
       target: "rental-replay",
       catalogId: OPENBOT_UI.id,
-      status: stage === "retry" ? "streaming" : "ready",
+      status: stage === "retry" ? ("streaming" as const) : ("ready" as const),
       rejected: [],
       operations:
         stage === "corrected" || stage === "repeated"
-          ? [...RENTAL_OPERATIONS, RENTAL_UPDATE]
-          : RENTAL_OPERATIONS,
-    });
+          ? [...rentalOperations(), rentalUpdate()]
+          : rentalOperations(),
+    };
+    const before = structuredClone(content);
+    runtime.manager.ingest(THREAD, undefined, content);
+    expect(content).toEqual(before);
     describe(runtime.manager.describeSurfaces(THREAD));
   }, [runtime, stage, describe]);
   return null;
@@ -450,6 +462,7 @@ test("MDE keeps live native rejection feedback and corrects the existing surface
   };
   const surface = (stage: RentalStage) => (
     <CopilotKitProvider {...generativeUiProviderOptions(true)}>
+      <SurfaceLifecycle />
       <RentalReplay stage={stage} describe={describe} />
       <GenerativeUISurface id="rental-replay" />
     </CopilotKitProvider>
@@ -457,9 +470,14 @@ test("MDE keeps live native rejection feedback and corrects the existing surface
   const view = render(surface("bad"));
   expect(await view.findByText("QA valid sibling")).toBeTruthy();
   expect(view.queryByText("QA rental replay")).toBeNull();
-  expect(JSON.stringify(description)).toContain('"rejected"');
-  expect(JSON.stringify(description)).toContain("description");
-  expect(JSON.stringify(description)).not.toContain('"status":"failed"');
+  expect(description).toEqual({
+    "rental-replay": {
+      target: "rental-replay",
+      rejected: [
+        'operation 2: component "rental": description: Expected string, received array',
+      ],
+    },
+  });
   expect(
     view.container.querySelector('img[src="https://example.test/sibling.jpg"]'),
   ).not.toBeNull();
@@ -474,14 +492,13 @@ test("MDE keeps live native rejection feedback and corrects the existing surface
       'img[src="https://example.test/fixture-photo.jpg"]',
     ),
   ).not.toBeNull();
-  expect(JSON.stringify(description)).not.toContain('"rejected"');
+  expect(description).toEqual({ "rental-replay": { target: "rental-replay" } });
   expect(view.getAllByText("QA valid sibling")).toHaveLength(1);
-  expect(BAD_RENTAL.description).toEqual(["Furnished", "Two bedrooms"]);
 
   // Repeated delivery is idempotent, including the previously rejected operation.
   view.rerender(surface("repeated"));
   expect(view.getAllByText("Furnished · Two bedrooms")).toHaveLength(1);
-  expect(JSON.stringify(description)).not.toContain('"rejected"');
+  expect(description).toEqual({ "rental-replay": { target: "rental-replay" } });
   view.unmount();
 
   // Fresh manager: replay the persisted native update, not a fabricated history repair.
@@ -490,8 +507,14 @@ test("MDE keeps live native rejection feedback and corrects the existing surface
   expect(replay.getAllByText("QA rental replay")).toHaveLength(1);
   // An old rejection remains reportable when a fresh manager reconstructs a
   // snapshot without render-call boundaries. Do not suppress this feedback.
-  expect(JSON.stringify(description)).toContain('"rejected"');
-  expect(JSON.stringify(description)).toContain("description");
+  expect(description).toEqual({
+    "rental-replay": {
+      target: "rental-replay",
+      rejected: [
+        'operation 2: component "rental": description: Expected string, received array',
+      ],
+    },
+  });
   expect(
     replay.container.querySelector(
       'img[src="https://example.test/fixture-photo.jpg"]',
@@ -506,15 +529,21 @@ test("native lifecycle preserves component update payloads and only splits inlin
         version: "1.0",
         updateComponents: {
           surfaceId: "rental-replay",
-          components: [BAD_RENTAL],
+          components: [badRental()],
         },
       },
     ],
   };
+  const beforeUpdate = structuredClone(update);
   expect(withPartsAppliedApart(update)).toBe(update);
-  const content = { operations: RENTAL_OPERATIONS };
+  expect(update).toEqual(beforeUpdate);
+  const content: { operations: unknown[] } = { operations: rentalOperations() };
+  const before = structuredClone(content);
   const split = withPartsAppliedApart(content);
   expect(split.operations).toHaveLength(4);
-  expect(JSON.stringify(split)).toContain(JSON.stringify(BAD_RENTAL));
-  expect(BAD_RENTAL.description).toEqual(["Furnished", "Two bedrooms"]);
+  expect(split.operations[2]).toEqual({
+    version: "1.0",
+    updateComponents: { surfaceId: "rental-replay", components: [badRental()] },
+  });
+  expect(content).toEqual(before);
 });

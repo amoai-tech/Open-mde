@@ -186,6 +186,8 @@ test("MDE requests complete native card operations and checks rejection receipts
     "delete surfaces just to hide a warning",
     "explicitly requests retirement",
     "Never reuse a deleted ID or remove interactive forms or receipts",
+    "Never retry a viewing, payment, booking, or other transaction merely to repair its visual receipt.",
+    "Retrieve the existing transaction result through an authorized read",
   ])
     expect(agent.system_prompt).toContain(instruction);
   expect(rentals.instructions).toContain(
