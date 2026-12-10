@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
-import { createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { finished } from "node:stream/promises";
+import { buffer } from "node:stream/consumers";
 
 // Resolve declared dependency edges from the installed CLI, not root hoisting.
 function cliRequire() {
@@ -148,12 +147,12 @@ test("the CLI archive glob includes only matching files after the dependency upg
     await Bun.write(join(input, "include.txt"), "selected file");
     await Bun.write(join(input, "exclude.json"), "{}");
     const archive = join(dir, "fixture.tar");
-    const stream = createWriteStream(archive);
     const writer = new TarArchive();
-    writer.on("error", (error: Error) => stream.destroy(error));
-    writer.pipe(stream);
+    // This fixture is deliberately tiny; consume the real archive before writing it.
+    const bytes = buffer(writer);
     writer.glob("*.txt", { cwd: input });
-    await Promise.all([writer.finalize(), finished(stream)]);
+    const [data] = await Promise.all([bytes, writer.finalize()]);
+    await Bun.write(archive, data);
     await extract({ file: archive, cwd: output });
     expect(await Bun.file(join(output, "include.txt")).text()).toBe(
       "selected file",
