@@ -1,0 +1,26 @@
+agent-mastra/src/mastra/actor.ts
+  h_19419f0c5aa8e2 50
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 176-180,182,195-208,220-222,224-232
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 63-66,183-188,376-377,382-383
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 284-299
+tests/mde-rentals-actor-postgres.integration.test.ts
+  h_19419f0c5aa8e2 134-148
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 10,170,210-220
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 237-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc7ee7b0a3638c4088ab5e819326d8cabb24edbc",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
