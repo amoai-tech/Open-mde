@@ -1,0 +1,19 @@
+scripts/mde-graphify.test.ts
+  s_5933a09328ceaf::t_b503b105aacd9a 93-97,139-146,160,163-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d18ff08916d13a77be686a72dc9b5e0a47761af6",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
