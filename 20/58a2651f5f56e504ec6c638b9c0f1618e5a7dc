@@ -1,0 +1,22 @@
+examples/mde/.env.example
+  h_19419f0c5aa8e2 27-29
+examples/mde/Dockerfile
+  h_19419f0c5aa8e2 37-38
+examples/mde/README.md
+  h_19419f0c5aa8e2 13,28-29,46-54,87
+examples/mde/model.yaml
+  h_19419f0c5aa8e2 4
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 94-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2058a2651f5f56e504ec6c638b9c0f1618e5a7dc",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
