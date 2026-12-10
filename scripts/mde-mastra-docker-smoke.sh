@@ -23,6 +23,20 @@ docker run --rm --pull=never --network none --workdir /examples/mde/rentals --en
   if (target.uid !== 0 || target.gid !== process.getgid?.() || (target.mode & 0o050) !== 0o050 || (target.mode & 0o020) !== 0) throw Error("Unexpected dependency ownership or permissions");
 '
 echo 'Non-root rental dependency import and directory permissions: PASS'
+# Check the direct source imports as well as the built bundle. Moving /examples to
+# /app/examples would break the three-level relative paths in the harness.
+docker run --rm --pull=never --network none --workdir /app/src/mastra --entrypoint bun "$image" -e '
+  import { resolve } from "node:path";
+  import { existsSync } from "node:fs";
+  const source = resolve("/app/src/mastra", "../../../examples/mde/rentals/db.ts");
+  if (source !== "/examples/mde/rentals/db.ts" || !existsSync(source) || process.getuid?.() === 0) throw Error("Rental source layout mismatch");
+  const tools = await import("/app/src/mastra/mde-tools.ts");
+  const actor = await import("/app/src/mastra/actor.ts");
+  const consent = await import("/app/src/mastra/private-run-authority.ts");
+  if (!tools.mdeRentalTools.searchRentals || typeof actor.connectActorResolver !== "function" || typeof consent.authorizeViewingResume !== "function") throw Error("Rental harness import failed");
+'
+echo 'Non-root direct rental, actor and consent source imports: PASS'
+
 
 for mode in enabled disabled invalid; do
   flags=()
