@@ -1,5 +1,4 @@
 import { EventType, type Message } from "@ag-ui/core";
-import { isDeepStrictEqual } from "node:util";
 import {
   type Attachment,
   CopilotChatConfigurationProvider,
@@ -560,7 +559,7 @@ export function mergeStoredMessages(
       Array.isArray(message.content.operations) &&
       Array.isArray(later.content.operations) &&
       later.content.operations.length > message.content.operations.length &&
-      isDeepStrictEqual(
+      sameJson(
         later.content.operations.slice(0, message.content.operations.length),
         message.content.operations,
       )
@@ -595,6 +594,26 @@ export function mergeStoredMessages(
     ]),
     ...pending,
   ];
+}
+
+/** Equality for the JSON-only operation values stored in a generative UI activity. */
+function sameJson(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right))
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => sameJson(value, right[index]))
+    );
+  if (!left || !right || typeof left !== "object" || typeof right !== "object")
+    return false;
+  const a = Object.entries(left);
+  const b = right as Record<string, unknown>;
+  return (
+    a.length === Object.keys(b).length &&
+    a.every(([key, value]) => Object.hasOwn(b, key) && sameJson(value, b[key]))
+  );
 }
 
 type ToolCalls = Extract<Message, { role: "assistant" }>["toolCalls"];
