@@ -12,7 +12,7 @@ cleanup() {
   rm -rf -- "$logs"
 }
 trap cleanup EXIT
-docker run --rm -d --name "$name" \
+docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
   -e POSTGRES_PASSWORD="$qa_password" -e POSTGRES_DB=mde_viewing_qa \
   "$image" >/dev/null
 ready=false
@@ -254,3 +254,9 @@ echo 'Role DDL replay preserves disabled login and provisioned credential: PASS'
 echo 'Runtime login revocation (NOLOGIN + terminate): PASS'
 
 echo 'RENTAL VIEWING PROBE: PASS (token identity, cross-customer isolation, owner + agency read, revocation, rollback, concurrency).'
+
+# Use the same fixture and restricted login, not a second database or hosted data.
+port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
+test -n "$port"
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-postgres.integration.test.ts

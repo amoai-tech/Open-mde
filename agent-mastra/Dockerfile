@@ -14,6 +14,12 @@ COPY shared/plan-reminder.ts /shared/plan-reminder.ts
 COPY agent-mastra/src ./src
 # MDE reads the same versioned tenant prompt as the OpenBot package.
 COPY examples/mde/agents.yaml /app/examples/mde/agents.yaml
+COPY examples/mde/rentals /examples/mde/rentals
+COPY examples/mde/data/identity.ts /examples/mde/data/identity.ts
+# Rental source resolves zod from the same installed harness dependency tree.
+RUN ln -s /app/node_modules /examples/node_modules \
+  && chown -R root:bun /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock \
+  && chmod -R g+rX /app/src /app/examples /examples/mde /shared /app/package.json /app/bun.lock
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.

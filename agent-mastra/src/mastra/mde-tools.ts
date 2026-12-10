@@ -6,14 +6,10 @@
  * one business database pool. There is no second runtime, no second SQL path and no AG-UI route:
  * the agent's existing native transport carries these calls like any other Mastra tool.
  *
- * Identity: `requestViewing` and `listMyViewings` need an MDE actor token, which is minted only
- * from a verified native session (`examples/mde/rentals/token.ts`). This process cannot verify a
- * native session today — OpenBot authenticates itself to the harness with a machine token and does
- * not forward a trusted per-run actor assertion — so it uses `unavailableActorAuthority()` and the
- * two tools answer UNAUTHENTICATED instead of inventing a customer. The tool inputs deliberately
- * have no actor field; do not add one as a shortcut. The supported per-run transport is the work
- * SAN-1720/SAN-1780 own, and the signing key is `MDE_ACTOR_TOKEN_KEY` on whichever trusted server
- * mints, matched to `mde_private.actor_token_keys.primary`.
+ * Only inventory tools are registered. The private tool definitions are retained for tests
+ * and the next milestone; their authority returns null until SAN-1780 proves trusted native
+ * actor transport and a consent-bound viewing request. Do not expose them to the model yet.
+ * No model-supplied identity, no profile-writer connection, and no fabricated receipts.
  */
 import { createTool } from "@mastra/core/tools";
 import {
@@ -23,6 +19,7 @@ import {
   type RentalDatabase,
   RentalError,
 } from "../../../examples/mde/rentals/db";
+import { unavailableActorAuthority } from "../../../examples/mde/rentals/token";
 import {
   createRentalTools,
   GetRentalDetailsInputSchema,
@@ -34,13 +31,12 @@ import {
   SearchRentalsOutputSchema,
   ViewingReceiptSchema,
 } from "../../../examples/mde/rentals/tools";
-import { verifiedActorAuthority } from "./actor";
 
 /**
  * One pool, opened on first use.
  *
  * A missing or malformed `MDE_BUSINESS_DATABASE_URL`/`MDE_BUSINESS_CA_PEM` must not stop the
- * harness from starting: the tools answer UNAVAILABLE, which is the truth, and every other Ask MDE
+ * harness from starting: the tools answer CONFIGURATION, which is the truth, and every other Ask MDE
  * capability keeps working. The configuration error itself is never logged because a URL parse
  * error can quote the password.
  */
@@ -69,11 +65,12 @@ function markConnectionStale(database: RentalDatabase) {
 type DatabaseOperation<T> = (connection: RentalDatabase) => Promise<T>;
 
 async function withDatabase<T>(operation: DatabaseOperation<T>): Promise<T> {
-  const database = rentalDatabase();
+  let database: RentalDatabase | undefined;
   try {
+    database = rentalDatabase();
     return await operation(database);
   } catch (error) {
-    if (error instanceof RentalError && error.connectionLost) {
+    if (database && error instanceof RentalError && error.connectionLost) {
       markConnectionStale(database);
     }
     throw error;
@@ -95,7 +92,7 @@ const database: RentalDatabase = {
 
 const service = createRentalTools({
   database,
-  actorAuthority: verifiedActorAuthority,
+  actorAuthority: unavailableActorAuthority(),
 });
 
 export const searchRentalsTool = createTool({
@@ -155,6 +152,5 @@ export const listMyViewingsTool = createTool({
 export const mdeRentalTools = {
   searchRentals: searchRentalsTool,
   getRentalDetails: getRentalDetailsTool,
-  requestViewing: requestViewingTool,
-  listMyViewings: listMyViewingsTool,
+  // Private tools remain unregistered until verified actor and consent transport are proven.
 };

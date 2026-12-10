@@ -4,22 +4,16 @@ import { createRentalDatabase, RentalError } from "../examples/mde/rentals/db";
 import {
   type ActorAuthority,
   mintActorToken,
+  unavailableActorAuthority,
 } from "../examples/mde/rentals/token";
 import { createRentalTools } from "../examples/mde/rentals/tools";
 
 /**
  * Real disposable PostgreSQL only, and only when `MDE_RENTALS_QA_URL` names it.
  *
- * Setup (never hosted, never the native OpenBot database):
- *
- * 1. Start the pinned disposable image on loopback and choose a database and password.
- * 2. Apply `supabase/probes/local_rls_bootstrap.sql`, the migrations in order (skipping the
- *    hardening migration the runner applies once), then `supabase/probes/rental_viewing.sql`.
- * 3. Give `mde_business_login` that password and export the loopback URL in `MDE_RENTALS_QA_URL`.
- *
- * `supabase/probes/run_viewing_local.sh` performs the same migration and fixture sequence and is
- * the reviewed reference for it. The fixture already contains the two QA profiles, the two
- * apartments and the synthetic actor-token key this test uses.
+ * The existing run_viewing_local.sh runner starts the pinned disposable image, replays
+ * migrations, loads the synthetic SQL fixture, exercises role revocation, and then invokes
+ * this adapter test with its generated loopback-only restricted login. Never use hosted data.
  */
 const url = process.env.MDE_RENTALS_QA_URL;
 
@@ -39,7 +33,7 @@ function assertTarget(): void {
   if (
     target.protocol !== "postgresql:" ||
     target.hostname !== "127.0.0.1" ||
-    target.pathname !== "/mde_rental_adapter_qa" ||
+    target.pathname !== "/mde_viewing_qa" ||
     decodeURIComponent(target.username) !== "mde_business_login"
   ) {
     throw new Error(
@@ -60,6 +54,26 @@ async function searchAndDetails(
   expect(typeof page.listings[0]?.priceMonthly).toBe("number");
   expect(page.listings[0]?.updatedAt).toMatch(/Z$/);
 
+  const filtered = await customerA.searchRentals({
+    neighborhoodSlug: "qa-laureles",
+    currency: "COP",
+    minBedrooms: 2,
+    maxMonthly: 3_000_000,
+    furnished: true,
+  });
+  expect(filtered.listings.map((listing) => listing.listingId)).toEqual([
+    LISTING,
+  ]);
+  expect(filtered.listings[0]?.priceMonthly).toBe(2_400_000);
+  expect(
+    (
+      await customerA.searchRentals({
+        neighborhoodSlug: "qa-laureles",
+        maxMonthly: 1,
+        currency: "COP",
+      })
+    ).returned,
+  ).toBe(0);
   const details = await customerA.getRentalDetails({ listingId: LISTING });
   expect(details.found).toBe(true);
   expect(details.listing?.listingId).toBe(LISTING);
@@ -130,7 +144,12 @@ test.skipIf(!url)(
       actorAuthority: authorityFor(CUSTOMER_B),
     });
     try {
-      await searchAndDetails(customerA);
+      await searchAndDetails(
+        createRentalTools({
+          database,
+          actorAuthority: unavailableActorAuthority(),
+        }),
+      );
       await viewingJourney(customerA, customerB, database);
     } finally {
       await database.close();

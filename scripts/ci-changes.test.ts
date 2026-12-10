@@ -499,6 +499,8 @@ describe("a pull request push", () => {
       "agent-mastra/Dockerfile",
       "agent-mastra/src/mastra/provider-env.ts",
       "examples/mde/agents.yaml",
+      "examples/mde/rentals/db.ts",
+      "examples/mde/data/identity.ts",
       "renovate.json",
       "scripts/mde-mastra-docker-smoke.sh",
     ]) {
@@ -518,6 +520,8 @@ describe("a pull request push", () => {
       "supabase/probes/run_viewing_local.sh",
       "supabase/probes/rental_viewing.sql",
       "tests/mde-profile-postgres.integration.test.ts",
+      "tests/mde-rentals-postgres.integration.test.ts",
+      "examples/mde/rentals/tools.ts",
     ]) {
       const decision = decide(
         "ci",

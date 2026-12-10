@@ -25,14 +25,10 @@
  * object with a no-argument `tokenForRun()` that the deployment implements over its own per-request
  * context (for example AsyncLocalStorage in the same-origin service).
  *
- * The gap this repository cannot close yet: the pinned native OpenBot server authenticates itself to
- * the remote Mastra harness with `MANAGED_AGENT_TOKEN` (a machine token), but does not forward a
- * verified per-run actor assertion the harness can trust. Until that supported transport exists,
- * the Mastra process has no verified person to mint from, so it wires `unavailableActorAuthority()`
- * and the two identity-bearing tools fail closed with UNAUTHENTICATED. Do not work around this with
- * a token in a tool argument, a public token endpoint or a caller-supplied profile id. The operator
- * who provisions the business database must also set `MDE_ACTOR_TOKEN_KEY` (32-256 characters) on
- * whichever trusted server mints, and the same value in `mde_private.actor_token_keys.primary`.
+ * The read-only milestone intentionally uses unavailableActorAuthority until native signed
+ * actor transport is verified in the pinned deployment. Private tool registration is deferred
+ * until verified identity and specific customer consent are available. The token signing key
+ * must remain server-side and match mde_private.actor_token_keys.primary.
  */
 import { createHmac } from "node:crypto";
 import {
