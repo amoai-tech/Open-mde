@@ -190,6 +190,21 @@ function fixturePrelude(
   ].join("\n")}`;
 }
 
+function expectRedactedProbeOutput(
+  stdout: string,
+  env: ReturnType<typeof fixtureEnvironment>,
+) {
+  for (const value of [
+    qaToken,
+    qaGateway,
+    env.GOOGLE_OAUTH_CLIENT_ID,
+    env.GOOGLE_OAUTH_CLIENT_SECRET,
+    env.BETTER_AUTH_SECRET,
+  ]) {
+    if (value) expect(stdout).not.toContain(value);
+  }
+}
+
 async function executeProbe(
   role: "mastra" | "openbot",
   failure: Failure = "none",
@@ -238,15 +253,7 @@ async function executeProbe(
       child.exited,
     ]);
     expect(code).toBe(0);
-    expect(stdout).not.toContain(qaToken);
-    expect(stdout).not.toContain(qaGateway);
-    for (const value of [
-      env.GOOGLE_OAUTH_CLIENT_ID,
-      env.GOOGLE_OAUTH_CLIENT_SECRET,
-      env.BETTER_AUTH_SECRET,
-    ]) {
-      if (value) expect(stdout).not.toContain(value);
-    }
+    expectRedactedProbeOutput(stdout, env);
     expect(stderr).toBe("");
     return parseProbeEvidence(stdout, role);
   } finally {
@@ -331,7 +338,9 @@ test("serialized OpenBot probe reports private health and auth failures without 
     const healthy = fixture().io.probe;
     io.probe = (role, id) => (role === "openbot" ? result : healthy(role, id));
     await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
-      `openbot ${check} check failed`,
+      failure === "org-auth-url"
+        ? "openbot OPENBOT_ORGANIZATION_AUTH_URL check failed; unset OPENBOT_ORGANIZATION_AUTH_URL for native Google sign-in"
+        : `openbot ${check} check failed`,
     );
   }
 }, 20000);

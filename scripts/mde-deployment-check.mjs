@@ -125,7 +125,9 @@ function runtimeChecks(role, result) {
     const hint =
       name === "core"
         ? "; verify MASTRA_PROJECT_ROOT and .mastra/output/node_modules/@mastra/core/package.json"
-        : "";
+        : name === "OPENBOT_ORGANIZATION_AUTH_URL"
+          ? "; unset OPENBOT_ORGANIZATION_AUTH_URL for native Google sign-in"
+          : "";
     requireCheck(passed === true, `${role} ${name} check failed${hint}`);
   }
 }
