@@ -1,0 +1,40 @@
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 318-322,326,416-418
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  h_19419f0c5aa8e2 5,8,13-18,20-65,73-78,81,87-93,96-147,149,159,161,163
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 27-30,45-52,64,72,83-84,88-89,91,93,97,123,142-145,150-154,161,165,186,191,200-201,206-207,209,220,227,232-233,258
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 16,126
+agent-mastra/src/mastra/rental-contract.ts
+  h_19419f0c5aa8e2 8,110,119,188-190,196-198,207-208,244,286-295
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 279-300,319,321,325,334,337-338,348-351
+package.json
+  h_19419f0c5aa8e2 51
+scripts/ci-changes.test.ts
+  h_19419f0c5aa8e2 504-509
+scripts/ci-changes.ts
+  h_19419f0c5aa8e2 276-280
+supabase/probes/run_rental_reads_local.sh
+  h_19419f0c5aa8e2 28-31,37,46-53
+tests/fixtures/mde-rental-read-target.ts
+  h_19419f0c5aa8e2 1-19
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 155-164
+tests/mde-rentals-postgres.integration.test.ts
+  h_19419f0c5aa8e2 3-6,8,12-50,55,67-78
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 7-12,115,120,151,179-209
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b4bec2c34ffb08fb4df44ee4bcb21872225c1beb",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
