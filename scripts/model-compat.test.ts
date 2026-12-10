@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  assertProbeBudget,
   buildMatrix,
   classifyMastra,
   classifyRun,
@@ -157,6 +158,19 @@ test("each harness is paired with the providers it can run on", () => {
   expect(providersFor(harnesses[2]!)).toEqual(
     PROVIDERS.map((provider) => provider.id),
   );
+});
+
+test("a bounded live test counts its possible retry before starting any harness", () => {
+  const rows = buildMatrix({
+    harnesses: [harnesses[2]!],
+    tags: ["source"],
+    listings: new Map([["openai", { models: ["gpt-6-luna"] }]]),
+  });
+  expect(() => assertProbeBudget(rows, 2)).not.toThrow();
+  expect(() => assertProbeBudget(rows, 1)).toThrow("Probe budget exceeded");
+  const extra = [...rows, ...rows];
+  expect(() => assertProbeBudget(extra, 2)).toThrow("up to 4 harness attempts");
+  expect(() => assertProbeBudget(extra, undefined)).not.toThrow();
 });
 
 test("the matrix has one row per harness, image tag and model, and skips a provider with no key", () => {
