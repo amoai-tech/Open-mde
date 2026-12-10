@@ -1,0 +1,22 @@
+agent-mastra/scripts/private-run-authority-probe.ts
+  h_19419f0c5aa8e2 10-35,38,41-42,44,47-49,53-69
+agent-mastra/src/mastra/private-run-authority.test.ts
+  h_19419f0c5aa8e2 4,79-130
+agent-mastra/src/mastra/private-run-authority.ts
+  h_19419f0c5aa8e2 204-216,218-221,228-229
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 7-10,21-22,256-257,266,268-271,281-282,310
+tests/mde-rentals-actor-postgres.integration.test.ts
+  h_19419f0c5aa8e2 96-115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd85ffb5c025bdadc858c5bb4304845b60512e88",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
