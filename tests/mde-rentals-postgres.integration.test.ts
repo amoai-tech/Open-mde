@@ -157,3 +157,28 @@ test.skipIf(!url)(
   },
   30_000,
 );
+
+// The disposable runner deliberately disables the SET option for this test.
+test.skipIf(!url || process.env.MDE_RENTALS_QA_EXPECT_DRIFT !== "1")(
+  "runtime refuses a reader membership without SET permission",
+  async () => {
+    assertTarget();
+    const database = createRentalDatabase(
+      new SQL({ url: url!, max: 1, connectionTimeout: 5 }),
+    );
+    const tools = createRentalTools({
+      database,
+      actorAuthority: unavailableActorAuthority(),
+    });
+    try {
+      await expect(
+        tools.searchRentals({
+          neighborhoodSlug: "qa-laureles",
+          currency: "COP",
+        }),
+      ).rejects.toMatchObject({ code: "CONFIGURATION" });
+    } finally {
+      await database.close();
+    }
+  },
+);

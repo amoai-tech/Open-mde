@@ -58,6 +58,8 @@ export function verifyPrivateRun(
   scopedKey: unknown,
   expectedBotId: string,
   now = Date.now(),
+  // Trusted configuration only. Never populate from the request or model.
+  rotation?: Readonly<{ previousKey: unknown; previousValidUntil: number }>,
 ): VerifiedPrivateRun | null {
   const request = record(body);
   const agUi = record(record(request?.requestContext)?.["ag-ui"]);
@@ -87,13 +89,28 @@ export function verifyPrivateRun(
   )
     return null;
   const offered = Buffer.from(signature, "base64url");
-  const expected = createHmac("sha256", key).update(payload).digest();
-  if (
-    offered.length !== expected.length ||
-    offered.toString("base64url") !== signature ||
-    !timingSafeEqual(offered, expected)
-  )
+  if (offered.length !== 32 || offered.toString("base64url") !== signature)
     return null;
+  const matchesKey = (candidate: Buffer) =>
+    timingSafeEqual(
+      offered,
+      createHmac("sha256", candidate).update(payload).digest(),
+    );
+  let matched = matchesKey(key);
+  if (!matched && rotation) {
+    const previous = decodeRunAssertionKey(rotation.previousKey);
+    const until = rotation.previousValidUntil;
+    // Never accept a previous key indefinitely or beyond one native assertion lifetime.
+    if (
+      previous &&
+      Number.isSafeInteger(until) &&
+      until > now &&
+      until - now <= MAX_RUN_TTL_MS
+    ) {
+      matched = matchesKey(previous);
+    }
+  }
+  if (!matched) return null;
   let claims: Record<string, unknown> | null;
   try {
     const decoded = Buffer.from(payload, "base64url");

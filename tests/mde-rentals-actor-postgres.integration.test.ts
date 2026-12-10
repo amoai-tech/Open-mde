@@ -85,6 +85,24 @@ test.skipIf(!resolverUrl || !businessUrl)(
         await resolvePrivateRunProfile(resolver, verified("missing")),
       ).toBeNull();
       expect(await resolvePrivateRunProfile(resolver, { ...runA })).toBeNull();
+      // Saturate the actual pool. A bounded reservation fails rather than queuing
+      // forever; releasing the slots restores the same resolver.
+      const firstSlot = await resolver.reserve();
+      const secondSlot = await resolver.reserve();
+      const release = setTimeout(() => {
+        firstSlot.release();
+        secondSlot.release();
+      }, 6_000);
+      try {
+        await expect(
+          resolvePrivateRunProfile(resolver, runA),
+        ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+      } finally {
+        clearTimeout(release);
+        firstSlot.release();
+        secondSlot.release();
+      }
+      expect(await resolvePrivateRunProfile(resolver, runA)).toBe(a);
       await expect(
         resolvePrivateRunProfile(business, runA),
       ).rejects.toBeInstanceOf(RentalError);

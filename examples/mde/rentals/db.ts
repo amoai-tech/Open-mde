@@ -338,45 +338,28 @@ export interface RentalDatabase {
 type TransactionMode = { readerRole: boolean; write: boolean };
 
 async function assertRestrictedLogin(tx: SQL): Promise<void> {
-  const [login] = await tx<
-    {
-      rolcanlogin: boolean;
-      rolsuper: boolean;
-      rolbypassrls: boolean;
-      rolcreaterole: boolean;
-      rolcreatedb: boolean;
-      rolreplication: boolean;
-      rolinherit: boolean;
-      reader_member: boolean;
-      writer_member: boolean;
-      verifier_member: boolean;
-      resolver_member: boolean;
-    }[]
-  >`
-    select rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb,
-           rolreplication, rolinherit,
-           pg_has_role(session_user, 'mde_rental_reader', 'MEMBER') as reader_member,
-           pg_has_role(session_user, 'mde_business_writer', 'MEMBER') as writer_member,
-           pg_has_role(session_user, 'mde_token_verifier', 'MEMBER') as verifier_member,
-           pg_has_role(session_user, 'mde_listing_resolver', 'MEMBER') as resolver_member
-    from pg_roles where rolname = session_user
+  const [login] = await tx<{ allowed: boolean }[]>`
+    select session_user = 'mde_business_login'
+      and current_user = session_user
+      and l.rolcanlogin and not (l.rolinherit or l.rolsuper or l.rolbypassrls
+        or l.rolcreaterole or l.rolcreatedb or l.rolreplication)
+      and not (r.rolcanlogin or r.rolinherit or r.rolsuper or r.rolbypassrls
+        or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
+      and (select count(*) from pg_auth_members m where m.member = l.oid) = 1
+      and exists (select 1 from pg_auth_members m where m.member = l.oid
+        and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
+      and not exists (select 1 from pg_auth_members m where m.member = r.oid)
+      and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
+        and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+          or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
+      and not exists (select 1 from pg_namespace n where n.nspname in ('public','mde_private')
+        and has_schema_privilege(l.oid,n.oid,'CREATE'))
+      as allowed
+    from pg_roles l cross join pg_roles r
+    where l.rolname=session_user and r.rolname='mde_rental_reader'
   `;
-  if (
-    // `mde_business_login` is provisioned LOGIN, NOINHERIT, NOBYPASSRLS by
-    // supabase/activation.md. INHERIT would let it spend the rental-reader grant without the
-    // explicit SET ROLE the transaction performs, so a role with INHERIT is refused by design.
-    !login?.rolcanlogin ||
-    !login.reader_member ||
-    login.writer_member ||
-    login.verifier_member ||
-    login.resolver_member ||
-    login.rolsuper ||
-    login.rolbypassrls ||
-    login.rolcreaterole ||
-    login.rolcreatedb ||
-    login.rolreplication ||
-    login.rolinherit
-  ) {
+  if (!login?.allowed) {
     // Fail closed with a distinct category: a wrong login or role is a deployment fault, not an
     // outage, and the fixed diagnostic says so without naming the role or the memberships.
     reportFailure("CONFIGURATION");

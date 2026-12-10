@@ -176,6 +176,7 @@ describe("rental error sanitization", () => {
       ["MDE06", "UNAVAILABLE"],
       ["42501", "FORBIDDEN"],
       ["57014", "UNAVAILABLE"],
+      ["25P04", "UNAVAILABLE"],
       ["55P03", "UNAVAILABLE"],
     ];
     for (const [state, code] of expected) {

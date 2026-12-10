@@ -62,6 +62,45 @@ describe("native v1.2.14 private-run candidate", () => {
     ).toBe(true);
     expect(decodeRunAssertionKey(rootFixture)?.equals(scoped)).toBe(false);
   });
+  test("previous scoped key is accepted only during an explicit bounded overlap", () => {
+    const current = Buffer.alloc(32, 11).toString("base64");
+    const rotation = { previousKey: key, previousValidUntil: now + 30_000 };
+    expect(verifyPrivateRun(request(), current, claims.botId, now)).toBeNull();
+    expect(
+      verifyPrivateRun(request(), current, claims.botId, now, rotation),
+    ).not.toBeNull();
+    expect(
+      verifyPrivateRun(
+        request(),
+        current,
+        claims.botId,
+        now + 30_000,
+        rotation,
+      ),
+    ).toBeNull();
+    expect(
+      verifyPrivateRun(request(), current, claims.botId, now, {
+        ...rotation,
+        previousValidUntil: now + 600_001,
+      }),
+    ).toBeNull();
+    expect(
+      verifyPrivateRun(
+        request(),
+        "invalid-current",
+        claims.botId,
+        now,
+        rotation,
+      ),
+    ).toBeNull();
+    expect(
+      verifyPrivateRun(request(), current, claims.botId, now, {
+        ...rotation,
+        previousKey: "invalid-previous",
+      }),
+    ).toBeNull();
+  });
+
   test("rejects expiry, missing identity, delegated runs and unsigned substitutions", () => {
     for (const patch of [
       { actorId: "" },

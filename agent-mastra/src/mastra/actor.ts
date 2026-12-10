@@ -70,8 +70,15 @@ export async function resolvePrivateRunProfile(
   run: VerifiedPrivateRun,
 ): Promise<string | null> {
   if (!isCurrentPrivateRun(run)) return null;
+  let connection: Awaited<ReturnType<SQL["reserve"]>>;
   try {
-    const id = await sql.begin(async (tx) => {
+    connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
+  } catch (error) {
+    throw toRentalError(error);
+  }
+  try {
+    if (!isCurrentPrivateRun(run)) return null;
+    const id = await connection.begin(async (tx) => {
       await tx`set local statement_timeout = '5s'`;
       await tx`set local lock_timeout = '2s'`;
       await tx`set local transaction_timeout = '10s'`;
@@ -86,6 +93,8 @@ export async function resolvePrivateRunProfile(
   } catch (error) {
     // Fixed category only; never emit raw SQL, credentials, actor or token.
     throw toRentalError(error);
+  } finally {
+    connection.release();
   }
 }
 

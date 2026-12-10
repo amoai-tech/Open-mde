@@ -273,3 +273,9 @@ SQL
 MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
   bun test tests/mde-rentals-actor-postgres.integration.test.ts
+
+# Negative role-drift test: reduce permissions in the disposable fixture.
+sql -c 'grant mde_rental_reader to mde_business_login with set false, inherit false, admin false;' >/dev/null
+MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a reader membership'

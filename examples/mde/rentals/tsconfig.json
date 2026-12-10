@@ -8,7 +8,10 @@
     "noEmit": true,
     "types": ["bun"],
     "paths": {
-      "zod": ["../../../agent-mastra/node_modules/zod"]
+      "zod": [
+        "../../../agent-mastra/node_modules/zod",
+        "../../node_modules/zod"
+      ]
     }
   },
   "include": ["**/*.ts"]
