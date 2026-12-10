@@ -131,3 +131,18 @@ test.skipIf(!resolverUrl || !businessUrl)(
   },
   30_000,
 );
+
+// The disposable runner revokes only the resolver capability's schema USAGE.
+test.skipIf(!resolverUrl || process.env.MDE_ACTOR_QA_SCHEMA_DRIFT !== "1")(
+  "resolver denies missing schema USAGE as configuration drift",
+  async () => {
+    const resolver = disposable(resolverUrl!, "mde_actor_resolver_login");
+    try {
+      await expect(
+        resolvePrivateRunProfile(resolver, verified("qa-native-a")),
+      ).rejects.toMatchObject({ code: "CONFIGURATION" });
+    } finally {
+      await resolver.close({ timeout: 5 });
+    }
+  },
+);

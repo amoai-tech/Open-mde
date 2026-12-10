@@ -60,7 +60,10 @@ export function businessDatabaseConfig(
   );
 }
 
-/** Dedicated resolver only, for the native development issuer. Do not accept the provisioner login. */
+/** Dedicated resolver only, for the native development issuer.
+ * Use only with connectActorResolver; never pass this to connectBusinessDatabase
+ * or createRentalDatabase, which verify the distinct business login.
+ */
 export function actorResolverDatabaseConfig(
   env: Record<string, string | undefined>,
 ): BusinessDatabaseConfig {
@@ -177,7 +180,12 @@ function sqlState(error: unknown): string | undefined {
     const value = (error as Record<string, unknown>)[key];
     // Bun uses `errno` for a SQLSTATE and `code` for its own names such as
     // `ERR_POSTGRES_CONNECTION_CLOSED`; the old 12-character cap dropped every one of the latter.
-    if (typeof value === "string" && value.length > 0 && value.length <= 64) {
+    if (
+      typeof value === "string" &&
+      (/^[0-9A-Z]{5}$/.test(value) ||
+        /^ERR_POSTGRES_[A-Z0-9_]{1,51}$/.test(value) ||
+        CONNECTION_STATES.has(value))
+    ) {
       return value;
     }
   }
@@ -365,10 +373,14 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
       and exists (select 1 from pg_auth_members m where m.member = l.oid
         and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
       and not exists (select 1 from pg_auth_members m where m.member = r.oid)
+      and has_schema_privilege(l.oid, 'mde_private', 'USAGE')
+      and has_schema_privilege(r.oid, 'mde_private', 'USAGE')
       and (select count(*) from permitted p where p.login_rpc
         and has_function_privilege(l.oid,p.oid,'EXECUTE')) = 2
       and (select count(*) from permitted p where p.reader_rpc
         and has_function_privilege(r.oid,p.oid,'EXECUTE')) = 2
+      -- Effective privileges include PUBLIC. Reject unexpected executable functions
+      -- deliberately; review grants at the canonical migration owner, never ignore them.
       and not exists (select 1 from permitted p where
         (has_function_privilege(l.oid,p.oid,'EXECUTE') and not p.login_rpc)
         or (has_function_privilege(r.oid,p.oid,'EXECUTE') and not p.reader_rpc)

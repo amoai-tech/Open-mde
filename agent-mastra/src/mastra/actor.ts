@@ -47,6 +47,7 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
       and exists (select 1 from pg_auth_members m where m.member = l.oid
         and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
       and not exists (select 1 from pg_auth_members m where m.member = r.oid)
+      and has_schema_privilege(r.oid, 'mde_private', 'USAGE')
       and not has_function_privilege(l.oid, f.oid, 'EXECUTE')
       and has_function_privilege(r.oid, f.oid, 'EXECUTE')
       and not has_function_privilege(r.oid, f.oid, 'EXECUTE WITH GRANT OPTION')

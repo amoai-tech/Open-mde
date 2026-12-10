@@ -234,6 +234,30 @@ describe("tool input schemas", () => {
 });
 
 describe("actor tokens", () => {
+  test("a subsecond native expiry cannot mint a positive whole-second database token", () => {
+    const now = new Date("2026-12-09T12:00:00.001Z");
+    expect(() =>
+      mintActorToken({
+        profileId: PROFILE_ID,
+        key: KEY,
+        now,
+        expiresAtMs: now.getTime() + 998,
+      }),
+    ).toThrow();
+    const expiry = now.getTime() + 999;
+    const token = mintActorToken({
+      profileId: PROFILE_ID,
+      key: KEY,
+      now,
+      expiresAtMs: expiry,
+    });
+    const claims = JSON.parse(
+      Buffer.from(token.split(".")[0]!, "hex").toString("utf8"),
+    );
+    expect(claims.exp - claims.iat).toBe(1);
+    expect(claims.exp * 1000).toBe(expiry);
+  });
+
   test("match the database HMAC and stay inside its TTL", () => {
     const token = mintActorToken({
       profileId: PROFILE_ID,

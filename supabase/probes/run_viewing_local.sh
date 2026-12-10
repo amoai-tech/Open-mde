@@ -281,6 +281,22 @@ MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@
 MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
   bun test tests/mde-rentals-actor-postgres.integration.test.ts
 
+# The resolver also needs schema USAGE on its capability role.
+sql -c 'revoke usage on schema mde_private from mde_actor_resolver;' >/dev/null
+MDE_ACTOR_QA_SCHEMA_DRIFT=1 \
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+  bun test tests/mde-rentals-actor-postgres.integration.test.ts --test-name-pattern 'resolver denies missing schema USAGE'
+sql -c 'grant usage on schema mde_private to mde_actor_resolver;' >/dev/null
+
+# Negative schema drift: required USAGE is distinct from EXECUTE.
+for role in mde_business_login mde_rental_reader; do
+  sql -c "revoke usage on schema mde_private from $role;" >/dev/null
+  MDE_RENTALS_QA_EXPECT_DRIFT=1 \
+  MDE_RENTALS_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_viewing_qa" \
+    bun test tests/mde-rentals-postgres.integration.test.ts --test-name-pattern 'runtime refuses a drifted restricted login'
+  sql -c "grant usage on schema mde_private to $role;" >/dev/null
+done
+
 # Negative role-drift test: reduce permissions in the disposable fixture.
 sql -c 'grant mde_rental_reader to mde_business_login with set false, inherit false, admin false;' >/dev/null
 MDE_RENTALS_QA_EXPECT_DRIFT=1 \

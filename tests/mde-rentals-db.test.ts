@@ -7,6 +7,7 @@ import {
   businessDatabaseConfig,
   businessDatabaseOptions,
   RentalError,
+  type RentalErrorCode,
   toRentalError,
 } from "../examples/mde/rentals/db";
 
@@ -166,7 +167,7 @@ function sqlError(code: string, message: string) {
 
 describe("rental error sanitization", () => {
   test("database codes become the fixed envelope", () => {
-    const expected: [string, string][] = [
+    const expected: [string, RentalErrorCode][] = [
       ["28000", "UNAUTHENTICATED"],
       ["22023", "INVALID_INPUT"],
       ["P0002", "NOT_FOUND"],
@@ -204,6 +205,17 @@ describe("rental error sanitization", () => {
       expect(lost.code).toBe("OUTCOME_UNKNOWN");
       expect(lost.connectionLost).toBe(true);
     }
+  });
+
+  test("an unrelated errno cannot hide a real driver connection error", () => {
+    const driverError = Object.assign(new Error("synthetic driver failure"), {
+      errno: "not-a-sql-state",
+      code: "ERR_POSTGRES_CONNECTION_CLOSED",
+    });
+    expect(toRentalError(driverError, { write: true })).toMatchObject({
+      code: "OUTCOME_UNKNOWN",
+      connectionLost: true,
+    });
   });
 
   test("a reserved-connection timeout is unavailable", () => {

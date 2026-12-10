@@ -173,7 +173,13 @@ test("connection-loss recovery closes the old pool before opening one replacemen
 test("a failed pool close can recover without opening overlapping pools", async () => {
   let opens = 0;
   let closes = 0;
+  let activeCloses = 0;
+  const firstCloseStarted = Promise.withResolvers<void>();
+  const firstCloseGate = Promise.withResolvers<void>();
+  const retryCloseStarted = Promise.withResolvers<void>();
+  const retryCloseGate = Promise.withResolvers<void>();
   const access = createRentalDatabaseAccess(() => {
+    expect(activeCloses).toBe(0);
     const first = ++opens === 1;
     return {
       searchRentals: async () => {
@@ -186,7 +192,20 @@ test("a failed pool close can recover without opening overlapping pools", async 
       },
       listMyViewings: async () => [],
       close: async () => {
-        if (first && ++closes === 1) throw new Error("fixture close failure");
+        if (!first) return;
+        const attempt = ++closes;
+        activeCloses++;
+        try {
+          if (attempt === 1) {
+            firstCloseStarted.resolve();
+            await firstCloseGate.promise;
+            throw new Error("fixture close failure");
+          }
+          retryCloseStarted.resolve();
+          await retryCloseGate.promise;
+        } finally {
+          activeCloses--;
+        }
       },
     };
   });
@@ -198,16 +217,19 @@ test("a failed pool close can recover without opening overlapping pools", async 
     furnished: null,
     limit: 10,
   };
-  await expect(access.searchRentals(query)).rejects.toMatchObject({
-    code: "UNAVAILABLE",
-  });
+  const failed = rentalCode(() => access.searchRentals(query));
+  await firstCloseStarted.promise;
+  const retries = [access.searchRentals(query), access.searchRentals(query)];
   expect(opens).toBe(1);
-  expect(
-    await Promise.all([
-      access.searchRentals(query),
-      access.searchRentals(query),
-    ]),
-  ).toEqual([[], []]);
+  expect(activeCloses).toBe(1);
+  firstCloseGate.resolve();
+  expect(await failed).toBe("UNAVAILABLE");
+  await retryCloseStarted.promise;
+  expect(opens).toBe(1);
+  expect(activeCloses).toBe(1);
+  retryCloseGate.resolve();
+  expect(await Promise.all(retries)).toEqual([[], []]);
+  expect(activeCloses).toBe(0);
   expect(closes).toBe(2);
   expect(opens).toBe(2);
   await access.close();
