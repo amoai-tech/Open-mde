@@ -145,22 +145,40 @@ export async function verifyDeployment(target, expected, io) {
 // Only fixed environment-private Railway endpoints or loopback are allowed.
 // Railway encrypts private network traffic with WireGuard; public health uses HTTPS.
 // https://docs.railway.com/networking/private-networking/how-it-works
-async function privateGet(origin, path, token, json = false) {
+// A route name selects a complete repository-owned URL, never a caller URL.
+// Unknown names fail before creating a request, including credentials/redirects.
+export function privateEndpoint(route) {
+  switch (route) {
+    case "local-health":
+      return "http://127.0.0.1:4213/health";
+    case "gateway-health":
+      return "http://mde-openbot.railway.internal:3001/health";
+    case "local-agents":
+      return "http://127.0.0.1:4213/api/agents";
+    case "local-capabilities":
+      return "http://127.0.0.1:4213/ask-mde/capabilities";
+    case "remote-health":
+      return "http://mde-mastra.railway.internal:4213/health";
+    case "remote-capabilities":
+      return "http://mde-mastra.railway.internal:4213/ask-mde/capabilities";
+    default:
+      return null;
+  }
+}
+
+async function privateGet(route, token, json = false) {
+  const endpoint = privateEndpoint(route);
   if (
-    ![
-      "http://127.0.0.1:4213",
-      "http://mde-mastra.railway.internal:4213",
-      "http://mde-openbot.railway.internal:3001",
-    ].includes(origin) ||
-    !["/health", "/api/agents", "/ask-mde/capabilities"].includes(path) ||
+    endpoint === null ||
     (token &&
-      (path === "/health" ||
-        origin === "http://mde-openbot.railway.internal:3001"))
+      !["local-agents", "local-capabilities", "remote-capabilities"].includes(
+        route,
+      ))
   ) {
     return { status: 0, data: null };
   }
   try {
-    const response = await fetch(new URL(path, origin), {
+    const response = await fetch(endpoint, {
       method: "GET",
       redirect: "error",
       signal: AbortSignal.timeout(5000),
@@ -185,8 +203,8 @@ async function openbotProbe(target) {
   const token = env.MANAGED_AGENT_TOKEN;
   const mastra = "http://mde-mastra.railway.internal:4213";
   const [health, agent] = await Promise.all([
-    privateGet(mastra, "/health"),
-    privateGet(mastra, "/ask-mde/capabilities", token),
+    privateGet("remote-health"),
+    privateGet("remote-capabilities", token),
   ]);
   return {
     tenant:
@@ -205,29 +223,29 @@ async function openbotProbe(target) {
   };
 }
 
-async function bundledCore(expected) {
-  try {
-    const manifest = await globalThis.Bun.file(
-      "/app/.mastra/output/node_modules/@mastra/core/package.json",
-    ).json();
-    return manifest?.version === expected.core;
-  } catch {
-    return false;
-  }
+function bundledCore(expected) {
+  // Resolve both synchronous file-access errors and asynchronous JSON failures.
+  return Promise.resolve()
+    .then(() =>
+      globalThis.Bun.file(
+        "/app/.mastra/output/node_modules/@mastra/core/package.json",
+      ).json(),
+    )
+    .then((manifest) => manifest?.version === expected.core)
+    .catch(() => false);
 }
 
 async function mastraProbe(expected) {
   const env = process.env;
   const token = env.MANAGED_AGENT_TOKEN;
-  const local = "http://127.0.0.1:4213";
   const openbot = "http://mde-openbot.railway.internal:3001";
   const [health, gatewayHealth, agents, capability, denied, core] =
     await Promise.all([
-      privateGet(local, "/health"),
-      privateGet(openbot, "/health"),
-      privateGet(local, "/api/agents", token, true),
-      privateGet(local, "/ask-mde/capabilities", token, true),
-      privateGet(local, "/ask-mde/capabilities"),
+      privateGet("local-health"),
+      privateGet("gateway-health"),
+      privateGet("local-agents", token, true),
+      privateGet("local-capabilities", token, true),
+      privateGet("local-capabilities"),
       bundledCore(expected),
     ]);
   return {
@@ -272,7 +290,13 @@ export async function runtimeProbe(role, target, expected, deployment) {
 // A completed probe reports booleans even when a check fails. Unexpected code
 // failure is distinct from transport failure; raw exceptions never leave SSH.
 export function buildProbeProgram(role, target, expected, deployment) {
-  const functions = [privateGet, openbotProbe, bundledCore, mastraProbe]
+  const functions = [
+    privateEndpoint,
+    privateGet,
+    openbotProbe,
+    bundledCore,
+    mastraProbe,
+  ]
     .map((fn) => fn.toString())
     .join("\n");
   const args = [role, target, expected, deployment]

@@ -3,6 +3,7 @@ import {
   buildProbeProgram,
   parseProbeEvidence,
   parseTarget,
+  privateEndpoint,
   verifyDeployment,
 } from "./mde-deployment-check.mjs";
 
@@ -232,7 +233,7 @@ test("requires true booleans and rejects absent or malformed deployment evidence
 });
 
 test("CLI rejects credential-bearing inputs without echoing their contents", () => {
-  const secret = "qa-secret-do-not-echo";
+  const secret = crypto.randomUUID();
   const result = Bun.spawnSync(
     [
       process.execPath,
@@ -262,12 +263,15 @@ type Failure =
   | "guidance"
   | "bad-json"
   | "core"
+  | "core-json"
+  | "core-version"
   | "private-agent"
   | "timeout"
   | "redirect"
   | "harness"
   | "allowlist";
-const qaToken = "fixture-only-managed-token";
+const qaToken = crypto.randomUUID();
+const qaGateway = crypto.randomUUID();
 
 function mastraFixture(request: Request, failure: Failure) {
   const path = new URL(request.url).pathname;
@@ -311,8 +315,8 @@ function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
     MDE_ASK_MDE_ENABLED: "true",
     OPENAI_BASE_URL:
       "http://mde-openbot.railway.internal:3001/api/model-provider/v1",
-    MODEL_GATEWAY_TOKEN: "fixture-gateway",
-    OPENAI_API_KEY: "fixture-gateway",
+    MODEL_GATEWAY_TOKEN: qaGateway,
+    OPENAI_API_KEY: qaGateway,
     TENANT_PACKAGE_DIR: "../examples/mde",
     MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
     PICKED_HARNESS_URL: "http://mde-mastra.railway.internal:4213",
@@ -357,7 +361,7 @@ function fixturePrelude(
     "};",
     "globalThis.Bun.file = path => {",
     " if (path !== '/app/.mastra/output/node_modules/@mastra/core/package.json' || fixture.failure === 'core') throw Error('fixture missing manifest');",
-    " return {json: () => Promise.resolve({version: fixture.core})};",
+    " return {json: () => fixture.failure === 'core-json' ? Promise.reject(new Error('invalid manifest')) : Promise.resolve({version: fixture.failure === 'core-version' ? '0.0.0' : fixture.core})};",
     "};",
     "",
   ].join("\n")}`;
@@ -410,7 +414,7 @@ async function executeProbe(
     ]);
     expect(code).toBe(0);
     expect(stdout).not.toContain(qaToken);
-    expect(stdout).not.toContain("fixture-gateway");
+    expect(stdout).not.toContain(qaGateway);
     expect(stderr).toBe("");
     return parseProbeEvidence(stdout, role);
   } finally {
@@ -440,6 +444,8 @@ test("serialized Mastra probe identifies transport, HTTP, roster, denial, JSON a
     ["guidance", "guidance"],
     ["bad-json", "guidance"],
     ["core", "core"],
+    ["core-json", "core"],
+    ["core-version", "core"],
   ] as const) {
     const result = await executeProbe("mastra", failure);
     expect(result).toEqual({
@@ -496,4 +502,21 @@ test("missing, ambiguous or malformed SSH evidence fails without printing payloa
   expect(() => parseProbeEvidence("no marker", "mastra")).toThrow(
     "runtime evidence unavailable",
   );
+});
+
+test("private probe routes cannot be replaced by caller URLs or prototype keys", () => {
+  expect(privateEndpoint("local-health")).toBe("http://127.0.0.1:4213/health");
+  expect(privateEndpoint("remote-capabilities")).toBe(
+    "http://mde-mastra.railway.internal:4213/ask-mde/capabilities",
+  );
+  for (const invalid of [
+    "https://example.invalid",
+    "//example.invalid",
+    "local-health/../",
+    "constructor",
+    "__proto__",
+    "",
+  ]) {
+    expect(privateEndpoint(invalid)).toBeNull();
+  }
 });
