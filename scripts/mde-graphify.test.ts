@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -6,45 +7,153 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "mde-graphify-test-"));
+  const scripts = join(root, "scripts");
+  const bin = join(root, ".mde-dev-tools/graphify/bin");
+  const calls = join(bin, "calls");
+  const scan = join(bin, "scan");
+  const fail = join(bin, "fail");
+  const graph = join(root, "graphify-out/graph.json");
+  const git = (...args: string[]) => {
+    const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    if (result.status !== 0) throw new Error(result.stderr);
+  };
+  const file = (path: string, contents: string) => {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), contents);
+  };
+  mkdirSync(scripts);
+  mkdirSync(bin, { recursive: true });
+  for (const name of ["mde-graphify.sh", "mde-graphify.py"]) {
+    copyFileSync(join(import.meta.dir, name), join(scripts, name));
+  }
+  const python = spawnSync("which", ["python3"], { encoding: "utf8" });
+  symlinkSync(python.stdout.trim(), join(bin, "python"));
+  file("agent-mastra/source.ts", "export const model = 1;");
+  file("supabase/schemas/example.sql", "select 1;");
+  file("supabase/.temp/local.sql", "select 2;");
+  file("app/src/lib/mde/example.ts", "export const result = 1;");
+  file("agent-langgraph-ts/source.ts", "export const other = 1;");
+  file(".gitignore", ".mde-dev-tools/\ngraphify-out/\n");
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.invalid",
+    "commit",
+    "-qm",
+    "fixture",
+  );
+  file("agent-mastra/untracked.ts", "export const local = 1;");
+  writeFileSync(
+    join(bin, "graphify"),
+    `${[
+      "#!/bin/sh",
+      '[ "$GRAPHIFY_NO_AUTO_REFRESH" = 1 ] && [ "$GRAPHIFY_BACKEND" = none ] && [ "$GRAPHIFY_QUERY_LOG_DISABLE" = 1 ] || exit 99',
+      'printf "%s\\n" "$@" > "$(dirname "$0")/calls"',
+      'if [ "$1" = extract ]; then',
+      '  find . -type f | sort > "$(dirname "$0")/scan"',
+      '  [ ! -e "$(dirname "$0")/fail" ] || exit 9',
+      "  mkdir -p graphify-out",
+      '  printf \'%s\' \'{"nodes":[{"id":"example"}],"links":[]}\' > graphify-out/graph.json',
+      "fi",
+    ].join("\n")}\n`,
+    { mode: 0o700 },
+  );
+  const run = (...args: string[]) =>
+    spawnSync("bash", [join(scripts, "mde-graphify.sh"), ...args], {
+      cwd: root,
+      encoding: "utf8",
+    });
+  return { root, calls, scan, fail, graph, run, file };
+}
+
 test.skipIf(process.platform === "win32")(
-  "Graphify rejects flag-like questions and forwards normal questions unchanged",
+  "Graphify builds scoped tracked source, checks freshness and preserves the last graph",
   () => {
-    const root = mkdtempSync(join(tmpdir(), "mde-graphify-test-"));
+    const f = fixture();
     try {
-      const scripts = join(root, "scripts");
-      const bin = join(root, ".mde-dev-tools/graphify/bin");
-      const graph = join(root, "graphify-out");
-      mkdirSync(scripts);
-      mkdirSync(bin, { recursive: true });
-      mkdirSync(graph);
-      const wrapper = join(scripts, "mde-graphify.sh");
-      copyFileSync(join(import.meta.dir, "mde-graphify.sh"), wrapper);
-      writeFileSync(join(graph, "graph.json"), "{}");
-      const calls = join(bin, "calls");
-      writeFileSync(
-        join(bin, "graphify"),
-        '#!/bin/sh\n[ "$GRAPHIFY_NO_AUTO_REFRESH" = 1 ] || exit 99\nprintf "%s\\n" "$@" > "$(dirname "$0")/calls"\n',
-        { mode: 0o700 },
-      );
-      const query = (question: string) =>
-        spawnSync("bash", [wrapper, "query", question], { encoding: "utf8" });
+      expect(f.run("status").status).not.toBe(0);
       for (const flag of ["--help", "-v", "--"]) {
-        const result = query(flag);
+        const result = f.run("query", flag);
         expect(result.status).toBe(2);
         expect(result.stderr).toContain("must not start with a dash");
-        expect(existsSync(calls)).toBe(false);
+        expect(existsSync(f.calls)).toBe(false);
       }
+      expect(f.run("build").status).toBe(0);
+      expect(readFileSync(f.calls, "utf8")).toBe("extract\n.\n--code-only\n");
+      const scan = readFileSync(f.scan, "utf8");
+      expect(scan).toContain("agent-mastra/source.ts");
+      expect(scan).toContain("supabase/schemas/example.sql");
+      expect(scan).toContain("app/src/lib/mde/example.ts");
+      expect(scan).not.toContain("untracked.ts");
+      expect(scan).not.toContain("supabase/.temp");
+      expect(scan).not.toContain("agent-langgraph-ts/");
+      expect(statSync(f.graph).mode & 0o777).toBe(0o600);
+      expect(f.run("status").status).toBe(0);
       const question = "managed Mastra adapter callers";
-      expect(query(question).status).toBe(0);
-      expect(readFileSync(calls, "utf8")).toBe(`query\n${question}\n`);
+      expect(f.run("query", question).status).toBe(0);
+      expect(readFileSync(f.calls, "utf8")).toBe(`query\n${question}\n`);
+      const before = readFileSync(f.graph, "utf8");
+      f.file("agent-mastra/source.ts", "export const model = 2;");
+      expect(f.run("status").stderr).toContain("stale");
+      expect(f.run("query", question).status).not.toBe(0);
+      writeFileSync(f.fail, "");
+      expect(f.run("build").status).not.toBe(0);
+      expect(readFileSync(f.graph, "utf8")).toBe(before);
+      rmSync(f.fail);
+      expect(f.run("build", "--full").status).toBe(0);
+      expect(readFileSync(f.scan, "utf8")).toContain(
+        "agent-langgraph-ts/source.ts",
+      );
+      expect(f.run("status").status).toBe(0);
+      writeFileSync(f.graph, "{}");
+      expect(f.run("query", question).status).not.toBe(0);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(f.root, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "Graphify rejects concurrent work in one checkout without blocking another",
+  () => {
+    const first = fixture();
+    const second = fixture();
+    try {
+      const locked = spawnSync(
+        "python3",
+        [
+          "-c",
+          "import fcntl, subprocess, sys; f = open(sys.argv[1], 'w'); fcntl.flock(f, fcntl.LOCK_EX); sys.exit(subprocess.call(['bash', sys.argv[2], 'build']))",
+          join(first.root, ".mde-dev-tools/graphify.lock"),
+          join(first.root, "scripts/mde-graphify.sh"),
+        ],
+        { encoding: "utf8" },
+      );
+      expect(locked.status).not.toBe(0);
+      expect(locked.stderr).toContain("busy");
+      expect(existsSync(first.graph)).toBe(false);
+      expect(second.run("build").status).toBe(0);
+      expect(first.run("build").status).toBe(0);
+      const before = readFileSync(second.graph, "utf8");
+      first.file("agent-mastra/source.ts", "export const model = 3;");
+      expect(first.run("build").status).toBe(0);
+      expect(readFileSync(second.graph, "utf8")).toBe(before);
+      expect(second.run("status").status).toBe(0);
+    } finally {
+      rmSync(first.root, { recursive: true, force: true });
+      rmSync(second.root, { recursive: true, force: true });
     }
   },
 );
