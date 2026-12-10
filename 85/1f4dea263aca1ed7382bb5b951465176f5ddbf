@@ -1,0 +1,20 @@
+app/src/components/channels/channel-chat.tsx
+  s_5933a09328ceaf::t_ba58fdd8ef03de 556-557,621-622
+  s_5933a09328ceaf::t_7ae56ae71e1fe3 623-624
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "851f4dea263aca1ed7382bb5b951465176f5ddbf",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
