@@ -53,7 +53,7 @@ flowchart TD
 
 **Intent and effect:** Creates non-login business writer, token verifier and listing resolver plus separate business login; guards privileges, membership and ownership; grants explicit SET to rental reader; permits migration operator to SET restricted function-owner roles. Operator-controlled credential and LOGIN state are not reset on replay.
 
-**Verdict:** Preserve. Actual hosted business login is NOINHERIT/NOBYPASSRLS and has SET membership of rental reader. This is not proof of connection credentials or all effective column/sequence/function privileges. Guarded role definitions are stronger than M14's existence-only check.
+**Verdict:** Preserve. Required runtime boundary: exactly one direct mde_rental_reader membership with SET true, INHERIT false and ADMIN false, NOINHERIT/NOBYPASSRLS login, no direct table/column access and no schema CREATE. The prior hosted audit reported the restricted membership; verify the actual attributes, memberships and effective grants before connecting. This is not proof of connection credentials or all effective column/sequence/function privileges. Guarded role definitions are stronger than M14's existence-only check.
 
 **Code and checks:** `supabase/schemas/_custom/business_runtime_roles.sql` (byte parity with historical file), `supabase/probes/run_viewing_local.sh`, `supabase/probes/rental_viewing.sql`. Verify reader transaction SET LOCAL ROLE, direct writer RPCs as login (not reader), rollback/pool release, inability to SET writer/verifier, and exact owner/ACL. Include hostile preexisting role and emergency NOLOGIN replay. No credential values in migrations.
 

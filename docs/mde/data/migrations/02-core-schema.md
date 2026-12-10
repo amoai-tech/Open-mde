@@ -27,7 +27,7 @@ flowchart TD
 ```
 
 
-## Selected live ERD (business tables only)
+## Selected ERD (business tables and supporting private profile audit)
 
 The arrows reflect actual FK/uniqueness constraints; roles and audit records use profile IDs. Native OpenBot subject is a logical mapping, not a cross-database FK. Composite FKs enforce listing/landlord and lead/apartment coherence. A lead has at most one showing; a receipt is keyed by actor, operation and request key.
 

@@ -53,7 +53,7 @@ flowchart TD
     Q -.-> R["C: further hardening only if defect proven"]
 ```
 
-M10–M14 were recovered unchanged; M15–M17 are committed and reported applied. A and B are complete. C is conditional: investigate and add a separate reviewed correction only if an unsafe role or missing fail-closed invariant is demonstrated. Preserve applied history.
+M10–M14 were recovered unchanged; M15–M17 are committed and reported applied. The A/B migration release is reported complete in #85/#86; separate hosted runtime acceptance is not certified by this document. C is conditional: investigate and add a separate reviewed correction only if an unsafe role or missing fail-closed invariant is demonstrated. Preserve applied history.
 
 ## Ownership and execution order
 
@@ -68,7 +68,7 @@ flowchart TD
 
 Source/read-only tool preparation can proceed alongside database repair; authenticated private transactions require verified identity and real profile mapping. Reuse current native runtime and SQL; no mandatory PR #78 merge, no destructive reset. No commercial eligibility or approval gates in prelaunch development; retain real authentication, authorization, lawful provenance, consent, RLS, idempotency and audit.
 
-- [SAN-1763](https://linear.app/amo100/issue/SAN-1763): database reconciliation and release completed; use the canonical activation runbook for verification only.
+- [SAN-1763](https://linear.app/amo100/issue/SAN-1763): database reconciliation and release completed; use the [17-receipt verification section](../../../../supabase/activation.md#next-release-resolver-owner-isolation-pr-2-after-acl-correction) of the canonical activation runbook for read-back only, not its historical predecessor apply steps.
 - [SAN-1816](https://linear.app/amo100/issue/SAN-1816): repair MDE Profile connection.
 - [SAN-1817](https://linear.app/amo100/issue/SAN-1817): connect Mastra business tools.
 - [SAN-1780](https://linear.app/amo100/issue/SAN-1780): verified actor transport.

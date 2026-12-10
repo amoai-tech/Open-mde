@@ -36,7 +36,7 @@ Use the pinned CLI and isolated targets; never point these scripts at hosted. PR
 
 Actual existing job: `.github/workflows/ci.yml` → `mde-identity-postgres` (name MDE identity PostgreSQL) runs identity, viewing, import safety, neighborhoods and declarative rebuild/types/advisors with pinned CLI 3.2.0. Aggregate `verify` requires its result when relevant. `scripts/ci-changes.ts` watches `supabase/**`, `examples/mde/data/**`, profile tests and relevant manifests; `scripts/ci-changes.test.ts` tests routing. Reuse this job; database corrections must trigger it. Docs-only PR does not need full DB CI, and a correctly skipped job is not migration proof.
 
-- Extend existing SQL probes and runner rather than create redundant workflows. Add exact expected historical ledger and previous-version upgrade proof; if introducing new adapter/test paths, update change classification and regression tests as necessary so relevant SQL and native Mastra Docker checks run.
+- Extend existing SQL probes and runner rather than create redundant workflows. Preserve the existing exact historical ledger and previous-version upgrade proofs; update them only for a reviewed ledger change; if introducing new adapter/test paths, update change classification and regression tests as necessary so relevant SQL and native Mastra Docker checks run.
 - Keep protected aggregate verification and existing stop-on-failure. No auto-push to hosted on every PR, no credentials in public jobs, no disabling checks to make CI green.
 - Native Mastra runtime uses existing `.github/workflows/ci.yml` job `mde-mastra-docker` and `scripts/mde-mastra-docker-smoke.sh` / storage smoke; tenant image workflow `.github/workflows/mde-tenant.yml` remains native build owner. Confirmed gap: current `scripts/ci-changes.ts:264–293` includes agent-mastra/** and examples/mde/data/** but neither rule explicitly matches proposed examples/mde/rentals/** or tests/mde-rentals-*.test.ts. In SAN-1817 add these paths to applicable existing Docker/database jobs and unit-test the classifier. Do not change workflow YAML in this documentation PR.
 - Release after independent review through existing activation runbook, one protected operator, verified backup/restore capability and exact target; compare the actual live ledger to the specific approved predecessor, confirm dry run proposes only reviewed new forward migration(s). Use read-only SQL inspection and approved secure credential handling. Apply and read back one correction at a time; abort on unexpected plan or data/ACL mismatch. Do not apply seed fixtures. No paid infrastructure without authorization.
@@ -61,7 +61,7 @@ flowchart TD
 
 | Requirement | Expected evidence | Status after December 9 release |
 | --- | --- | --- |
-| REL-01 historical identity | Nine main + five verified hosted files; preserve exact SQL, no replay on hosted | 20/20 comparison reported; five files recovered in #85 |
+| REL-01 historical identity | Nine main + five verified hosted files; preserve exact SQL, no replay on hosted | 20/20 recorded SQL statements compared in the earlier audit; five migration files recovered in #85; final release reported 17/17 receipts |
 | REL-02 profile readiness | Same actual readiness function fails with extra grant, passes without it; real private /ready 200 after release | Private readiness 200 reported after #85/#86 |
 | REL-03 separation | Provisioner cannot resolve arbitrary subject; resolver cannot provision/read table; owner cannot write other actor; public denied | Hosted isolation and permissions reported passed; C conditional on new verified defect |
 | REL-04 rebuild | Exact upgrade from 14, clean replay, strict no drift, types match, advisors inspected | Managed rebuild/upgrade, strict drift and types recorded in #85/#86 |
@@ -73,15 +73,15 @@ flowchart TD
 Use this checklist for implementation and hosted acceptance, not as new commercial eligibility gates. Documentation approval does not certify production. Public launch still requires explicit owner authorization.
 
 - [x] SAN-1763: five historical files recovered; M15–M17 committed in #85/#86 and reported applied (17/17).
-- [x] SAN-1763: permission isolation and private readiness 200 reported, checked data preserved; no new migration repair required.
+- [x] SAN-1763: recorded release evidence reports permission isolation, private readiness 200 and preserved checked data. This documentation PR did not independently repeat those hosted runtime tests.
 - [x] SAN-1763: managed rebuild, types, drift, backup/restore and CI release evidence recorded in #85/#86.
 - [ ] Conditional C only if a new unsafe role, ACL or fail-closed replay defect is verified. Leaked-password protection review remains separate.
-- [ ] SAN-1816: verify private mde-profile uses the existing restricted session-pooler URL, trusted CA, verify-full, bounded pool (four connections), exact issuer and organization, one replica until shared limiter. Verify /ready 200; anonymous valid POST 401, real authorized POST 200, wrong origin denied, unrelated routes unchanged. Enable VITE_MDE_PROFILE_SYNC only at actual web image build after the route works.
+- [ ] SAN-1816: verify private mde-profile uses the existing restricted session-pooler URL, trusted CA, verify-full, bounded pool (four connections), exact issuer and organization, one replica until shared limiter. Verify /ready 200; anonymous valid POST 401, real authorized POST 200, wrong origin denied, unrelated routes unchanged. After the route works, build VITE_MDE_PROFILE_SYNC=1 only for isolated QA. Enable it for shared users only after both genuine QA accounts pass the isolated end-to-end proof in [06 §2.3](06-railway-and-agent-connections.md#2--san-1816-customer-identity-through-mde-profile).
 - [ ] SAN-1817: verify separate business and resolver logins, TLS, exact permitted RPCs and native managed-agent token; confirm actual bundled AG-UI version and signed actor transport (SAN-1780), no duplicate receiver. Register only typed business tools; exact SQL listing IDs and prices match normal Ask MDE results; no model-controlled actor/token.
 - [ ] SAN-1766: independent real customer A/B evidence, no cross-user leaks, explicit consent, one lead/showing/receipt, idempotent retry, rollback, correct broker, mobile and refresh. Correlate actual deployed SHA and tool trace with DB read-back; no secret or customer PII in reports.
 - [ ] Public-launch-only: production target separation, verified restore/rollback, monitoring/alerts, capacity and security review, lawful data/media and owner authorization. Not prerequisites for development feature work.
 
-**Efficient split:** A and B are complete. Continue PR #87 profile routing and SAN-1817 read-only rental tools in parallel; private write/history tools need verified identity. Reuse existing QA. Do not repeat database repair or native runtime installation.
+**Efficient split:** The A/B migration release is reported complete in #85/#86; do not repeat it. Continue PR #87 profile routing and SAN-1817 read-only rental tools in parallel; private write/history tools need verified identity. Reuse existing QA. Do not repeat database repair or native runtime installation.
 
 ## 6 — Official sources and how to use them
 

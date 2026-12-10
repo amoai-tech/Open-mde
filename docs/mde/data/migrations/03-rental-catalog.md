@@ -10,7 +10,7 @@
 
 **Intent and effect:** DML-only guarded import of 13 source neighborhood records, preserving UUIDs, slugs, timestamps and metadata; locks the table, rejects conflicting rows and verifies matched count. The current database has 14 neighborhoods; the extra pending-location record is distinct from this 13-row historical snapshot.
 
-**Verdict:** Preserve. Historical scores/descriptions are not independently verified neighborhood facts. Reimporting or overwriting existing references could break links or lose updates. Do not treat the 14th record as corrupt. Use a new guarded DML migration for an actual correction, not the original file.
+**Verdict:** Preserve. Historical scores and metadata are not independently verified neighborhood facts. Reimporting or overwriting existing references could break links or lose updates. Do not treat the 14th record as corrupt. Use a new guarded DML migration for an actual correction, not the original file.
 
 **Code and checks:** `supabase/probes/neighborhoods.sql`, `run_neighborhoods_local.sh`, `run_supabase_rebuild_local.sh`; historical snapshot digest `f9126b05b352a4594c8a2d20c075aec7` on the exact original 13-row fixture (UTC, slug order); repeat import and conflicting slug/ID negative test. Compare live references read-only; no blind reimport.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 **Verdict:** Keep current behavior. DROP/CREATE can break a dependency or simultaneous old caller; before future return-shape changes inventory callers and prefer a parallel versioned function. Treat unknown as unknown. Without a max price the currency argument prioritizes currency rather than filters it; clarify UI/tool semantics and test. Media paths are not signed image URLs.
 
-**Code and checks:** `supabase/schemas/mde_private/functions/search_rentals.sql`, `supabase/probes/rental_catalog.sql`, `supabase/types/database.types.ts`. Real restricted search plus empty/invalid cases, exact IDs and null location; no fabricated fields. Avoid adding publication gates or a vector dependency.
+**Code and checks:** `supabase/schemas/mde_private/functions/search_rentals.sql`, `supabase/probes/rental_catalog.sql`, `supabase/types/database.types.ts`. Real restricted search plus empty/invalid cases and exact IDs; the canonical function maps the placeholder neighborhood to NULL and returns updated_at (source-level behavior). Add explicit fixture assertions for those two fields when verifying this contract end to end; no fabricated fields. Avoid adding publication gates or a vector dependency.
 
 ```mermaid
 flowchart TD
