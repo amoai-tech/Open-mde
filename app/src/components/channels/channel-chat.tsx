@@ -553,6 +553,8 @@ export function mergeStoredMessages(
       later?.role === "activity" &&
       message.activityType === "generative-ui-surface" &&
       later.activityType === message.activityType &&
+      isRecord(message.content) &&
+      isRecord(later.content) &&
       message.content.surfaceId === later.content.surfaceId &&
       message.content.target === later.content.target &&
       message.content.catalogId === later.content.catalogId &&
@@ -614,6 +616,10 @@ function sameJson(left: unknown, right: unknown): boolean {
     a.length === Object.keys(b).length &&
     a.every(([key, value]) => Object.hasOwn(b, key) && sameJson(value, b[key]))
   );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 type ToolCalls = Extract<Message, { role: "assistant" }>["toolCalls"];
