@@ -1,0 +1,47 @@
+agent-mastra/Dockerfile
+  s_5933a09328ceaf::t_6097e5b4bb1d24 28,30-33
+agent-mastra/src/mastra/index.test.ts
+  s_5933a09328ceaf::t_419f3f79bfbe61 421,541
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  s_5933a09328ceaf::t_a2192c834426d5 17-18,50,79-83
+agent-mastra/src/mastra/mde-tools.ts
+  s_5933a09328ceaf::t_69f3208aa2ba33 9,90-93,96,127,130,132,135-136,148-149
+agent-mastra/src/mastra/rental-contract.ts
+  s_5933a09328ceaf::t_9b95699c9f4ac3 34-36,45-47,56,61,63-72,76-85,110-114,126-131,159,163,176-180,263-293,314,340,348-353,372,377,396-397,402
+examples/mde/agents.yaml
+  s_5933a09328ceaf::t_acebd1899a0898 20-26
+scripts/ci-changes.test.ts
+  s_5933a09328ceaf::t_3aaf6b8bf7a4d4 512-520
+scripts/ci-changes.ts
+  s_5933a09328ceaf::t_215f3fbf9d49ca 283-291
+supabase/probes/run_rental_reads_local.sh
+  s_5933a09328ceaf::t_00080ea04851b7 42-44,47
+tests/mde-rentals-postgres.integration.test.ts
+  s_5933a09328ceaf::t_de150ba96f3114 32,72
+tests/mde-rentals-tools.test.ts
+  s_5933a09328ceaf::t_74db6b2b7805eb 308-422
+examples/mde/README.md
+  s_5933a09328ceaf::t_986e98683971f3 60
+examples/mde/rentals/db.ts
+  s_5933a09328ceaf::t_e919384d6c7640 170,173-174,180-182
+examples/mde/skills.yaml
+  s_5933a09328ceaf::t_ee2fd249867848 6-7,25
+tests/mde-rentals-db.test.ts
+  s_5933a09328ceaf::t_f89b5ec7fb5661 156-163,172-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6fac498b339807be0bcb19e31f827502aaaa6302",
+  "prompts": {},
+  "sessions": {
+    "s_5933a09328ceaf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25e98-47fa-77e0-af02-406f03c07041",
+        "model": "gpt-6-luna"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
