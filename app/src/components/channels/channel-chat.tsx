@@ -548,6 +548,24 @@ export function mergeStoredMessages(
   let lengthened = false;
   const current = local.map((message) => {
     const later = storedFor.get(message.id);
+    if (
+      message.role === "activity" &&
+      later?.role === "activity" &&
+      message.activityType === "generative-ui-surface" &&
+      later.activityType === message.activityType &&
+      message.content.surfaceId === later.content.surfaceId &&
+      message.content.target === later.content.target &&
+      message.content.catalogId === later.content.catalogId &&
+      Array.isArray(message.content.operations) &&
+      Array.isArray(later.content.operations) &&
+      later.content.operations.length > message.content.operations.length &&
+      JSON.stringify(
+        later.content.operations.slice(0, message.content.operations.length),
+      ) === JSON.stringify(message.content.operations)
+    ) {
+      lengthened = true;
+      return { ...message, content: later.content };
+    }
     if (message.role !== "assistant" || later?.role !== "assistant")
       return message;
     const content =

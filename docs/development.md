@@ -238,9 +238,13 @@ See [SAN-1766](https://linear.app/amo100/issue/SAN-1766).
 
 For a targeted rendering check use the existing **dedicated QA account 2**
 and its private state file. The default two-account replay is unchanged.
-These opt-in modes create fresh QA conversations in the existing Railway
+These opt-in modes create persistent QA conversations in the existing Railway
 development tenant and invoke the real model (and, with --research, public
-Exa research). They do not book, pay, contact a listing or write business data.
+Exa research). The prompts request no booking, payment, contact or business
+write, but the runner does not restrict or audit all tools the bot may call.
+Use only an isolated QA tenant with synthetic records, then verify side effects
+through the tenant's audit/data records. Retain the QA conversations needed to
+diagnose replay; remove them through the native conversation UI after review.
 
 ```sh
 node scripts/mde-qa-browser.mjs --rendering --check-config
@@ -253,11 +257,15 @@ The rendering mode requires QA2_TEST_EMAIL and the corresponding authenticated
 private account2 state. It checks one and ten synthetic native cards, completed
 AG-UI arguments and tool receipts, accepted surface activity, unique card
 titles, actual browser visibility, refresh and 390px layout. Research additionally
-requires an Exa search result and one to three linked native candidate cards.
+requires a non-null Exa tool result and one to three native candidate cards,
+each with an external HTTP(S) source URL in its render operation and a clickable
+rendered card. It does not match the URL or card claims to Exa result content,
+so provenance and grounding still require manual review.
 Any malformed or rejected draw fails the check even if a later draw succeeds;
 the summary distinguishes invalid and accepted calls without exposing payloads.
-A public research case with no grounded results is inconclusive for rendering,
-not proof of a renderer bug. This is a bounded diagnostic, not a guarantee of
+A public research case with no candidate cards fails the run because the required
+research data is missing; that failure alone does not prove a renderer bug.
+This is a bounded diagnostic, not a guarantee of
 model compliance or verified inventory, availability, authorized media, full
 two-account isolation or production readiness. Repeat in fresh conversations
 when testing reproducibility; use the default two-account mode for its original

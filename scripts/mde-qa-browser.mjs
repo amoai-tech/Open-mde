@@ -204,7 +204,7 @@ async function main() {
     if (rendering) {
       await verify(browser, accounts[0], "QA account 2", true, research);
       console.log(
-        "Native rendering QA passed. No business writes performed; two-account isolation not tested.",
+        "Native rendering QA passed. QA conversations retained for replay; business side effects and two-account isolation not verified.",
       );
       return;
     }

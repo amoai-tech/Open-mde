@@ -171,9 +171,13 @@ describe("Opt-in native rendering QA", () => {
     expect(check({ QA2_TEST_EMAIL: emails.QA2_TEST_EMAIL }).code).not.toBe(0);
   });
   test("rendering mode still requires an explicit QA identity", () => {
-    expect(check({}, true, ["--rendering"]).code).not.toBe(0);
+    const result = check({}, true, ["--rendering"]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain("Missing QA variables: QA2_TEST_EMAIL");
   });
   test("research cannot be enabled on the default session replay", () => {
-    expect(check(emails, true, ["--research"]).code).not.toBe(0);
+    const result = check(emails, true, ["--research"]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain("--research requires --rendering");
   });
 });

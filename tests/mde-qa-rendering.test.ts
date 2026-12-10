@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { renderTrace } from "../scripts/mde-qa-rendering.mjs";
 
+function newTrace() {
+  const value = renderTrace();
+  value.join(JSON.stringify(["1", "1", "thread:test", "phx_join", {}]));
+  return value;
+}
+
 const valid = {
   target: "chat",
   operations: [
@@ -24,7 +30,9 @@ const valid = {
 const accepted = { status: "rendered", applied: 1, calls: 1, rejected: [] };
 const rejected = { status: "error", applied: 0, calls: 0, rejected: [] };
 function event(trace: ReturnType<typeof renderTrace>, value: object) {
-  trace.ingest(JSON.stringify([null, null, "test", "ag_ui_event", value]));
+  trace.ingest(
+    JSON.stringify([null, null, "thread:test", "ag_ui_event", value]),
+  );
 }
 function draw(
   trace: ReturnType<typeof renderTrace>,
@@ -58,7 +66,7 @@ function draw(
 }
 describe("Native rendering QA event contract", () => {
   test("collects complete arguments across deltas and counts accepted cards", () => {
-    const trace = renderTrace();
+    const trace = newTrace();
     draw(trace, "good", valid, accepted);
     event(trace, {
       type: "ACTIVITY_SNAPSHOT",
@@ -74,7 +82,7 @@ describe("Native rendering QA event contract", () => {
     });
   });
   test("missing, stringified, empty and malformed operations are invalid even with a successful receipt", () => {
-    const trace = renderTrace();
+    const trace = newTrace();
     for (const [i, operations] of [
       undefined,
       JSON.stringify(valid.operations),
@@ -90,7 +98,7 @@ describe("Native rendering QA event contract", () => {
     });
   });
   test("a corrective draw cannot hide an earlier rejected draw", () => {
-    const trace = renderTrace();
+    const trace = newTrace();
     draw(trace, "bad", { target: "chat" }, rejected);
     draw(trace, "good", valid, accepted);
     expect(trace.summarize()).toMatchObject({
@@ -100,17 +108,114 @@ describe("Native rendering QA event contract", () => {
     });
   });
   test("incomplete, zero-applied and partially rejected receipts are not success", () => {
-    const trace = renderTrace();
+    const trace = newTrace();
     draw(trace, "incomplete", valid, accepted, false);
     draw(trace, "zero", valid, { ...accepted, applied: 0 });
     draw(trace, "partial", valid, {
       ...accepted,
       rejected: [{ reason: "bad component" }],
     });
-    expect(trace.summarize()).toMatchObject({ accepted: 0, invalid: 3 });
+    draw(
+      trace,
+      "short",
+      { ...valid, operations: [...valid.operations, ...valid.operations] },
+      accepted,
+    );
+    expect(trace.summarize()).toMatchObject({ accepted: 0, invalid: 4 });
+  });
+  test("recognizes completed guide and research calls, errors, and updated cards", () => {
+    const trace = newTrace();
+    for (const [id, name] of [
+      ["guide", "read_ui_guide"],
+      ["search", "mcp__exa__web_search"],
+    ]) {
+      event(trace, {
+        type: "TOOL_CALL_START",
+        toolCallId: id,
+        toolCallName: name,
+      });
+      event(trace, { type: "TOOL_CALL_END", toolCallId: id });
+      event(trace, {
+        type: "TOOL_CALL_RESULT",
+        toolCallId: id,
+        content: "result",
+      });
+    }
+    draw(
+      trace,
+      "updated",
+      {
+        target: "chat",
+        operations: [
+          {
+            version: "1.0",
+            updateComponents: {
+              surfaceId: "qa",
+              components: [
+                {
+                  id: "r2",
+                  component: "EntityCard",
+                  title: "Updated QA",
+                  description: "Furnished",
+                  href: "https://example.com/listing",
+                },
+              ],
+            },
+          },
+        ],
+      },
+      accepted,
+    );
+    event(trace, { type: "RUN_ERROR" });
+    expect(trace.summarize()).toMatchObject({
+      guide: true,
+      research: true,
+      outcome: "failed",
+      titles: ["Updated QA"],
+      links: new Map([["Updated QA", "https://example.com/listing"]]),
+    });
+  });
+  test("ignores another topic and replayed event IDs", () => {
+    const trace = newTrace();
+    const start = {
+      type: "TOOL_CALL_START",
+      toolCallId: "draw",
+      toolCallName: "render_ui",
+      metadata: { cpki_event_id: "one" },
+    };
+    trace.ingest(
+      JSON.stringify([
+        null,
+        null,
+        "other",
+        "ag_ui_event",
+        { type: "RUN_FINISHED" },
+      ]),
+    );
+    event(trace, start);
+    const args = {
+      type: "TOOL_CALL_ARGS",
+      toolCallId: "draw",
+      delta: JSON.stringify(valid),
+      metadata: { cpki_event_id: "two" },
+    };
+    event(trace, args);
+    event(trace, args);
+    event(trace, { type: "TOOL_CALL_END", toolCallId: "draw" });
+    event(trace, {
+      type: "TOOL_CALL_RESULT",
+      toolCallId: "draw",
+      content: accepted,
+    });
+    expect(trace.summarize()).toMatchObject({
+      outcome: undefined,
+      accepted: 1,
+      invalid: 0,
+      frames: 6,
+    });
   });
   test("a finished run alone is not proof of a rendered surface", () => {
-    const trace = renderTrace();
+    const trace = newTrace();
     trace.ingest("not JSON");
     event(trace, { type: "RUN_FINISHED" });
     expect(trace.summarize()).toMatchObject({
@@ -121,8 +226,10 @@ describe("Native rendering QA event contract", () => {
     });
   });
   test("reports replay completion separately from surface evidence", () => {
-    const trace = renderTrace();
-    trace.ingest(JSON.stringify([null, null, "test", "replay_complete", {}]));
+    const trace = newTrace();
+    trace.ingest(
+      JSON.stringify([null, null, "thread:test", "replay_complete", {}]),
+    );
     expect(trace.summarize()).toMatchObject({
       replayComplete: true,
       surfaces: 0,

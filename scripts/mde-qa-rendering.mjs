@@ -3,20 +3,38 @@ import { randomUUID } from "node:crypto";
 
 const surfaceSelector = "[data-generative-ui-chat-surface]";
 const editorSelector = '[data-slot="composer-input"] [role="textbox"]';
-const gatewayOrigin = "wss://realtime.intelligence.copilotkit.ai";
 
 // Only retain native events for the fresh QA conversation. Raw arguments and
 // receipts are ephemeral; summaries and assertion messages never expose them.
 export function renderTrace() {
   const calls = new Map();
+  const seen = new Set();
+  let topic;
+  let frames = 0;
   let outcome;
   let surfaces = 0;
   let replayComplete = false;
   return {
-    ingest(frame) {
-      let event;
+    join(frame) {
       try {
         const envelope = JSON.parse(frame.toString());
+        if (
+          !topic &&
+          envelope[3] === "phx_join" &&
+          typeof envelope[2] === "string" &&
+          envelope[2].startsWith("thread:")
+        )
+          topic = envelope[2];
+      } catch {
+        // Ignore non-Phoenix sockets.
+      }
+    },
+    ingest(frame) {
+      let event;
+      frames++;
+      try {
+        const envelope = JSON.parse(frame.toString());
+        if (!topic || envelope[2] !== topic) return;
         if (envelope[3] === "replay_complete") replayComplete = true;
         if (envelope[3] !== "ag_ui_event") return;
         event = envelope[4];
@@ -24,6 +42,11 @@ export function renderTrace() {
         return;
       }
       if (!event || typeof event !== "object") return;
+      const eventId = event.metadata?.cpki_event_id;
+      if (typeof eventId === "string") {
+        if (seen.has(eventId)) return;
+        seen.add(eventId);
+      }
       const id = event.toolCallId;
       if (event.type === "TOOL_CALL_START" && typeof id === "string") {
         calls.set(id, { name: event.toolCallName, args: "", ended: false });
@@ -52,6 +75,7 @@ export function renderTrace() {
     summarize() {
       const draws = [...calls.values()].filter((c) => c.name === "render_ui");
       const titles = new Set();
+      const links = new Map();
       let accepted = 0,
         invalid = 0;
       for (const draw of draws) {
@@ -80,7 +104,7 @@ export function renderTrace() {
           ) ||
           receipt?.status !== "rendered" ||
           !Number.isInteger(receipt.applied) ||
-          receipt.applied <= 0 ||
+          receipt.applied !== ops.length ||
           !Array.isArray(receipt.rejected) ||
           receipt.rejected.length !== 0
         ) {
@@ -97,13 +121,18 @@ export function renderTrace() {
               card?.component === "EntityCard" &&
               typeof card.title === "string" &&
               typeof card.description === "string"
-            )
+            ) {
               titles.add(card.title);
+              if (typeof card.href === "string")
+                links.set(card.title, card.href);
+            }
           }
         }
       }
       return {
         outcome,
+        frames,
+        topicBound: Boolean(topic),
         surfaces,
         replayComplete,
         draws: draws.length,
@@ -120,6 +149,7 @@ export function renderTrace() {
             c.result != null,
         ),
         titles: [...titles],
+        links,
       };
     },
   };
@@ -129,25 +159,37 @@ async function waitForOutcome(page, trace) {
   const deadline = Date.now() + 120_000;
   while (!trace.outcome && Date.now() < deadline)
     await page.waitForTimeout(500);
+  const { outcome, frames, topicBound, replayComplete } = trace.summarize();
   assert(
-    trace.outcome === "finished",
-    "Native rendering run did not finish successfully",
+    outcome === "finished",
+    `Native rendering run did not finish successfully: ${JSON.stringify({ frames, topicBound, outcome, replayComplete })}`,
   );
 }
 
-async function verifyCards(page, titles, requireLinks) {
+async function verifyCards(page, titles, links) {
   const surface = page.locator(surfaceSelector);
   await surface.first().waitFor({ timeout: 20_000 });
   for (const title of titles) {
-    const card = surface.getByText(title, { exact: true });
+    const card = surface
+      .locator("[data-a2ui-entity-card]")
+      .filter({ has: page.getByText(title, { exact: true }) });
     await card.first().waitFor({ timeout: 10_000 });
     assert((await card.count()) === 1, "Native card missing or duplicated");
+    if (links) {
+      let url;
+      try {
+        url = new URL(links.get(title));
+      } catch {
+        // Missing or malformed source URL is a failed research card.
+      }
+      assert(
+        url &&
+          ["http:", "https:"].includes(url.protocol) &&
+          (await card.getAttribute("role")) === "link",
+        "Research card missing an external source link",
+      );
+    }
   }
-  if (requireLinks)
-    assert(
-      (await surface.getByRole("link").count()) >= titles.length,
-      "Research cards missing source links",
-    );
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -215,8 +257,8 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
       let pageErrors = 0;
       page.on("pageerror", () => pageErrors++);
       page.on("websocket", (ws) => {
-        if (new URL(ws.url()).origin === gatewayOrigin)
-          ws.on("framereceived", ({ payload }) => trace.ingest(payload));
+        ws.on("framesent", ({ payload }) => trace.join(payload));
+        ws.on("framereceived", ({ payload }) => trace.ingest(payload));
       });
       setStep(`rendering: ${scenario.name} send native prompt`);
       await page.goto(`${base}/channel/${conversation.id}`, {
@@ -272,7 +314,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
         );
       }
       setStep(`rendering: ${scenario.name} verify actual cards`);
-      await verifyCards(page, titles, !scenario.titles);
+      await verifyCards(page, titles, scenario.titles ? null : summary.links);
       setStep(`rendering: ${scenario.name} refresh conversation`);
       trace = renderTrace();
       await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
@@ -285,7 +327,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
       );
       setStep(`rendering: ${scenario.name} restored native cards`);
       try {
-        await verifyCards(page, titles, !scenario.titles);
+        await verifyCards(page, titles, scenario.titles ? null : summary.links);
       } catch (error) {
         const replay = trace.summarize();
         console.log(
@@ -299,7 +341,7 @@ export async function verifyNativeRendering(ctx, base, research, setStep) {
       }
       setStep(`rendering: ${scenario.name} mobile layout`);
       await page.setViewportSize({ width: 390, height: 900 });
-      await verifyCards(page, titles, !scenario.titles);
+      await verifyCards(page, titles, scenario.titles ? null : summary.links);
       assert(pageErrors === 0, "Browser errors during native rendering");
       console.log(
         `${scenario.name}: visible native cards, refresh and 390px PASS`,
