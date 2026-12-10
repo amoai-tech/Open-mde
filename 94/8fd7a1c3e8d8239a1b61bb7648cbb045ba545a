@@ -1,0 +1,22 @@
+agent-mastra/src/mastra/actor.ts
+  h_19419f0c5aa8e2 13,15,18-19,21-22,124,129-131,138,141-174
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  h_19419f0c5aa8e2 15,25,187,201-216,276-281,324-347,349-362,420-486,494-529,578-580,606
+agent-mastra/src/mastra/private-run-authority.test.ts
+  h_19419f0c5aa8e2 1-77
+agent-mastra/src/mastra/private-run-authority.ts
+  h_19419f0c5aa8e2 39,53,146-150,157-164,172,174,190,235,237,268-274,277-278,294-295,309-311,313,316,323-324,327-348
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 281
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "948fd7a1c3e8d8239a1b61bb7648cbb045ba545a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
