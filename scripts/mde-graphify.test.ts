@@ -257,6 +257,38 @@ test.skipIf(process.platform === "win32")(
 );
 
 test.skipIf(process.platform === "win32")(
+  "Graphify rejects tracked source links and linked graph files",
+  () => {
+    const f = fixture();
+    const outside = fixture();
+    try {
+      const source = join(outside.root, "agent-mastra/source.ts");
+      const linkedSource = join(f.root, "agent-mastra/external.ts");
+      symlinkSync(source, linkedSource);
+      const added = spawnSync("git", ["add", "agent-mastra/external.ts"], {
+        cwd: f.root,
+        encoding: "utf8",
+      });
+      expect(added.status).toBe(0);
+      expect(f.run("build").status).toBe(0);
+      expect(readFileSync(f.scan, "utf8")).not.toContain("external.ts");
+      expect(lstatSync(linkedSource).isSymbolicLink()).toBe(true);
+      expect(outside.run("build").status).toBe(0);
+      const original = readFileSync(outside.graph, "utf8");
+      rmSync(f.graph);
+      symlinkSync(outside.graph, f.graph);
+      expect(f.run("status").stderr).toContain("Refusing symlink graph");
+      expect(f.run("query", "managedAgent").status).not.toBe(0);
+      expect(readFileSync(outside.graph, "utf8")).toBe(original);
+      expect(lstatSync(f.graph).isSymbolicLink()).toBe(true);
+    } finally {
+      rmSync(f.root, { recursive: true, force: true });
+      rmSync(outside.root, { recursive: true, force: true });
+    }
+  },
+);
+
+test.skipIf(process.platform === "win32")(
   "Graphify uses an installed Git on an absolute PATH but skips repo-local executables",
   () => {
     const f = fixture();
