@@ -1,0 +1,38 @@
+.github/workflows/ci.yml
+  h_19419f0c5aa8e2 1665-1666
+agent-mastra/src/mastra/actor.ts
+  h_19419f0c5aa8e2 1-111
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 2-5,7-11,39,54-55,67,78-80,87-90,95,103,114-116,120-180
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 36-38,40-50,52-79,82-92,95-98
+agent-mastra/src/mastra/verify-run.test.ts
+  h_19419f0c5aa8e2 1-131
+agent-mastra/src/mastra/verify-run.ts
+  h_19419f0c5aa8e2 1-142
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 55-80,101
+examples/mde/rentals/token.ts
+  h_19419f0c5aa8e2 72-73,86,93-97,103
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 340-341
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 263-275
+tests/mde-rentals-actor-postgres.integration.test.ts
+  h_19419f0c5aa8e2 1-115
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 3,64-92
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 128-137,186-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13ea248dd907ca131bf0674c02f2a8593af5559a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
