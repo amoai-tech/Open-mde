@@ -260,6 +260,27 @@ export const PYTHON_HARNESSES = [
   "agent-microsoft",
 ];
 
+/**
+ * Both MDE jobs run disposable PostgreSQL probes with root `bun test`.
+ * bunfig.toml loads app/tests/preload.ts even for backend-only tests.
+ * That preload imports react-teardown, kept-transcripts, reachability and
+ * organizations/current (also imported by kept-transcripts). The WebKit
+ * guard imports macos-webkit. These are test inputs, not runtime dependencies.
+ * Keep exact paths so unrelated application changes do not rebuild Mastra.
+ */
+const rootBunPreloadInputs = matcher(
+  "bunfig.toml",
+  "tests/support/network-guard.ts",
+  "tests/support/one-react.ts",
+  "tests/support/webkit-guard-preload.ts",
+  "tests/support/macos-webkit.ts",
+  "app/tests/preload.ts",
+  "app/tests/react-teardown.ts",
+  "app/src/lib/copilot/kept-transcripts.ts",
+  "app/src/lib/desktop/reachability.ts",
+  "app/src/lib/organizations/current.ts",
+);
+
 export const CI_RULES: Rule[] = [
   {
     output: "mde_mastra_docker",
@@ -279,21 +300,13 @@ export const CI_RULES: Rule[] = [
         "supabase/**",
         "package.json",
         "bun.lock",
-        "bunfig.toml",
-        "tests/support/network-guard.ts",
-        "tests/support/one-react.ts",
-        "tests/support/webkit-guard-preload.ts",
-        "tests/support/macos-webkit.ts",
-        "app/tests/preload.ts",
-        "app/tests/react-teardown.ts",
-        "app/src/lib/copilot/kept-transcripts.ts",
-        "app/src/lib/desktop/reachability.ts",
-        "app/src/lib/organizations/current.ts",
         "scripts/mde-mastra-docker-smoke.sh",
         "scripts/mde-mastra-storage-smoke.sh",
         "renovate.json",
         ".dockerignore",
-      )(path) || ciInputs(path),
+      )(path) ||
+      rootBunPreloadInputs(path) ||
+      ciInputs(path),
   },
   {
     output: "mde_identity_postgres",
@@ -306,8 +319,9 @@ export const CI_RULES: Rule[] = [
         "tests/mde-profile-*.test.ts",
         "package.json",
         "bun.lock",
-        "bunfig.toml",
-      )(path) || ciInputs(path),
+      )(path) ||
+      rootBunPreloadInputs(path) ||
+      ciInputs(path),
   },
   {
     output: "static",

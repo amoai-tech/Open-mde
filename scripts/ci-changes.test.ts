@@ -492,7 +492,7 @@ describe("what a changed file is", () => {
 });
 
 describe("a pull request push", () => {
-  test("managed Mastra upgrades require the real Docker startup check", () => {
+  test("managed Mastra runtime and rental probe changes require the Docker job", () => {
     for (const path of [
       "agent-mastra/package.json",
       "agent-mastra/bun.lock",
@@ -508,6 +508,18 @@ describe("a pull request push", () => {
       "tests/fixtures/mde-rental-read-target.ts",
       "package.json",
       "bun.lock",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({ passed: { c2: ALL_CI }, changes: { c2: [path] } }),
+      );
+      expect(decision.run.mde_mastra_docker).toBe(true);
+    }
+  });
+
+  test("both MDE PostgreSQL jobs rerun when root Bun test preloads or their imports change", () => {
+    for (const path of [
       "bunfig.toml",
       "tests/support/network-guard.ts",
       "tests/support/one-react.ts",
@@ -524,7 +536,31 @@ describe("a pull request push", () => {
         PR,
         deps({ passed: { c2: ALL_CI }, changes: { c2: [path] } }),
       );
-      expect(decision.run.mde_mastra_docker).toBe(true);
+      expect([
+        path,
+        decision.run.mde_mastra_docker,
+        decision.run.mde_identity_postgres,
+      ]).toEqual([path, true, true]);
+    }
+  });
+
+  test("unrelated app code does not invalidate MDE PostgreSQL proof", () => {
+    for (const path of [
+      "app/src/lib/copilot/unrelated.ts",
+      "app/src/lib/desktop/unrelated.ts",
+      "app/src/lib/organizations/unrelated.ts",
+      "app/tests/unrelated.test.tsx",
+    ]) {
+      const decision = decide(
+        "ci",
+        PR,
+        deps({ passed: { c2: ALL_CI }, changes: { c2: [path] } }),
+      );
+      expect([
+        path,
+        decision.run.mde_mastra_docker,
+        decision.run.mde_identity_postgres,
+      ]).toEqual([path, false, false]);
     }
   });
 
