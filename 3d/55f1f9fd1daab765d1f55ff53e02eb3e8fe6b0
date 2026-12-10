@@ -1,0 +1,24 @@
+app/tests/a2ui-frame.fixture.tsx
+  h_19419f0c5aa8e2 147-148,178,184-191,202,210-218,224-225,227
+app/tests/a2ui-frame.test.tsx
+  h_19419f0c5aa8e2 136,140-145,153,165-170,183,189-201,203-215,351,361,388,397,421,467,500
+app/tests/a2ui.test.tsx
+  h_19419f0c5aa8e2 22,378-417,419,421,423-424,439,443,447-452,465,473-480,495,501,510-517,532,537,539-541,544-548
+examples/mde/README.md
+  h_19419f0c5aa8e2 80-83,86-87
+examples/mde/agents.yaml
+  h_19419f0c5aa8e2 40-41
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 189-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d55f1f9fd1daab765d1f55ff53e02eb3e8fe6b0",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
