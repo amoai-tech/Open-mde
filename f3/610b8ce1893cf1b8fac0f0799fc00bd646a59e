@@ -1,0 +1,30 @@
+app/tests/a2ui-frame.test.tsx
+  h_19419f0c5aa8e2 351-381
+app/tests/channel-history-refresh.test.tsx
+  h_19419f0c5aa8e2 372-404
+app/tests/merge-stored-messages.test.ts
+  h_19419f0c5aa8e2 67-77
+docs/development.md
+  h_19419f0c5aa8e2 245-248,264-269,272-274,279-280
+scripts/mde-qa-browser.mjs
+  h_19419f0c5aa8e2 8,163-176,189-192,212-213,217
+scripts/mde-qa-rendering.mjs
+  h_19419f0c5aa8e2 39-42,76,81-82,85,87,93,116-130,207,209,241-242,251-288,310,327-330,394-396,421,461,486,489-492
+tests/mde-incident-guidance.test.ts
+  h_19419f0c5aa8e2 6-22,25,40,44
+tests/mde-qa-browser.test.ts
+  h_19419f0c5aa8e2 196-215,218-224
+tests/mde-qa-rendering.test.ts
+  h_19419f0c5aa8e2 294-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f3610b8ce1893cf1b8fac0f0799fc00bd646a59e",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
