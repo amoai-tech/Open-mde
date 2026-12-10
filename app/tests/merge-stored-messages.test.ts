@@ -56,6 +56,14 @@ describe("mergeStoredMessages", () => {
     const complete = activity([create, update]);
     expect(mergeStoredMessages([partial], [complete])).toEqual([complete]);
     expect(mergeStoredMessages([complete], [partial])).toEqual([complete]);
+    const reordered = activity([
+      {
+        createSurface: create.createSurface,
+        version: create.version,
+      },
+      update,
+    ]);
+    expect(mergeStoredMessages([partial], [reordered])).toEqual([reordered]);
   });
   test("a stored tool call the live turn already holds under another id is not added again", () => {
     const local: Message[] = [

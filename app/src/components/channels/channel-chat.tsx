@@ -1,4 +1,5 @@
 import { EventType, type Message } from "@ag-ui/core";
+import { isDeepStrictEqual } from "node:util";
 import {
   type Attachment,
   CopilotChatConfigurationProvider,
@@ -559,9 +560,10 @@ export function mergeStoredMessages(
       Array.isArray(message.content.operations) &&
       Array.isArray(later.content.operations) &&
       later.content.operations.length > message.content.operations.length &&
-      JSON.stringify(
+      isDeepStrictEqual(
         later.content.operations.slice(0, message.content.operations.length),
-      ) === JSON.stringify(message.content.operations)
+        message.content.operations,
+      )
     ) {
       lengthened = true;
       return { ...message, content: later.content };
