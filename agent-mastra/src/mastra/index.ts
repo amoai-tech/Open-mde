@@ -15,7 +15,6 @@
 import "./provider-env";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
-import type { ToolsInput } from "@mastra/core/agent";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
@@ -27,9 +26,7 @@ import {
   providerSpec,
   requiresResponsesApi,
 } from "../../../shared/model-providers";
-import { verifiedRun } from "./actor";
 import { signingFetch } from "./gemini-signatures";
-import { mdeRentalTools } from "./mde-tools";
 import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
@@ -37,7 +34,6 @@ import {
 import { progressReminder } from "./progress-reminder";
 import { withPromptCache } from "./prompt-cache";
 import { withDefaultToolCallIndexes } from "./tool-call-index";
-import { verifyRunAssertion } from "./verify-run";
 
 /** The providers this Bot can drive: the ones whose SDK modules it loads below. */
 const SUPPORTED_PROVIDERS = new Set(["openai", "anthropic"]);
@@ -319,16 +315,10 @@ function runPassFrom(
 // Built at start, so a provider this Bot cannot drive is refused before it serves anything.
 const deploymentModel = await buildModel();
 
-function managedAgent(
-  id: string,
-  tenantInstructions?: string,
-  tools?: ToolsInput,
-) {
+function managedAgent(id: string, tenantInstructions?: string) {
   return new Agent({
     id,
     name: id,
-    // The generic Bot keeps no business tools. The tenant Bot receives only the reviewed rentals.
-    ...(tools ? { tools } : {}),
     instructions: tenantInstructions
       ? (args) =>
           [tenantInstructions, buildOpenBotInstructions(args)].join("\n\n")
@@ -416,56 +406,22 @@ function mdeTenantPrompt(): string {
 
 const agents: Record<string, Agent> = {};
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
-  // Mastra's own /health is registered ahead of custom routes and middleware.
-  // Refuse startup if an explicitly enabled tenant cannot register. Disabled
-  // mode does not load the tenant; the stock OpenBot agent stays available.
-  //
-  // A native Mastra connection is a server that runs exactly one agent: OpenBot
-  // refuses a server that lists two ("It runs 2 agents. OpenBot connects to a
-  // Mastra server that runs one."). The MDE deployment therefore serves Ask MDE
-  // only; the stock harness, with its `openbot` agent, is the other mode.
-  //
-  // The four rental tools are typed service calls over the business database. The two
-  // identity-bearing ones fail closed until OpenBot forwards a verified per-run actor; the
-  // tool inputs carry no actor and the harness never mints from model output.
-  agents["ask-mde"] = managedAgent(
-    "ask-mde",
-    mdeTenantPrompt(),
-    mdeRentalTools,
-  );
+  // Refuse startup if the explicitly enabled tenant cannot register. Expose
+  // only Ask MDE so native discovery can resolve Bots without a remote agent ID.
+  agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
 } else {
+  // Stock deployments retain the upstream managed agent and do not load MDE.
   agents.openbot = managedAgent("openbot");
 }
 
-/**
- * OpenBot's server token, compared without leaking length through timing.
- *
- * A picked harness gets `x-openbot-agent-token`; a Bot configured with a custom AG-UI or Mastra
- * endpoint is given the deployment key and sends it as `Authorization: Bearer`. Both carry the same
- * `MANAGED_AGENT_TOKEN`, so accept either and never an absent or different one.
- */
+/** The one header OpenBot's server sends, compared without leaking length through timing. */
 function carriesTheServerToken(request: Request): boolean {
   const expected = (process.env.MANAGED_AGENT_TOKEN ?? "").trim();
+  const offered = (request.headers.get("x-openbot-agent-token") ?? "").trim();
   // Unset means unconfigured, not open.
-  if (!expected) return false;
-  const authorization = (request.headers.get("authorization") ?? "").trim();
-  const bearer = authorization.startsWith("Bearer ")
-    ? authorization.slice("Bearer ".length).trim()
-    : "";
-  const harness = (request.headers.get("x-openbot-agent-token") ?? "").trim();
-  // Both comparisons always run, so a matching harness header is not measurably faster than a
-  // matching Bearer header.
-  const harnessOk = timingSafeEqual(harness, expected);
-  const bearerOk = timingSafeEqual(bearer, expected);
-  return harnessOk || bearerOk;
-}
-
-function timingSafeEqual(offered: string, expected: string): boolean {
-  // Fold the length difference into the accumulator and compare the common prefix, so the work
-  // does not reveal how long the expected token is.
-  const length = Math.min(offered.length, expected.length);
-  let difference = offered.length ^ expected.length;
-  for (let index = 0; index < length; index += 1) {
+  if (!expected || offered.length !== expected.length) return false;
+  let difference = 0;
+  for (let index = 0; index < offered.length; index += 1) {
     difference |= offered.charCodeAt(index) ^ expected.charCodeAt(index);
   }
   return difference === 0;
@@ -499,93 +455,6 @@ export const mastra = new Mastra({
           isPrivateWorkflowRoute(pathname, context.req.method)
         ) {
           return context.json({ error: "actor_required" }, 403);
-        }
-        // Every native run carries one signed assertion. Verify it before the route reads the
-        // body, then bind the verified run to the tools through AsyncLocalStorage.
-        if (
-          process.env.MDE_ASK_MDE_ENABLED === "true" &&
-          context.req.method === "POST" &&
-          pathname.startsWith("/api/agents/ask-mde/")
-        ) {
-          const body = await context.req.raw
-            .clone()
-            .json()
-            .catch(() => null);
-          const agUi = body?.requestContext?.["ag-ui"];
-          const entries = Array.isArray(agUi?.context) ? agUi.context : [];
-          const valuesFor = (description: string) =>
-            entries
-              .filter(
-                (item: unknown) =>
-                  item &&
-                  typeof item === "object" &&
-                  "description" in item &&
-                  item.description === description &&
-                  "value" in item &&
-                  typeof item.value === "string",
-              )
-              .map((item: { value: string }) => item.value);
-          const assertionValues = valuesFor("OpenBot signed run assertion");
-          const botValues = valuesFor("OpenBot Bot id");
-          // Duplicate or conflicting identity context is refused, not silently resolved by order.
-          if (
-            new Set(assertionValues).size > 1 ||
-            new Set(botValues).size > 1
-          ) {
-            return context.json({ error: "unverified_actor" }, 401);
-          }
-          const entry = assertionValues[0]
-            ? { value: assertionValues[0] }
-            : undefined;
-          const botEntry = botValues[0] ? { value: botValues[0] } : undefined;
-          const run =
-            body?.forwardedProps?.openbotRun ??
-            agUi?.forwardedProps?.openbotRun ??
-            entry?.value;
-          if (typeof run !== "string" || !botEntry?.value) {
-            return context.json({ error: "unverified_actor" }, 401);
-          }
-          if (typeof run === "string") {
-            const thread =
-              (typeof agUi?.threadId === "string" && agUi.threadId) ||
-              (typeof body?.memory?.threadId === "string" &&
-                body.memory.threadId) ||
-              "";
-            if (!thread || typeof botEntry?.value !== "string") {
-              return context.json({ error: "unverified_actor" }, 401);
-            }
-            const allowed = new Set(
-              (process.env.MDE_ALLOWED_BOT_IDS ?? "")
-                .split(",")
-                .map((value) => value.trim())
-                .filter(Boolean),
-            );
-            if (allowed.size === 0 || !allowed.has(botEntry.value)) {
-              return context.json({ error: "unverified_actor" }, 401);
-            }
-            const options = {
-              expectedBotId: botEntry.value,
-              expectedThreadId: thread,
-              maxTtlMs: 600_000,
-              requirePerson: true,
-            };
-            const rawKey = (process.env.MDE_RUN_ASSERTION_KEY ?? "").trim();
-            const derived = Buffer.from(rawKey, "base64");
-            const canonical =
-              derived.length === 32 && derived.toString("base64") === rawKey;
-            const claims = canonical
-              ? verifyRunAssertion(run, derived, options)
-              : null;
-            if (
-              claims &&
-              typeof body?.runId === "string" &&
-              body.runId === claims.runId
-            ) {
-              return verifiedRun.run(claims, next);
-            }
-            console.warn("MDE run assertion rejected");
-            return context.json({ error: "unverified_actor" }, 401);
-          }
         }
         return next();
       },

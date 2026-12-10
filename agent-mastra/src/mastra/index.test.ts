@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { createHmac } from "node:crypto";
 import {
   cpSync,
   mkdirSync,
@@ -13,24 +12,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buildOpenBotInstructions, openbotBaseInstructions } from "./index";
 import { normalizeChatCompletionChunk } from "./tool-call-index";
-
-const TEST_RUN_KEY = Buffer.alloc(32, 11).toString("base64");
-function signedRun() {
-  const claims = {
-    botId: "ask-mde",
-    actorId: "fixture-person",
-    runId: "fixture-run",
-    threadId: "fixture-thread",
-    depth: 0,
-    initiator: { kind: "person" },
-    exp: Date.now() + 600_000,
-  };
-  const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  const signature = createHmac("sha256", Buffer.from(TEST_RUN_KEY, "base64"))
-    .update(payload)
-    .digest("base64url");
-  return { run: `${payload}.${signature}`, claims };
-}
 
 type ModelCase = {
   name: string;
@@ -272,9 +253,6 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
           'assert.equal((await app.request("/api/agents/openbot")).status, 401);',
           "assert.equal((await app.request(path)).status, 401);",
           'assert.equal((await app.request(path, { headers: { "x-openbot-agent-token": "fake-managed-token" } })).status, 401);',
-          // A Bot with a custom endpoint sends the same managed key as a Bearer token.
-          'assert.equal((await app.request(path, { headers: { authorization: "Bearer " + process.env.MANAGED_AGENT_TOKEN } })).status, 200);',
-          'assert.equal((await app.request(path, { headers: { authorization: "Bearer wrong-fixture-token" } })).status, 401);',
           'const otherAgent = await app.request("/another-agent/capabilities", { headers });',
           'assert.equal((await otherAgent.text()).includes("openbot.runGuidance"), false);',
           "const declaration = await app.request(path, { headers });",
@@ -299,8 +277,6 @@ test("the bundled Mastra Bot declares and applies run guidance through its nativ
         DO_NOT_TRACK: "1",
         NODE_ENV: "test",
         MANAGED_AGENT_TOKEN: "test-managed-token",
-        MDE_RUN_ASSERTION_KEY: TEST_RUN_KEY,
-        MDE_ALLOWED_BOT_IDS: "ask-mde",
         OPENAI_API_KEY: "test-openai-key",
         OPENAI_BASE_URL: new URL("/v1", provider.url).toString(),
       },
@@ -370,7 +346,6 @@ test("MDE native agent receives the versioned full prompt with a short public ro
       });
     },
   });
-  const signed = signedRun();
   const context = [
     {
       description: "OpenBot standing role",
@@ -386,9 +361,8 @@ test("MDE native agent receives the versioned full prompt with a short public ro
     },
     {
       description: "OpenBot signed run assertion",
-      value: signed.run,
+      value: "fixture-not-model-visible",
     },
-    { description: "OpenBot Bot id", value: "ask-mde" },
   ];
   try {
     const { stdout, stderr, exitCode } = await runProbe(
@@ -408,21 +382,14 @@ test("MDE native agent receives the versioned full prompt with a short public ro
           "const capabilities = await app.request(path, { headers });",
           "assert.equal(capabilities.status, 200);",
           'assert.deepEqual(await capabilities.json(), { custom: { "openbot.runGuidance": { version: 1 } } });',
-          // The tenant Bot carries exactly the four reviewed rentals. The generic Bot carries none.
           'const roster = await app.request("/api/agents", { headers });',
           "assert.equal(roster.status, 200);",
-          "const agents = await roster.json();",
-          'assert.deepEqual(Object.keys(agents["ask-mde"].tools).sort(), ["getRentalDetails", "listMyViewings", "requestViewing", "searchRentals"]);',
-          // A native Mastra connection rejects a server with more than one agent, so the
-          // tenant deployment serves only Ask MDE.
-          'assert.equal(agents["openbot"], undefined);',
+          'assert.deepEqual(Object.keys(await roster.json()), ["ask-mde"]);',
+          'assert.equal((await app.request("/api/agents", { headers: {} })).status, 401);',
           `const context = ${JSON.stringify(context)};`,
-          'const claims = JSON.parse(Buffer.from(context.find((item) => item.description === "OpenBot signed run assertion").value.split(".")[0], "base64url").toString("utf8"));',
-          'for (const id of ["ask-mde"]) {',
-          '  const response = await app.request("/api/agents/" + id + "/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", runId: claims.runId, requestContext: { "ag-ui": { context, threadId: claims.threadId } } }) });',
-          "  assert.equal(response.status, 200);",
-          '  assert.equal((await response.json()).text, "hello");',
-          "}",
+          'const response = await app.request("/api/agents/ask-mde/generate", { method: "POST", headers, body: JSON.stringify({ messages: "Say hello", requestContext: { "ag-ui": { context } } }) });',
+          "assert.equal(response.status, 200);",
+          'assert.equal((await response.json()).text, "hello");',
         ].join("\n"),
       ],
       {
@@ -432,8 +399,6 @@ test("MDE native agent receives the versioned full prompt with a short public ro
         NODE_ENV: "test",
         MDE_ASK_MDE_ENABLED: "true",
         MANAGED_AGENT_TOKEN: "test-managed-token",
-        MDE_RUN_ASSERTION_KEY: TEST_RUN_KEY,
-        MDE_ALLOWED_BOT_IDS: "ask-mde",
         OPENAI_API_KEY: "test-openai-key",
         OPENAI_BASE_URL: new URL("/v1", provider.url).toString(),
       },
@@ -478,17 +443,6 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
     symlinkSync(join(root, "shared"), join(directory, "shared"), "dir");
     const packageDir = join(directory, "examples/mde");
     mkdirSync(packageDir, { recursive: true });
-    // The harness now imports the four rental tools and the verified-person brand they mint from.
-    // The relocated fixture keeps the same relative layout as the image so each tenant failure
-    // below is still the package failure under test, not a missing module.
-    cpSync(join(root, "examples/mde/rentals"), join(packageDir, "rentals"), {
-      recursive: true,
-    });
-    mkdirSync(join(packageDir, "data"), { recursive: true });
-    cpSync(
-      join(root, "examples/mde/data/identity.ts"),
-      join(packageDir, "data/identity.ts"),
-    );
     const fixtures = [
       { reason: "missing_file", contents: null, enabled: true },
       { reason: "unreadable_file", contents: null, enabled: true },
@@ -1548,9 +1502,8 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             "const app = await createHonoServer(mastra, { browserStream: false });",
             'const clientTools = { host_list_folders: { id: "host_list_folders", description: "List the folders", inputSchema: { type: "object", properties: {} } } };',
             'const messages = [{ id: "u1", role: "user", content: "List the folders" }];',
-            `const signed = ${JSON.stringify(signedRun())};`,
-            `const requestContext = { "ag-ui": { threadId: signed.claims.threadId, context: [{ description: "OpenBot standing role", value: ${JSON.stringify(guidance.role)} }, { description: "OpenBot granted tools guidance", value: ${JSON.stringify(guidance.tools)} }, { description: "OpenBot signed run assertion", value: signed.run }, { description: "OpenBot Bot id", value: "ask-mde" }] } };`,
-            'const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, clientTools, runId: signed.claims.runId, requestContext }) };',
+            `const requestContext = { "ag-ui": { context: [{ description: "OpenBot standing role", value: ${JSON.stringify(guidance.role)} }, { description: "OpenBot granted tools guidance", value: ${JSON.stringify(guidance.tools)} }] } };`,
+            'const request = { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages, clientTools, requestContext }) };',
             'const path = "/api/agents/ask-mde/stream";',
             "const denied = await app.request(path, request);",
             'const wrong = await app.request(path, { ...request, headers: { ...request.headers, "x-openbot-agent-token": "wrong-fixture-token" } });',
@@ -1562,13 +1515,13 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
             "const call = nativeCalls[0];",
             'if (!call) { console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish") })); process.exit(0); }',
             'const continuation = [...messages, { id: "a1", role: "assistant", content: [{ type: "tool-call", toolCallId: call.toolCallId, toolName: call.toolName, args: call.args }] }, { id: "t1", role: "tool", content: [{ type: "tool-result", toolCallId: call.toolCallId, toolName: call.toolName, result: "fixture-folder-list", isError: false }] }];',
-            "const next = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, runId: signed.claims.runId, requestContext }) });",
+            "const next = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, requestContext }) });",
             "const nextEvents = await decode(next);",
-            `const changedContext = { "ag-ui": { threadId: requestContext["ag-ui"].threadId, context: requestContext["ag-ui"].context.map((item, index) => index < 2 ? { ...item, value: ${JSON.stringify(markers.slice(2))}[index] } : item) } };`,
+            `const changedContext = { "ag-ui": { context: requestContext["ag-ui"].context.map((item, index) => ({ ...item, value: ${JSON.stringify(markers.slice(2))}[index] })) } };`,
             "for (const requestContext of [changedContext, undefined]) {",
-            "  const replay = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, runId: signed.claims.runId, requestContext }) });",
+            "  const replay = await app.request(path, { ...request, headers, body: JSON.stringify({ messages: continuation, clientTools, requestContext }) });",
             "  const replayEvents = await decode(replay);",
-            '  if (!requestContext) { if (replay.status !== 401) throw new Error("missing context must be rejected"); continue; } if (replay.status !== 200 || replayEvents.some((event) => event.type === "error" || event.type === "tool-call") || !replayEvents.some((event) => event.type === "finish")) throw new Error("Ask MDE continuation did not finish cleanly");',
+            '  if (replay.status !== 200 || replayEvents.some((event) => event.type === "error" || event.type === "tool-call") || !replayEvents.some((event) => event.type === "finish")) throw new Error("Ask MDE continuation did not finish cleanly");',
             "}",
             'console.log(JSON.stringify({ parts, denied: denied.status, wrong: wrong.status, status: response.status, nativeCalls, nativeErrors: events.filter((event) => event.type === "error").length, finished: events.some((event) => event.type === "finish"), continuationStatus: next.status, continuationText: nextEvents.filter((event) => event.type === "text-delta").map((event) => event.payload.text).join(""), continuationErrors: nextEvents.filter((event) => event.type === "error" || event.type === "tool-call").length, continuationFinished: nextEvents.some((event) => event.type === "finish") }));',
           ].join("\n"),
@@ -1580,8 +1533,6 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
           NODE_ENV: "test",
           MDE_ASK_MDE_ENABLED: "true",
           MANAGED_AGENT_TOKEN: "test-managed-token",
-          MDE_RUN_ASSERTION_KEY: TEST_RUN_KEY,
-          MDE_ALLOWED_BOT_IDS: "ask-mde",
           BOT_PROVIDER: "openai",
           BOT_MODEL: "gemini-2.5-flash",
           OPENAI_BASE_URL: `${provider.url.toString().replace(/\/+$/, "")}/v1`,
@@ -1635,10 +1586,10 @@ describe("OpenBot Mastra compatible-endpoint tool-call chunks", () => {
         expectedGuidance([1, 1, 0, 0], false), // Native Ask MDE request.
         expectedGuidance([1, 1, 0, 0], true), // Same guidance on continuation.
         expectedGuidance([0, 0, 1, 1], true), // Current guidance replaces old.
-        // A continuation without signed context is now rejected before the provider.
+        expectedGuidance([0, 0, 0, 0], true), // Omitted guidance stays cleared.
       ]);
       expect(receivedResults).toEqual(
-        Array.from({ length: 2 }, () => ({
+        Array.from({ length: 3 }, () => ({
           toolCallId: "call_host_list_folders",
           content: "fixture-folder-list",
         })),
@@ -1682,9 +1633,21 @@ describe("OpenBot Mastra progress reminder", () => {
   }
 
   /** One Claude step, streamed: its words, if any, then a call; or the answer once the job is done. */
-  function claudeStep(model: string, step: number | undefined, line?: string) {
+  function claudeStep(
+    model: string,
+    step: number | undefined,
+    line?: string,
+    plan?: unknown,
+  ) {
     const blocks: Record<string, unknown>[] = [];
     if (line) blocks.push({ type: "text", text: line });
+    if (step !== undefined && plan !== undefined)
+      blocks.push({
+        type: "tool_use",
+        id: `plan_${step}`,
+        name: "update_plan",
+        input: plan,
+      });
     if (step !== undefined)
       blocks.push({
         type: "tool_use",
@@ -1786,6 +1749,9 @@ describe("OpenBot Mastra progress reminder", () => {
     // The shape @ag-ui/mastra gives a run's tools (`buildClientTools`).
     "const clientTools = { read_record: { id: 'read_record', description: 'Read one record of the ledger by its id.',",
     "  inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] } } };",
+    "if (process.env.JOB_PLAN) clientTools.update_plan = { id: 'update_plan', description: 'Keep a short checklist of a long job.',",
+    "  inputSchema: { type: 'object', properties: { steps: { type: 'array', items: { type: 'object',",
+    "  properties: { step: { type: 'string' }, status: { type: 'string' } } } } }, required: ['steps'] } };",
     "let messages = [{ id: 'u1', role: 'user', content: (process.env.JOB_PREAMBLE ?? '') + 'Read the ledger from R1 to the end.' }];",
     "const chunks = [];",
     "const said = [];",
@@ -1826,10 +1792,13 @@ describe("OpenBot Mastra progress reminder", () => {
     refuseCache = false,
     live,
     preamble = "",
+    plan,
   }: {
     model: string;
     steps: number;
     lines?: number[];
+    /** A plan sent beside the first step's call, and never again. */
+    plan?: unknown;
     refuseSystem?: boolean;
     refuseCache?: boolean;
     /** Anthropic's own API with this key, each answer's usage recorded, instead of the script. */
@@ -1917,6 +1886,7 @@ describe("OpenBot Mastra progress reminder", () => {
           step <= steps ? step : undefined,
           // Each line its own words: Mastra keeps one of two identical text parts in a thread.
           lines.includes(step) ? `${LINE} (step ${step})` : undefined,
+          step === 1 ? plan : undefined,
         );
       },
     });
@@ -1936,6 +1906,7 @@ describe("OpenBot Mastra progress reminder", () => {
           OPENAI_BASE_URL: "",
           JOB_STEPS: String(steps),
           JOB_PREAMBLE: preamble,
+          JOB_PLAN: plan === undefined ? "" : "1",
         },
         live ? 120_000 : 60_000,
       );
@@ -2014,6 +1985,42 @@ describe("OpenBot Mastra progress reminder", () => {
     for (const request of sent) expect(remindersIn(request)).toEqual([]);
     expect(streamed).not.toContain("hasn't heard");
   }, 60_000);
+
+  test("a plan written and never ticked (OpenBot Cloud, 2026-12-08): reminded once, after the fifth step that leaves it as it was", async () => {
+    const PLAN_REMINDER =
+      "Your plan hasn't been updated in a while. If you've finished a step or moved on to the next, send the plan again with them marked, in the same step as your next call.";
+    const planRemindersIn = (request: Sent) =>
+      request.messages.flatMap((message, index) =>
+        textOf(message.content).includes(PLAN_REMINDER) ? [index] : [],
+      );
+    const steps = 12;
+    const { sent, streamed } = await runJob({
+      model: "claude-opus-5-5",
+      steps,
+      // A line on every step, so only the plan's reminder comes into it.
+      lines: Array.from({ length: steps }, (_, index) => index + 1),
+      plan: {
+        steps: [
+          { step: "Read the ledger", status: "in_progress" },
+          { step: "Total what is overdue", status: "pending" },
+          { step: "Write it up", status: "pending" },
+        ],
+      },
+    });
+    expect(sent).toHaveLength(steps + 1);
+    // Step 1 writes the plan, steps 2 to 6 leave it: requests 0 to 5 carry nothing.
+    for (const request of sent.slice(0, 6))
+      expect(planRemindersIn(request)).toEqual([]);
+    const first = sent[6]!.messages;
+    const [at] = planRemindersIn(sent[6]!);
+    expect(at).toBe(first.length - 1);
+    expect(first[at!]!.role).toBe("system");
+    expect(JSON.stringify(first[at! - 1])).toContain('"tool_use_id":"call_6"');
+    for (const request of sent.slice(7))
+      expect(planRemindersIn(request)).toEqual([at!]);
+    for (const request of sent) expect(remindersIn(request)).toEqual([]);
+    expect(streamed).not.toContain(PLAN_REMINDER);
+  });
 
   test("a line from the model starts the count again", async () => {
     // Steps 1-4 silent, 5 says a line, 6-10 silent, 11 silent, 12 says a line, 13-17 silent.

@@ -2,45 +2,39 @@ skills:
 - slug: rentals
   title: Find Apartments
   summary: Find apartments matching your budget and preferences.
-  instructions: Call the connected MDE tool searchRentals first — never a web search — for any apartment
-    request. It is a server tool of the Ask MDE runtime, not an app; never ask the person for an
-    MCP server address or to connect an app. Pass neighborhoodSlug, maxMonthly, currency, minBedrooms and furnished only when the person
-    gave them; omit a filter they did not give. Pass the returned listingId to getRentalDetails for one
-    property. Show only returned MDE listings with their real price, currency, bedrooms, neighborhood and
-    unknown fields left unknown. If searchRentals returns no MDE match, say MDE has no matching listing;
-    never substitute a public web result for MDE inventory. Cite public sources only for an explicitly
-    requested external lead, do not send private customer data to search providers, and never invent a
-    listing, price, availability or successful action. If a required tool is missing, say so.
+  instructions: Search connected MDE rental inventory by budget, neighborhood, bedrooms and furnishing.
+    Show grounded properties, prices, photos from trusted media when available, and locations; offer comparison or viewing. Public web results
+    are external leads, not verified MDE inventory. Use actual connected tools. Cite public sources, distinguish
+    external results from MDE inventory, and do not send private customer data to search providers. Never
+    invent facts or successful actions. If the required tool is missing, say so.
     For visual results use EntityCard with monthly price and currency, bedrooms, neighborhood and
     source; use Grid and Carousel for photos only from trusted media when available. Refine with a text
     follow-up and rerun the connected search; compare using actual result references. Mark external leads
     and unknown availability explicitly. Use a labelled location list unless a real grounded map is supported.
-  tools: []
+  tools:
+  - exa/web_search_exa
+  - firecrawl/firecrawl_scrape
 - slug: compare
   title: Compare Properties
   summary: Compare apartments side by side.
-  instructions: Compare selected MDE properties in a table with price, location, size, bedrooms, amenities
-    and known availability, using searchRentals results or getRentalDetails for each exact listingId.
-    Explain trade-offs and recommend the best match. Never substitute a different property or a web listing
-    for the one selected. Cite public sources only for an external lead, distinguish external results from
-    MDE inventory, and do not send private customer data to search providers. Never invent facts or
-    successful actions. If a required tool is missing, say so.
+  instructions: Compare selected properties in a table with price, location, size, bedrooms, amenities
+    and known availability. Explain trade-offs and recommend the best match. Use actual connected tools.
+    Cite public sources, distinguish external results from MDE inventory, and do not send private customer
+    data to search providers. Never invent facts or successful actions. If the required tool is missing,
+    say so.
     For visual results use a Table in a Column with actual selected properties and comparable monthly
     prices, known amenities and source links. Keep unknown values explicit and preserve selected record
     references. Do not silently substitute other properties when refining a comparison.
-  tools: []
+  tools:
+  - firecrawl/firecrawl_scrape
 - slug: viewing
   title: Schedule a Viewing
   summary: Arrange an apartment viewing.
-  instructions: Before calling requestViewing, restate the selected MDE listing, the exact requested
-    date and time with its timezone, and ask the person to confirm. Only after an explicit yes, call
-    requestViewing with that listingId, scheduledAt and a fresh requestKey. Report the returned receipt's
-    status as requested, never as a confirmed booking, and reuse the same requestKey when retrying the same
-    intent. Use listMyViewings for the signed-in person's own history; never ask for or accept a customer id,
-    email or profile id. If requestViewing answers UNAUTHENTICATED, say the signed-in identity could not be
-    verified for this action and do not claim a request was made. Cite public sources, distinguish external
-    results from MDE inventory, and do not send private customer data to search providers. Never invent
-    facts or successful actions. If the required tool is missing, say so.
+  instructions: Collect the selected property, requested date/time and necessary contact details. Use
+    the existing authorized MDE viewing and lead workflow. Confirm only after persistence and avoid duplicate
+    requests. Use actual connected tools. Cite public sources, distinguish external results from MDE inventory,
+    and do not send private customer data to search providers. Never invent facts or successful actions.
+    If the required tool is missing, say so.
     Use a Card for the selected property and review. Only when a real authorized request workflow is
     available, use Form, DateTimeInput and Button to collect and submit the preferred time with user
     consent. Show a persisted receipt or truthful pending/error status, never an invented confirmation.

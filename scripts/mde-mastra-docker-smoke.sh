@@ -68,20 +68,18 @@ for mode in enabled disabled invalid; do
       const response=await fetch(base+"/api/agents",{headers,signal:AbortSignal.timeout(5000)});
       if(!response.ok)throw Error("Agent roster unavailable");
       const agents=await response.json();
-      // A native Mastra connection accepts a server that runs exactly one agent, so the
-      // tenant deployment serves Ask MDE only.
-      const expected=enabled?["ask-mde"]:["openbot"];
-      if(Object.keys(agents).sort().join(",")!==expected.join(","))throw Error("Unexpected roster");
-      for(const id of expected){
+      const expectedRoster=enabled?["ask-mde"]:["openbot"];
+      if(Object.keys(agents).sort().join(",")!==expectedRoster.join(","))throw Error("Unexpected roster");
+      for(const id of expectedRoster){
         for(const [credential,status] of [[null,401],["wrong-fixture",401],[token,200]]){
           const result=await fetch(base+"/"+id+"/capabilities",{headers:credential?{"x-openbot-agent-token":credential}:{},signal:AbortSignal.timeout(5000)});
           if(result.status!==status)throw Error("Unexpected capability authorization");
           if(result.ok&&(await result.json()).custom?.["openbot.runGuidance"]?.version!==1)throw Error("Missing guidance contract");
         }
       }
-      const manifest=await Bun.file("/app/package.json").json();
+      const expected=await Bun.file("/app/package.json").json();
       const installed=await Bun.file("/app/.mastra/output/node_modules/@mastra/core/package.json").json();
-      if(installed.version!==manifest.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
+      if(installed.version!==expected.dependencies["@mastra/core"])throw Error("Bundled Core version mismatch");
       console.log("Core "+installed.version+" "+(enabled?"enabled":"disabled")+": health, roster, authentication and guidance PASS");
     '
   fi
