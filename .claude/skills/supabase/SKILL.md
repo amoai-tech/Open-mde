@@ -20,9 +20,11 @@ Read [AGENTS](../../../AGENTS.md), [API/migration rules](../../../docs/api-and-m
 
 ## Load only relevant references
 
+For work crossing native OpenBot, Railway, Mastra and business data, read the [architecture and Mermaid connection guide](references/architecture.md) first. For a focused SQL change, load only the relevant migration/security reference.
+
 | Work | Reference |
 | --- | --- |
-| Identity, target, storage boundaries | [Architecture](references/architecture.md) |
+| OpenBot/PostgreSQL/Railway/Supabase architecture, identity and data flows | [Architecture](references/architecture.md) |
 | SQL, imports, dependencies, release | [Incremental migrations](references/incremental-migrations.md) |
 | Identity, transactions, retries | [Identity and transactions](references/identity-and-transactions.md) |
 | Grants, RLS, views, secrets | [Security and RLS](references/security-rls.md) |
