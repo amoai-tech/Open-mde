@@ -206,8 +206,79 @@ test("large UTF-8 search pages stay compact; exact details keep descriptions", a
   );
   expect(result.truncated).toBe(true);
   expect(result.listings[0]).not.toHaveProperty("description");
+  expect(result.listings[0]?.amenitiesTruncated).toBe(true);
   expect(
     (await service.getRentalDetails({ listingId: LISTING_ID })).listing
       ?.description,
   ).toHaveLength(20000);
+});
+
+test("leading whitespace does not turn a known amenity into an invalid row", async () => {
+  const row = rentalRow({
+    amenities: [`${" ".repeat(250)}balcony  `, "   ", "gym"],
+  });
+  const service = createRentalTools({
+    database: {
+      searchRentals: () => Promise.resolve([row]),
+      getRentalDetails: () => Promise.resolve(row),
+      close: () => Promise.resolve(),
+    },
+  });
+  expect((await service.searchRentals({})).listings[0]?.amenities).toEqual([
+    "balcony",
+    "gym",
+  ]);
+  expect(
+    (await service.getRentalDetails({ listingId: LISTING_ID })).listing
+      ?.amenities,
+  ).toEqual(["balcony", "gym"]);
+});
+
+test("a CJK-heavy listing cannot hide itself or the next matching apartment", async () => {
+  const nextId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const heavy = rentalRow({
+    amenities: Array.from({ length: 100 }, () => "阳".repeat(200)),
+  });
+  const next = rentalRow({ id: nextId, amenities: ["balcony"] });
+  const service = createRentalTools({
+    database: {
+      searchRentals: () => Promise.resolve([heavy, next]),
+      getRentalDetails: () => Promise.resolve(heavy),
+      close: () => Promise.resolve(),
+    },
+  });
+  const result = await service.searchRentals({});
+  expect(result.listings.map((row) => row.listingId)).toEqual([
+    LISTING_ID,
+    nextId,
+  ]);
+  expect(result.truncated).toBe(false);
+  expect(result.listings[0]?.amenitiesTruncated).toBe(true);
+  expect(result.listings[1]?.amenitiesTruncated).toBe(false);
+  expect(
+    Buffer.byteLength(JSON.stringify(result.listings[0]?.amenities), "utf8"),
+  ).toBeLessThanOrEqual(4096);
+  expect(
+    (await service.getRentalDetails({ listingId: LISTING_ID })).listing
+      ?.amenities,
+  ).toHaveLength(100);
+});
+
+test("the amenity preview accounts for escaped JSON characters", async () => {
+  const row = rentalRow({
+    amenities: Array.from({ length: 100 }, () => "\u0001".repeat(200)),
+  });
+  const service = createRentalTools({
+    database: {
+      searchRentals: () => Promise.resolve([row]),
+      getRentalDetails: () => Promise.resolve(row),
+      close: () => Promise.resolve(),
+    },
+  });
+  const result = await service.searchRentals({});
+  expect(result.returned).toBe(1);
+  expect(result.listings[0]?.amenitiesTruncated).toBe(true);
+  expect(
+    Buffer.byteLength(JSON.stringify(result.listings[0]?.amenities), "utf8"),
+  ).toBeLessThanOrEqual(4096);
 });

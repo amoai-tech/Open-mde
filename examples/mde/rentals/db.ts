@@ -272,10 +272,6 @@ export interface RentalDatabase {
   close(): Promise<void>;
 }
 
-// PostgreSQL 17 catalog contract (membership set/inherit/admin options and MAINTAIN).
-// Keep this per transaction so a grant revoked or added after pool creation is detected.
-// Hosted 17.12 named-role audit and disposable PG 17.11 restricted-login tests cover it.
-// A lightweight current_user check alone cannot detect changed effective privileges.
 function readerColumnAudit(tx: SQL) {
   return tx`
     not exists (
@@ -296,6 +292,10 @@ function readerColumnAudit(tx: SQL) {
   `;
 }
 
+// PostgreSQL 17 catalog contract (membership set/inherit/admin options and MAINTAIN).
+// Keep this per transaction so a grant revoked or added after pool creation is detected.
+// Hosted 17.12 named-role audit and disposable PG 17.11 restricted-login tests cover it.
+// A lightweight current_user check alone cannot detect changed effective privileges.
 function restrictedLoginAudit(tx: SQL) {
   return tx<{ allowed: boolean }[]>`
     with rpc as (

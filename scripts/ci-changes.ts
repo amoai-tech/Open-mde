@@ -268,8 +268,10 @@ export const CI_RULES: Rule[] = [
       matcher(
         "agent-mastra/**",
         "shared/listen-port.ts",
+        "shared/model-pass.ts",
         "shared/model-providers.ts",
         "shared/model-providers.json",
+        "shared/plan-reminder.ts",
         "examples/mde/agents.yaml",
         "examples/mde/rentals/**",
         "tests/mde-rentals-*.test.ts",

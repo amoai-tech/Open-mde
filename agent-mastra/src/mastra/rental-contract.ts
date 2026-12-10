@@ -115,7 +115,14 @@ export type RentalListing = z.infer<typeof RentalListingSchema>;
 
 const SearchRentalListingSchema = RentalListingSchema.omit({
   description: true,
+}).extend({
+  amenitiesTruncated: z
+    .boolean()
+    .describe(
+      "True when the search preview omits amenities from the detail result; retrieve exact details before deciding an amenity is absent.",
+    ),
 });
+type SearchRentalListing = z.infer<typeof SearchRentalListingSchema>;
 
 export const SearchRentalsOutputSchema = z
   .object({
@@ -214,7 +221,7 @@ function toAmenities(value: string[] | null): string[] {
       (item): item is string => typeof item === "string" && item.trim() !== "",
     )
     .slice(0, 100)
-    .map((item) => item.slice(0, 200));
+    .map((item) => item.trim().slice(0, 200).trimEnd());
 }
 
 /**
@@ -261,6 +268,35 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
   return RentalListingSchema.parse(listing);
 }
 
+// Budget the serialized array (including JSON escaping and separators), not JS code units.
+const SEARCH_AMENITY_BYTES = 4096;
+function searchAmenityPreview(amenities: string[]): string[] {
+  const preview: string[] = [];
+  let bytes = 2; // brackets
+  for (const amenity of amenities) {
+    const size =
+      Buffer.byteLength(JSON.stringify(amenity), "utf8") +
+      (preview.length ? 1 : 0);
+    if (bytes + size > SEARCH_AMENITY_BYTES) break;
+    preview.push(amenity);
+    bytes += size;
+  }
+  return preview;
+}
+
+function mapSearchRentalRow(row: SearchRentalRow): SearchRentalListing {
+  const { description: _omitted, ...listing } = mapRentalRow({
+    ...row,
+    description: null,
+  });
+  const amenities = searchAmenityPreview(listing.amenities);
+  return {
+    ...listing,
+    amenities,
+    amenitiesTruncated: amenities.length < listing.amenities.length,
+  };
+}
+
 export type RentalTools = {
   searchRentals(input: unknown): Promise<SearchRentalsOutput>;
   getRentalDetails(input: unknown): Promise<GetRentalDetailsOutput>;
@@ -293,13 +329,10 @@ export function createRentalTools({
           limit: input.limit,
         });
         // Search is a compact index; the exact detail tool keeps longer descriptions.
-        const listings: z.infer<typeof SearchRentalListingSchema>[] = [];
+        const listings: SearchRentalListing[] = [];
         let bytes = 0;
         for (const row of rows) {
-          const { description: _omitted, ...listing } = mapRentalRow({
-            ...row,
-            description: null,
-          });
+          const listing = mapSearchRentalRow(row);
           const size = Buffer.byteLength(JSON.stringify(listing), "utf8") + 1;
           if (bytes + size > 48_000) break;
           listings.push(listing);

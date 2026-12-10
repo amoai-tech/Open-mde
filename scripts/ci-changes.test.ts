@@ -498,6 +498,8 @@ describe("a pull request push", () => {
       "agent-mastra/bun.lock",
       "agent-mastra/Dockerfile",
       "agent-mastra/src/mastra/provider-env.ts",
+      "shared/model-pass.ts",
+      "shared/plan-reminder.ts",
       "examples/mde/agents.yaml",
       "renovate.json",
       "scripts/mde-mastra-docker-smoke.sh",
