@@ -40,6 +40,7 @@ function fixture() {
   file("agent-mastra/source.ts", "export const model = 1;");
   file("supabase/schemas/example.sql", "select 1;");
   file("supabase/.temp/local.sql", "select 2;");
+  file("supabase/SEED.SQL", "select 3;");
   file("app/src/lib/mde/example.ts", "export const result = 1;");
   file("agent-langgraph-ts/source.ts", "export const other = 1;");
   file(".gitignore", ".mde-dev-tools/\ngraphify-out/\n");
@@ -118,6 +119,7 @@ test.skipIf(process.platform === "win32")(
       expect(readFileSync(f.graph, "utf8")).toBe(before);
       rmSync(f.fail);
       expect(f.run("build", "--full").status).toBe(0);
+      expect(readFileSync(f.scan, "utf8")).not.toContain("supabase/SEED.SQL");
       expect(readFileSync(f.scan, "utf8")).toContain(
         "agent-langgraph-ts/source.ts",
       );
