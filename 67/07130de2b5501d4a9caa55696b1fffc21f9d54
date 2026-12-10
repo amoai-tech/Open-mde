@@ -1,0 +1,48 @@
+.github/workflows/ci.yml
+  h_19419f0c5aa8e2 1642-1643
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 17-18
+agent-mastra/src/mastra/index.test.ts
+  h_19419f0c5aa8e2 388,447-456
+agent-mastra/src/mastra/index.ts
+  h_19419f0c5aa8e2 30,323
+agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
+  h_19419f0c5aa8e2 1-179
+agent-mastra/src/mastra/mde-tools.test.ts
+  h_19419f0c5aa8e2 1-253
+agent-mastra/src/mastra/mde-tools.ts
+  h_19419f0c5aa8e2 1-162
+bun.lock
+  h_19419f0c5aa8e2 23
+examples/mde/agents.yaml
+  h_19419f0c5aa8e2 19-24
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 1-435
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 1-317
+examples/mde/skills.yaml
+  h_19419f0c5aa8e2 5,22
+package.json
+  h_19419f0c5aa8e2 51-52
+scripts/ci-changes.ts
+  h_19419f0c5aa8e2 274-276
+supabase/probes/run_rental_reads_local.sh
+  h_19419f0c5aa8e2 1-43
+tests/mde-rentals-db.test.ts
+  h_19419f0c5aa8e2 1-184
+tests/mde-rentals-postgres.integration.test.ts
+  h_19419f0c5aa8e2 1-81
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 1-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6707130de2b5501d4a9caa55696b1fffc21f9d54",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
