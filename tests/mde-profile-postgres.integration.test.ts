@@ -12,6 +12,7 @@ import {
 import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
+const BUSINESS_NAMESPACE = PROFILE_PATH.replace(/\/[^/]+$/, "");
 
 test.skipIf(!url)(
   "restricted database login provisions two stable profiles across concurrent replicas",
@@ -283,10 +284,35 @@ test.skipIf(!url)(
       // Exercise the same ingress configuration intended for deployment, with
       // the actual HTTP handler and database behind it. The native upstream is
       // deliberately a synthetic test authority; no live service is contacted.
+      let releaseNativeStream: () => void = () => {};
+      const nativeStreamRelease = new Promise<void>((resolve) => {
+        releaseNativeStream = resolve;
+      });
       const nativeUpstream = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
-        fetch(request) {
+        fetch(request, nativeServer) {
+          const path = new URL(request.url).pathname;
+          if (path === "/qa-native-socket") {
+            if (nativeServer.upgrade(request)) return;
+            return new Response("Upgrade required", { status: 426 });
+          }
+          if (path === "/qa-native-stream") {
+            const encoder = new TextEncoder();
+            return new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(encoder.encode("data: first\n\n"));
+                },
+                async pull(controller) {
+                  await nativeStreamRelease;
+                  controller.enqueue(encoder.encode("data: second\n\n"));
+                  controller.close();
+                },
+              }),
+              { headers: { "Content-Type": "text/event-stream" } },
+            );
+          }
           return Response.json({
             path: new URL(request.url).pathname,
             host: request.headers.get("host"),
@@ -295,6 +321,11 @@ test.skipIf(!url)(
             realIp: request.headers.get("x-real-ip"),
             forwarded: request.headers.get("forwarded"),
           });
+        },
+        websocket: {
+          message(socket, message) {
+            socket.send(message);
+          },
         },
       });
       const reservation = Bun.serve({
@@ -441,6 +472,61 @@ test.skipIf(!url)(
           realIp: "127.0.0.1",
           forwarded: null,
         });
+        // Native SSE and WebSocket paths must remain on the native upstream.
+        // The upstream cannot finish until the client sees the first event.
+        // A buffering proxy therefore times out rather than passing by chance.
+        try {
+          const stream = await fetch(new URL("/qa-native-stream", proxy), {
+            signal: AbortSignal.timeout(5000),
+          });
+          expect(stream.headers.get("Content-Type")).toContain(
+            "text/event-stream",
+          );
+          const reader = stream.body?.getReader();
+          expect(reader).toBeDefined();
+          const decoder = new TextDecoder();
+          let streamed = "";
+          while (!streamed.includes("\n\n")) {
+            const firstChunk = await reader!.read();
+            if (firstChunk.done) throw new Error("Native SSE ended early");
+            streamed += decoder.decode(firstChunk.value, { stream: true });
+          }
+          expect(streamed).toBe("data: first\n\n");
+          releaseNativeStream();
+          for (;;) {
+            const next = await reader!.read();
+            if (next.done) break;
+            streamed += decoder.decode(next.value, { stream: true });
+          }
+          streamed += decoder.decode();
+          expect(streamed).toBe("data: first\n\ndata: second\n\n");
+        } finally {
+          // Unblock the synthetic upstream even on timeout or assertion failure.
+          releaseNativeStream();
+        }
+        const socketUrl = new URL("/qa-native-socket", proxy);
+        socketUrl.protocol = "ws:";
+        const socket = new WebSocket(socketUrl);
+        try {
+          const message = await new Promise<string>((resolve, reject) => {
+            const timeout = setTimeout(
+              () => reject(new Error("Native socket proxy timed out")),
+              3000,
+            );
+            socket.onopen = () => socket.send("native-stream-ok");
+            socket.onmessage = (event) => {
+              clearTimeout(timeout);
+              resolve(String(event.data));
+            };
+            socket.onerror = () => {
+              clearTimeout(timeout);
+              reject(new Error("Native socket proxy failed"));
+            };
+          });
+          expect(message).toBe("native-stream-ok");
+        } finally {
+          socket.close();
+        }
         // Trusted edge supplies the client IP. Forged chain entries must not
         // reach native auth; an untrusted peer cannot set either IP header.
         for (const ip of ["203.0.113.10", "203.0.113.11"]) {
@@ -564,7 +650,18 @@ test.skipIf(!url)(
           (await call("a", { headers: { "X-MDE-Profile-Request": "" } }))
             .status,
         ).toBe(403);
-        expect((await call("a", { method: "GET" })).status).toBe(405);
+        const unsupported = await call("a", { method: "GET" });
+        expect(unsupported.status).toBe(405);
+        expect(unsupported.headers.get("Allow")).toBe("POST");
+        expect(unsupported.headers.get("Cache-Control")).toBe(
+          "private, no-store",
+        );
+        expect(await unsupported.json()).toEqual({
+          error: "method_not_allowed",
+        });
+        expect((await fetch(new URL(BUSINESS_NAMESPACE, proxy))).status).toBe(
+          404,
+        );
         expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
         expect((await call("a", {}, "/other")).status).toBe(404);
         expect(
@@ -659,10 +756,21 @@ test.skipIf(!url)(
           (select count(*)::int from public.profiles) as profiles,
           (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
         expect(afterLimit).toEqual({ profiles: 2, receipts: 32 });
+        // Simulate the private profile service being unavailable. Native paths
+        // must still work, and unsupported profile methods fail at the ingress.
+        await server.stop(true);
+        expect((await call("a", { method: "GET" })).status).toBe(405);
+        expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
+        expect((await call("a")).status).toBe(502);
+        expect((await fetch(new URL("/health", proxy))).status).toBe(200);
       } finally {
         if (started) Bun.spawnSync(["docker", "stop", ingress]);
         await nativeUpstream.stop(true);
-        await server.stop(true);
+        try {
+          await server.stop(true);
+        } catch {
+          // The profile server is already stopped by the outage test.
+        }
       }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);

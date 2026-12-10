@@ -14,13 +14,20 @@
 }
 :{$PORT:8080} {
 	bind {$MDE_INGRESS_BIND:::}
+	@profile_post {
+		path /mde/business/profile
+		method POST
+	}
 	@profile path /mde/business/profile
+	@business_namespace path /mde/business /mde/business/*
 	# Match the TCP peer, never an IP asserted in a request header.
 	@untrusted not remote_ip {$MDE_TRUSTED_EDGE_CIDRS}
 	# Route order is explicit: deny before either upstream can see the request.
 	route {
 		respond @untrusted "Forbidden" 403
-		handle @profile {
+		# Order matters: terminal handles match first; POST must precede the
+		# general profile-path 405 fallback.
+		handle @profile_post {
 			reverse_proxy {$MDE_PROFILE_UPSTREAM} {
 				header_up X-Forwarded-For {client_ip}
 				header_up X-Real-IP {client_ip}
@@ -30,7 +37,17 @@
 				header_up X-Forwarded-Host {$MDE_PUBLIC_HOST}
 			}
 		}
-		handle /mde/business/* {
+		# Reject unsupported methods without depending on profile availability.
+		handle @profile {
+			header {
+				Allow POST
+				Cache-Control "private, no-store"
+				Content-Type application/json
+				X-Content-Type-Options nosniff
+			}
+			respond `{"error":"method_not_allowed"}` 405
+		}
+		handle @business_namespace {
 			respond 404
 		}
 		handle {
