@@ -145,6 +145,11 @@ async function open(
       });
     if (path === "/frame.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
+    if (path === "/fixture-photo.svg")
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="gray"/></svg>',
+      });
     // Figtree, which the app's stylesheet asks for at ./files/.
     const font = join(figtree, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
@@ -284,6 +289,70 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         }
         await surface.getByRole("tab", { name: "Day 1" }).click();
         await surface.getByText("Plaza Botero", { exact: true }).waitFor();
+      } finally {
+        await page.close();
+      }
+    }
+  }, 60_000);
+
+  test("MDE rental replay repairs cards at both widths and preserves valid photo rendering", async () => {
+    for (const width of [680, 390]) {
+      const page = await open("?only=mde-replay", "light", width);
+      try {
+        const verify = async () => {
+          const surface = page.locator(
+            '[data-generative-ui-chat-surface="mde-replay"]',
+          );
+          await surface
+            .getByText("Furnished · Two bedrooms", { exact: true })
+            .waitFor();
+          const recovered = surface.getByRole("link", {
+            name: /QA recovered apartment/,
+          });
+          await recovered.waitFor();
+          expect(await recovered.locator("img").count()).toBe(0);
+          // Capture the actual native link action without leaving the fixture.
+          await page.evaluate(() => {
+            window.open = (url) => {
+              document.body.dataset.openedLink = String(url);
+              return null;
+            };
+          });
+          await recovered.click();
+          expect(
+            await page.locator("body").getAttribute("data-opened-link"),
+          ).toBe("https://example.test/listing");
+          await surface
+            .getByText("QA valid apartment", { exact: true })
+            .waitFor();
+          const image = surface.locator(
+            'img[src="http://openbot.test/fixture-photo.svg"]',
+          );
+          await image.waitFor();
+          await image.evaluate((img: HTMLImageElement) => img.decode());
+          expect(
+            await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+          ).toBeGreaterThan(0);
+          expect(
+            await surface
+              .getByText("Part of this UI couldn't be shown.")
+              .count(),
+          ).toBe(0);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+        };
+        await verify();
+        if (shots) {
+          mkdirSync(shots, { recursive: true });
+          await page.screenshot({
+            path: join(shots, `mde-replay-${width}.png`),
+          });
+        }
+        await page.reload();
+        await verify();
       } finally {
         await page.close();
       }

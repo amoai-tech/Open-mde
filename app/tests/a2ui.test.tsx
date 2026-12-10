@@ -9,7 +9,6 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
-import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 import {
   CARD_DESCRIPTION,
   generativeUiProviderOptions,
@@ -19,6 +18,11 @@ import {
 } from "@/lib/copilot/a2ui";
 import { CHART_DESCRIPTION } from "@/lib/copilot/a2ui-chart";
 import { NATIVE_UI_GUIDANCE } from "@/lib/copilot/a2ui-guidance";
+import {
+  readPartsApart,
+  withPartsAppliedApart,
+} from "@/lib/copilot/surface-lifecycle";
+import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 beforeAll(() => GlobalRegistrator.register());
 afterEach(cleanup);
@@ -369,4 +373,94 @@ test("MDE discovery renders native listing, comparison and interactive itinerary
   expect(table.textContent).toContain("COP 3,200,000");
   await user.click(view.getByRole("tab", { name: "Day 1" }));
   expect(await view.findByText("Plaza Botero")).toBeTruthy();
+});
+
+const REPLAY_CARD = {
+  id: "rental",
+  component: "EntityCard",
+  title: "QA rental replay",
+  description: ["Furnished", "Two bedrooms"],
+  image: "https://example.test/unverified.jpg",
+  href: "https://example.test/listing",
+};
+const REPLAY_ROOT = {
+  id: "root",
+  component: "Column",
+  children: ["rental"],
+};
+
+function RentalReplay() {
+  const runtime = useGenerativeUIRuntime();
+  useEffect(() => {
+    if (!runtime) return;
+    readPartsApart(runtime.manager, "mde");
+    runtime.manager.setActiveThread(THREAD);
+    runtime.manager.ingest(THREAD, undefined, {
+      surfaceId: "rental-replay",
+      target: "rental-replay",
+      catalogId: OPENBOT_UI.id,
+      status: "ready",
+      rejected: [],
+      operations: [
+        {
+          version: "1.0",
+          createSurface: {
+            surfaceId: "rental-replay",
+            catalogId: OPENBOT_UI.id,
+            components: [REPLAY_ROOT, REPLAY_CARD],
+          },
+        },
+      ],
+    });
+  }, [runtime]);
+  return null;
+}
+
+test("MDE recovers the recorded string-array EntityCard on initial render and replay without unverified media", async () => {
+  for (const _attempt of ["initial", "reopened"]) {
+    const view = render(
+      <CopilotKitProvider {...generativeUiProviderOptions(true)}>
+        <RentalReplay />
+        <GenerativeUISurface id="rental-replay" />
+      </CopilotKitProvider>,
+    );
+    expect(await view.findByText("QA rental replay")).toBeTruthy();
+    expect(view.getByText("Furnished · Two bedrooms")).toBeTruthy();
+    expect(view.container.querySelector("img")).toBeNull();
+    expect(view.getByRole("link", { name: /QA rental replay/ })).toBeTruthy();
+    view.unmount();
+  }
+});
+
+test("MDE repairs component updates without mutating history or weakening unrelated validation", () => {
+  const valid = { ...REPLAY_CARD, id: "valid", description: "Already valid" };
+  const malformed = {
+    ...REPLAY_CARD,
+    id: "invalid",
+    description: ["Furnished", 2],
+  };
+  const content = {
+    operations: [
+      {
+        version: "1.0",
+        updateComponents: {
+          surfaceId: "rental-replay",
+          components: [REPLAY_CARD, valid, malformed],
+        },
+      },
+    ],
+  };
+  const repaired = withPartsAppliedApart(content, "mde");
+  const cards = repaired.operations[0]?.updateComponents.components;
+  expect(cards?.[0] as Record<string, unknown>).toEqual({
+    id: "rental",
+    component: "EntityCard",
+    title: "QA rental replay",
+    description: "Furnished · Two bedrooms",
+    href: "https://example.test/listing",
+  });
+  expect(cards?.[1]).toBe(valid);
+  expect(cards?.[2]).toBe(malformed);
+  expect(withPartsAppliedApart(content, "fintech")).toBe(content);
+  expect(REPLAY_CARD.description).toEqual(["Furnished", "Two bedrooms"]);
 });

@@ -3,11 +3,13 @@ import {
   CopilotChatConfigurationProvider,
   CopilotKitProvider,
 } from "@copilotkit/react-core/v2";
+import { useGenerativeUIRuntime } from "@copilotkit/react-core/v2/generative-ui/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { ChatTranscript } from "@/components/channels/chat-transcript";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generativeUiProviderOptions, OPENBOT_UI } from "@/lib/copilot/a2ui";
+import { readPartsApart } from "@/lib/copilot/surface-lifecycle";
 import { MDE_DISCOVERY_COMPONENTS } from "./mde-discovery-fixture";
 
 /**
@@ -135,6 +137,32 @@ const SURFACES: Record<string, Component[]> = {
 };
 
 const only = new URLSearchParams(location.search).get("only");
+
+const REPLAY: Component[] = [
+  { id: "root", component: "Column", children: ["broken", "valid"] },
+  {
+    id: "broken",
+    component: "EntityCard",
+    title: "QA recovered apartment",
+    description: ["Furnished", "Two bedrooms"],
+    href: "https://example.test/listing",
+    image: "https://example.test/unverified.jpg",
+  },
+  {
+    id: "valid",
+    component: "EntityCard",
+    title: "QA valid apartment",
+    description: "One bedroom",
+    image: "http://openbot.test/fixture-photo.svg",
+    meta: "COP 2,400,000/month",
+  },
+];
+
+function RepairMdeReplay() {
+  const runtime = useGenerativeUIRuntime();
+  if (runtime) readPartsApart(runtime.manager, "mde");
+  return null;
+}
 const messages: Message[] = [
   {
     id: "u1",
@@ -147,7 +175,9 @@ const messages: Message[] = [
   ...Object.entries(
     only === "mde-discovery"
       ? { "mde-discovery": MDE_DISCOVERY_COMPONENTS }
-      : SURFACES,
+      : only === "mde-replay"
+        ? { "mde-replay": REPLAY }
+        : SURFACES,
   )
     .filter(([name]) => !only || name === only)
     .map(([name, components]) => surface(name, components)),
@@ -165,6 +195,7 @@ if (root) {
         runtimeUrl="/api/copilotkit"
         {...generativeUiProviderOptions(true)}
       >
+        {only === "mde-replay" && <RepairMdeReplay />}
         <CopilotChatConfigurationProvider agentId="default" threadId={THREAD}>
           <TooltipProvider>
             <div
