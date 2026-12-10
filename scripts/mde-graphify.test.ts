@@ -18,8 +18,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 function seedFixture(root: string) {
-  const file = (relative: string, contents: string) =>
+  const file = (relative: string, contents: string) => {
     writeFixtureFile(root, relative, contents);
+  };
   file("agent-mastra/source.ts", "export const model = 1;");
   file("supabase/schemas/example.sql", "select 1;");
   file("supabase/.temp/local.sql", "select 2;");
