@@ -1,0 +1,16 @@
+docs/mde/data/migrations/06-railway-and-agent-connections.md
+  h_19419f0c5aa8e2 40,56-57
+docs/mde/data/migrations/README.md
+  h_19419f0c5aa8e2 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea32fc6612c02f8038edcd94ef036f1edc801852",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
