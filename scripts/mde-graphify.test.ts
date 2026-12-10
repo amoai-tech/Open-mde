@@ -3,9 +3,11 @@ import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -43,6 +45,13 @@ function fixture() {
   file("supabase/SEED.SQL", "select 3;");
   file("app/src/lib/mde/example.ts", "export const result = 1;");
   file("agent-langgraph-ts/source.ts", "export const other = 1;");
+  file(
+    "app/src/lib/api/generated/agents/agents.ts",
+    "export const generated = 1;",
+  );
+  file("app/src/lib/mde/generated/example.ts", "export const generated = 2;");
+  file("mobile/src/api/Generated/client.ts", "export const generated = 3;");
+  file("app/src/lib/api/handwritten.ts", "export const client = 1;");
   file(".gitignore", ".mde-dev-tools/\ngraphify-out/\n");
   git("init", "-q");
   git("add", ".");
@@ -102,6 +111,7 @@ test.skipIf(process.platform === "win32")(
       expect(scan).toContain("agent-mastra/source.ts");
       expect(scan).toContain("supabase/schemas/example.sql");
       expect(scan).toContain("app/src/lib/mde/example.ts");
+      expect(scan).not.toContain("app/src/lib/mde/generated/");
       expect(scan).not.toContain("untracked.ts");
       expect(scan).not.toContain("supabase/.temp");
       expect(scan).not.toContain("agent-langgraph-ts/");
@@ -119,7 +129,12 @@ test.skipIf(process.platform === "win32")(
       expect(readFileSync(f.graph, "utf8")).toBe(before);
       rmSync(f.fail);
       expect(f.run("build", "--full").status).toBe(0);
-      expect(readFileSync(f.scan, "utf8")).not.toContain("supabase/SEED.SQL");
+      const fullScan = readFileSync(f.scan, "utf8");
+      expect(fullScan).not.toContain("supabase/SEED.SQL");
+      expect(fullScan).not.toContain("app/src/lib/api/generated/");
+      expect(fullScan).not.toContain("app/src/lib/mde/generated/");
+      expect(fullScan).not.toContain("mobile/src/api/Generated/");
+      expect(fullScan).toContain("app/src/lib/api/handwritten.ts");
       expect(readFileSync(f.scan, "utf8")).toContain(
         "agent-langgraph-ts/source.ts",
       );
@@ -163,7 +178,8 @@ test.skipIf(process.platform === "win32")(
       expect(second.run("build").status).toBe(0);
       expect(first.run("build").status).toBe(0);
       expect(existsSync(abandoned)).toBe(false);
-      expect(existsSync(link)).toBe(true);
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(readlinkSync(link)).toBe(second.root);
       expect(existsSync(second.graph)).toBe(true);
       const before = readFileSync(second.graph, "utf8");
       first.file("agent-mastra/source.ts", "export const model = 3;");

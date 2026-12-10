@@ -44,6 +44,8 @@ def selected(path, scope):
     parts = [part.lower() for part in path.parts]
     if any(part in PRIVATE_PARTS or part.startswith((".env", ".venv")) for part in parts):
         return False
+    if "generated" in parts[:-1]:
+        return False
     if name.lower() == "supabase/seed.sql" or path.name.lower() in {"egress.env", "settings.local.json"}:
         return False
     if scope == "focused" and not name.startswith(FOCUSED):
