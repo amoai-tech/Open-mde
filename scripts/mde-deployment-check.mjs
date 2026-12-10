@@ -103,7 +103,17 @@ function namedRuntimeChecks(role, result) {
         ]
       : [
           ["tenant", result?.tenant],
-          ["multiuser", result?.multiuser],
+          ["OPENBOT_EDITION", result?.OPENBOT_EDITION],
+          [
+            "OPENBOT_ORGANIZATION_AUTH_URL",
+            result?.OPENBOT_ORGANIZATION_AUTH_URL,
+          ],
+          ["GOOGLE_OAUTH_CLIENT_ID", result?.GOOGLE_OAUTH_CLIENT_ID],
+          ["GOOGLE_OAUTH_CLIENT_SECRET", result?.GOOGLE_OAUTH_CLIENT_SECRET],
+          ["BETTER_AUTH_SECRET", result?.BETTER_AUTH_SECRET],
+          ["BETTER_AUTH_URL", result?.BETTER_AUTH_URL],
+          ["TRUSTED_ORIGINS", result?.TRUSTED_ORIGINS],
+          ["INITIAL_ADMIN_EMAILS", result?.INITIAL_ADMIN_EMAILS],
           ["privateHealth", result?.privateHealth],
           ["privateAgent", result?.privateAgent],
         ];
@@ -150,7 +160,7 @@ export async function verifyDeployment(target, expected, io) {
     );
   }
   io.report(
-    "PASS: infrastructure verified; not customer acceptance (Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
+    "PASS: infrastructure verified for selected instances; not customer acceptance (other replicas, Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
   );
 }
 
@@ -229,16 +239,19 @@ async function openbotProbe(target) {
         .map((host) => host.trim())
         .includes("mde-mastra.railway.internal:4213") &&
       env.OPENBOT_PUBLIC_URL?.replace(/\/$/, "") === target.url,
-    // MDE uses native Google sign-in. OpenBot ignores SINGLE_USER when a
-    // provider is configured; an explicit false alone does not prove auth.
-    multiuser:
-      env.OPENBOT_EDITION !== "personal" &&
-      !env.OPENBOT_ORGANIZATION_AUTH_URL &&
-      Boolean(env.GOOGLE_OAUTH_CLIENT_ID?.trim()) &&
-      Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()) &&
-      (env.BETTER_AUTH_SECRET?.length ?? 0) >= 32 &&
-      env.BETTER_AUTH_URL?.replace(/\/$/, "") === target.url &&
-      Boolean(env.INITIAL_ADMIN_EMAILS?.trim()),
+    // MDE requires explicit native Google sign-in configuration. Return only
+    // named booleans, never credentials, origins or other environment values.
+    OPENBOT_EDITION: env.OPENBOT_EDITION !== "personal",
+    OPENBOT_ORGANIZATION_AUTH_URL: !env.OPENBOT_ORGANIZATION_AUTH_URL,
+    GOOGLE_OAUTH_CLIENT_ID: Boolean(env.GOOGLE_OAUTH_CLIENT_ID?.trim()),
+    GOOGLE_OAUTH_CLIENT_SECRET: Boolean(env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()),
+    BETTER_AUTH_SECRET: (env.BETTER_AUTH_SECRET?.length ?? 0) >= 32,
+    BETTER_AUTH_URL: env.BETTER_AUTH_URL?.replace(/\/$/, "") === target.url,
+    TRUSTED_ORIGINS: (env.TRUSTED_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .includes(target.url),
+    INITIAL_ADMIN_EMAILS: Boolean(env.INITIAL_ADMIN_EMAILS?.trim()),
     privateHealth: health.status === 200,
     privateAgent: Boolean(token) && agent.status === 200,
   };

@@ -53,7 +53,14 @@ export type ProbeResult = CommonProbe &
       }
     | {
         tenant: boolean;
-        multiuser: boolean;
+        OPENBOT_EDITION: boolean;
+        OPENBOT_ORGANIZATION_AUTH_URL: boolean;
+        GOOGLE_OAUTH_CLIENT_ID: boolean;
+        GOOGLE_OAUTH_CLIENT_SECRET: boolean;
+        BETTER_AUTH_SECRET: boolean;
+        BETTER_AUTH_URL: boolean;
+        TRUSTED_ORIGINS: boolean;
+        INITIAL_ADMIN_EMAILS: boolean;
         privateHealth: boolean;
         privateAgent: boolean;
       }
@@ -94,7 +101,14 @@ export function fixture() {
             revisionIdentity: true,
             model: true,
             tenant: true,
-            multiuser: true,
+            OPENBOT_EDITION: true,
+            OPENBOT_ORGANIZATION_AUTH_URL: true,
+            GOOGLE_OAUTH_CLIENT_ID: true,
+            GOOGLE_OAUTH_CLIENT_SECRET: true,
+            BETTER_AUTH_SECRET: true,
+            BETTER_AUTH_URL: true,
+            TRUSTED_ORIGINS: true,
+            INITIAL_ADMIN_EMAILS: true,
             privateHealth: true,
             privateAgent: true,
           };

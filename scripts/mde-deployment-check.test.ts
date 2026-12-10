@@ -50,6 +50,8 @@ test("checks both latest deployments, both runtime probes, public health and rec
     "deployment:openbot",
   ]);
   expect(reports.at(-1)).toContain("not customer acceptance");
+  expect(reports.at(-1)).toContain("selected instances");
+  expect(reports.at(-1)).toContain("other replicas");
 });
 
 test("does not accept an old successful deployment behind a new building or failed candidate", async () => {
@@ -107,7 +109,14 @@ test("fails closed on each runtime check, including missing booleans and public 
     ["openbot", "revisionIdentity"],
     ["openbot", "model"],
     ["openbot", "tenant"],
-    ["openbot", "multiuser"],
+    ["openbot", "OPENBOT_EDITION"],
+    ["openbot", "OPENBOT_ORGANIZATION_AUTH_URL"],
+    ["openbot", "GOOGLE_OAUTH_CLIENT_ID"],
+    ["openbot", "GOOGLE_OAUTH_CLIENT_SECRET"],
+    ["openbot", "BETTER_AUTH_SECRET"],
+    ["openbot", "BETTER_AUTH_URL"],
+    ["openbot", "TRUSTED_ORIGINS"],
+    ["openbot", "INITIAL_ADMIN_EMAILS"],
     ["openbot", "privateHealth"],
     ["openbot", "privateAgent"],
   ] as const) {

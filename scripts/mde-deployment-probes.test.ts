@@ -43,6 +43,13 @@ type Failure =
   | "wrong-deployment"
   | "wrong-revision"
   | "no-provider"
+  | "no-google-secret"
+  | "org-auth-url"
+  | "no-admin-emails"
+  | "no-trusted-origins"
+  | "wrong-trusted-origin"
+  | "origin-lookalike"
+  | "multiple-trusted-origins"
   | "wrong-auth-origin"
   | "short-auth-secret"
   | "personal"
@@ -77,6 +84,36 @@ function mastraFixture(request: Request, failure: Failure) {
       "openbot.runGuidance": { version: failure === "guidance" ? 2 : 1 },
     },
   });
+}
+
+function fixtureAuthEnvironment(failure: Failure) {
+  return {
+    OPENBOT_SINGLE_USER:
+      failure === "single-user-with-provider" ? "true" : "false",
+    OPENBOT_EDITION: failure === "personal" ? "personal" : "team",
+    GOOGLE_OAUTH_CLIENT_ID:
+      failure === "no-provider" ? "" : crypto.randomUUID(),
+    GOOGLE_OAUTH_CLIENT_SECRET:
+      failure === "no-google-secret" ? "" : crypto.randomUUID(),
+    OPENBOT_ORGANIZATION_AUTH_URL:
+      failure === "org-auth-url" ? "https://org.example.invalid" : "",
+    BETTER_AUTH_SECRET:
+      failure === "short-auth-secret" ? "short" : crypto.randomUUID(),
+    BETTER_AUTH_URL:
+      failure === "wrong-auth-origin" ? "https://other.example.invalid" : url,
+    TRUSTED_ORIGINS:
+      failure === "no-trusted-origins"
+        ? ""
+        : failure === "wrong-trusted-origin"
+          ? "http://localhost:3010"
+          : failure === "origin-lookalike"
+            ? `${url}.other.invalid`
+            : failure === "multiple-trusted-origins"
+              ? `https://other.example.invalid, ${url} `
+              : url,
+    INITIAL_ADMIN_EMAILS:
+      failure === "no-admin-emails" ? "" : "admin@example.invalid",
+  };
 }
 
 function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
@@ -114,17 +151,7 @@ function fixtureEnvironment(role: "mastra" | "openbot", failure: Failure) {
         ? "mde-mastra.railway.internal:9999"
         : "other.internal:4000, mde-mastra.railway.internal:4213",
     OPENBOT_PUBLIC_URL: url,
-    OPENBOT_SINGLE_USER:
-      failure === "single-user-with-provider" ? "true" : "false",
-    OPENBOT_EDITION: failure === "personal" ? "personal" : "team",
-    GOOGLE_OAUTH_CLIENT_ID:
-      failure === "no-provider" ? "" : crypto.randomUUID(),
-    GOOGLE_OAUTH_CLIENT_SECRET: crypto.randomUUID(),
-    BETTER_AUTH_SECRET:
-      failure === "short-auth-secret" ? "short" : crypto.randomUUID(),
-    BETTER_AUTH_URL:
-      failure === "wrong-auth-origin" ? "https://other.example.invalid" : url,
-    INITIAL_ADMIN_EMAILS: "admin@example.invalid",
+    ...fixtureAuthEnvironment(failure),
   };
 }
 
@@ -190,6 +217,7 @@ async function executeProbe(
     if (!m.port || !o.port) throw new Error("Fixture HTTP ports unavailable");
     const deployment = role === "mastra" ? ids.mastra : ids.openbot;
     const program = buildProbeProgram(role, target, expected, deployment);
+    const env = fixtureEnvironment(role, failure);
     const child = Bun.spawn(
       [
         process.execPath,
@@ -197,7 +225,7 @@ async function executeProbe(
         fixturePrelude(m.port, o.port, failure) + program,
       ],
       {
-        env: fixtureEnvironment(role, failure),
+        env,
         stdout: "pipe",
         stderr: "pipe",
         timeout: 8000,
@@ -212,6 +240,13 @@ async function executeProbe(
     expect(code).toBe(0);
     expect(stdout).not.toContain(qaToken);
     expect(stdout).not.toContain(qaGateway);
+    for (const value of [
+      env.GOOGLE_OAUTH_CLIENT_ID,
+      env.GOOGLE_OAUTH_CLIENT_SECRET,
+      env.BETTER_AUTH_SECRET,
+    ]) {
+      if (value) expect(stdout).not.toContain(value);
+    }
     expect(stderr).toBe("");
     return parseProbeEvidence(stdout, role);
   } finally {
@@ -227,6 +262,9 @@ test("serialized remote probes execute both real HTTP contracts in a clean subpr
     io.probe("mastra", ids.mastra),
   );
   expect(await executeProbe("openbot", "single-user-with-provider")).toEqual(
+    io.probe("openbot", ids.openbot),
+  );
+  expect(await executeProbe("openbot", "multiple-trusted-origins")).toEqual(
     io.probe("openbot", ids.openbot),
   );
   expect(await executeProbe("openbot")).toEqual(
@@ -274,10 +312,16 @@ test("serialized OpenBot probe reports private health and auth failures without 
     ["allowlist", "tenant"],
     ["wrong-deployment", "deploymentIdentity"],
     ["wrong-revision", "revisionIdentity"],
-    ["no-provider", "multiuser"],
-    ["wrong-auth-origin", "multiuser"],
-    ["short-auth-secret", "multiuser"],
-    ["personal", "multiuser"],
+    ["no-provider", "GOOGLE_OAUTH_CLIENT_ID"],
+    ["no-google-secret", "GOOGLE_OAUTH_CLIENT_SECRET"],
+    ["org-auth-url", "OPENBOT_ORGANIZATION_AUTH_URL"],
+    ["wrong-auth-origin", "BETTER_AUTH_URL"],
+    ["short-auth-secret", "BETTER_AUTH_SECRET"],
+    ["personal", "OPENBOT_EDITION"],
+    ["no-admin-emails", "INITIAL_ADMIN_EMAILS"],
+    ["no-trusted-origins", "TRUSTED_ORIGINS"],
+    ["wrong-trusted-origin", "TRUSTED_ORIGINS"],
+    ["origin-lookalike", "TRUSTED_ORIGINS"],
   ] as const) {
     const result = await executeProbe("openbot", failure);
     expect(result).toEqual({
@@ -308,6 +352,15 @@ test("missing, ambiguous or malformed SSH evidence fails without printing payloa
   expect(() =>
     parseProbeEvidence('MDE_CHECK:{"identity":true}', "mastra"),
   ).toThrow("runtime evidence malformed");
+  const healthy = fixture().io.probe("openbot", ids.openbot);
+  for (const evidence of [
+    { ...healthy, TRUSTED_ORIGINS: undefined },
+    { ...healthy, BETTER_AUTH_SECRET: crypto.randomUUID() },
+  ]) {
+    expect(() =>
+      parseProbeEvidence(`MDE_CHECK:${JSON.stringify(evidence)}`, "openbot"),
+    ).toThrow("openbot runtime evidence malformed");
+  }
   expect(() => parseProbeEvidence("no marker", "mastra")).toThrow(
     "runtime evidence unavailable",
   );
