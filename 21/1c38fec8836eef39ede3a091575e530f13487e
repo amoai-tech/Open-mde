@@ -1,0 +1,16 @@
+app/tests/a2ui-frame.fixture.tsx
+  h_19419f0c5aa8e2 204-220,230,233
+app/tests/a2ui-frame.test.tsx
+  h_19419f0c5aa8e2 333-350
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "211c38fec8836eef39ede3a091575e530f13487e",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
