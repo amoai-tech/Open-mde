@@ -14,6 +14,8 @@ COPY shared/plan-reminder.ts /shared/plan-reminder.ts
 COPY agent-mastra/src ./src
 # MDE reads the same versioned tenant prompt as the OpenBot package.
 COPY examples/mde/agents.yaml /app/examples/mde/agents.yaml
+# The harness source is /app/src/mastra; ../../../examples resolves to /examples.
+COPY examples/mde/rentals /examples/mde/rentals
 
 # Built at image time, not at start: `mastra start` runs a bundle, and building on every container
 # start would put a build step in front of a person waiting for a Bot.
@@ -23,10 +25,12 @@ RUN bunx mastra build --dir src/mastra
 # Keep the CLI/platform tree and intermediate artifacts in the build stage.
 FROM oven/bun:1.4-alpine
 WORKDIR /app
-COPY --from=build /app/package.json ./package.json
+COPY --from=build --chmod=644 /app/package.json ./package.json
 COPY --from=build /app/.mastra/output ./.mastra/output
-COPY --from=build /app/src/mastra/provider-env.ts ./src/mastra/provider-env.ts
-COPY --from=build /app/examples/mde/agents.yaml ./examples/mde/agents.yaml
+COPY --from=build --chmod=644 /app/src/mastra/provider-env.ts ./src/mastra/provider-env.ts
+COPY --from=build --chmod=644 /app/examples/mde/agents.yaml ./examples/mde/agents.yaml
+# COPY --chmod may also apply to implicit parent directories; ensure bun can traverse them.
+RUN chmod 755 /app/src /app/src/mastra /app/examples /app/examples/mde
 
 ENV PORT=4213 NODE_ENV=production MASTRA_PROJECT_ROOT=/app
 EXPOSE 4213
