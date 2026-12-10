@@ -64,7 +64,7 @@ role, tool guidance and learned skills. The generic `openbot` agent remains unch
 second customer-facing Bot or service is created. Deploy both images from the same reviewed tenant
 revision. The short `role_description` is identical in both modes; no manual prompt override is
 needed. When Ask MDE is enabled, a missing, unreadable or invalid package refuses startup with a
-safe reason category (missing_file, unreadable_file, invalid_yaml, invalid_agents or invalid_prompt).
+safe reason category (missing_file, unreadable_file, invalid_yaml, invalid_agents, invalid_prompt or invalid_tools).
 Mastra registers its own /health before custom routes, so failing startup prevents a false
 healthy deployment. Unexpected programming errors also fail startup. Logs never quote the
 package contents. A disabled Ask MDE agent does not require the tenant file. The versioned source and bundle layouts are
