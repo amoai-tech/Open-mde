@@ -1,0 +1,22 @@
+docs/mde/deployment.md
+  h_19419f0c5aa8e2 3,9,26,37,59-61,70
+examples/mde/.env.example
+  h_19419f0c5aa8e2 38,43-44,49
+scripts/mde-deployment-check.mjs
+  h_19419f0c5aa8e2 4,7,15-22,29-35,76-107,109-124,131-134,136,145-180,186-190,192-201,208-218,222-232,234,236,244-246,249,253-314,339,342,354-359,362-372,381,383
+scripts/mde-deployment-check.test.ts
+  h_19419f0c5aa8e2 2-7,31-35,44,46-52,54-57,80,128,141,148-157,173,180-182,189,199-200,212,218-219,225-226,251-499
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 129-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c99dc1480e2d20774605139f0a6acbd0b3887ad2",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
