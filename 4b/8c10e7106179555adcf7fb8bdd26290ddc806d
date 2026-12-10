@@ -1,0 +1,30 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 21-22
+bun.lock
+  h_19419f0c5aa8e2 18
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 348-351
+examples/mde/rentals/tools.ts
+  h_19419f0c5aa8e2 19,329-330,474-481
+examples/mde/rentals/tsconfig.json
+  h_19419f0c5aa8e2 9
+package.json
+  h_19419f0c5aa8e2 47
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 16-26
+supabase/probes/run_viewing_local.sh
+  h_19419f0c5aa8e2 6-7
+tests/mde-rentals-tools.test.ts
+  h_19419f0c5aa8e2 1,152-159,442-489
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b8c10e7106179555adcf7fb8bdd26290ddc806d",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
