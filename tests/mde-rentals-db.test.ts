@@ -152,6 +152,16 @@ describe("rental error sanitization", () => {
     });
   });
 
+  test("SQLSTATE and socket errors retire a lost connection", () => {
+    for (const state of ["08006", "57P01", "ECONNRESET"]) {
+      for (const key of ["errno", "code"]) {
+        expect(
+          toRentalError(Object.assign(new Error("fixture"), { [key]: state })),
+        ).toMatchObject({ code: "UNAVAILABLE", connectionLost: true });
+      }
+    }
+  });
+
   test("a reserved-connection timeout is unavailable", () => {
     for (const name of ["TimeoutError", "AbortError"]) {
       const timeout = new Error("The operation timed out.");

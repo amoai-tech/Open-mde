@@ -501,6 +501,12 @@ describe("a pull request push", () => {
       "examples/mde/agents.yaml",
       "renovate.json",
       "scripts/mde-mastra-docker-smoke.sh",
+      "supabase/migrations/20261202202718_reconcile_rental_search_schema.sql",
+      "supabase/probes/rental_viewing.sql",
+      "tests/fixtures/mde-rental-read-target.ts",
+      "package.json",
+      "bun.lock",
+      "bunfig.toml",
     ]) {
       const decision = decide(
         "ci",

@@ -449,11 +449,6 @@ test("enabled invalid MDE package refuses startup with sanitized diagnostics", a
       join(packageDir, "rentals"),
       "dir",
     );
-    symlinkSync(
-      join(root, "node_modules"),
-      join(directory, "node_modules"),
-      "dir",
-    );
     const fixtures = [
       { reason: "missing_file", contents: null, enabled: true },
       { reason: "unreadable_file", contents: null, enabled: true },

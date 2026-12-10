@@ -1,15 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
-  type RentalDatabase,
-  RentalError,
-  type SearchRentalRow,
-} from "../examples/mde/rentals/db";
-import {
   createRentalTools,
   GetRentalDetailsInputSchema,
   mapRentalRow,
   SearchRentalsInputSchema,
-} from "../examples/mde/rentals/tools";
+} from "../agent-mastra/src/mastra/rental-contract";
+import {
+  type RentalDatabase,
+  RentalError,
+  type SearchRentalRow,
+} from "../examples/mde/rentals/db";
 
 const LISTING_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 function rentalRow(overrides: Partial<SearchRentalRow> = {}): SearchRentalRow {
@@ -112,12 +112,12 @@ describe("rental row mapping", () => {
     expect(mapRentalRow(rentalRow({ bedrooms: "2.5" })).bedrooms).toBeNull();
   });
 
-  test("photo count drops blanks and stops at the bound without leaking keys", () => {
+  test("photo count drops blanks and preserves the real count without leaking keys", () => {
     const paths = Array.from({ length: 60 }, (_, index) =>
       index === 3 ? " " : `listings/${index}.jpg`,
     );
     const listing = mapRentalRow(rentalRow({ image_paths: paths }));
-    expect(listing.photoCount).toBe(50);
+    expect(listing.photoCount).toBe(59);
     expect(JSON.stringify(listing)).not.toContain("listings/");
   });
 
@@ -148,7 +148,7 @@ describe("rental row mapping", () => {
   });
 });
 
-test("legacy PostgreSQL UUIDs remain searchable and selectable", async () => {
+test("legacy PostgreSQL UUIDs map and validate in tool contracts", async () => {
   const id = "01234567-89ab-cdef-0123-456789abcdef";
   const db: RentalDatabase = {
     searchRentals: async () => [rentalRow({ id })],
@@ -175,4 +175,35 @@ test("legacy PostgreSQL UUIDs remain searchable and selectable", async () => {
     false,
   );
   expect(SearchRentalsInputSchema.safeParse({ limit: 51 }).success).toBe(false);
+});
+
+test("known currency survives an unknown price", () => {
+  expect(
+    mapRentalRow(rentalRow({ price_monthly: null, currency: "COP" })),
+  ).toMatchObject({ priceMonthly: null, currency: "COP" });
+});
+test("large UTF-8 search pages stay compact; exact details keep descriptions", async () => {
+  const row = rentalRow({
+    description: "🙂".repeat(10000),
+    amenities: Array.from({ length: 100 }, () => "é".repeat(1000)),
+  });
+  const service = createRentalTools({
+    database: {
+      searchRentals: () =>
+        Promise.resolve(Array.from({ length: 50 }, () => row)),
+      getRentalDetails: () => Promise.resolve(row),
+      close: () => Promise.resolve(),
+    },
+  });
+  const result = await service.searchRentals({ limit: 50 });
+  expect(result.returned).toBeGreaterThan(0);
+  expect(result.returned).toBeLessThan(50);
+  expect(Buffer.byteLength(JSON.stringify(result), "utf8")).toBeLessThan(
+    49_000,
+  );
+  expect(result.listings[0]?.description).toBeNull();
+  expect(
+    (await service.getRentalDetails({ listingId: LISTING_ID })).listing
+      ?.description,
+  ).toHaveLength(20000);
 });

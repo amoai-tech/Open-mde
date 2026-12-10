@@ -276,8 +276,28 @@ export interface RentalDatabase {
 // Keep this per transaction so a grant revoked or added after pool creation is detected.
 // Hosted 17.12 named-role audit and disposable PG 17.11 restricted-login tests cover it.
 // A lightweight current_user check alone cannot detect changed effective privileges.
-async function assertRestrictedLogin(tx: SQL): Promise<void> {
-  const [login] = await tx<{ allowed: boolean }[]>`
+function readerColumnAudit(tx: SQL) {
+  return tx`
+    not exists (
+        select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+        where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
+          and (
+            has_column_privilege(r.oid,c.oid,a.attnum,'INSERT,UPDATE,REFERENCES,SELECT WITH GRANT OPTION')
+            or (has_column_privilege(r.oid,c.oid,a.attnum,'SELECT') and not (
+              n.nspname = 'public' and (
+                (c.relname = 'apartments' and a.attname in ('id','title','description','neighborhood_id','bedrooms','bathrooms','size_sqm','furnished','price_monthly','currency','amenities','pet_friendly','latitude','longitude','source_url','updated_at'))
+                or (c.relname = 'neighborhoods' and a.attname in ('id','name','city','slug'))
+                or (c.relname = 'rental_listing_images' and a.attname in ('id','listing_id','sort_order','storage_path'))
+              )
+            ))
+          )
+      )
+  `;
+}
+
+function restrictedLoginAudit(tx: SQL) {
+  return tx<{ allowed: boolean }[]>`
     with rpc as (
       select p.oid, n.nspname, p.proname, oidvectortypes(p.proargtypes) as args
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -296,16 +316,13 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
     )
     select session_user = 'mde_business_login'
       and current_user = session_user
-      and l.rolcanlogin and not (l.rolinherit or l.rolsuper or l.rolbypassrls
-        or l.rolcreaterole or l.rolcreatedb or l.rolreplication)
-      and not (r.rolcanlogin or r.rolinherit or r.rolsuper or r.rolbypassrls
-        or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
+      and l.rolcanlogin and not (l.rolinherit or l.rolsuper or l.rolbypassrls or l.rolcreaterole or l.rolcreatedb or l.rolreplication) and not (r.rolcanlogin or r.rolinherit or r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
       and (select count(*) from pg_auth_members m where m.member = l.oid) = 1
-      and exists (select 1 from pg_auth_members m where m.member = l.oid
-        and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
+      and exists (select 1 from pg_auth_members m where m.member = l.oid and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
       and not exists (select 1 from pg_auth_members m where m.member = r.oid)
       and has_schema_privilege(l.oid, 'mde_private', 'USAGE')
       and has_schema_privilege(r.oid, 'mde_private', 'USAGE')
+      and has_schema_privilege(r.oid, 'public', 'USAGE')
       and (select count(*) from permitted p where p.login_rpc
         and has_function_privilege(l.oid,p.oid,'EXECUTE')) = 2
       and (select count(*) from permitted p where p.reader_rpc
@@ -314,28 +331,11 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
       -- deliberately; review grants at the canonical migration owner, never ignore them.
       and not exists (select 1 from permitted p where
         (has_function_privilege(l.oid,p.oid,'EXECUTE') and not p.login_rpc)
-        or (has_function_privilege(r.oid,p.oid,'EXECUTE') and not p.reader_rpc)
-        or has_function_privilege(l.oid,p.oid,'EXECUTE WITH GRANT OPTION')
-        or has_function_privilege(r.oid,p.oid,'EXECUTE WITH GRANT OPTION'))
+        or (has_function_privilege(r.oid,p.oid,'EXECUTE') and not p.reader_rpc) or has_function_privilege(l.oid,p.oid,'EXECUTE WITH GRANT OPTION') or has_function_privilege(r.oid,p.oid,'EXECUTE WITH GRANT OPTION'))
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
-        and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-          or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
-      and not exists (
-        select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-        join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-        where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
-          and (
-            has_column_privilege(r.oid,c.oid,a.attnum,'INSERT,UPDATE,REFERENCES,SELECT WITH GRANT OPTION')
-            or (has_column_privilege(r.oid,c.oid,a.attnum,'SELECT') and not (
-              n.nspname = 'public' and (
-                (c.relname = 'apartments' and a.attname in ('id','title','description','neighborhood_id','bedrooms','bathrooms','size_sqm','furnished','price_monthly','currency','amenities','pet_friendly','latitude','longitude','source_url','updated_at'))
-                or (c.relname = 'neighborhoods' and a.attname in ('id','name','city','slug'))
-                or (c.relname = 'rental_listing_images' and a.attname in ('id','listing_id','sort_order','storage_path'))
-              )
-            ))
-          )
-      )
+        and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES') or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
+      and ${readerColumnAudit(tx)}
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
         and has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN'))
@@ -345,6 +345,10 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
     from pg_roles l cross join pg_roles r
     where l.rolname=session_user and r.rolname='mde_rental_reader'
   `;
+}
+
+async function assertRestrictedLogin(tx: SQL): Promise<void> {
+  const [login] = await restrictedLoginAudit(tx);
   if (!login?.allowed) {
     // Fail closed with a distinct category: a wrong login or role is a deployment fault, not an
     // outage, and the fixed diagnostic says so without naming the role or the memberships.

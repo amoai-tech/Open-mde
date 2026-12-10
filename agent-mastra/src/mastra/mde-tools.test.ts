@@ -24,6 +24,10 @@ const { searchRentalsTool, getRentalDetailsTool } =
   createMdeRentalToolDefinitions(database);
 
 const context: ToolExecuteCallContext<ToolExecutionContext> = {};
+function required<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error("Missing tool execution");
+  return value;
+}
 
 async function rentalCode(run: () => Promise<unknown>): Promise<string> {
   try {
@@ -38,8 +42,14 @@ async function rentalCode(run: () => Promise<unknown>): Promise<string> {
 describe("MDE rental tools", () => {
   test("invalid input is refused by the tool schema before any database call", async () => {
     for (const result of [
-      await searchRentalsTool.execute!({ currency: "COP", limit: 0 }, context),
-      await getRentalDetailsTool.execute!({ listingId: "not-a-uuid" }, context),
+      await required(searchRentalsTool.execute?.bind(searchRentalsTool))(
+        { currency: "COP", limit: 0 },
+        context,
+      ),
+      await required(getRentalDetailsTool.execute?.bind(getRentalDetailsTool))(
+        { listingId: "not-a-uuid" },
+        context,
+      ),
     ]) {
       expect(result).toMatchObject({ error: true });
       expect(
@@ -51,7 +61,7 @@ describe("MDE rental tools", () => {
   test("missing configuration answers CONFIGURATION, not a driver error", async () => {
     expect(
       await rentalCode(() =>
-        searchRentalsTool.execute!(
+        required(searchRentalsTool.execute?.bind(searchRentalsTool))(
           { neighborhoodSlug: "laureles", currency: "COP", limit: 10 },
           context,
         ),
@@ -59,7 +69,7 @@ describe("MDE rental tools", () => {
     ).toBe("CONFIGURATION");
     expect(
       await rentalCode(() =>
-        getRentalDetailsTool.execute!(
+        required(getRentalDetailsTool.execute?.bind(getRentalDetailsTool))(
           { listingId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" },
           context,
         ),
@@ -70,21 +80,21 @@ describe("MDE rental tools", () => {
 
 test("connection-loss recovery closes the old pool before opening one replacement", async () => {
   const events: string[] = [];
-  const closeGate = Promise.withResolvers<void>();
-  const closeStarted = Promise.withResolvers<void>();
+  const closeGate = Promise.withResolvers<number>();
+  const closeStarted = Promise.withResolvers<number>();
   let openings = 0;
   function pool(first: boolean): RentalDatabase {
     return {
-      searchRentals: async () => {
-        if (first) throw new RentalError("UNAVAILABLE", true);
+      searchRentals: () => {
+        if (first) return Promise.reject(new RentalError("UNAVAILABLE", true));
         events.push("search");
-        return [];
+        return Promise.resolve([]);
       },
-      getRentalDetails: async () => null,
+      getRentalDetails: () => Promise.resolve(null),
       close: async () => {
         events.push(first ? "close-start" : "close-new");
         if (first) {
-          closeStarted.resolve();
+          closeStarted.resolve(0);
           await closeGate.promise;
           events.push("close-end");
         }
@@ -110,7 +120,7 @@ test("connection-loss recovery closes the old pool before opening one replacemen
   await closeStarted.promise;
   const retries = [access.searchRentals(query), access.searchRentals(query)];
   expect(openings).toBe(1);
-  closeGate.resolve();
+  closeGate.resolve(0);
   expect(await failed).toBe("UNAVAILABLE");
   expect(await Promise.all(retries)).toEqual([[], []]);
   expect(openings).toBe(2);
@@ -129,30 +139,30 @@ test("a failed pool close can recover without opening overlapping pools", async 
   let opens = 0;
   let closes = 0;
   let activeCloses = 0;
-  const firstCloseStarted = Promise.withResolvers<void>();
-  const firstCloseGate = Promise.withResolvers<void>();
-  const retryCloseStarted = Promise.withResolvers<void>();
-  const retryCloseGate = Promise.withResolvers<void>();
+  const firstCloseStarted = Promise.withResolvers<number>();
+  const firstCloseGate = Promise.withResolvers<number>();
+  const retryCloseStarted = Promise.withResolvers<number>();
+  const retryCloseGate = Promise.withResolvers<number>();
   const access = createRentalDatabaseAccess(() => {
     expect(activeCloses).toBe(0);
     const first = ++opens === 1;
     return {
-      searchRentals: async () => {
-        if (first) throw new RentalError("UNAVAILABLE", true);
-        return [];
-      },
-      getRentalDetails: async () => null,
+      searchRentals: () =>
+        first
+          ? Promise.reject(new RentalError("UNAVAILABLE", true))
+          : Promise.resolve([]),
+      getRentalDetails: () => Promise.resolve(null),
       close: async () => {
         if (!first) return;
         const attempt = ++closes;
         activeCloses++;
         try {
           if (attempt === 1) {
-            firstCloseStarted.resolve();
+            firstCloseStarted.resolve(0);
             await firstCloseGate.promise;
             throw new Error("fixture close failure");
           }
-          retryCloseStarted.resolve();
+          retryCloseStarted.resolve(0);
           await retryCloseGate.promise;
         } finally {
           activeCloses--;
@@ -173,12 +183,12 @@ test("a failed pool close can recover without opening overlapping pools", async 
   const retries = [access.searchRentals(query), access.searchRentals(query)];
   expect(opens).toBe(1);
   expect(activeCloses).toBe(1);
-  firstCloseGate.resolve();
+  firstCloseGate.resolve(0);
   expect(await failed).toBe("UNAVAILABLE");
   await retryCloseStarted.promise;
   expect(opens).toBe(1);
   expect(activeCloses).toBe(1);
-  retryCloseGate.resolve();
+  retryCloseGate.resolve(0);
   expect(await Promise.all(retries)).toEqual([[], []]);
   expect(activeCloses).toBe(0);
   expect(closes).toBe(2);
@@ -187,16 +197,16 @@ test("a failed pool close can recover without opening overlapping pools", async 
 });
 
 test("explicit shutdown does not reopen a retiring pool", async () => {
-  const gate = Promise.withResolvers<void>();
-  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<number>();
+  const started = Promise.withResolvers<number>();
   let opens = 0;
   const access = createRentalDatabaseAccess(() => {
     opens++;
     return {
-      searchRentals: async () => [],
-      getRentalDetails: async () => null,
+      searchRentals: () => Promise.resolve([]),
+      getRentalDetails: () => Promise.resolve(null),
       close: async () => {
-        started.resolve();
+        started.resolve(0);
         await gate.promise;
       },
     };
@@ -207,22 +217,20 @@ test("explicit shutdown does not reopen a retiring pool", async () => {
   const next = rentalCode(() =>
     access.getRentalDetails("dddddddd-dddd-4ddd-8ddd-dddddddddddd"),
   );
-  gate.resolve();
+  gate.resolve(0);
   await closing;
   expect(await next).toBe("UNAVAILABLE");
   expect(opens).toBe(1);
 });
 
 test("a hung close times out without abandoning an uncertain pool", async () => {
-  const gate = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<number>();
   let opens = 0;
   const access = createRentalDatabaseAccess(() => {
     opens++;
     return {
-      searchRentals: async () => {
-        throw new RentalError("UNAVAILABLE", true);
-      },
-      getRentalDetails: async () => null,
+      searchRentals: () => Promise.reject(new RentalError("UNAVAILABLE", true)),
+      getRentalDetails: () => Promise.resolve(null),
       close: async () => {
         await gate.promise;
       },
@@ -247,7 +255,7 @@ test("a hung close times out without abandoning an uncertain pool", async () => 
     ).toBe("UNAVAILABLE");
     expect(opens).toBe(1);
   } finally {
-    gate.resolve();
+    gate.resolve(0);
     await access.close();
   }
 });

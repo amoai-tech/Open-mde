@@ -5,7 +5,7 @@ import {
   RentalError,
   type SearchRentalRow,
   toRentalError,
-} from "./db";
+} from "../../../examples/mde/rentals/db";
 
 const nonEmpty = z.string().trim().min(1);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/);
@@ -107,7 +107,7 @@ export const RentalListingSchema = z
      * How many trusted photos the listing has. The private `listing-photos` object keys never leave
      * the server: only an authorized media resolver may turn them into signed URLs.
      */
-    photoCount: z.number().int().min(0).max(50),
+    photoCount: z.number().int().min(0),
     updatedAt: isoDateTime.nullable(),
   })
   .strict();
@@ -116,7 +116,7 @@ export type RentalListing = z.infer<typeof RentalListingSchema>;
 export const SearchRentalsOutputSchema = z
   .object({
     listings: z.array(RentalListingSchema).max(50),
-    /** The number of rows on this page. `search_rentals` has no total, so this is not one. */
+    /** The number of rows on this bounded page, not a total. */
     returned: z.number().int().min(0).max(50),
     limit: z.number().int().min(1).max(50),
     filters: z
@@ -185,18 +185,17 @@ function toLocation(
 
 function toSourceUrl(value: string | null): string | null {
   if (value === null) return null;
-  return httpsUrl.safeParse(value).success ? value : null;
+  return value.length <= 2048 && httpsUrl.safeParse(value).success
+    ? value
+    : null;
 }
 
 /** A count only: the private storage keys stay server-side until a resolver signs them. */
-const MAX_PHOTOS = 50;
 function toPhotoCount(value: string[] | null): number {
   if (!Array.isArray(value)) return 0;
-  return value
-    .filter(
-      (path): path is string => typeof path === "string" && path.trim() !== "",
-    )
-    .slice(0, MAX_PHOTOS).length;
+  return value.filter(
+    (path): path is string => typeof path === "string" && path.trim() !== "",
+  ).length;
 }
 
 function toAmenities(value: string[] | null): string[] {
@@ -205,7 +204,8 @@ function toAmenities(value: string[] | null): string[] {
     .filter(
       (item): item is string => typeof item === "string" && item.trim() !== "",
     )
-    .slice(0, 100);
+    .slice(0, 100)
+    .map((item) => item.slice(0, 200));
 }
 
 /**
@@ -241,7 +241,7 @@ export function mapRentalRow(row: SearchRentalRow): RentalListing {
     sizeSqm: toNumber(row.size_sqm),
     furnished: row.furnished,
     priceMonthly: price === null || currency === null ? null : price,
-    currency: price === null ? null : currency,
+    currency,
     amenities: toAmenities(row.amenities),
     petFriendly: row.pet_friendly,
     location: toLocation(row.latitude, row.longitude),
@@ -283,7 +283,16 @@ export function createRentalTools({
           furnished: input.furnished ?? null,
           limit: input.limit,
         });
-        const listings = rows.map(mapRentalRow);
+        // Search is a compact index; the exact detail tool keeps longer descriptions.
+        const listings: RentalListing[] = [];
+        let bytes = 0;
+        for (const row of rows) {
+          const listing = mapRentalRow({ ...row, description: null });
+          const size = Buffer.byteLength(JSON.stringify(listing), "utf8") + 1;
+          if (bytes + size > 48_000) break;
+          listings.push(listing);
+          bytes += size;
+        }
         return SearchRentalsOutputSchema.parse({
           listings,
           returned: listings.length,

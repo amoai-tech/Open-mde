@@ -27,7 +27,6 @@ import {
   requiresResponsesApi,
 } from "../../../shared/model-providers";
 import { signingFetch } from "./gemini-signatures";
-import { mdeRentalTools } from "./mde-tools";
 import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
@@ -316,11 +315,15 @@ function runPassFrom(
 // Built at start, so a provider this Bot cannot drive is refused before it serves anything.
 const deploymentModel = await buildModel();
 
-function managedAgent(id: string, tenantInstructions?: string) {
+function managedAgent(
+  id: string,
+  tenantInstructions?: string,
+  tools?: typeof import("./mde-tools").mdeRentalTools,
+) {
   return new Agent({
     id,
     name: id,
-    ...(id === "ask-mde" ? { tools: mdeRentalTools } : {}),
+    ...(tools ? { tools } : {}),
     instructions: tenantInstructions
       ? (args) =>
           [tenantInstructions, buildOpenBotInstructions(args)].join("\n\n")
@@ -410,7 +413,9 @@ const agents: Record<string, Agent> = {};
 if (process.env.MDE_ASK_MDE_ENABLED === "true") {
   // Refuse startup if the explicitly enabled tenant cannot register. Expose
   // only Ask MDE so native discovery can resolve Bots without a remote agent ID.
-  agents["ask-mde"] = managedAgent("ask-mde", mdeTenantPrompt());
+  const prompt = mdeTenantPrompt();
+  const { mdeRentalTools } = await import("./mde-tools");
+  agents["ask-mde"] = managedAgent("ask-mde", prompt, mdeRentalTools);
 } else {
   // Stock deployments retain the upstream managed agent and do not load MDE.
   agents.openbot = managedAgent("openbot");

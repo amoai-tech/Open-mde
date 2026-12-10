@@ -25,13 +25,16 @@ SQL
 sql -1 < supabase/probes/local_rls_bootstrap.sql
 for migration in supabase/migrations/*.sql; do sql -1 < "$migration" >/dev/null; done
 # Use the existing canonical synthetic listing fixture, not a second schema.
-sed '/^insert into mde_private.actor_token_keys/,$d' supabase/probes/rental_viewing.sql | sql -1 >/dev/null
+marker="$(grep -n '^insert into mde_private.actor_token_keys' supabase/probes/rental_viewing.sql)"
+[[ "$marker" =~ ^[0-9]+:insert ]]
+line="${marker%%:*}"
+head -n "$((line-1))" supabase/probes/rental_viewing.sql | sql -1 >/dev/null
 sql -c "alter role mde_business_login login password '$qa_password';" >/dev/null
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 [[ "$port" =~ ^[0-9]+$ ]]
 run_read() {
   PG_DATABASE=wrong_database PGDATABASE=wrong_database \
-  MDE_RENTALS_READ_QA_DRIFT="$1" \
+  MDE_RENTALS_READ_QA_LEGACY=0 MDE_RENTALS_READ_QA_DRIFT="$1" \
   MDE_RENTALS_READ_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_rental_read_qa" \
     bun test tests/mde-rentals-postgres.integration.test.ts
 }
@@ -40,4 +43,11 @@ PG_DATABASE=wrong_database PGDATABASE=wrong_database MDE_RENTALS_READ_QA_URL="po
   bun test agent-mastra/src/mastra/mde-rentals-native.integration.test.ts
 sql -c 'grant select (landlord_id) on public.apartments to mde_rental_reader;' >/dev/null
 run_read 1
-echo 'Restricted rental read adapter and reader grant drift: PASS'
+# This container is disposable; change the synthetic fixture only.
+sql -c 'revoke select (landlord_id) on public.apartments from mde_rental_reader;' >/dev/null
+sql -c "update public.apartments set id='01234567-89ab-cdef-0123-456789abcdef' where id='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';" >/dev/null
+PG_DATABASE=wrong_database PGDATABASE=wrong_database MDE_RENTALS_READ_QA_DRIFT=0 MDE_RENTALS_READ_QA_LEGACY=1 MDE_RENTALS_READ_QA_URL="postgresql://mde_business_login:${qa_password}@127.0.0.1:${port}/mde_rental_read_qa" bun test tests/mde-rentals-postgres.integration.test.ts
+# Test schema USAGE denial only in the disposable container.
+sql -c 'revoke usage on schema public from public, mde_rental_reader;' >/dev/null
+run_read 1
+echo 'Restricted rental read adapter, legacy UUID and reader grant drift: PASS'
