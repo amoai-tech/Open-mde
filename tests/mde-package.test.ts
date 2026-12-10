@@ -91,6 +91,20 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
   });
 });
 
+test("MDE selects GPT-6 Luna consistently through native deployment settings", () => {
+  const model = parse(read("model.yaml")).model;
+  expect(model).toMatchObject({
+    provider: "openai",
+    default_model: "gpt-6-luna",
+  });
+  expect(read("Dockerfile")).toContain(
+    `ENV BOT_PROVIDER=${model.provider} BOT_MODEL=${model.default_model}`,
+  );
+  expect(read(".env.example")).toContain(
+    `BOT_PROVIDER=${model.provider}\nBOT_MODEL=${model.default_model}\n`,
+  );
+});
+
 test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
   const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
@@ -168,4 +182,30 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
   expect(dockerfile).toContain(
     "COPY --from=web-build /src/app/dist/ /app/app/dist/",
   );
+});
+
+test("MDE requests complete native card operations and checks rejection receipts", () => {
+  const [agent] = agentsFor();
+  const { skills } = parse(read("skills.yaml"));
+  const rentals = skills.find(
+    (skill: { slug: string }) => skill.slug === "rentals",
+  );
+  for (const instruction of [
+    "nonempty operations JSON array",
+    "Create a populated surface only once",
+    "updateComponents or updateDataModel",
+    "EntityCard.description must be a string, not an array",
+    "never claim cards are visible",
+    "Do not retry or",
+    "delete surfaces just to hide a warning",
+    "explicitly requests retirement",
+    "Never reuse a deleted ID or remove interactive forms or receipts",
+    "Never retry a viewing, payment, booking, or other transaction merely to repair its visual receipt.",
+    "Retrieve the existing transaction result through an authorized read",
+  ])
+    expect(agent.system_prompt).toContain(instruction);
+  expect(rentals.instructions).toContain(
+    "EntityCard.description is a single string",
+  );
+  expect(rentals.instructions).toContain("check rejected operations");
 });
