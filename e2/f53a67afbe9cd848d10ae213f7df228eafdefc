@@ -1,0 +1,16 @@
+agent-mastra/Dockerfile
+  h_19419f0c5aa8e2 7-10,22,25-26
+scripts/mde-mastra-docker-smoke.sh
+  h_19419f0c5aa8e2 26-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2f53a67afbe9cd848d10ae213f7df228eafdefc",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
