@@ -182,6 +182,10 @@ test("MDE requests complete native card operations and checks rejection receipts
     "updateComponents or updateDataModel",
     "EntityCard.description must be a string, not an array",
     "never claim cards are visible",
+    "Do not retry or",
+    "delete surfaces just to hide a warning",
+    "explicitly requests retirement",
+    "Never reuse a deleted ID or remove interactive forms or receipts",
   ])
     expect(agent.system_prompt).toContain(instruction);
   expect(rentals.instructions).toContain(

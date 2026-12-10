@@ -158,7 +158,7 @@ const REPLAY: Component[] = [
 ];
 
 // Stored native operations from two calls. Do not rewrite the rejected original.
-function rentalReplay(corrected: boolean): Message {
+function rentalReplay(corrected: boolean, retired = false): Message {
   const original = {
     version: "1.0",
     createSurface: {
@@ -191,10 +191,22 @@ function rentalReplay(corrected: boolean): Message {
       catalogId: OPENBOT_UI.id,
       status: "ready",
       rejected: [],
-      operations: corrected ? [original, repair] : [original],
+      operations: retired
+        ? [
+            original,
+            repair,
+            { version: "1.0", deleteSurface: { surfaceId: "mde-replay" } },
+          ]
+        : corrected
+          ? [original, repair]
+          : [original],
     },
   };
 }
+const replacement = new URLSearchParams(location.search).get("replacement");
+const replacing =
+  only === "mde-replay" &&
+  (replacement === "created" || replacement === "retired");
 const messages: Message[] = [
   {
     id: "u1",
@@ -202,7 +214,9 @@ const messages: Message[] = [
     content:
       only === "mde-discovery"
         ? "Show the synthetic QA apartments, compare them, and plan two itinerary days."
-        : "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
+        : only === "mde-replay"
+          ? "Show the synthetic QA rental results."
+          : "Build an interactive weekend trip budget in this conversation. Start with transport $100, lodging $200 and food $80.",
   },
   ...Object.entries(
     only === "mde-discovery"
@@ -214,9 +228,25 @@ const messages: Message[] = [
     .filter(([name]) => !only || name === only)
     .map(([name, components]) =>
       name === "mde-replay"
-        ? rentalReplay(new URLSearchParams(location.search).has("corrected"))
+        ? rentalReplay(
+            new URLSearchParams(location.search).has("corrected") || replacing,
+            replacement === "retired",
+          )
         : surface(name, components),
     ),
+  ...(replacing
+    ? [
+        surface("mde-replacement", [
+          REPLAY[0],
+          {
+            ...REPLAY[1],
+            description: "Furnished · Two bedrooms",
+            image: "http://openbot.test/fixture-photo.svg",
+          },
+          REPLAY[2],
+        ]),
+      ]
+    : []),
 ];
 
 const queryClient = new QueryClient({

@@ -488,6 +488,10 @@ test("MDE keeps live native rejection feedback and corrects the existing surface
   const replay = render(surface("corrected"));
   expect(await replay.findByText("Furnished · Two bedrooms")).toBeTruthy();
   expect(replay.getAllByText("QA rental replay")).toHaveLength(1);
+  // An old rejection remains reportable when a fresh manager reconstructs a
+  // snapshot without render-call boundaries. Do not suppress this feedback.
+  expect(JSON.stringify(description)).toContain('"rejected"');
+  expect(JSON.stringify(description)).toContain("description");
   expect(
     replay.container.querySelector(
       'img[src="https://example.test/fixture-photo.jpg"]',

@@ -366,8 +366,13 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
               () => document.documentElement.scrollWidth <= innerWidth,
             ),
           ).toBe(true);
-          // SDK 1.88 can retain earlier rejections on a fresh replay because call
-          // boundaries are not persisted. Assert the actual corrected card, not a hidden warning.
+          // Both facts are true on a fresh replay: the card was repaired and
+          // the old rejection is still reported by the pinned SDK.
+          expect(
+            await surface
+              .getByText("Part of this UI couldn't be shown.")
+              .count(),
+          ).toBe(1);
         };
         await verify();
         if (shots) {
@@ -381,6 +386,82 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       } finally {
         await page.close();
       }
+    }
+  }, 60_000);
+
+  test("MDE explicit replacement of read-only results preserves history and retires only the superseded surface", async () => {
+    // The fixture represents two separate, recorded native calls, not an
+    // automated delete on browser error. Keep the old surface until verified.
+    const before = await open(
+      "?only=mde-replay&replacement=created",
+      "light",
+      390,
+    );
+    try {
+      const old = before.locator(
+        '[data-generative-ui-chat-surface="mde-replay"]',
+      );
+      const fresh = before.locator(
+        '[data-generative-ui-chat-surface="mde-replacement"]',
+      );
+      await old.getByText("QA valid apartment", { exact: true }).waitFor();
+      await fresh
+        .getByText("QA recovered apartment", { exact: true })
+        .waitFor();
+      expect(
+        await old.getByText("Part of this UI couldn't be shown.").count(),
+      ).toBe(1);
+      expect(
+        await fresh.getByText("Part of this UI couldn't be shown.").count(),
+      ).toBe(0);
+      expect(
+        await fresh.getByText("QA valid apartment", { exact: true }).count(),
+      ).toBe(1);
+    } finally {
+      await before.close();
+    }
+    const page = await open(
+      "?only=mde-replay&replacement=retired",
+      "light",
+      390,
+    );
+    try {
+      const verify = async () => {
+        const fresh = page.locator(
+          '[data-generative-ui-chat-surface="mde-replacement"]',
+        );
+        await fresh
+          .getByText("QA recovered apartment", { exact: true })
+          .waitFor();
+        expect(
+          await page.getByText("QA valid apartment", { exact: true }).count(),
+        ).toBe(1);
+        expect(
+          await page
+            .getByText("QA recovered apartment", { exact: true })
+            .count(),
+        ).toBe(1);
+        expect(
+          await page.getByText("Part of this UI couldn't be shown.").count(),
+        ).toBe(0);
+        expect(
+          await page
+            .getByText("Show the synthetic QA rental results.", { exact: true })
+            .count(),
+        ).toBeGreaterThan(0);
+        const image = fresh
+          .locator('img[src="http://openbot.test/fixture-photo.svg"]')
+          .first();
+        await image.evaluate((img: HTMLImageElement) => img.decode());
+        expect(
+          await image.evaluate((img: HTMLImageElement) => img.naturalWidth),
+        ).toBeGreaterThan(0);
+      };
+      await verify();
+      await page.reload();
+      await verify();
+    } finally {
+      await page.close();
     }
   }, 60_000);
 
