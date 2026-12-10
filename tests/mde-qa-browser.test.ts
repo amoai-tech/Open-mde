@@ -193,13 +193,32 @@ test("independent rendering scenario and repetition are validated before network
   ]);
   expect(ok.code).toBe(0);
   expect(ok.output).toContain("scenario=research repeat=3");
-  for (const flags of [
-    ["--rendering", "--scenario", "wrong"],
-    ["--rendering", "--repeat", "0"],
-    ["--rendering", "--repeat", "11"],
-    ["--rendering", "--scenario"],
-    ["--scenario", "one"],
-  ]) {
-    expect(check(env, true, flags).code).not.toBe(0);
+  for (const [flags, message] of [
+    [["--rendering", "--scenario", "wrong"], "Unknown rendering scenario"],
+    [["--rendering", "--repeat", "0"], "Repeat must be an integer"],
+    [["--rendering", "--repeat", "11"], "Repeat must be an integer"],
+    [["--rendering", "--scenario"], "--scenario requires a value"],
+    [["--scenario", "one"], "Scenario and repeat require --rendering"],
+    [["--rendering", "--scenario=one"], "Use separate flag and value"],
+    [["--rendering", "--repeat=3"], "Use separate flag and value"],
+    [
+      ["--rendering", "--research", "--scenario", "one"],
+      "--research can only be combined with --scenario research or no scenario",
+    ],
+    [
+      ["--rendering", "--research", "--scenario", "ten"],
+      "--research can only be combined with --scenario research or no scenario",
+    ],
+  ] as const) {
+    const result = check(env, true, [...flags]);
+    expect(result.code).not.toBe(0);
+    expect(result.output).toContain(message);
   }
+});
+
+test("help explicitly distinguishes one-account rendering from two-account checks", () => {
+  const result = check({}, false, ["--help"]);
+  expect(result.code).toBe(0);
+  expect(result.output).toContain("NOT isolation proof");
+  expect(result.output).toContain("--check-config checks configuration only");
 });

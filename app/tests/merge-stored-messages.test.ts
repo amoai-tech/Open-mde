@@ -64,6 +64,17 @@ describe("mergeStoredMessages", () => {
       update,
     ]);
     expect(mergeStoredMessages([partial], [reordered])).toEqual([reordered]);
+    const reversed = activity([update, create]);
+    const divergent = activity([
+      {
+        ...create,
+        createSurface: { ...create.createSurface, surfaceId: "other" },
+      },
+      update,
+    ]);
+    expect(mergeStoredMessages([partial], [reversed])).toEqual([partial]);
+    expect(mergeStoredMessages([complete], [reversed])).toEqual([complete]);
+    expect(mergeStoredMessages([partial], [divergent])).toEqual([partial]);
   });
   test("a stored tool call the live turn already holds under another id is not added again", () => {
     const local: Message[] = [

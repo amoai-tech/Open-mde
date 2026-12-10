@@ -291,3 +291,54 @@ test("live trace ignores unrelated and subagent terminal events", () => {
   expect(trace.outcome).toBe("finished");
   expect(trace.summarize()).toMatchObject({ accepted: 1, invalid: 0 });
 });
+
+test("live trace binds snake_case runs and rejects a different run's terminal event", () => {
+  const trace = renderTrace({ live: true });
+  trace.join(JSON.stringify(["1", "1", "thread:test", "phx_join", {}]));
+  event(trace, { type: "RUN_STARTED", run_id: "current" });
+  draw(trace, "good", valid, accepted);
+  event(trace, { type: "RUN_FINISHED", run_id: "old" });
+  expect(trace.outcome).toBeUndefined();
+  event(trace, { type: "RUN_FINISHED", run_id: "current" });
+  expect(trace.outcome).toBe("finished");
+  expect(trace.summarize()).toMatchObject({ accepted: 1, invalid: 0 });
+});
+
+test("event-driven completion handles a real terminal and a bounded missing terminal", async () => {
+  const trace = renderTrace({ live: true });
+  trace.join(JSON.stringify(["1", "1", "thread:test", "phx_join", {}]));
+  event(trace, { type: "RUN_STARTED", runId: "current" });
+  const waiting = trace.waitForOutcome(1_000);
+  event(trace, { type: "RUN_ERROR", runId: "current" });
+  expect(await waiting).toBe("failed");
+  expect(await trace.waitForOutcome(1_000)).toBe("failed");
+  expect(await renderTrace({ live: true }).waitForOutcome(5)).toBeUndefined();
+});
+
+test("research links with an agent action are not treated as safe external destinations", () => {
+  const trace = newTrace();
+  const card = {
+    id: "r1",
+    component: "EntityCard",
+    title: "Synthetic QA",
+    description: "Furnished",
+    href: "https://example.com/listing",
+  };
+  const args = (component: object) => ({
+    target: "chat",
+    operations: [
+      {
+        version: "1.0",
+        updateComponents: { surfaceId: "qa", components: [component] },
+      },
+    ],
+  });
+  draw(trace, "first", args(card), accepted);
+  draw(
+    trace,
+    "update",
+    args({ ...card, onClick: { event: { name: "some_action" } } }),
+    accepted,
+  );
+  expect(trace.summarize().links.has(card.title)).toBe(false);
+});

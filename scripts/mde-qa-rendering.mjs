@@ -36,6 +36,10 @@ export function renderTrace({ live = false } = {}) {
   let runId;
   let surfaces = 0;
   let replayComplete = false;
+  let finish;
+  const completion = new Promise((resolve) => {
+    finish = resolve;
+  });
   return {
     join(frame) {
       try {
@@ -69,23 +73,24 @@ export function renderTrace({ live = false } = {}) {
         if (seen.has(eventId)) return;
         seen.add(eventId);
       }
+      const eventRunId = event.runId ?? event.run_id;
       if (live) {
         if (
           event.type === "RUN_STARTED" &&
           !event.subagentRunId &&
-          typeof event.runId === "string" &&
-          event.runId &&
+          typeof eventRunId === "string" &&
+          eventRunId &&
           !runId
         )
-          runId = event.runId;
+          runId = eventRunId;
         if (!runId || outcome) return;
-        if (event.runId && event.runId !== runId) return;
+        if (eventRunId && eventRunId !== runId) return;
         if (
           event.subagentRunId &&
           ["RUN_STARTED", "RUN_FINISHED", "RUN_ERROR"].includes(event.type)
         )
           return;
-        if (event.type === "RUN_FINISHED" && event.runId !== runId) return;
+        if (event.type === "RUN_FINISHED" && eventRunId !== runId) return;
       }
       const id = event.toolCallId;
       if (event.type === "TOOL_CALL_START" && typeof id === "string") {
@@ -108,6 +113,21 @@ export function renderTrace({ live = false } = {}) {
         surfaces++;
       if (event.type === "RUN_FINISHED") outcome = "finished";
       if (event.type === "RUN_ERROR") outcome = "failed";
+      if (outcome) finish(outcome);
+    },
+    async waitForOutcome(timeout = 120_000) {
+      let timer;
+      try {
+        await Promise.race([
+          completion,
+          new Promise((resolve) => {
+            timer = setTimeout(resolve, timeout);
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+      return outcome;
     },
     get outcome() {
       return outcome;
@@ -184,8 +204,9 @@ export function renderTrace({ live = false } = {}) {
               typeof card.description === "string"
             ) {
               titles.add(card.title);
-              if (typeof card.href === "string")
+              if (typeof card.href === "string" && card.onClick === undefined)
                 links.set(card.title, card.href);
+              else links.delete(card.title);
             }
           }
         }
@@ -217,10 +238,8 @@ export function renderTrace({ live = false } = {}) {
   };
 }
 
-async function waitForOutcome(page, trace) {
-  const deadline = Date.now() + 120_000;
-  while (!trace.outcome && Date.now() < deadline)
-    await page.waitForTimeout(500);
+async function waitForOutcome(trace) {
+  await trace.waitForOutcome();
   const { outcome, frames, topicBound, replayComplete, diagnostics } =
     trace.summarize();
   assert(
@@ -229,7 +248,44 @@ async function waitForOutcome(page, trace) {
   );
 }
 
-async function verifyCards(page, titles, links) {
+// The pinned EntityCard is a div with role=link; Enter calls window.open, not an anchor href.
+// Capture the requested destination synchronously without visiting the external site.
+export async function verifyCardDestination(card, expected) {
+  const destination = await card.evaluate((element) => {
+    const original = window.open;
+    const opened = [];
+    try {
+      window.open = (url) => {
+        opened.push(String(url));
+        return null;
+      };
+      element.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      return opened.length === 1 ? opened[0] : null;
+    } finally {
+      window.open = original;
+    }
+  });
+  let matches = false;
+  try {
+    matches =
+      typeof destination === "string" &&
+      new URL(destination).href === new URL(expected).href;
+  } catch {
+    /* malformed destinations fail closed */
+  }
+  assert(
+    matches,
+    "Research card destination does not match its rendered source URL",
+  );
+}
+
+export async function verifyCards(page, titles, links) {
   const surface = page.locator(surfaceSelector);
   await surface.first().waitFor({ timeout: 20_000 });
   for (const title of titles) {
@@ -251,6 +307,7 @@ async function verifyCards(page, titles, links) {
           (await card.getAttribute("role")) === "link",
         "Research card missing an external source link",
       );
+      await verifyCardDestination(card, url.href);
     }
   }
   assert(
@@ -267,6 +324,10 @@ export async function verifyNativeRendering(
   { research, scenario: selection, repeat },
   setStep,
 ) {
+  assert(
+    !research || !selection || selection === "research",
+    "--research can only be combined with --scenario research or no scenario",
+  );
   const org = `${base}/api/v2/organizations/default`;
   setStep("rendering: native bot discovery");
   const roster = await ctx.request.get(`${org}/bots?search=Ask%20MDE`, {
@@ -330,8 +391,9 @@ export async function verifyNativeRendering(
     const page = await ctx.newPage();
     try {
       let trace = renderTrace({ live: true });
-      let pageErrors = 0;
-      page.on("pageerror", () => pageErrors++);
+      let phase = "initial render";
+      const pageErrors = { "initial render": 0, refresh: 0, mobile: 0 };
+      page.on("pageerror", () => pageErrors[phase]++);
       page.on("websocket", (ws) => {
         ws.on("framesent", ({ payload }) => trace.join(payload));
         ws.on("framereceived", ({ payload }) => trace.ingest(payload));
@@ -356,7 +418,7 @@ export async function verifyNativeRendering(
         .locator('[data-slot="composer-send"]')
         .click({ timeout: 15_000 });
       setStep(`rendering: ${scenario.name} wait for gateway run outcome`);
-      await waitForOutcome(page, trace);
+      await waitForOutcome(trace);
       const summary = trace.summarize();
       console.log(
         scenario.name +
@@ -396,6 +458,7 @@ export async function verifyNativeRendering(
       setStep(`rendering: ${scenario.name} verify actual cards`);
       await verifyCards(page, titles, scenario.titles ? null : summary.links);
       setStep(`rendering: ${scenario.name} refresh conversation`);
+      phase = "refresh";
       trace = renderTrace();
       await page.reload({ waitUntil: "domcontentloaded", timeout: 20_000 });
       setStep(`rendering: ${scenario.name} restored composer`);
@@ -420,9 +483,13 @@ export async function verifyNativeRendering(
         throw error;
       }
       setStep(`rendering: ${scenario.name} mobile layout`);
+      phase = "mobile";
       await page.setViewportSize({ width: 390, height: 900 });
       await verifyCards(page, titles, scenario.titles ? null : summary.links);
-      assert(pageErrors === 0, "Browser errors during native rendering");
+      assert(
+        Object.values(pageErrors).every((count) => count === 0),
+        `Browser errors during native rendering: ${JSON.stringify(pageErrors)}`,
+      );
       console.log(
         `${scenario.name}: visible native cards, refresh and 390px PASS`,
       );

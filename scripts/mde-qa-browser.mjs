@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
 import { verifyNativeRendering } from "./mde-qa-rendering.mjs";
 
+// Deliberately development-only: this runner creates persistent QA conversations.
 const base = "https://mde-openbot-development.up.railway.app";
 const require = createRequire(import.meta.url);
 let step = "configuration";
@@ -159,6 +160,20 @@ async function verify(
 }
 
 async function main() {
+  if (process.argv.length === 3 && process.argv[2] === "--help") {
+    console.log(
+      "Development-only QA: default checks two distinct sessions; --rendering uses one QA account and is NOT isolation proof. --check-config checks configuration only. --rendering [--research | --scenario one|ten|research] [--repeat 1–10]. Use separate flag values.",
+    );
+    return;
+  }
+  assert(
+    !process.argv
+      .slice(2)
+      .some(
+        (arg) => arg.startsWith("--scenario=") || arg.startsWith("--repeat="),
+      ),
+    "Use separate flag and value for --scenario and --repeat",
+  );
   const rendering = process.argv.includes("--rendering");
   const research = process.argv.includes("--research");
   assert(!research || rendering, "--research requires --rendering");
@@ -171,6 +186,10 @@ async function main() {
   };
   const scenario = value("--scenario");
   const repeatText = value("--repeat");
+  assert(
+    !research || !scenario || scenario === "research",
+    "--research can only be combined with --scenario research or no scenario",
+  );
   assert(
     rendering || (!scenario && !repeatText),
     "Scenario and repeat require --rendering",
@@ -190,10 +209,12 @@ async function main() {
       ? "QA configuration: one rendering QA account (not isolation proof)"
       : "QA configuration: two email variables present; distinct accounts",
   );
-  if (rendering)
+  if (rendering) {
+    console.log("Rendering only: two-account isolation checks NOT RUN");
     console.log(
       `Rendering selection: scenario=${scenario ?? "all"} repeat=${repeat}`,
     );
+  }
   if (process.argv.includes("--check-config")) return;
   step = "private browser state";
   const fingerprints = accounts.map((account) => privateState(account.state));
