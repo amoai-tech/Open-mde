@@ -169,10 +169,16 @@ def build(scope, lock_fd):
         state = snapshot(scope, stage)
         # The executable is the pinned local venv CLI; argv is fixed, not shell code.
         # nosemgrep: dangerous-subprocess-use-audit
-        subprocess.run(  # nosec B603
-            [str(CLI), "extract", ".", "--code-only"], cwd=stage, check=True, shell=False,
-            pass_fds=(lock_fd,),
+        result = subprocess.run(  # nosec B603
+            [str(CLI), "extract", ".", "--code-only"], cwd=stage, shell=False,
+            pass_fds=(lock_fd,), stderr=subprocess.PIPE, text=True,
         )
+        print(result.stderr, end="", file=sys.stderr)
+        result.check_returncode()
+        # Pinned 0.9.123 can exit successfully after an explicit per-source
+        # AST failure on a fresh snapshot. Do not publish that partial graph.
+        if "[graphify extract] AST extraction incomplete for " in result.stderr:
+            raise ValueError("Graphify extraction incomplete; previous graph retained.")
         graph = read_graph(stage / "graphify-out/graph.json")
         if state != snapshot(scope):
             raise ValueError("Source changed during extraction; previous graph retained.")
@@ -211,11 +217,12 @@ def main():
             if not args.value or args.value.startswith("-"):
                 raise ValueError("Provide one question that does not start with a dash.")
             check()
-            # One literal, validated positional question; no shell or extra options.
-            # nosemgrep: dangerous-subprocess-use-audit, dangerous-subprocess-use-tainted-env-args, dangerous-subprocess-use
-            subprocess.run(  # nosec B603
-                [str(CLI), "query", args.value], cwd=ROOT, check=True, shell=False,
-                pass_fds=(lock.fileno(),),
+            # A fixed command name plus an explicit absolute executable.
+            # Only the single validated positional question is user-controlled;
+            # subprocess never searches PATH or invokes a shell.
+            subprocess.run(  # nosec B603 B607
+                ["graphify", "query", args.value], executable=str(CLI),
+                cwd=ROOT, check=True, shell=False, pass_fds=(lock.fileno(),),
             )
 
 

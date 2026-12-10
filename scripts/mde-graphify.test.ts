@@ -17,7 +17,9 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-function seedFixture(file: (path: string, contents: string) => void) {
+function seedFixture(root: string) {
+  const file = (relative: string, contents: string) =>
+    writeFixtureFile(root, relative, contents);
   file("agent-mastra/source.ts", "export const model = 1;");
   file("supabase/schemas/example.sql", "select 1;");
   file("supabase/.temp/local.sql", "select 2;");
@@ -25,9 +27,11 @@ function seedFixture(file: (path: string, contents: string) => void) {
   file("app/src/lib/mde/example.ts", "export const result = 1;");
   file("agent-langgraph-ts/source.ts", "export const other = 1;");
   file("app/src/lib/mdextra/example.ts", "export const other = 2;");
+  file("app/src/lib/mde-extra/example.ts", "export const other = 6;");
   file("app/tests/mdextra/example.ts", "export const other = 3;");
   file("tests/mdextra/example.ts", "export const other = 4;");
   file("app/src/lib/apps/discovery.ts.bak.ts", "export const other = 5;");
+  file("app/src/lib/apps/discovery.ts", "export const discovery = 4;");
   file("app/src/lib/mde-discovery.ts", "export const discovery = 1;");
   file("app/tests/mde-discovery.test.tsx", "export const discovery = 2;");
   file("app/tests/discovery-contract.test.ts", "export const discovery = 3;");
@@ -54,10 +58,17 @@ function writeFakeCli(bin: string) {
       '  [ ! -e "$(dirname "$0")/fail" ] || exit 9',
       "  mkdir -p graphify-out",
       '  printf \'%s\' \'{"nodes":[{"id":"example"}],"links":[]}\' > graphify-out/graph.json',
+      '  if [ -e "$(dirname "$0")/partial" ]; then printf "%s\\n" "[graphify extract] AST extraction incomplete for 1 source(s): example.sql; failed sources will not replace saved AST records and remain pending for retry." >&2; fi',
       "fi",
     ].join("\n")}\n`,
     { mode: 0o700 },
   );
+}
+
+function writeFixtureFile(root: string, relative: string, contents: string) {
+  const target = join(root, relative);
+  mkdirSync(join(target, ".."), { recursive: true });
+  writeFileSync(target, contents);
 }
 
 function fixture() {
@@ -73,8 +84,7 @@ function fixture() {
     if (result.status !== 0) throw new Error(result.stderr);
   };
   const file = (path: string, contents: string) => {
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), contents);
+    writeFixtureFile(root, path, contents);
   };
   mkdirSync(scripts);
   mkdirSync(bin, { recursive: true });
@@ -83,7 +93,9 @@ function fixture() {
   }
   const python = spawnSync("which", ["python3"], { encoding: "utf8" });
   symlinkSync(python.stdout.trim(), join(bin, "python"));
-  seedFixture(file);
+  seedFixture(root);
+  const hooks = join(root, "empty-hooks");
+  mkdirSync(hooks);
   git("init", "-q");
   git("add", ".");
   git(
@@ -91,6 +103,10 @@ function fixture() {
     "user.name=Test",
     "-c",
     "user.email=test@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "-c",
+    `core.hooksPath=${hooks}`,
     "commit",
     "-qm",
     "fixture",
@@ -136,7 +152,9 @@ test.skipIf(process.platform === "win32")(
       expect(scan).not.toContain("supabase/.temp");
       expect(scan).not.toContain("agent-langgraph-ts/");
       expect(scan).not.toContain("mdextra/");
+      expect(scan).not.toContain("mde-extra/");
       expect(scan).not.toContain("discovery.ts.bak.ts");
+      expect(scan).toContain("app/src/lib/apps/discovery.ts\n");
       expect(scan).toContain("app/src/lib/mde-discovery.ts");
       expect(scan).toContain("app/tests/mde-discovery.test.tsx");
       expect(scan).toContain("app/tests/discovery-contract.test.ts");
@@ -159,6 +177,13 @@ ${literalQuestion}
       expect(f.run("build").status).not.toBe(0);
       expect(readFileSync(f.graph, "utf8")).toBe(before);
       rmSync(f.fail);
+      const partial = join(f.root, ".mde-dev-tools/graphify/bin/partial");
+      writeFileSync(partial, "");
+      const incomplete = f.run("build");
+      expect(incomplete.status).not.toBe(0);
+      expect(incomplete.stderr).toContain("previous graph retained");
+      expect(readFileSync(f.graph, "utf8")).toBe(before);
+      rmSync(partial);
       expect(f.run("build", "--full").status).toBe(0);
       const fullScan = readFileSync(f.scan, "utf8");
       expect(fullScan).not.toContain("supabase/SEED.SQL");
