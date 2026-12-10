@@ -1,0 +1,22 @@
+.github/workflows/model-lock.yml
+  h_19419f0c5aa8e2 12-14,17-21,46-48,155-204
+docs/releasing.md
+  h_19419f0c5aa8e2 1281-1302
+scripts/mde-model-lock-cost.test.ts
+  h_19419f0c5aa8e2 1-125
+scripts/model-compat.test.ts
+  h_19419f0c5aa8e2 5,163-175
+scripts/model-compat.ts
+  h_19419f0c5aa8e2 34,446-459,739,769-775,1196-1197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "86b8e1025f7f94a11308f8646ed90b587e63fdcc",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
