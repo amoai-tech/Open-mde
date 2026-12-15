@@ -1,0 +1,21 @@
+examples/mde/data/profile-http.ts
+  s_f3cf4f59174916::t_9b332bdd4d1371 6-7
+examples/mde/data/runtime.md
+  s_f3cf4f59174916::t_44aa46442a0dcc 35-42,63,225-226,250-260,277,285-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b38c1d209f3935e9a4723190dee3624b43abc820",
+  "prompts": {},
+  "sessions": {
+    "s_f3cf4f59174916": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc8b0ed8-ad2c-42ed-9978-c3c1a2e4f876",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
