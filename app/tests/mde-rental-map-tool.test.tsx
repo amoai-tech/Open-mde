@@ -1,4 +1,12 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import {
   CopilotKitProvider,
   useRenderToolCall,
@@ -8,15 +16,19 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { useDrawnTool } from "@/components/channels/tool-activity";
 import { TurnInFlightContext } from "@/components/gallery/streaming";
+import * as DiscoveryMaps from "@/components/maps/discovery-map";
 import { MdeRentalMapTool } from "@/lib/copilot/mde-rental-map-tool";
 
 beforeAll(() => GlobalRegistrator.register());
 afterEach(() => {
   cleanup();
+  mock.restore();
 });
 afterAll(() => GlobalRegistrator.unregister());
 
 test("integration: native CopilotKit renders grounded rental results and truthful tool outcomes", async () => {
+  const realMap = DiscoveryMaps.DiscoveryMap;
+  const map = spyOn(DiscoveryMaps, "DiscoveryMap").mockImplementation(realMap);
   const id = "8f1a6f3e-0000-4000-8000-000000000001";
   const call = {
     id: "search-map-call",
@@ -81,7 +93,11 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
     expect(tree.getByText("Actual returned listing")).toBeTruthy(),
   );
   expect(tree.getByText("1 of 1 listings have coordinates.")).toBeTruthy();
-  expect(tree.queryByText("Do not use model coordinates")).toBeNull();
+  expect(map.mock.lastCall?.[0].results[0]?.location?.value).toEqual({
+    lat: 6.245,
+    lng: -75.59,
+    precision: "unknown",
+  });
   const show = (content: string) =>
     tree.rerender(
       <QueryClientProvider client={client}>

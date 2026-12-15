@@ -89,6 +89,8 @@ function mapsFixture() {
     provider,
     fitBounds,
     panTo,
+    setCenter: map.setCenter,
+    setZoom: map.setZoom,
     markers,
     tiles: () => tiles?.(),
     fail: () => failure?.(),
@@ -149,12 +151,30 @@ test("maps are loaded only when the customer chooses to open them", () => {
   expect(fixture.provider).toHaveBeenCalled();
   expect(fixture.markers.get("Apartment A")).toEqual({ lat: 6.2, lng: -75.59 });
   expect(fixture.markers.has("Apartment B")).toBe(false);
+  expect(fixture.setCenter).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+  expect(fixture.setZoom).toHaveBeenCalledWith(15);
+  expect(fixture.fitBounds).not.toHaveBeenCalled();
   fireEvent.click(getByRole("button", { name: "Pin Apartment A" }));
   expect(
     getByRole("button", { name: /Apartment A Selected/ }).getAttribute(
       "aria-pressed",
     ),
   ).toBe("true");
+});
+
+test("co-located pins use a bounded camera zoom instead of fitting zero-area bounds", () => {
+  const fixture = mapsFixture();
+  const tree = render(
+    <DiscoveryMap
+      results={[record("A", 6.2), record("B", 6.2)]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  expect(fixture.setCenter).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+  expect(fixture.setZoom).toHaveBeenCalledWith(15);
+  expect(fixture.fitBounds).not.toHaveBeenCalled();
 });
 
 test("Fit all pins explicitly refits after panning even with no selected pin", () => {

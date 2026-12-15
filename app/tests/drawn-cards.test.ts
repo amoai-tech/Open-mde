@@ -12,6 +12,7 @@ import {
   drawnCards,
 } from "@/lib/copilot/drawn-cards";
 import { runProperties } from "@/lib/copilot/provider";
+import { MDE_TENANT_ID } from "@/lib/mde/discovery-domains";
 
 // It reads a directory tree, which grows with the repository (scripts/test-timeouts.ts).
 setDefaultTimeout(15_000);
@@ -87,13 +88,13 @@ const callName = (declared: string) =>
     : declared;
 
 test("only the MDE tenant advertises its rental map renderer", () => {
-  expect(drawnCards("mde").tools).toContain("searchRentals");
+  expect(drawnCards(MDE_TENANT_ID).tools).toContain("searchRentals");
   expect(drawnCards("openbot").tools).not.toContain("searchRentals");
 });
 
 describe("a card the app declares", () => {
   const isDrawn = (name: string) => DRAWN_TOOL_CARDS.includes(name);
-  test.each(drawnCards("mde").tools)(
+  test.each(drawnCards(MDE_TENANT_ID).tools)(
     "%s stays in view once its turn has answered, or folds if it is a lookup",
     (declared) => {
       const turn: Message[] = [
