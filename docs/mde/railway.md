@@ -96,7 +96,7 @@ Railway's Wait for CI uses GitHub Actions conclusions; it is not all external re
 
 Preserve the paired conservative OpenBot/Mastra watch paths in [deployment.md](deployment.md#development-automatic-deployment-and-reliability). Review both Dockerfile COPY inputs, workspace manifests, lockfiles and tenant prompts when paths change. Profile has its own narrower inputs. Do not exclude all Markdown or all tenant files. GitHub CI routing and Railway watch paths are different; test both. A documentation-only revision need not deploy; an independently compatible Profile revision may remain older. The existing strict same-SHA verifier deliberately rejects mixed revisions; diagnose a harmless no-runtime-change difference separately rather than weakening its checks or forcing a restart.
 
-Automatic service deployments are not atomic. Maintain compatible contracts across adjacent releases; use a controlled Mastra-then-OpenBot release where ordering matters. Do not rely on timing or health alone for incompatible changes.
+Automatic service deployments are not atomic. Maintain compatible contracts across adjacent releases; pause both relevant autodeploy triggers before merging a controlled release, use a compatible Mastra-then-OpenBot rollout, and restore the triggers after runtime verification. Use the runbook’s explicit runtime-only mode while paused, then verify normal source policy. Do not rely on timing or health alone for incompatible changes.
 
 ## 5. Read-only preflight commands
 
@@ -127,15 +127,12 @@ done
 curl -fsS --max-time 15 "$PUBLIC_HTTPS_ORIGIN/health"
 ```
 
-Read back source, Dockerfile, root directory, effective build settings, network, volume mount, health and staged changes in Railway MCP/dashboard. For trigger diagnosis, inspect the actual CLI schema (tested CLI 5.80.0, schema may change). The following query is read-only and prints no variable secrets:
+Read back source, Dockerfile, root directory, effective build settings, network, volume mount, health and staged changes in Railway MCP/dashboard. For trigger diagnosis, use the same scoped verifier as the release checklist below with `--source-policy-only` appended. It checks both service sources, trigger pagination and Wait for CI, and reports only named failures. Inspect the CLI schema if the query contract changes:
 
 ```bash
 railway api describe deploymentTriggers
 railway api describe DeploymentTrigger
-for service in "$OPENBOT_SERVICE_ID" "$MASTRA_SERVICE_ID" "$PROFILE_SERVICE_ID"; do
-  railway api 'query($p:String!,$e:String!,$s:String!){deploymentTriggers(projectId:$p,environmentId:$e,serviceId:$s){edges{node{id branch repository checkSuites}}}}' \
-    --raw-var p="$PROJECT_ID" --raw-var e="$ENVIRONMENT_ID" --raw-var s="$service"
-done
+
 ```
 
 If this interface is unavailable, use the service dashboard and report unknown evidence. Do not attempt undocumented mutations.
@@ -161,7 +158,7 @@ bunx --bun bun@1.4.3 scripts/mde-deployment-check.mjs \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
 ```
 
-A verifier exit 0 is infrastructure proof only. Re-read deployment identity after acceptance; no combining evidence across changing revisions.
+Default verifier exit 0 is infrastructure and source-policy proof only. For an authorized temporary candidate or paused rollout, append `--runtime-only` to verify runtime without certifying normal source policy; exact SHA and deployment identity checks are unchanged. Restore triggers and verify default mode after rollout. Re-read deployment identity after acceptance; no combining evidence across changing revisions.
 
 ## 7. Real customer acceptance (reuse existing QA tools)
 

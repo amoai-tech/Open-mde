@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  EXPECTED_REPO,
   parseDeploymentList,
   parseTarget,
   railwayFailureHint,
@@ -230,7 +231,7 @@ test("invalid Railway JSON or response shape fails without leaking raw payload",
   );
 });
 
-const repo = "amoai-tech/Open-mde";
+const repo = EXPECTED_REPO;
 
 function sourceEvidence() {
   return {
@@ -353,5 +354,55 @@ test("does not report runtime success if source policy fails its final readback"
       verifySourcePolicy(target, JSON.stringify(drift), io.report);
     }),
   ).rejects.toThrow("source policy verification failed");
+  expect(reports.some((m) => m.startsWith("PASS:"))).toBe(false);
+});
+
+test("rejects malformed GraphQL error fields even with valid source evidence", () => {
+  for (const errors of [{ message: "private marker" }, null, "bad", 0, false]) {
+    expect(() =>
+      verifySourcePolicy(
+        target,
+        JSON.stringify({ ...sourceEvidence(), errors }),
+        () => {},
+      ),
+    ).toThrow("Railway source policy API error");
+  }
+  expect(() =>
+    verifySourcePolicy(
+      target,
+      JSON.stringify({ ...sourceEvidence(), errors: [] }),
+      () => {},
+    ),
+  ).not.toThrow();
+});
+
+test("runtime-only mode is explicit and cannot be combined with source-policy-only", async () => {
+  const runtimeTarget = parseTarget([...args, "--runtime-only"]);
+  expect(runtimeTarget["runtime-only"]).toBe(true);
+  expect(() =>
+    parseTarget([...args, "--runtime-only", "--source-policy-only"]),
+  ).toThrow();
+  const { io, reports } = fixture();
+  await verifyDeployment(runtimeTarget, expected, io);
+  expect(reports.at(-1)).toContain("source policy not checked");
+  io.deployment = () => [
+    { id: ids.mastra, status: "SUCCESS", meta: { commitHash: "b".repeat(40) } },
+  ];
+  await expect(verifyDeployment(runtimeTarget, expected, io)).rejects.toThrow(
+    "revision mismatch",
+  );
+});
+
+test("deployment identity is rechecked after the source policy readback", async () => {
+  const { io, reports } = fixture();
+  const original = io.deployment;
+  await expect(
+    verifyDeployment(target, expected, io, () => {
+      io.deployment = (role) =>
+        role === "mastra"
+          ? [{ id: ids.openbot, status: "SUCCESS", meta: { commitHash: sha } }]
+          : original(role);
+    }),
+  ).rejects.toThrow("Deployment changed during verification");
   expect(reports.some((m) => m.startsWith("PASS:"))).toBe(false);
 });

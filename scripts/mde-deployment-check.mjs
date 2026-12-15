@@ -6,6 +6,7 @@ import { parse } from "yaml";
 
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fullSha = /^[a-f0-9]{40}$/;
+export const EXPECTED_REPO = "amoai-tech/Open-mde";
 class CheckFailure extends Error {}
 function requireCheck(condition, message) {
   if (!condition) throw new CheckFailure(message);
@@ -20,6 +21,7 @@ export function parseTarget(args) {
     url: { type: "string" },
     sha: { type: "string" },
     "source-policy-only": { type: "boolean" },
+    "runtime-only": { type: "boolean" },
   };
   const { values } = parseArgs({
     args,
@@ -59,6 +61,10 @@ export function parseTarget(args) {
       !url.search &&
       !url.hash,
     "Supply a clean HTTPS origin with --url",
+  );
+  requireCheck(
+    !(values["source-policy-only"] && values["runtime-only"]),
+    "Choose either --source-policy-only or --runtime-only",
   );
   return { ...values, url: url.origin };
 }
@@ -158,6 +164,7 @@ export async function verifyDeployment(
     (await io.publicHealth()) === true,
     "public health check failed",
   );
+  await recheckSource();
   for (const [role, id] of [
     ["mastra", mastra],
     ["openbot", openbot],
@@ -167,9 +174,10 @@ export async function verifyDeployment(
       "Deployment changed during verification",
     );
   }
-  await recheckSource();
   io.report(
-    "PASS: infrastructure verified for selected instances; not customer acceptance (other replicas, Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
+    target["runtime-only"]
+      ? "PASS: runtime-only verification for selected instances; source policy not checked; not customer acceptance"
+      : "PASS: infrastructure verified for selected instances; not customer acceptance (other replicas, Supabase identity, migrations, RLS, inference and authenticated journeys not verified)",
   );
 }
 
@@ -441,7 +449,11 @@ export function verifySourcePolicy(target, output, report) {
   } catch {
     throw new CheckFailure("Railway source policy JSON invalid");
   }
-  requireCheck(!response?.errors?.length, "Railway source policy API error");
+  requireCheck(
+    response?.errors === undefined ||
+      (Array.isArray(response.errors) && response.errors.length === 0),
+    "Railway source policy API error",
+  );
   const data = response?.data;
   const environment = data?.environment;
   requireCheck(
@@ -449,7 +461,7 @@ export function verifySourcePolicy(target, output, report) {
       environment?.projectId === target.project,
     "Railway source policy target mismatch or missing evidence",
   );
-  const repo = "amoai-tech/Open-mde";
+  const repo = EXPECTED_REPO;
   let failed = false;
   for (const role of ["mastra", "openbot"]) {
     const source =
@@ -461,7 +473,8 @@ export function verifySourcePolicy(target, output, report) {
     } else {
       if (source.repo !== repo) errors.push("source repository mismatch");
       if (source.branch !== "main") errors.push("source branch must be main");
-      if (source.commitSha != null) errors.push("source commit pin present");
+      if (source.commitSha !== undefined && source.commitSha !== null)
+        errors.push("source commit pin present");
     }
     const edges = connection?.edges;
     if (!Array.isArray(edges) || connection?.pageInfo?.hasNextPage !== false) {
@@ -563,8 +576,8 @@ function createRailwayIo(target) {
 
 async function main() {
   const target = parseTarget(process.argv.slice(2));
-  sourcePolicy(target);
   if (target["source-policy-only"]) {
+    sourcePolicy(target);
     console.log(
       "PASS: source policy verified; runtime and customer acceptance not checked",
     );
@@ -587,8 +600,11 @@ async function main() {
       /^\d+\.\d+\.\d+$/.test(expected.core ?? ""),
     "Invalid reviewed tenant model or Core pin",
   );
-  await verifyDeployment(target, expected, createRailwayIo(target), () =>
-    sourcePolicy(target),
+  await verifyDeployment(
+    target,
+    expected,
+    createRailwayIo(target),
+    target["runtime-only"] ? undefined : () => sourcePolicy(target),
   );
 }
 
