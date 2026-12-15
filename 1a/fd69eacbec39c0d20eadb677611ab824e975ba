@@ -1,0 +1,20 @@
+docs/mde/deployment.md
+  h_19419f0c5aa8e2 82,97
+docs/mde/railway.md
+  h_19419f0c5aa8e2 99,123-125,132,147-148,155,188
+scripts/mde-deployment-check.mjs
+  h_19419f0c5aa8e2 16,25,148,153,168,467-472,483-511
+scripts/mde-deployment-check.test.ts
+  h_19419f0c5aa8e2 272-274,288-292,308-312,329-334,342-347,367-369,376,378,382-386,388-389,393-397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1afd69eacbec39c0d20eadb677611ab824e975ba",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
