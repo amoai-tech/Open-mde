@@ -777,6 +777,18 @@ async function openingOver(
   );
 }
 
+/**
+ * The memory and allocation measurements must not pass without a joined replay: a slow runner can
+ * end the page's join at its deadline before a socket opens, and a socket without the join token
+ * never replays. The late-join regression exercises that ended join separately.
+ */
+function expectReplayMeasured(tag: string, since: number): void {
+  if (!joinsOf(tag, since).some((join) => join.joined && join.of > 0))
+    throw new Error(
+      `No joined replay was measured for the opening (${joinsSaid(tag, since)})`,
+    );
+}
+
 function realtime(threadId: string) {
   return {
     clientUrl: `ws://127.0.0.1:${port}/client`,
@@ -1129,7 +1141,6 @@ beforeAll(async () => {
               heldSince: null,
             }
           : null;
-        if (join) joins.add(join);
         return bun.upgrade(request, { data: { join } })
           ? undefined
           : new Response("upgrade failed", { status: 400 });
@@ -1142,7 +1153,10 @@ beforeAll(async () => {
       closeOnBackpressureLimit: false,
       open(socket) {
         const { join } = socket.data as { join: Join | null };
-        if (join) joinOn.set(socket, join);
+        if (join) {
+          joinOn.set(socket, join);
+          joins.add(join);
+        }
       },
       drain(socket) {
         drained(socket);
@@ -1173,6 +1187,8 @@ beforeAll(async () => {
         // A join the page ends leaves its channel: the gateway pushes nothing more down it.
         if (name === "phx_leave") {
           leftOn(socket).add(`${joinRef}`);
+          const join = joinOn.get(socket);
+          if (join) join.closed = true;
           drained(socket);
           return;
         }
@@ -1327,7 +1343,7 @@ const FIND_MS = 15_000;
  * renderer's peak memory until the page's joins are over (`openingOver`) and the page has had two
  * seconds to settle, when how much the page holds is read too. Before the fix the page went on
  * applying the replay for minutes; fixed, the join is over a couple of seconds in. A join that never
- * ends fails the wait at its deadline, saying where it stood.
+ * ends meets the test's own limit, and the wait says where it stood.
  */
 async function measuredOpening(
   engine: string,
@@ -1359,6 +1375,7 @@ async function measuredOpening(
     // never throws: in a concurrent test the wait cannot tell when the test has ended.
     await openingOver(pageTag(page), started, () => crash !== null);
     unlessCrashed();
+    expectReplayMeasured(pageTag(page), started);
     await Bun.sleep(2_000);
     unlessCrashed();
     // The answer still there once the replay is over.
@@ -1581,6 +1598,7 @@ async function allocatedOpening(
   await open();
   await answerShown(page, LONG_NEWEST, 60_000);
   await openingOver(pageTag(page), started);
+  expectReplayMeasured(pageTag(page), started);
   const { profile } = (await devtools.send(
     "HeapProfiler.stopSampling",
   )) as unknown as { profile: { head: AllocationNode } };
