@@ -144,15 +144,26 @@ Read back source, Dockerfile, root directory, effective build settings, network,
 ```bash
 # Set REVIEWED_SHA to the full authorized reviewed release SHA.
 : "${REVIEWED_SHA:?Set the exact reviewed release SHA}"
-test "$(git rev-parse HEAD)" = "$REVIEWED_SHA" && \
+cd "$(git rev-parse --show-toplevel)" && \
+  test "$(git rev-parse HEAD)" = "$REVIEWED_SHA" && \
   test -z "$(git status --porcelain)" && \
-bunx --bun "$(node -p "require('./package.json').packageManager")" scripts/mde-deployment-check.mjs \
+  test "bun@$(bun --version)" = "$(node -p "require('./package.json').packageManager")" && \
+bun scripts/mde-deployment-check.mjs \
   --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" \
   --openbot "$OPENBOT_SERVICE_ID" --mastra "$MASTRA_SERVICE_ID" \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
 ```
 
 Default verifier exit 0 is infrastructure and source-policy proof for selected service instances only; it does not cover other replicas or customer acceptance. For an authorized temporary candidate or paused rollout, append `--runtime-only` to verify runtime without certifying normal source policy; exact SHA and deployment identity checks are unchanged. Restore triggers and verify default mode after rollout. Re-read deployment identity after acceptance; no combining evidence across changing revisions.
+
+- [ ] Independently verify Profile's latest successful deployment, compatible source, private networking, dedicated restricted DB configuration and `/ready` (not just liveness). Use the explicit scoped IDs from preflight; the probe prints only path and HTTP status:
+
+```bash
+railway ssh --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" \
+  --service "$PROFILE_SERVICE_ID" -- bun -e 'for (const path of ["/health", "/ready"]) { const r = await fetch(`http://127.0.0.1:${process.env.PORT ?? 3002}${path}`, { redirect: "error", signal: AbortSignal.timeout(10000) }); console.log(path, r.status); if (r.status !== 200) process.exitCode = 1; }'
+```
+
+Read back deployment identity after the probe. Profile readiness does not prove customer identity provisioning. Follow the [profile runtime checklist](../../examples/mde/data/runtime.md) for the same-origin route, anonymous and revoked-session denial, and two distinct signed-in profiles before enabling browser sync. If routing is absent, record the existing SAN-1816 blocker; preserve the working native route and keep sync disabled.
 
 ## 7. Real customer acceptance (reuse existing QA tools)
 

@@ -276,6 +276,20 @@ test("source policy verifies both scoped main triggers without a source pin", ()
   expect(reports.every((m) => m.includes("source policy passed"))).toBe(true);
 });
 
+test("source policy accepts a null pin but rejects malformed or unknown pin evidence", () => {
+  for (const pin of [null, "", " ", false, 0, {}]) {
+    const evidence = sourceEvidence();
+    Object.assign(
+      evidence.data.environment.config.services[target.mastra].source,
+      { commitSha: pin },
+    );
+    const verify = () =>
+      verifySourcePolicy(target, JSON.stringify(evidence), () => {});
+    if (pin === null) expect(verify).not.toThrow();
+    else expect(verify).toThrow("source policy verification failed");
+  }
+});
+
 test("source policy names pins, missing trigger evidence and disabled Wait for CI without leaking data", () => {
   const evidence = sourceEvidence();
   const privateMarker = crypto.randomUUID();
