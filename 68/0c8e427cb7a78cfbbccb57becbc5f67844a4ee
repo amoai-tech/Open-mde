@@ -1,0 +1,27 @@
+agent-mastra/src/mastra/mde-tools.ts
+  s_f3cf4f59174916::t_fdef3091e5ffcf 209
+agent-mastra/src/mastra/rental-contract.ts
+  s_f3cf4f59174916::t_bf56068296d0b8 437-445,563,581
+examples/mde/rentals/db.ts
+  s_f3cf4f59174916::t_69a33eb04a8368 631-635,637-654
+tests/mde-viewings-postgres.integration.test.ts
+  s_f3cf4f59174916::t_5c86d70e31683d 373-408
+tests/mde-viewings-tools.test.ts
+  s_f3cf4f59174916::t_f37142ff8b9b13 372-398,400-404,407-413
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "680c8e427cb7a78cfbbccb57becbc5f67844a4ee",
+  "prompts": {},
+  "sessions": {
+    "s_f3cf4f59174916": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc8b0ed8-ad2c-42ed-9978-c3c1a2e4f876",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
