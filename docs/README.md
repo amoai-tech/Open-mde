@@ -1,5 +1,15 @@
 # OpenBot docs
 
+## MDE engineering guides
+
+For the MDE tenant, start with these project-specific runbooks. They supplement the upstream references below.
+
+- [Architecture](mde/ARCHITECTURE.md): system design, identity, data ownership, agents and UI.
+- [Deployment](mde/DEPLOYMENT.md): local QA, Railway configuration, backups and recovery.
+- [Testing](mde/TESTING.md): real user journeys, security, acceptance and evidence.
+- [Troubleshooting](mde/TROUBLESHOOTING.md): common failures, corrections and verification.
+
+
 Start with [How OpenBot works](how-openbot-works.md): what a Bot has, and where you set each part for one Bot, every Bot or everyone. Then the root [README](../README.md), and these references:
 
 - [Using OpenBot](using-openbot.md): Home, writing to a Bot while it works, signing a Bot in to a site and signing it out, a Windows computer that's asleep and waking it, Back and the keyboard shortcuts, reporting a bug, saving code changes to GitHub, importing from another assistant, and deleting your account.
