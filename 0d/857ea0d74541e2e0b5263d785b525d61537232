@@ -1,0 +1,18 @@
+docs/mde/deployment.md
+  h_19419f0c5aa8e2 86
+docs/mde/railway.md
+  h_19419f0c5aa8e2 103
+scripts/mde-deployment-check.test.ts
+  h_19419f0c5aa8e2 286-302
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d857ea0d74541e2e0b5263d785b525d61537232",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
