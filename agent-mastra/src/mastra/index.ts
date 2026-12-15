@@ -38,6 +38,7 @@ import {
 } from "./private-workflow-storage";
 import { progressReminder } from "./progress-reminder";
 import { withPromptCache } from "./prompt-cache";
+import { startReceiptCleanup } from "./prune-receipts";
 import {
   routeAt,
   withStatelessReasoning,
@@ -490,6 +491,9 @@ const nativeAuthority =
         await privateWorkflowStorage?.storage.getStore("workflows"),
       )
     : null;
+
+if (nativeAuthority && privateWorkflowStorage)
+  startReceiptCleanup(privateWorkflowStorage.pool);
 
 export const mastra = new Mastra({
   agents,

@@ -115,14 +115,34 @@ the viewing tools (SAN-1782, PR #108) are switched off and will wire it after th
 How a request is trusted: the service token middleware runs first; then the signed assertion (bot, run,
 thread, person, expiry) is verified and held in a private `WeakMap` keyed by Mastra's per-request
 `RequestContext`, so a client-supplied `requestContext` body cannot forge it and the model never sees it.
-The first private tool call claims the run once in durable storage (insert-only; a copied request is
-denied on every replica and after restart), resolves the profile with the restricted resolver, and mints a
-token valid for at most 55 s and never past the run's expiry. A request that never calls a private tool
-touches none of this. Receipts must outlive `exp` plus 30 s of allowed signer clock skew; pruning is the
-storage owner's job and must respect that.
+The signed run is claimed once, in the middleware, before any tool runs (insert-only; a copied request is
+denied on every replica and after restart), so a copied request is spent on first use even if it never
+calls a private tool. If the store is down or slower than 3 s nothing is attached and the request carries
+on as public discovery. The first private tool call then resolves the profile with the restricted
+resolver and mints a token valid for at most 55 s and never past the run's expiry.
+
+Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`, `claim unavailable`,
+`unknown customer`, `resolver unavailable`; never a run id, subject, profile or token). A verified request
+refused as already spent also writes one insert-only audit row (`mde-native-private-refusal-v1`, hashes
+only, one per run) in the same private storage. Forged or unsigned requests are logged, not stored.
+
+Receipts and refusal rows are kept for 15 minutes (`prune-receipts.ts`): a claimed assertion cannot be
+replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. Every 10 minutes the process
+deletes at most 500 older rows of those two workflows only, as the restricted runtime role (it already
+has DELETE on the private schema); a failure logs one fixed line and changes nothing. No new service and
+no migration.
+
+Resume and approve routes (`approve-tool-call`, `resume-stream`) are not bound here. If SAN-1782 opens
+them to private tools, each needs its own boundary binding with a fresh signed assertion; a private tool
+must call `requireActorToken` and must not trust `memory.resource`, which is not bound to the signed person.
+
+Deployment precondition (read-only, not run against hosted from this PR): the resolver login's catalog
+audit now covers every non-system schema (tables, views, sequences, schema CREATE; extension-owned
+objects excepted). Check the hosted catalog with the same grants query before provisioning the four
+variables; until it passes the audit refuses with `CONFIGURATION` and only public search works.
 
 Disposable proof: `bash supabase/probes/run_actor_resolver_local.sh` (resolver, token, 42501 denials, grant
-drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race).
+drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race, receipt cleanup).
 
 ## References
 

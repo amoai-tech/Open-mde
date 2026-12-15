@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
@@ -86,7 +86,7 @@ describe("native request authority", () => {
   test("a verified run yields its own profile's short-lived token, claimed once per request", async () => {
     const { value, writes, lookups, now } = await authority();
     const context = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       context,
       fixtureSignedRun("run-1", "ana", "t-1", now + 20_000),
       value,
@@ -112,7 +112,7 @@ describe("native request authority", () => {
   test("a token never outlives the 55 s ceiling even for a 10 minute run", async () => {
     const { value, now } = await authority();
     const context = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       context,
       fixtureSignedRun("run-long", "ana", "t-1", now + 600_000),
       value,
@@ -127,12 +127,12 @@ describe("native request authority", () => {
     const { value, now } = await authority();
     const a = new RequestContext();
     const c = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       a,
       fixtureSignedRun("run-a", "ana", "t-a", now + 30_000),
       value,
     );
-    bindNativeAuthority(
+    await bindNativeAuthority(
       c,
       fixtureSignedRun("run-c", "carlos", "t-c", now + 30_000),
       value,
@@ -179,7 +179,7 @@ describe("native request authority", () => {
     ];
     for (const body of cases) {
       const context = new RequestContext();
-      bindNativeAuthority(context, body, value);
+      await bindNativeAuthority(context, body, value);
       expect(actorAuthorityFor(context)).toBeNull();
     }
     expect(writes).toHaveLength(0);
@@ -190,13 +190,69 @@ describe("native request authority", () => {
     const { value, writes, now } = await authority();
     const body = fixtureSignedRun("run-r", "ana", "t-r", now + 30_000);
     const original = new RequestContext();
-    bindNativeAuthority(original, body, value);
+    await bindNativeAuthority(original, body, value);
     expect(await actorAuthorityFor(original)?.tokenForRun()).toBeString();
     // Carlos (or anyone) replays Ana's copied request: verification passes, the durable claim does not.
     const replay = new RequestContext();
-    bindNativeAuthority(replay, structuredClone(body), value);
-    expect(await actorAuthorityFor(replay)?.tokenForRun()).toBeNull();
-    expect(writes).toHaveLength(2);
+    await bindNativeAuthority(replay, structuredClone(body), value);
+    expect(actorAuthorityFor(replay)).toBeNull();
+    // One claim, one refused claim, one audit row for the refusal; nothing else.
+    expect(writes).toHaveLength(3);
+  });
+
+  test("a signed request that never calls a private tool is still spent on first use", async () => {
+    const { value, writes, now } = await authority();
+    const copied = fixtureSignedRun("run-unused", "ana", "t-u", now + 30_000);
+    await bindNativeAuthority(new RequestContext(), copied, value);
+    expect(writes).toHaveLength(1);
+    const replay = new RequestContext();
+    await bindNativeAuthority(replay, structuredClone(copied), value);
+    expect(actorAuthorityFor(replay)).toBeNull();
+  });
+
+  test("refusals log fixed categories only, never an id, subject or token", async () => {
+    const lines: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    try {
+      const { value, now } = await authority();
+      const body = fixtureSignedRun("run-log", "ana", "t-log", now + 30_000);
+      await bindNativeAuthority(new RequestContext(), body, value);
+      await bindNativeAuthority(
+        new RequestContext(),
+        structuredClone(body),
+        value,
+      );
+      const forged = structuredClone(body);
+      forged.requestContext["ag-ui"].context[1]!.value += "x";
+      await bindNativeAuthority(new RequestContext(), forged, value);
+      const unknown = new RequestContext();
+      await bindNativeAuthority(
+        unknown,
+        fixtureSignedRun("run-nobody", "nobody", "t-n", now + 30_000),
+        value,
+      );
+      await actorAuthorityFor(unknown)?.tokenForRun();
+      const broken = await authority({
+        resolver: fakeResolver({ fail: true }).sql,
+      });
+      const down = new RequestContext();
+      await bindNativeAuthority(
+        down,
+        fixtureSignedRun("run-down", "ana", "t-d", now + 30_000),
+        broken.value,
+      );
+      await actorAuthorityFor(down)?.tokenForRun();
+    } finally {
+      warn.mockRestore();
+    }
+    expect(lines).toEqual([
+      "Private customer authority refused: claim denied",
+      "Private customer authority refused: assertion rejected",
+      "Private customer authority refused: unknown customer",
+      "Private customer authority refused: resolver unavailable (UNAVAILABLE)",
+    ]);
   });
 
   test("a client-supplied requestContext cannot carry or forge authority", async () => {
@@ -210,13 +266,13 @@ describe("native request authority", () => {
     expect(actorAuthorityFor(hostile)).toBeNull();
     // A context object reused after a valid run must not keep that run's authority.
     const reused = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       reused,
       fixtureSignedRun("run-k", "ana", "t-k", now + 30_000),
       value,
     );
     expect(actorAuthorityFor(reused)).not.toBeNull();
-    bindNativeAuthority(reused, { runId: "run-k" }, value);
+    await bindNativeAuthority(reused, { runId: "run-k" }, value);
     expect(actorAuthorityFor(reused)).toBeNull();
     expect(actorAuthorityFor({})).toBeNull();
     expect(actorAuthorityFor(undefined)).toBeNull();
@@ -255,8 +311,14 @@ describe("native request authority", () => {
       ["unknown", unknown, "nobody"],
     ] as const) {
       const context = new RequestContext();
-      bindNativeAuthority(context, body(`fail-${name}`, actor), fixture.value);
-      expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
+      await bindNativeAuthority(
+        context,
+        body(`fail-${name}`, actor),
+        fixture.value,
+      );
+      expect(
+        (await actorAuthorityFor(context)?.tokenForRun()) ?? null,
+      ).toBeNull();
     }
   });
 
@@ -264,7 +326,7 @@ describe("native request authority", () => {
     let current = 1_800_000_000_000;
     const { value } = await authority({ clock: () => current });
     const context = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       context,
       fixtureSignedRun("run-e", "ana", "t-e", current + 1_000),
       value,
@@ -273,10 +335,23 @@ describe("native request authority", () => {
     expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
   });
 
+  test("the final second of a run mints nothing, by the injected clock", async () => {
+    let current = 1_800_000_000_000;
+    const { value } = await authority({ clock: () => current });
+    const context = new RequestContext();
+    await bindNativeAuthority(
+      context,
+      fixtureSignedRun("run-f", "ana", "t-f", current + 1_900),
+      value,
+    );
+    current += 1_100; // still before exp, but in its final whole second
+    expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
+  });
+
   test("requireActorToken gives the customer's token or throws UNAUTHENTICATED", async () => {
     const { value, now } = await authority();
     const ana = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       ana,
       fixtureSignedRun("run-t", "ana", "t-t", now + 30_000),
       value,
@@ -294,7 +369,7 @@ describe("native request authority", () => {
       });
     // A replayed run is denied at the claim, so the tool call is UNAUTHENTICATED, not a write.
     const replay = new RequestContext();
-    bindNativeAuthority(
+    await bindNativeAuthority(
       replay,
       fixtureSignedRun("run-t", "ana", "t-t", now + 30_000),
       value,
@@ -367,7 +442,7 @@ describe("native request authority", () => {
       ),
     ).not.toBeNull();
     const none = new RequestContext();
-    bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
+    await bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
     expect(actorAuthorityFor(none)).toBeNull();
   });
 });

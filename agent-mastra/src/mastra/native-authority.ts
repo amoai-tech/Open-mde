@@ -5,9 +5,9 @@
  * Here a request's signed run assertion is verified (verify-run.ts) and the verified identity is
  * attached to Mastra's per-request `RequestContext` in a module-private WeakMap, never in a context
  * key, so a client-supplied `requestContext` body cannot forge, carry or overwrite it, and the model
- * never sees it. The one durable claim (private-run-authority.ts), the profile lookup (actor.ts) and
- * the 55 s token are all lazy: a request that never calls a private tool touches no storage, and
- * public rental discovery never depends on any of this.
+ * never sees it. The one durable claim (private-run-authority.ts) is made here, eagerly, so a
+ * copied request is spent on first use; the profile lookup (actor.ts) and the 55 s token stay lazy.
+ * Public rental discovery never depends on any of this: every failure attaches nothing and moves on.
  */
 import type { SQL } from "bun";
 import { RentalError } from "../../../examples/mde/rentals/db";
@@ -23,7 +23,9 @@ import {
 import {
   type AuthorizedPrivateRun,
   authorizeInitialPrivateRun,
+  PrivateRunAuthorityError,
   type PrivateRunConfig,
+  recordPrivateRunRefusal,
 } from "./private-run-authority";
 import { decodeRunAssertionKey, verifyPrivateRun } from "./verify-run";
 
@@ -152,67 +154,118 @@ function identityBody(body: unknown) {
   }
 }
 
+const CLAIM_TIMEOUT_MS = 3_000;
+
+/** Fixed-category line: never a run id, subject, profile, token or error text. */
+function refused(category: string): void {
+  console.warn(`Private customer authority refused: ${category}`);
+}
+
+function errorCategory(error: unknown): string {
+  return error instanceof RentalError ? error.code : "error";
+}
+
+function within<T>(ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Attach request-local authority for a verified native run; do nothing otherwise.
  * An invalid, expired, mismatched or foreign-bot assertion attaches nothing, so every later private
  * call is denied while the same request can still search and read public rentals.
+ *
+ * The assertion is claimed here, once, before the request reaches any tool, so a copied request
+ * body is spent on first use whether or not it ever calls a private tool. A replayed, spent or
+ * unclaimable (storage down) assertion attaches nothing; it never blocks the request itself.
  */
-export function bindNativeAuthority(
+export async function bindNativeAuthority(
   requestContext: unknown,
   body: unknown,
   authority: NativeAuthority | null,
-): void {
+): Promise<void> {
   if (!authority || !requestContext || typeof requestContext !== "object")
     return;
   // A reused context object must never keep a previous request's authority.
   authorities.delete(requestContext);
   const identity = identityBody(body);
   const clock = authority.clock ?? Date.now;
-  if (
-    !identity ||
-    !verifyPrivateRun(
-      identity,
-      authority.run.scopedKey,
-      authority.run.botId,
-      clock(),
-      authority.run.rotation,
-    )
-  )
+  const verified = identity
+    ? verifyPrivateRun(
+        identity,
+        authority.run.scopedKey,
+        authority.run.botId,
+        clock(),
+        authority.run.rotation,
+      )
+    : null;
+  if (!identity || !verified) {
+    // A request with no assertion is a normal public one; one that carried a bad one is worth a line.
+    if (JSON.stringify(identity ?? "").includes("OpenBot signed run assertion"))
+      refused("assertion rejected");
     return;
+  }
 
-  // One claim per request, shared by every tool call in it; a denial is final for the request.
-  let claim: Promise<AuthorizedPrivateRun | null> | undefined;
-  let profile: Promise<string | null> | undefined;
-  const authorize = () => {
-    claim ??= authorizeInitialPrivateRun(
+  let run: AuthorizedPrivateRun | null;
+  try {
+    run = await within(
+      CLAIM_TIMEOUT_MS,
+      authorizeInitialPrivateRun(
+        authority.store,
+        identity,
+        authority.run,
+        clock,
+      ),
+    );
+  } catch (error) {
+    refused(
+      `claim unavailable (${error instanceof PrivateRunAuthorityError ? error.code : "error"})`,
+    );
+    return;
+  }
+  if (!run) {
+    refused("claim denied");
+    await recordPrivateRunRefusal(
       authority.store,
-      identity,
-      authority.run,
+      verified,
+      "claim_denied",
       clock,
-    ).catch(() => null);
-    return claim;
-  };
+    );
+    return;
+  }
+
+  const claimed = run;
+  let profile: Promise<string | null> | undefined;
   authorities.set(requestContext, {
     // Any failure is "no authority" (null), never an exception a tool could mistake for success.
     async tokenForRun() {
       try {
-        const run = await authorize();
-        if (!run) return null;
-        profile ??= resolvePrivateRunProfile(authority.resolver, run);
-        const profileId = await profile.catch(() => {
+        profile ??= resolvePrivateRunProfile(
+          authority.resolver,
+          claimed,
+          clock,
+        );
+        const profileId = await profile.catch((error) => {
           // A failed lookup is not remembered as "unknown customer"; the next call may retry.
           profile = undefined;
-          return null;
+          throw error;
         });
-        return profileId
-          ? await tokenForPrivateRun(
-              authority.resolver,
-              run,
-              authority.tokenKey,
-              profileId,
-            )
-          : null;
-      } catch {
+        if (!profileId) {
+          refused("unknown customer");
+          return null;
+        }
+        return await tokenForPrivateRun(
+          authority.resolver,
+          claimed,
+          authority.tokenKey,
+          profileId,
+          clock,
+        );
+      } catch (error) {
+        refused(`resolver unavailable (${errorCategory(error)})`);
         return null;
       }
     },
@@ -243,7 +296,7 @@ export async function bindRequestAuthority(
     return;
   const clone = context.req.raw.clone();
   clones.set(context.req.raw, clone);
-  bindNativeAuthority(
+  await bindNativeAuthority(
     context.get("requestContext"),
     await clone.json().catch(() => null),
     authority,

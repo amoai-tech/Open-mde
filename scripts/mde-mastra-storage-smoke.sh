@@ -88,6 +88,26 @@ MDE_QA_PRIVATE_RUN_START= run scripts/private-run-authority-probe.ts >"$scratch/
 grep -qx DENIED "$scratch/claim-restart.log"
 test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where workflow_name='mde-native-private-run-v1'")" = 1
 printf 'Initial replay: one grant, one concurrent denial, one fresh-process denial, one durable receipt\n'
+# Receipt cleanup: as the restricted runtime role, remove only an expired receipt. A fresh receipt
+# and an old row of any other workflow must survive. Triggers are skipped only to backdate the seed.
+sql >/dev/null <<'SQL'
+set session_replication_role = replica;
+insert into mastra_private.mastra_workflow_snapshot
+  (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")
+select workflow_name, 'qa-old-receipt', snapshot, now() - interval '1 hour', now(), now() - interval '1 hour', now()
+  from mastra_private.mastra_workflow_snapshot where workflow_name = 'mde-native-private-run-v1' limit 1;
+insert into mastra_private.mastra_workflow_snapshot
+  (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")
+select 'qa-other-checkpoint', 'qa-old-other', snapshot, now() - interval '1 hour', now(), now() - interval '1 hour', now()
+  from mastra_private.mastra_workflow_snapshot where workflow_name = 'mde-native-private-run-v1' limit 1;
+SQL
+run scripts/private-receipt-prune-probe.ts >"$scratch/prune.log"
+grep -qx 'PRUNED 1' "$scratch/prune.log"
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-receipt'")" = 0
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-other'")" = 1
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where workflow_name='mde-native-private-run-v1'")" = 1
+sql -c "delete from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-other'" >/dev/null
+printf 'Receipt cleanup: only the expired receipt removed; fresh receipt and other checkpoints kept\n'
 unset MDE_QA_PRIVATE_RUN_CONTAINER MDE_QA_PRIVATE_RUN_EXP MDE_QA_PRIVATE_RUN_START MDE_MASTRA_STORAGE_TARGET
 # Separate owner and runtime, no grants on public or ability to create objects.
 sql -Atc "select relname, pg_get_userbyid(relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mastra_private' and c.relkind='r' order by relname"

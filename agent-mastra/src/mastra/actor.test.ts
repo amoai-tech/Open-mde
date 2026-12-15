@@ -85,6 +85,10 @@ describe("actor token contract", () => {
         expiresAtMs: now.getTime() + 9_000,
       },
       { profileId: "ana", key, now, expiresAtMs: now.getTime() + 9_000 },
+      // A non-integer or infinite expiry must never become a 55 s token.
+      { profileId: profile, key, now, expiresAtMs: Number.POSITIVE_INFINITY },
+      { profileId: profile, key, now, expiresAtMs: Number.NaN },
+      { profileId: profile, key, now, expiresAtMs: now.getTime() + 9_000.5 },
     ])
       expect(() => mintActorToken(input)).toThrow(
         "Invalid MDE actor token input",

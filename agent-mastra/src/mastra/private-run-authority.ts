@@ -31,6 +31,12 @@ export class PrivateRunAuthorityError extends Error {
 }
 
 const RUN_WORKFLOW = "mde-native-private-run-v1";
+const REFUSAL_WORKFLOW = "mde-native-private-refusal-v1";
+/** The only workflows the receipt cleanup may delete from; never another checkpoint. */
+export const PRIVATE_RUN_RECEIPT_WORKFLOWS: readonly string[] = [
+  RUN_WORKFLOW,
+  REFUSAL_WORKFLOW,
+];
 const authorized = new WeakSet<object>();
 declare const granted: unique symbol;
 export type AuthorizedPrivateRun = VerifiedPrivateRun & {
@@ -52,8 +58,8 @@ export function isCurrentAuthorizedRun(
  * Claim the initial signed run exactly once using the adapter's guarded insert.
  * The caller must already authenticate native service transport. Never use an
  * in-memory store in the customer runtime; receipts must survive all replicas
- * and restarts. Keep each receipt until its `expires` plus RUN_CLOCK_SKEW_MS; pruning older
- * rows is a storage-owner job (SAN-1807), not done here, so a pruner can never reopen a replay.
+ * and restarts. Keep each receipt until its `expires` plus RUN_CLOCK_SKEW_MS; prune-receipts.ts
+ * deletes only rows older than that bound, so cleanup can never reopen a replay.
  */
 export async function authorizeInitialPrivateRun(
   store: Store,
@@ -108,4 +114,47 @@ export async function authorizeInitialPrivateRun(
   if (claimed !== true || !isCurrentPrivateRun(run, clock())) return null;
   authorized.add(run);
   return run as AuthorizedPrivateRun;
+}
+
+/**
+ * Best-effort audit row for a signed request that was refused (replay or already spent). Insert-only
+ * and keyed by (bot, run, category), so a flood of copies of one request writes one row. It never
+ * changes the refusal and never throws; the row holds hashes and a fixed category, no identity.
+ */
+export async function recordPrivateRunRefusal(
+  store: Store,
+  run: VerifiedPrivateRun,
+  category: "claim_denied",
+  clock: () => number = Date.now,
+): Promise<boolean> {
+  try {
+    if (!store.supportsGuardedSnapshotWrites()) return false;
+    const id = hash([run.botId, run.runId, category]);
+    return (
+      (await store.persistWorkflowSnapshot({
+        workflowName: REFUSAL_WORKFLOW,
+        runId: id,
+        snapshot: {
+          runId: id,
+          status: "failed",
+          value: {
+            category,
+            owner: hash([run.botId, run.actorId, run.threadId]),
+            expires: String(run.exp),
+          },
+          context: {},
+          serializedStepGraph: [],
+          activePaths: [],
+          activeStepsPath: {},
+          suspendedPaths: {},
+          resumeLabels: {},
+          waitingPaths: {},
+          timestamp: clock(),
+        },
+        expectedStatus: [],
+      })) === true
+    );
+  } catch {
+    return false;
+  }
 }

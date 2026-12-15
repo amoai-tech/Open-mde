@@ -65,12 +65,20 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
         and (has_function_privilege(l.oid,p.oid,'EXECUTE')
           or has_function_privilege(r.oid,p.oid,'EXECUTE')))
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
-        where n.nspname in ('public','mde_private') and c.relkind in ('r','p','v','m','f')
-        and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-          or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-          or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
-          or has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
-      and not exists (select 1 from pg_namespace n where n.nspname in ('public','mde_private')
+        where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+        -- Extension scripts grant PUBLIC objects on purpose (pg_stat_statements); skip only members.
+        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass
+          and d.objid = c.oid and d.deptype = 'e')
+        and ((c.relkind in ('r','p','v','m','f')
+          and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+            or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+            or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+            or has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
+          or (c.relkind = 'S'
+          and (has_sequence_privilege(l.oid,c.oid,'USAGE,SELECT,UPDATE')
+            or has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE')))))
+      and not exists (select 1 from pg_namespace n
+        where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
         and (has_schema_privilege(l.oid,n.oid,'CREATE') or has_schema_privilege(r.oid,n.oid,'CREATE')))
       as allowed
     from pg_roles l cross join pg_roles r cross join resolver f
@@ -83,8 +91,9 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
 export async function resolvePrivateRunProfile(
   sql: SQL,
   run: AuthorizedPrivateRun,
+  clock: () => number = Date.now,
 ): Promise<string | null> {
-  if (!isCurrentAuthorizedRun(run)) return null;
+  if (!isCurrentAuthorizedRun(run, clock())) return null;
   let connection: Awaited<ReturnType<SQL["reserve"]>>;
   try {
     connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
@@ -104,7 +113,7 @@ export async function resolvePrivateRunProfile(
       `;
       return row?.id ?? null;
     });
-    return isCurrentAuthorizedRun(run) ? id : null;
+    return isCurrentAuthorizedRun(run, clock()) ? id : null;
   } catch (error) {
     // Fixed category only; never raw SQL, credentials, the subject or a token.
     throw toRentalError(error);
@@ -122,9 +131,11 @@ export async function tokenForPrivateRun(
   run: AuthorizedPrivateRun,
   tokenKey: string,
   profileId?: string | null,
+  clock: () => number = Date.now,
 ): Promise<string | null> {
-  const profile = profileId ?? (await resolvePrivateRunProfile(sql, run));
-  const now = Date.now();
+  const profile =
+    profileId ?? (await resolvePrivateRunProfile(sql, run, clock));
+  const now = clock();
   // Database tokens carry whole seconds: no positive lifetime left in the final second.
   if (
     !profile ||

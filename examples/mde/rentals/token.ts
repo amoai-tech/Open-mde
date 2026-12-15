@@ -52,7 +52,8 @@ export function mintActorToken({
   if (
     !ACTOR_TOKEN_KEY.test(key) ||
     !PROFILE_ID.test(profileId) ||
-    !Number.isFinite(now.getTime())
+    !Number.isFinite(now.getTime()) ||
+    !Number.isSafeInteger(expiresAtMs)
   )
     throw invalid();
   const issuedAt = Math.floor(now.getTime() / 1000);
