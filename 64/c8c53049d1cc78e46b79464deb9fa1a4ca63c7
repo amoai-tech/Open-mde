@@ -1,0 +1,23 @@
+docs/mde/deployment.md
+  s_e3cdb9f2a7ebd8::t_0b9e73abebb30a 103
+scripts/mde-deployment-check.mjs
+  s_e3cdb9f2a7ebd8::t_5cc5649ceef83c 50,52-53,83-86,380-382
+scripts/mde-deployment-check.test.ts
+  s_e3cdb9f2a7ebd8::t_84f97113ce30c3 65-94,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64c8c53049d1cc78e46b79464deb9fa1a4ca63c7",
+  "prompts": {},
+  "sessions": {
+    "s_e3cdb9f2a7ebd8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fc854ca-0fc4-41b8-97bf-d22211c285d2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
