@@ -24,9 +24,11 @@ In a signed-in Ask MDE conversation, search rentals and choose **Show map** on
 the native search result when available. Only returned MDE listing IDs and
 valid source coordinates become pins. Select a pin or location row, or choose
 **Fit all pins**. Missing coordinates and provider failures retain a usable
-location list; a slow map can recover when tiles arrive. After a load or API
-authentication failure, choose **Retry map** to reopen it. If the provider
-remains unavailable, use the location list or reload the page. Selecting the
+location list; a slow map can recover when tiles arrive. After a tile timeout,
+hide and show the map again or wait for the remaining tiles. A script-load or
+API authentication failure requires a page reload to retry the SDK; resolve
+configuration or billing errors first. Save any unsent draft before reloading.
+Selecting the
 same property again recenters it; an equivalent result page preserves the
 selection, while a changed page clears it and fits the new pins.
 

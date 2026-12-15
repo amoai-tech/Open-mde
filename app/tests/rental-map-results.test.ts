@@ -61,7 +61,12 @@ test("rejects duplicate or mismatched IDs, incomplete answers and non-search pay
   ).toBeUndefined();
   expect(rentalMapResults("Refused.")).toBeUndefined();
   expect(rentalMapResults({ coordinates: [6.245, -75.59] })).toBeUndefined();
-  expect(rentalMapResults(response())).toEqual({ results: [], returned: 0 });
+  expect(rentalMapResults(response())).toEqual({
+    results: [],
+    returned: 0,
+    truncated: false,
+    mayHaveMore: false,
+  });
 });
 
 test("blank title, malformed rows and bad identities do not hide valid rentals", () => {
@@ -118,4 +123,16 @@ test("case variants of the same rental UUID resolve to the canonical identity", 
   expect(rentalMapResults(response(listing))?.results[0]?.ref.recordId).toBe(
     listing.listingId,
   );
+});
+
+test("preserves the producer's partial-page flags separately from accepted rows", () => {
+  const input = response(row(1, point));
+  expect(
+    rentalMapResults({ ...input, truncated: true, mayHaveMore: true }),
+  ).toMatchObject({ returned: 1, truncated: true, mayHaveMore: true });
+  expect(rentalMapResults({ ...input, mayHaveMore: true })).toMatchObject({
+    returned: 1,
+    truncated: false,
+    mayHaveMore: true,
+  });
 });

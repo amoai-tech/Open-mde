@@ -313,8 +313,7 @@ function useMapView(): MapViewState {
     setLoadFailed(true);
   }, []);
   const toggle = () => {
-    if (loadFailed || !expanded) setLoadFailed(false);
-    setExpanded(loadFailed || !expanded);
+    setExpanded(!expanded);
   };
   return { expanded, loadFailed, toggle, fail };
 }
@@ -330,8 +329,7 @@ function MapHeading({
   available: boolean;
   view: MapViewState;
 }) {
-  let mapAction = view.expanded ? "Hide map" : "Show map";
-  if (view.loadFailed) mapAction = "Retry map";
+  const mapAction = view.expanded ? "Hide map" : "Show map";
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div>
@@ -340,11 +338,11 @@ function MapHeading({
           {pins} of {total} listings have coordinates.
         </p>
       </div>
-      {available && pins > 0 ? (
+      {available && pins > 0 && !view.loadFailed ? (
         <Button
           size="sm"
           variant="outline"
-          aria-expanded={view.expanded && !view.loadFailed}
+          aria-expanded={view.expanded}
           onClick={view.toggle}
         >
           {mapAction}
@@ -354,16 +352,7 @@ function MapHeading({
   );
 }
 
-/** Map only records returned by the caller's validated, accepted search. No fetch or geocoding. */
-export function DiscoveryMap({
-  results,
-  // Native Bun browser harness has no Vite env object; retain an explicit optional boundary.
-  apiKey = (import.meta.env as ImportMetaEnv | undefined)
-    ?.VITE_GOOGLE_MAPS_API_KEY,
-  mapId = (import.meta.env as ImportMetaEnv | undefined)
-    ?.VITE_GOOGLE_MAPS_MAP_ID,
-}: MapConfig & { results: readonly DiscoveryResult[] }) {
-  const pins = useMemo(() => mapRecords(results), [results]);
+function useMapSelection(results: readonly DiscoveryResult[]) {
   const pageKey = mapPageKey(results);
   const [selection, setSelection] = useState<Selection>();
   // Reset once when a page changes, including A -> B -> A. Equivalent arrays
@@ -374,8 +363,22 @@ export function DiscoveryMap({
   const setSelected = (key: string | undefined) => {
     setSelection(key === undefined ? undefined : { pageKey, key });
   };
+  return { pageKey, activeSelection, setSelected };
+}
+
+/** Map only records returned by the caller's validated, accepted search. No fetch or geocoding. */
+export function DiscoveryMap({
+  results,
+  // Native Bun browser harness has no Vite env object; retain an explicit optional boundary.
+  apiKey = (import.meta.env as ImportMetaEnv | undefined)
+    ?.VITE_GOOGLE_MAPS_API_KEY ?? "",
+  mapId = (import.meta.env as ImportMetaEnv | undefined)
+    ?.VITE_GOOGLE_MAPS_MAP_ID ?? "",
+}: MapConfig & { results: readonly DiscoveryResult[] }) {
+  const pins = useMemo(() => mapRecords(results), [results]);
+  const { pageKey, activeSelection, setSelected } = useMapSelection(results);
   const view = useMapView();
-  const available = Boolean(apiKey?.trim() && mapId?.trim());
+  const available = Boolean(apiKey.trim() && mapId.trim());
   const hasPins = pins.length > 0;
   const unavailable = !available || view.loadFailed;
   return (
@@ -396,9 +399,10 @@ export function DiscoveryMap({
         </p>
       )}
       {hasPins && unavailable && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Map unavailable. Use the location list below.
-        </p>
+        <div role="status" className="space-y-1 text-sm text-muted-foreground">
+          <p>Map unavailable. Use the location list below.</p>
+          {view.loadFailed && <p>Reload the page to retry Google Maps.</p>}
+        </div>
       )}
       {hasPins && !unavailable && view.expanded && apiKey && mapId && (
         <APIProvider apiKey={apiKey} onError={view.fail}>

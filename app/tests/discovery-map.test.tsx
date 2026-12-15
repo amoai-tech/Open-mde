@@ -23,6 +23,7 @@ import {
 import * as Maps from "@vis.gl/react-google-maps";
 import { createContext, useContext, useEffect } from "react";
 import { useDrawnTool } from "@/components/channels/tool-activity";
+import { TurnInFlightContext } from "@/components/gallery/streaming";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
 import { MdeRentalMapTool } from "@/lib/copilot/mde-rental-map-tool";
 import type { DiscoveryResult } from "@/lib/mde/discovery-contract";
@@ -280,22 +281,17 @@ test("provider failure leaves the grounded location list usable", () => {
     tree.getByText("Map unavailable. Use the location list below."),
   ).toBeTruthy();
   expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
-  const retry = tree.getByRole("button", { name: "Retry map" });
-  expect(retry.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(retry);
-  expect(tree.getByLabelText("Interactive Google map")).toBeTruthy();
-  expect(
-    tree
-      .getByRole("button", { name: "Hide map" })
-      .getAttribute("aria-expanded"),
-  ).toBe("true");
+  expect(tree.getByText("Reload the page to retry Google Maps.")).toBeTruthy();
+  expect(tree.queryByRole("button", { name: "Retry map" })).toBeNull();
+  expect(tree.queryByRole("button", { name: "Show map" })).toBeNull();
+  expect(fixture.provider).toHaveBeenCalledTimes(1);
   fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
   expect(tree.getByText("Selected")).toBeTruthy();
 });
 
-test("provider auth failure exposes one-click retry and keeps the location list", () => {
+test("provider auth failure requires reload and keeps the location list", () => {
   const fixture = mapsFixture();
-  const status = spyOn(Maps, "useApiLoadingStatus").mockReturnValue(
+  spyOn(Maps, "useApiLoadingStatus").mockReturnValue(
     Maps.APILoadingStatus.AUTH_FAILURE,
   );
   const tree = render(
@@ -312,10 +308,9 @@ test("provider auth failure exposes one-click retry and keeps the location list"
   expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
   fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
   expect(tree.getByText("Selected")).toBeTruthy();
-  status.mockReturnValue(Maps.APILoadingStatus.LOADED);
-  fireEvent.click(tree.getByRole("button", { name: "Retry map" }));
-  expect(tree.getByLabelText("Interactive Google map")).toBeTruthy();
-  expect(fixture.panTo).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+  expect(tree.getByText("Reload the page to retry Google Maps.")).toBeTruthy();
+  expect(tree.queryByRole("button", { name: "Retry map" })).toBeNull();
+  expect(fixture.provider).toHaveBeenCalledTimes(1);
 });
 
 test("equivalent result arrays keep selection without unsolicited camera movement", () => {
@@ -418,18 +413,26 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
     truncated: false,
     mayHaveMore: false,
   });
-  function Draw({ content = answer }: { content?: string }) {
+  function Draw({
+    content = answer,
+    pending = false,
+  }: {
+    content?: string;
+    pending?: boolean;
+  }) {
     const isDrawn = useDrawnTool();
     const renderTool = useRenderToolCall();
     return isDrawn("searchRentals")
       ? renderTool({
           toolCall: call,
-          toolMessage: {
-            id: "answer",
-            role: "tool",
-            toolCallId: call.id,
-            content,
-          },
+          toolMessage: pending
+            ? undefined
+            : {
+                id: "answer",
+                role: "tool",
+                toolCallId: call.id,
+                content,
+              },
         })
       : null;
   }
@@ -459,6 +462,16 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
       </QueryClientProvider>,
     );
   const original = JSON.parse(answer);
+  show(JSON.stringify({ ...original, truncated: true, mayHaveMore: true }));
+  await waitFor(() =>
+    expect(
+      tree.getByText(
+        "Some matching rentals may not be shown. Narrow your search for more complete results.",
+      ),
+    ).toBeTruthy(),
+  );
+  expect(tree.getByText("Actual returned listing")).toBeTruthy();
+
   show(
     JSON.stringify({
       ...original,
@@ -528,6 +541,25 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
   expect(
     tree.queryByText("Map results unavailable for this search."),
   ).toBeNull();
+  const renderPending = (live: boolean) =>
+    tree.rerender(
+      <QueryClientProvider client={client}>
+        <CopilotKitProvider>
+          <MdeRentalMapTool />
+          <TurnInFlightContext.Provider value={live}>
+            <Draw pending />
+          </TurnInFlightContext.Provider>
+        </CopilotKitProvider>
+      </QueryClientProvider>,
+    );
+  renderPending(true);
+  await waitFor(() =>
+    expect(tree.getByText("Search MDE rentals")).toBeTruthy(),
+  );
+  renderPending(false);
+  await waitFor(() =>
+    expect(tree.getByText("Search MDE rentals, interrupted")).toBeTruthy(),
+  );
   tree.unmount();
   client.clear();
 });

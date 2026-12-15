@@ -1,9 +1,10 @@
 import { useRenderTool } from "@copilotkit/react-core/v2";
 import { outcomeForPerson } from "@openbot/shared/approval-outcomes";
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { z } from "zod";
 import { InlineApproval } from "@/components/approvals/inline-approval";
 import { ToolLine } from "@/components/channels/tool-line";
+import { TurnInFlightContext } from "@/components/gallery/streaming";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
 import { rentalMapResults } from "@/lib/mde/rental-map-results";
 import { asText, refusalOf, toolResultFailed } from "@/lib/plugins/tool-result";
@@ -15,6 +16,7 @@ function RentalSearchMap({
   answer: unknown;
   complete: boolean;
 }) {
+  const live = useContext(TurnInFlightContext);
   const page = useMemo(() => rentalMapResults(answer), [answer]);
   const refusal = refusalOf(asText(answer));
   if (refusal !== undefined)
@@ -30,7 +32,8 @@ function RentalSearchMap({
       <div className="space-y-1">
         <ToolLine
           label="Search MDE rentals"
-          running={!complete}
+          running={!complete && live}
+          interrupted={!complete && !live}
           failed={toolResultFailed(answer)}
         />
         {complete ? (
@@ -41,8 +44,9 @@ function RentalSearchMap({
       </div>
     );
   }
-  const { results, returned } = page;
-  if (results.length === 0)
+  const { results, returned, truncated, mayHaveMore } = page;
+  const partial = truncated || mayHaveMore;
+  if (results.length === 0 && !partial)
     return (
       <p className="text-sm text-muted-foreground">
         No rentals matched this search.
@@ -50,6 +54,12 @@ function RentalSearchMap({
     );
   return (
     <div className="space-y-2">
+      {partial && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Some matching rentals may not be shown. Narrow your search for more
+          complete results.
+        </p>
+      )}
       {returned > results.length ? (
         <p role="status" className="text-sm text-muted-foreground">
           Showing {results.length} of {returned} returned listings.{" "}
@@ -57,7 +67,7 @@ function RentalSearchMap({
           validated.
         </p>
       ) : null}
-      <DiscoveryMap results={results} />
+      {results.length > 0 && <DiscoveryMap results={results} />}
     </div>
   );
 }

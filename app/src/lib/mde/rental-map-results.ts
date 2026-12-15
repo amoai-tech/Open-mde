@@ -99,9 +99,14 @@ function mapListing(row: z.infer<typeof listing>): DiscoveryResult | undefined {
   return result.success ? result.data : undefined;
 }
 
-export function rentalMapResults(
-  answer: unknown,
-): { results: DiscoveryResult[]; returned: number } | undefined {
+export function rentalMapResults(answer: unknown):
+  | {
+      results: DiscoveryResult[];
+      returned: number;
+      truncated: boolean;
+      mayHaveMore: boolean;
+    }
+  | undefined {
   const page = decodeSearchResult(answer);
   if (!page) return;
   const counts = countListingIds(page.listings);
@@ -124,5 +129,10 @@ export function rentalMapResults(
   }
   // A malformed non-empty page is not an empty successful search.
   if (results.length === 0 && page.returned > 0) return;
-  return { results, returned: page.returned };
+  return {
+    results,
+    returned: page.returned,
+    truncated: page.truncated,
+    mayHaveMore: page.mayHaveMore,
+  };
 }
