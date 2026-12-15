@@ -1,0 +1,104 @@
+.github/actions/secrets-preflight/action.yml
+  h_d6ab5cbf015cfa 64
+.github/runner-sizes.json
+  h_d6ab5cbf015cfa 2-3
+.github/workflows/ci.yml
+  h_d6ab5cbf015cfa 67-68,1867-1868,1904-1905,1946-1947
+.github/workflows/desktop-shell-updates.yml
+  h_d6ab5cbf015cfa 30-31
+.github/workflows/desktop.yml
+  h_d6ab5cbf015cfa 102-103,154,159-161,195-196
+.github/workflows/guards-sweep.yml
+  h_d6ab5cbf015cfa 25
+.github/workflows/guards.yml
+  h_d6ab5cbf015cfa 33
+.github/workflows/release-freeze.yml
+  h_d6ab5cbf015cfa 55
+.github/workflows/runner-image-smoke.yml
+  h_d6ab5cbf015cfa 42
+AGENTS.md
+  h_d6ab5cbf015cfa 11
+CONTRIBUTING.md
+  h_d6ab5cbf015cfa 34,56-59
+agent-langgraph-ts/src/json-modules.ts
+  h_d6ab5cbf015cfa 23,52-58
+agent-langgraph-ts/src/main.ts
+  h_d6ab5cbf015cfa 17-19
+app/src/components/approvals/bot-approval-notice.tsx
+  h_d6ab5cbf015cfa 40-42
+app/src/components/artifacts/kinds/designs.ts
+  h_d6ab5cbf015cfa 9,30
+app/src/components/artifacts/kinds/theme.tsx
+  h_d6ab5cbf015cfa 18-19
+app/src/components/artifacts/viewer/page-glimpse.tsx
+  h_d6ab5cbf015cfa 57-63,67-72,93,138,143,146-147
+app/src/components/bot-proactivity/add-focus-screen.tsx
+  h_d6ab5cbf015cfa 50,75,112-116
+app/src/components/bot-proactivity/recent-looks.tsx
+  h_d6ab5cbf015cfa 21,50-57,60-62
+app/src/components/bot-proactivity/reports-to-screen.tsx
+  h_d6ab5cbf015cfa 62
+app/src/components/bot-proactivity/schedule-screen.tsx
+  h_d6ab5cbf015cfa 60
+app/src/components/bot-proactivity/wake-up-line.ts
+  h_d6ab5cbf015cfa 13
+app/src/components/bot-profile/setup.tsx
+  h_d6ab5cbf015cfa 200
+app/src/components/bot-profile/sharing.tsx
+  h_d6ab5cbf015cfa 15,94,181-182,191-196
+app/src/components/channels/add-model-key-link.tsx
+  h_d6ab5cbf015cfa 56-60
+app/src/components/chief-of-staff/apps-screen.tsx
+  h_d6ab5cbf015cfa 26-32
+app/src/components/chief-of-staff/off-notice.tsx
+  h_d6ab5cbf015cfa 19,23,45
+app/src/components/chief-of-staff/schedule.tsx
+  h_d6ab5cbf015cfa 90-93,97,109-111
+app/src/components/chief-of-staff/settings-page.tsx
+  h_d6ab5cbf015cfa 146
+app/src/components/chief-of-staff/time-zone-notice.tsx
+  h_d6ab5cbf015cfa 51-58,84
+app/src/components/discovery/DiscoveryPage.tsx
+  h_d6ab5cbf015cfa 10,208,237,242-243
+app/src/lib/mde/discovery-route.tsx
+  h_d6ab5cbf015cfa 42-45
+app/src/lib/team-bots.ts
+  h_d6ab5cbf015cfa 23,64
+app/src/routes/-screen-guide.json
+  h_d6ab5cbf015cfa 186-193
+app/tests/discovery-page.test.tsx
+  h_d6ab5cbf015cfa 122-123,371-387
+app/tests/home-fallback-routing.test.tsx
+  h_d6ab5cbf015cfa 266,275
+app/tests/mde-discovery.test.tsx
+  h_d6ab5cbf015cfa 26
+app/tests/mde-upgrade-review.test.tsx
+  h_d6ab5cbf015cfa 1-60
+app/tests/transcript-pages.test.tsx
+  h_d6ab5cbf015cfa 292-309
+scripts/ci-watch.ts
+  h_d6ab5cbf015cfa 42,73
+scripts/flaky-tests.test.ts
+  h_d6ab5cbf015cfa 70,513
+scripts/required-checks-live.test.ts
+  h_d6ab5cbf015cfa 1,26-29,53,78-79,88,93-98,108-110
+scripts/required-checks-mde.fixture.json
+  h_d6ab5cbf015cfa 1-28
+scripts/required-checks.test.ts
+  h_d6ab5cbf015cfa 69-77,114,125-129,162-167,169
+scripts/runner-class.test.ts
+  h_d6ab5cbf015cfa 29,423-424,486,567,631,633-634,727,744,746,748
+scripts/support-window.ts
+  h_d6ab5cbf015cfa 329-331
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8258c5cf30dab9c0c204acef6aa9ff3abea99a71",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
