@@ -127,10 +127,16 @@ refused as already spent also writes one insert-only audit row (`mde-native-priv
 only, one per run) in the same private storage. Forged or unsigned requests are logged, not stored.
 
 Receipts and refusal rows are kept for 15 minutes (`prune-receipts.ts`): a claimed assertion cannot be
-replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. Every 10 minutes the process
-deletes at most 500 older rows of those two workflows only, as the restricted runtime role (it already
-has DELETE on the private schema); a failure logs one fixed line and changes nothing. No new service and
-no migration.
+replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. That leaves 270 s of margin, so
+the rule assumes the claiming replica, the database and any replaying replica agree on the time within
+270 s (NTP keeps them within milliseconds). Every 5 minutes the process deletes older rows of those two
+workflows only, in batches of 500 (at most 20 batches or 30 s per pass, about 33 signed requests per
+second sustained), as the restricted runtime role (it already has DELETE on the private schema); a
+failure logs one fixed line and changes nothing. No new service and no migration. The refusal rows are a
+short-lived breadcrumb, not a durable audit trail; ship the fixed-category log lines for that.
+
+Worst case a slow store adds to one Ask MDE request, public search included: 3 s for the claim, plus up to
+3 s for the refusal row of a spent request. Beyond that the request continues without private authority.
 
 Resume and approve routes (`approve-tool-call`, `resume-stream`) are not bound here. If SAN-1782 opens
 them to private tools, each needs its own boundary binding with a fresh signed assertion; a private tool

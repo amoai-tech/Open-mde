@@ -154,6 +154,7 @@ function identityBody(body: unknown) {
   }
 }
 
+/** Worst case a slow store adds to one Ask MDE request: this claim, plus this for a refusal row. */
 const CLAIM_TIMEOUT_MS = 3_000;
 
 /** Fixed-category line: never a run id, subject, profile, token or error text. */
@@ -228,12 +229,11 @@ export async function bindNativeAuthority(
   }
   if (!run) {
     refused("claim denied");
-    await recordPrivateRunRefusal(
-      authority.store,
-      verified,
-      "claim_denied",
-      clock,
-    );
+    // Best-effort and bounded: the audit row must never hold the request.
+    await within(
+      CLAIM_TIMEOUT_MS,
+      recordPrivateRunRefusal(authority.store, verified, "claim_denied", clock),
+    ).catch(() => false);
     return;
   }
 
