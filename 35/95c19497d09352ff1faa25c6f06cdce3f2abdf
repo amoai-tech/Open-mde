@@ -1,0 +1,30 @@
+app/package.json
+  h_19419f0c5aa8e2 40
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 1-283
+app/src/lib/copilot/mde-rental-map-tool.tsx
+  h_19419f0c5aa8e2 1-46
+app/src/lib/copilot/provider.tsx
+  h_19419f0c5aa8e2 11,32,124
+app/src/lib/mde/rental-map-results.ts
+  h_19419f0c5aa8e2 1-96
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 1-135
+app/tests/rental-map-results.test.ts
+  h_19419f0c5aa8e2 1-63
+bun.lock
+  h_19419f0c5aa8e2 52,470-471,1074-1075,1190-1191
+examples/mde/skills.yaml
+  h_19419f0c5aa8e2 17-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3595c19497d09352ff1faa25c6f06cdce3f2abdf",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
