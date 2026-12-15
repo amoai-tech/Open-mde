@@ -1,0 +1,84 @@
+.github/api-budgets.json
+  h_d6ab5cbf015cfa 3-10,15-18,27-34,39-46,51-66,75-78,87-90,96,100-288
+.github/workflows/ci-watch.yml
+  h_d6ab5cbf015cfa 62
+.github/workflows/ci.yml
+  h_d6ab5cbf015cfa 1902-1908
+.github/workflows/desktop-upgrade.yml
+  h_d6ab5cbf015cfa 27-28,66,111,116-117,148-152,154
+.github/workflows/internal-build.yml
+  h_d6ab5cbf015cfa 79,81-87,89,91,96,107,113-114
+.github/workflows/mde-tenant.yml
+  h_d6ab5cbf015cfa 82-87,94
+.github/workflows/merge-queue-sweep.yml
+  h_d6ab5cbf015cfa 42-45
+.github/workflows/opencode-review-nvidia.yml
+  h_d6ab5cbf015cfa 25
+.github/workflows/release-note-edited.yml
+  h_d6ab5cbf015cfa 37-40
+.github/workflows/security_zizmor.yml
+  h_d6ab5cbf015cfa 44-55,57-61
+.github/workflows/supersede.yml
+  h_d6ab5cbf015cfa 39-40
+.github/workflows/upstream-upgrade.yml
+  h_d6ab5cbf015cfa 274,344,349,353
+app/tests/a2ui-frame.test.tsx
+  h_d6ab5cbf015cfa 1,208-210,311-315,318-320,347-351,369-373,376-380,414-416,418-422,424-429,438-442,480-482,484-486,488-490,509-511,513-517,519-521,523-529
+app/tests/composer-keeps-draft-browser.test.tsx
+  h_d6ab5cbf015cfa 679,705,733,742-743,767
+app/tests/home-no-answer.test.tsx
+  h_d6ab5cbf015cfa 377-382,398,413,451-453,480,501-506,531-533,541-542,574-576,587-591,593-598,603-608,634-636,641-643,654-656,685-687,706-708,729-734,770-772,801-803,877-881
+scripts/api-spend.test.ts
+  h_d6ab5cbf015cfa 196-200
+scripts/ci-diagnostic-steps.test.ts
+  h_d6ab5cbf015cfa 144-149
+scripts/ci-downloads.test.ts
+  h_d6ab5cbf015cfa 114-115
+scripts/ci-fast-path.test.ts
+  h_d6ab5cbf015cfa 158,174-176
+scripts/contributor-ci.test.ts
+  h_d6ab5cbf015cfa 278,330-334
+scripts/contributor-ci.ts
+  h_d6ab5cbf015cfa 109-113
+scripts/guards-on-tip.test.ts
+  h_d6ab5cbf015cfa 310,330,342-344,347-355,394,396
+scripts/guards-on-tip.ts
+  h_d6ab5cbf015cfa 130-138
+scripts/main-is-green.test.ts
+  h_d6ab5cbf015cfa 374-377,401-406,413-419
+scripts/main-red-revert.test.ts
+  h_d6ab5cbf015cfa 144,158-160,190,192
+scripts/mde-discover-upstream.sh
+  h_d6ab5cbf015cfa 4,28,51
+scripts/mde-find-upgrade-pr.sh
+  h_d6ab5cbf015cfa 12,20
+scripts/mde-mastra-storage-smoke.sh
+  h_d6ab5cbf015cfa 18-19
+scripts/mde-upstream-release.sh
+  h_d6ab5cbf015cfa 4,11,13,22-23
+scripts/merge-queue-sweep.ts
+  h_d6ab5cbf015cfa 16-17,45
+scripts/ocr-rules.test.ts
+  h_d6ab5cbf015cfa 205,223-228
+scripts/release-note-edited.test.ts
+  h_d6ab5cbf015cfa 101-108
+scripts/release-note-edited.ts
+  h_d6ab5cbf015cfa 15-16,46,156
+scripts/supersede.test.ts
+  h_d6ab5cbf015cfa 105-109,122,143-152
+scripts/zizmor-online.test.ts
+  h_d6ab5cbf015cfa 70-79,189-220,349,385
+scripts/zizmor.sh
+  h_d6ab5cbf015cfa 17-18,51-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "584f91d1af6395f31b72ff05953e5bb93bba7439",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
