@@ -769,6 +769,7 @@ test("MDE customer navigation offers Discover and retains advanced tools without
     expect(discover.getAttribute("href")).toBe("/");
     const footer = await view.findByRole("navigation", { name: "Sections" });
     expect(links(footer).map(({ to }) => to)).toEqual([
+      "/chief-of-staff",
       "/bots",
       "/memory",
       "/artifacts",

@@ -335,7 +335,10 @@ test("MDE native agent receives the versioned full prompt with a short public ro
       };
       prompts.push(
         body.messages
-          .filter((message) => message.role === "system" || message.role === "developer")
+          .filter(
+            (message) =>
+              message.role === "system" || message.role === "developer",
+          )
           .map((message) => message.content)
           .join("\n\n"),
       );

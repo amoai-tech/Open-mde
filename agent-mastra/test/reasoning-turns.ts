@@ -9,6 +9,7 @@
  * `TURN_TOKEN` the server token and, behind OpenBot's model gateway, `TURN_ROUTE` the run's route.
  * Prints the two threads as one line of JSON.
  */
+import "../src/mastra/provider-env";
 import type { Message } from "@ag-ui/client";
 import { getRemoteAgents } from "@ag-ui/mastra";
 import { createHonoServer } from "@mastra/deployer/server";

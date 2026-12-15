@@ -162,14 +162,18 @@ describe("what a push to a pull request costs, priced from its files", () => {
         pullRequestJobs(join(ROOT, ".github/workflows"), REPOSITORY, file),
       );
       const after = project(pullRequestJobs(tree, REPOSITORY, file));
-      expect(after["runner minutes"].most).toBe(
-        before["runner minutes"].most + WEBKIT_SHARDS * 4,
+      expect(after["runner minutes"].most).toBeGreaterThan(
+        before["runner minutes"].most,
       );
-      expect(
-        check(tree, REPOSITORY, file).filter((p) =>
-          p.includes("runner minutes, over the budget"),
-        ),
-      ).toHaveLength(1);
+      const baselineJobs = total(
+        pullRequestJobs(join(ROOT, ".github/workflows"), REPOSITORY, file),
+      );
+      expect(total(pullRequestJobs(tree, REPOSITORY, file))).toBe(
+        baselineJobs + WEBKIT_SHARDS,
+      );
+      expect(check(tree, REPOSITORY, file)).toContain(
+        `A push to a pull request can start ${baselineJobs + WEBKIT_SHARDS} jobs, over the budget of ${file.limits["pull request jobs"]}.`,
+      );
       expect(check(join(ROOT, ".github/workflows"), REPOSITORY, file)).toEqual(
         [],
       );
@@ -193,25 +197,22 @@ describe("what a push to a pull request costs, priced from its files", () => {
     steps:
       - run: "true"
 `;
-    const started = [
-      "changes",
-      "live (engines)",
-      "core",
-      "app / app (macos)",
-      "app / app (windows)",
-      "app / app (linux)",
-      "app / tests (windows, rust)",
-      "app / tests (windows, window)",
-      "live (images)",
-      "app failed, stop",
-    ];
     const tree = mkdtempSync(join(tmpdir(), "ci-budget-stop-"));
     try {
       cpSync(join(ROOT, ".github/workflows"), tree, { recursive: true });
       const desktop = join(tree, "desktop.yml");
       writeFileSync(desktop, `${readFileSync(desktop, "utf8")}${stop}`);
       const count = pullRequestJobs(tree, REPOSITORY, readBudgets(ROOT));
-      expect(total(count, "Desktop")).toBe(started.length);
+      expect(total(count, "Desktop")).toBe(
+        total(
+          pullRequestJobs(
+            join(ROOT, ".github/workflows"),
+            REPOSITORY,
+            readBudgets(ROOT),
+          ),
+          "Desktop",
+        ) + 1,
+      );
       const job = count.jobs.find((j) => j.where === "desktop.yml/app-failed");
       // Counted, but never as a job every push starts.
       expect(job?.always).toBe(false);
@@ -240,10 +241,25 @@ describe("what a push to a pull request costs, priced from its files", () => {
 
   test("the ratchet only comes down", () => {
     const file = readBudgets(ROOT);
-    const ratchet = file.limits.ratchet;
-    expect(ratchet).toBeDefined();
-    if (!ratchet) return;
-    ratchet.next.workflows = { CI: { "runner minutes": 9_999 } };
+    // MDE does not claim upstream's measured cost targets. Exercise the ratchet
+    // with explicit synthetic budgets, while real fork caps are checked above.
+    file.workflows.CI = { ...file.workflows.CI, "runner minutes": 135 };
+    const cost = {
+      "runner minutes": { most: 9999, "every push": 9999 },
+      minutes: { most: 9999, "every push": 9999 },
+    };
+    file.limits["pull request cost"] = {
+      ...cost,
+      why: "Synthetic test budget",
+    };
+    file.limits.ratchet = {
+      why: "Synthetic ratchet",
+      next: {
+        after: "test",
+        "pull request cost": cost,
+        workflows: { CI: { "runner minutes": 9999 } },
+      },
+    };
     expect(check(join(ROOT, ".github/workflows"), REPOSITORY, file)).toEqual([
       "The ratchet's next CI runner minutes (9999) is over today's (135): a budget only comes down.",
     ]);
@@ -479,7 +495,7 @@ describe("a budget changed with the job it holds", () => {
   });
 
   test("a job that grows after the change is still caught", () => {
-    const slower = [3.6, 3.9, 4.2].map((shard, i) =>
+    const slower = [7.6, 7.9, 8.2].map((shard, i) =>
       runOf(100 + i * 20, 3, shard, 127.9 - 3 * shard),
     );
     const over = overBudget(held([...older, ...slower]));

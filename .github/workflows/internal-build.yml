@@ -56,6 +56,9 @@ jobs:
     name: desktop
     needs: images
     uses: $/.github/workflows/desktop-build.yml
+    permissions:
+      contents: read
+      issues: read
     with:
       ref: ${{ github.sha }}
       channel: internal

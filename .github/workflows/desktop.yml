@@ -152,6 +152,10 @@ jobs:
       # An announced release's images downloaded while the version that runs stays up, against the
       # same node, registry and proxy, with Docker as OpenBot's engine: the update afterwards
       # downloads nothing, and a disk short of room downloads nothing at all.
+      - name: Release feed live check
+        if: matrix.suite == 'images'
+        run: cargo test --locked --lib app_update::tests::live -- --ignored --test-threads=1
+        working-directory: desktop/src-tauri
       - name: Update download ahead regression tests
         if: matrix.suite == 'engines'
         run: cargo test --locked --lib update_ready::live -- --ignored --test-threads=1
@@ -191,6 +195,9 @@ jobs:
     name: app
     if: inputs.native_certification == true
     uses: $/.github/workflows/desktop-build.yml
+    permissions:
+      contents: read
+      issues: read
     with:
       ref: ${{ github.event.pull_request.head.sha || github.sha }}
       channel: internal

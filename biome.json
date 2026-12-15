@@ -22,6 +22,7 @@
       "!shared/fixtures/context-room-cases.json",
       "!app/src/typeset.css",
       "!.claude/skills/impeccable/scripts",
+      "!.agents/skills/impeccable/scripts",
       "!**/*.md",
       "!**/*.yaml",
       "!**/*.yml"

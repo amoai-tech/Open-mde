@@ -588,7 +588,10 @@ export function Composer({
     // What was typed while this conversation was being made comes in first (`handDraftOn`).
     if (draftKey && !initialSegments && !initialValue && !initialFiles?.length)
       takeHandedDrafts(draftKey);
-    return savedKey && !initialSegments && !initialValue && !initialFiles?.length
+    return savedKey &&
+      !initialSegments &&
+      !initialValue &&
+      !initialFiles?.length
       ? readSavedDraft(savedKey)
       : undefined;
   });

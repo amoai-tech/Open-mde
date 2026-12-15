@@ -397,7 +397,14 @@ function RouteComponent() {
           : {
               text: [draft.text, after.text].filter(Boolean).join("\n\n"),
               ...(mdeHome && segments
-                ? { segments: [...segments, ...(after.text ? [{ type: "text" as const, text: `\n\n${after.text}` }] : [])] }
+                ? {
+                    segments: [
+                      ...segments,
+                      ...(after.text
+                        ? [{ type: "text" as const, text: `\n\n${after.text}` }]
+                        : []),
+                    ],
+                  }
                 : {}),
               error: failureOf(
                 caught,

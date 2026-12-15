@@ -101,7 +101,6 @@
     },
     "run": 18,
     "jobs": {
-      "changes": 2,
       "core": 4,
       "live (images)": 8,
       "live (engines)": 8,

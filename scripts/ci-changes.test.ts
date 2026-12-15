@@ -2737,28 +2737,38 @@ describe("the Desktop workflow", () => {
     }
   });
 
-  test("desktop.yml: the push's parent is fetched and the workflow's name passed, to tell a release commit", () => {
-    const parsed = Bun.YAML.parse(
-      readFileSync(join(ROOT, ".github/workflows/desktop.yml"), "utf8"),
-    ) as {
-      jobs: {
-        changes: {
-          steps: {
-            id?: string;
-            with?: Record<string, string>;
-            env?: Record<string, string>;
-          }[];
-        };
+  test("MDE Desktop is opt-in for installers and runs core on native PRs; callers grant required permissions", () => {
+    const workflow = (name: string) =>
+      Bun.YAML.parse(
+        readFileSync(join(ROOT, ".github/workflows", name), "utf8"),
+      ) as {
+        on: Record<string, unknown>;
+        permissions?: Record<string, string>;
+        jobs: Record<
+          string,
+          { if?: string; uses?: string; permissions?: Record<string, string> }
+        >;
       };
-    };
-    const steps = parsed.jobs.changes.steps;
-    const checkout = steps.find((step) => step.with?.["fetch-depth"]);
-    expect(checkout?.with?.["fetch-depth"]).toContain(
-      "github.event_name == 'push' && '2'",
-    );
-    expect(
-      steps.find((step) => step.id === "decide")?.env?.WORKFLOW_NAME,
-    ).toContain("github.workflow");
+    const desktop = workflow("desktop.yml");
+    expect(desktop.on.push).toBeUndefined();
+    expect(desktop.jobs.core).toBeDefined();
+    expect(desktop.jobs.app.if).toBe("inputs.native_certification == true");
+    expect(desktop.jobs.live.if).toBe(desktop.jobs.app.if);
+    const callee = workflow("desktop-build.yml");
+    for (const file of [
+      "desktop.yml",
+      "internal-build.yml",
+      "publish-release.yml",
+    ]) {
+      const caller = workflow(file);
+      const calls = Object.values(caller.jobs).filter(
+        (job) => job.uses === "$/.github/workflows/desktop-build.yml",
+      );
+      expect(calls).toHaveLength(1);
+      for (const call of calls)
+        for (const [scope, level] of Object.entries(callee.permissions ?? {}))
+          expect((call.permissions ?? caller.permissions)?.[scope]).toBe(level);
+    }
   });
 
   test("a setup window test alone builds no app; a Rust change builds and lints", () => {
@@ -2976,13 +2986,10 @@ describe("the rules name the jobs the workflows run", () => {
           image: expect.stringMatching(pinned),
         });
     }
-    expect(naming).toEqual(
-      expect.arrayContaining([
-        "ci.yml",
-        "publish-release.yml",
-        "date-bomb.yml",
-      ]),
-    );
+    expect(
+      readFileSync(join(ROOT, ".github/workflows/publish-release.yml"), "utf8"),
+    ).toContain("uses: $/.github/workflows/ci.yml");
+    expect(naming).toEqual(expect.arrayContaining(["ci.yml", "date-bomb.yml"]));
   });
 
   test("ci.yml: runs on main's pushes and on pull requests, with no merge queue, and `verify` reports", () => {
@@ -3293,11 +3300,10 @@ describe("the rules name the jobs the workflows run", () => {
       >;
     };
     const job = parsed.jobs["app-browser-webkit"];
-    const fork =
-      "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository";
+    // MDE uses the standard runner for all PRs.
     // A fork's standard runner, and otherwise the other browser jobs' runner (its class is
     // scripts/runner-class.test.ts's).
-    expect(job?.["runs-on"]).toStartWith(`\${{ ${fork} && 'ubuntu-latest' || `);
+    expect(job?.["runs-on"]).toBe("ubuntu-latest");
     expect(job?.["runs-on"]).toBe(parsed.jobs["app-browser"]?.["runs-on"]);
     // One file per two of the runner's cores, whatever its size, as browserParallel
     // (scripts/ci-run-tests.ts): a fixed eight on 8 cores timed tests out.
@@ -3305,9 +3311,7 @@ describe("the rules name the jobs the workflows run", () => {
     // A fork's 15 s on every runner now: a loaded larger runner failed tests at 5
     // (scripts/browser-test-timeout.ts).
     expect(job?.env?.TEST_TIMEOUT_MS).toBe("15000");
-    expect(String(job?.["timeout-minutes"])).toBe(
-      `\${{ ${fork} && 60 || 30 }}`,
-    );
+    expect(String(job?.["timeout-minutes"])).toBe("60");
     const list = (job?.steps ?? [])
       .map((step) => step.run ?? "")
       .find((run) => /\bbun test --parallel\b/.test(run));
@@ -3317,7 +3321,7 @@ describe("the rules name the jobs the workflows run", () => {
     );
     // A file that marks its groups `describe.concurrent` runs four of its tests at a time on the
     // larger runners, and one at a time on a fork's 4 cores, where two files at once fill them.
-    expect(job?.env?.TEST_CONCURRENCY).toBe(`\${{ ${fork} && '1' || '4' }}`);
+    expect(job?.env?.TEST_CONCURRENCY).toBe("1");
   });
 
   test("desktop.yml: core, each platform the shared build makes, and the live tests beside them", () => {

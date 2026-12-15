@@ -474,6 +474,7 @@ jobs:
       platforms: '["macos","windows"]'
     permissions:
       contents: read
+      issues: read
 
   # The tag and the release, once the images it describes are pushed, so nothing is announced that
   # was not built. The manifest is the useful artefact: it pins the digest, so a deploy or a rollback

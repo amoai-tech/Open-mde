@@ -320,6 +320,7 @@ jobs:
     env:
       # Pinned with its checksum, from https://github.com/oasdiff/oasdiff/releases. The spec never
       # leaves the runner: the binary runs here, rather than the action, which uploads by default.
+      RELEASE_SOURCE: ${{ github.repository == 'amoai-tech/Open-mde' && 'CopilotKit/OpenBot' || github.repository }}
       OASDIFF_VERSION: 1.38.0
       OASDIFF_SHA256: 613037fd6a1d3362a1b742d6d86c338c0eb5ab3511f4942ce3948e78720ea2da
       # The deprecation window (API versioning design, section 4.3): a deprecated operation,
@@ -397,7 +398,7 @@ jobs:
       - name: The published releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/retry.sh gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --exclude-drafts --json tagName,publishedAt,isPrerelease > "$RUNNER_TEMP/releases.json"
+        run: bash scripts/retry.sh gh release list --repo "$RELEASE_SOURCE" --limit 1000 --exclude-drafts --json tagName,publishedAt,isPrerelease > "$RUNNER_TEMP/releases.json"
       # The spec of every release whose apps this tree's server still serves (scripts/support-window.ts
       # held-releases): each release of the last 12 months at or below this tree's version, and the
       # last release even once it has aged out, so a fix on a release branch is held to its own line.
@@ -429,7 +430,7 @@ jobs:
           # holds is never in the way.
           refspecs=()
           for release in "${releases[@]}"; do refspecs+=("+refs/tags/$release:refs/held-releases/$release"); done
-          bash scripts/retry.sh git fetch --no-tags --depth=1 origin "${refspecs[@]}"
+          bash scripts/retry.sh git fetch --no-tags --depth=1 "https://github.com/$RELEASE_SOURCE.git" "${refspecs[@]}"
           for release in "${releases[@]}"; do
             if ! git cat-file -e "refs/held-releases/$release:api/openapi.yaml" 2>/dev/null; then
               echo "$release has no api/openapi.yaml, so no client of it uses this API."
@@ -488,7 +489,7 @@ jobs:
       # migrations, and the release manifest it attached says which database it left.
       - name: Fetch the release tags
         if: needs.changes.outputs.release_policy == 'true'
-        run: bash scripts/retry.sh git fetch --no-tags --depth=1 --filter=blob:none origin '+refs/tags/v*:refs/tags/v*'
+        run: bash scripts/retry.sh git fetch --no-tags --depth=1 --filter=blob:none "https://github.com/$RELEASE_SOURCE.git" '+refs/tags/v*:refs/tags/v*'
       # As publishing does: every download the cosign installer makes is retried on any error.
       - name: Retry the cosign installer's downloads on any error
         if: needs.changes.outputs.release_policy == 'true'
@@ -513,6 +514,7 @@ jobs:
             echo "backend-images.env runs '$tag', not $version: its database is checked when $version is published."
           elif ! scripts/release-files.sh "$tag" "$RUNNER_TEMP/release-files"; then
             rm -rf "$RUNNER_TEMP/release-files"
+            if [ "$GITHUB_REPOSITORY" = amoai-tech/Open-mde ]; then exit 1; fi
             echo "::warning title=Release policy::The OpenBot images of $version have published no release files yet, so its database and downtime are checked when it is published."
           fi
       # One API request for all of them (scripts/release-manifests.sh): a `gh release download` each
@@ -523,7 +525,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          jq -r '.upgrade.fromVersions[]' release-policy.json | bash scripts/release-manifests.sh "$GITHUB_REPOSITORY" "$RUNNER_TEMP/release-manifests"
+          jq -r '.upgrade.fromVersions[]' release-policy.json | bash scripts/release-manifests.sh "$RELEASE_SOURCE" "$RUNNER_TEMP/release-manifests"
       - name: The release policy matches the databases its releases left
         if: needs.changes.outputs.release_policy == 'true'
         env:
