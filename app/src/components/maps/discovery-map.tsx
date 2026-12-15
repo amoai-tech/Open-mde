@@ -22,7 +22,7 @@ import { formatSelected } from "@/lib/mde/discovery-domains";
 const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 type MapRecord = { result: DiscoveryResult; point: GeoPoint; key: string };
-type Selection = { pageKey: string; key: string };
+type Selection = { pageKey: string; key: string; request: number };
 type CameraIntent = {
   pageKey: string;
   selection?: Selection;
@@ -66,6 +66,11 @@ function longitudeBounds(pins: readonly MapRecord[]) {
       east = previous;
     }
     previous = longitude;
+  }
+  if (west === east) {
+    // Keep a nonzero longitude span, including at the antimeridian.
+    west = ((west - 0.0001 + 540) % 360) - 180;
+    east = ((east + 0.0001 + 540) % 360) - 180;
   }
   return { west, east };
 }
@@ -124,7 +129,16 @@ function Camera({
   >(undefined);
   useEffect(() => {
     const last = applied.current;
-    if (!map || (last && last.map === map && last.intent === intent)) return;
+    if (
+      !map ||
+      (last &&
+        last.map === map &&
+        last.intent.pageKey === intent.pageKey &&
+        last.intent.fitRequest === intent.fitRequest &&
+        last.intent.selection?.key === intent.selection?.key &&
+        last.intent.selection?.request === intent.selection?.request)
+    )
+      return;
     applied.current = { map, intent };
     const pin = pins.find((item) => item.key === intent.selection?.key);
     if (pin) map.panTo({ lat: pin.point.lat, lng: pin.point.lng });
@@ -384,7 +398,11 @@ function useMapSelection(results: readonly DiscoveryResult[]) {
   const activeSelection =
     selection?.pageKey === pageKey ? selection : undefined;
   const setSelected = (key: string | undefined) => {
-    setSelection(key === undefined ? undefined : { pageKey, key });
+    setSelection((previous) =>
+      key === undefined
+        ? undefined
+        : { pageKey, key, request: (previous?.request ?? 0) + 1 },
+    );
   };
   return { pageKey, activeSelection, setSelected };
 }

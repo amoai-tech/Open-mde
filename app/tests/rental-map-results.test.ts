@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { rentalMapResults } from "../src/lib/mde/rental-map-results";
 
 const row = (number: number, point: unknown) => {
@@ -135,4 +135,24 @@ test("preserves the producer's partial-page flags separately from accepted rows"
     truncated: false,
     mayHaveMore: true,
   });
+});
+
+test("invalid optional price fields retain the rental without a price", () => {
+  const result = rentalMapResults(
+    response({ ...row(1, point), priceMonthly: -1, currency: "invalid" }),
+  );
+  expect(result?.results[0]?.location?.value?.lat).toBe(6.245);
+  expect(result?.results[0]?.price).toBeUndefined();
+});
+
+test("oversized encoded result emits a diagnostic without payload data", () => {
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    expect(rentalMapResults("x".repeat(1_000_001))).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      "Rental map result exceeded the character limit",
+    );
+  } finally {
+    warn.mockRestore();
+  }
 });

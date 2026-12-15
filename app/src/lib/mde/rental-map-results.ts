@@ -9,6 +9,11 @@ import {
 
 // Only the completed, canonical Mastra search result supplies map coordinates.
 // Neither model-written prose nor render_ui arguments are a source of pins.
+const location = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  accuracy: z.literal("unknown"),
+});
 const listing = z.object({
   listingId: z.guid(),
   ref: RecordRefSchema,
@@ -16,29 +21,32 @@ const listing = z.object({
     .string()
     .max(1000)
     .transform((value) => value.trim() || "Untitled listing"),
-  location: z.unknown().optional(),
+  location: location.optional().catch(undefined),
   neighborhood: z.string().max(200).nullable().optional(),
   city: z.string().max(200).nullable().optional(),
-  priceMonthly: z.unknown().optional(),
-  currency: z.unknown().optional(),
+  priceMonthly: PriceSchema.shape.amount.optional().catch(undefined),
+  currency: PriceSchema.shape.currency.optional().catch(undefined),
 });
+// Decode each row independently while retaining its raw identity for duplicate detection.
+const decodedListing = z.unknown().transform((raw) => ({
+  identity: z.object({ listingId: z.guid() }).safeParse(raw),
+  listing: listing.safeParse(raw),
+}));
 const searchResult = z.object({
-  listings: z.array(z.unknown()).max(50),
+  listings: z.array(decodedListing).max(50),
   returned: z.number().int().min(0).max(50),
   truncated: z.boolean(),
   mayHaveMore: z.boolean(),
-});
-const location = z.object({
-  latitude: z.number(),
-  longitude: z.number(),
-  accuracy: z.literal("unknown"),
 });
 
 function decodeSearchResult(answer: unknown) {
   let data = answer;
   // The native transport may carry a JSON-encoded result string.
   for (let i = 0; i < 2 && typeof data === "string"; i++) {
-    if (data.length > 1_000_000) return;
+    if (data.length > 1_000_000) {
+      console.warn("Rental map result exceeded the character limit");
+      return;
+    }
     try {
       data = JSON.parse(data);
     } catch {
@@ -51,13 +59,11 @@ function decodeSearchResult(answer: unknown) {
   return parsed.data;
 }
 
-function countListingIds(listings: readonly unknown[]) {
+function countListingIds(listings: readonly z.infer<typeof decodedListing>[]) {
   // Count stable IDs before validating the rest of the row. A malformed
   // duplicate must not silently select the other copy's coordinates.
   const counts = new Map<string, number>();
-  const identity = z.object({ listingId: z.guid() });
-  for (const raw of listings) {
-    const id = identity.safeParse(raw);
+  for (const { identity: id } of listings) {
     if (!id.success) continue;
     const key = id.data.listingId.toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -111,8 +117,7 @@ export function rentalMapResults(answer: unknown):
   if (!page) return;
   const counts = countListingIds(page.listings);
   const results: DiscoveryResult[] = [];
-  for (const raw of page.listings) {
-    const parsed = listing.safeParse(raw);
+  for (const { listing: parsed } of page.listings) {
     if (!parsed.success) continue;
     const row = parsed.data;
     const id = row.listingId.toLowerCase();

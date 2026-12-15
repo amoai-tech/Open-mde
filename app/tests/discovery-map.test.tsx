@@ -191,7 +191,12 @@ test("Fit all pins explicitly refits after panning even with no selected pin", (
   fireEvent.click(tree.getByRole("button", { name: "Fit all pins" }));
   expect(fixture.fitBounds).toHaveBeenCalledTimes(1);
   expect(fixture.fitBounds).toHaveBeenCalledWith(
-    { north: 6.3, south: 6.2, east: -75.59, west: -75.59 },
+    {
+      north: 6.3,
+      south: 6.2,
+      east: expect.closeTo(-75.5899, 6),
+      west: expect.closeTo(-75.5901, 6),
+    },
     40,
   );
 });
@@ -395,7 +400,12 @@ test("a new result page clears old selection and fits all new pins", () => {
   expect(tree.queryByText("Selected")).toBeNull();
   expect(fixture.panTo).not.toHaveBeenCalled();
   expect(fixture.fitBounds).toHaveBeenCalledWith(
-    { north: 6.4, south: 6.2, east: -75.59, west: -75.59 },
+    {
+      north: 6.4,
+      south: 6.2,
+      east: expect.closeTo(-75.5899, 6),
+      west: expect.closeTo(-75.5901, 6),
+    },
     40,
   );
 });
