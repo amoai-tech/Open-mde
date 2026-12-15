@@ -1,0 +1,29 @@
+app/src/components/maps/discovery-map.tsx
+  s_a8d51ef5dca16a::t_95ab61c809b54f 302
+app/tests/discovery-map.test.tsx
+  s_e3cdb9f2a7ebd8::t_409508df5d67ab 412-427
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a18cad92017cb0b3bb52a852b1966f33afaa64cc",
+  "prompts": {},
+  "sessions": {
+    "s_a8d51ef5dca16a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d7e7a1d7-068a-4cb6-a630-8fa5ab1b3fad",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    },
+    "s_e3cdb9f2a7ebd8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fc854ca-0fc4-41b8-97bf-d22211c285d2",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
