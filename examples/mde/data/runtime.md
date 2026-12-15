@@ -32,14 +32,14 @@ owner authorization.
    authorized real profile request.
 2. Configure its server environment:
 
-   | Variable | Value |
-   | -- | -- |
-   | MDE_OPENBOT_ORIGIN | https://mde-openbot-development.up.railway.app |
-   | MDE_IDENTITY_ISSUER | mde-native-development (stable deployment identifier, confirmed once before creating bindings) |
-   | MDE_OPENBOT_ORGANIZATION_ID | default, only after proving intended ordinary customers are members of this native scope |
-   | MDE_PROFILE_DATABASE_URL | postgresql://mde_profile_login.gczueoawsjyockieqqqg:[URL-encoded password]@aws-2-us-east-1.pooler.supabase.com:5432/postgres |
-   | MDE_PROFILE_CA_PEM | Official Supabase root CA PEM from the verified connection settings |
-   | PORT | 3002 (or the selected private service port) |
+   | Variable                    | Value                                                                                                                        |
+   | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+   | MDE_OPENBOT_ORIGIN          | https://mde-openbot-development.up.railway.app                                                                               |
+   | MDE_IDENTITY_ISSUER         | mde-native-development (stable deployment identifier, confirmed once before creating bindings)                               |
+   | MDE_OPENBOT_ORGANIZATION_ID | default, only after proving intended ordinary customers are members of this native scope                                     |
+   | MDE_PROFILE_DATABASE_URL    | postgresql://mde_profile_login.gczueoawsjyockieqqqg:[URL-encoded password]@aws-2-us-east-1.pooler.supabase.com:5432/postgres |
+   | MDE_PROFILE_CA_PEM          | Official Supabase root CA PEM from the verified connection settings                                                          |
+   | PORT                        | 3002 (or the selected private service port)                                                                                  |
 
    Supply secrets only through the approved secret store/Railway variables on
    the private service. The runtime forces verify-full, validates the exact
@@ -60,6 +60,7 @@ owner authorization.
    resets them. Run exactly one profile-service replica until a shared
    cross-replica limiter is implemented and verified. This is not an edge
    DDoS defense; a saturated global budget can temporarily affect other users.
+
 3. Credential provisioning is a separate reviewed operator action, not a
    rewrite of applied schema migrations. Reconfirm the exact target project,
    all three migration versions, backup/recovery evidence and absent/conflict
@@ -221,6 +222,8 @@ the existing browser retry handles non-2xx responses.
   documented as movable, so the ingress gets a new hostname (expected
   `mde-ingress-development.up.railway.app`). Cutover therefore changes
   `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+  including the exact new HTTPS origin as a comma-separated member of
+  `TRUSTED_ORIGINS` (preserve other authorized origins; no wildcard or path),
   `MDE_OPENBOT_ORIGIN` on Profile, and `MDE_PUBLIC_HOST` on ingress,
   and adds the new Google OAuth redirect URI (owner action;
   keep the old URI). Sessions on the old host end. Existing sign-ins on
@@ -244,7 +247,17 @@ Do not expect login or a valid-origin POST to succeed on the canary while
 OpenBot and Profile still use the old origin.
 
 After the coordinated origin change, verify a valid-origin unauthenticated
-POST returns 401, wrong origin 403, malformed authenticated body/query 400,
+POST returns 401 using the following probe (no session cookie):
+
+```bash
+origin=https://mde-ingress-development.up.railway.app
+curl -i -X POST "$origin/mde/business/profile" \
+  -H "Origin: $origin" \
+  -H "Sec-Fetch-Site: same-origin" \
+  -H "X-MDE-Profile-Request: 1"
+```
+
+Also verify wrong origin 403, malformed authenticated body/query 400,
 native Google login and OAuth redirects, cookie attribution, and authorized
 profile POST 200. Use two genuine authorized QA customer contexts to prove one
 stable UUID per customer, no duplicate profiles, logout denial and persisted
@@ -261,6 +274,7 @@ audit evidence. Only then enable the opt-in build flag.
 3. Record previous settings securely. Register the new Google callback while
    retaining the old one. In a coordinated development cutover, set
    `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+   ensuring the exact new HTTPS origin is a comma-separated trusted member; set
    `MDE_OPENBOT_ORIGIN` to the exact new HTTPS origin on Profile, and confirm
    `MDE_PUBLIC_HOST` on ingress. Redeploy affected services and verify readiness,
    then run the post-cutover authentication checks above. Rollback: restore
@@ -268,8 +282,8 @@ audit evidence. Only then enable the opt-in build flag.
    verify login on the original hostname; retain the old OAuth callback.
 4. Only after step 3 passes, build OpenBot with `VITE_MDE_PROFILE_SYNC=1`
    and verify browser-triggered profile synchronization. Rollback: build with 0.
-Do not enable profile sync, alter Railway routing, apply migrations, or use
-real credentials merely to run the local test.
+   Do not enable profile sync, alter Railway routing, apply migrations, or use
+   real credentials merely to run the local test.
 
 Official routing references: [Railway edge rules](https://docs.railway.com/networking/edge-rules),
 [private networking](https://docs.railway.com/networking/private-networking/how-it-works),

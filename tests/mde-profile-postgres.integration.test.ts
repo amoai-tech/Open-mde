@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { SQL } from "bun";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 import {
+  BUSINESS_NAMESPACE,
   createProfileHandler,
   PROFILE_PATH,
 } from "../examples/mde/data/profile-http";
@@ -12,7 +13,6 @@ import {
 import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
-const BUSINESS_NAMESPACE = "/mde/business";
 
 test.skipIf(!url)(
   "restricted database login provisions two stable profiles across concurrent replicas",
@@ -333,15 +333,8 @@ test.skipIf(!url)(
           },
         },
       });
-      const reservation = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: () => new Response(null, { status: 503 }),
-      });
-      const port = reservation.port;
-      await reservation.stop(true);
       const ingress = `mde-profile-ingress-qa-${process.pid}`;
-      const proxy = new URL(`http://127.0.0.1:${port}`);
+      let proxy!: URL;
       let started = false;
       try {
         expect((await fetch(new URL("/health", server.url))).status).toBe(200);
@@ -415,15 +408,15 @@ test.skipIf(!url)(
             "MDE ingress requires valid",
           );
         }
-        // The Railway edge range measured on 15 Dec 2026 (runtime.md) must pass the guard.
-        const railwayEdge = Bun.spawnSync([
+        // Synthetic IPv6 /80 fixture; validation does not establish edge ownership.
+        const ipv6Fixture = Bun.spawnSync([
           "docker",
           "run",
           "--rm",
           "--network",
           "none",
           "-e",
-          "MDE_TRUSTED_EDGE_CIDRS=fd12:0:8:0:a000::/80",
+          "MDE_TRUSTED_EDGE_CIDRS=2001:db8:1234:5678:9abc::/80",
           "-e",
           "MDE_PUBLIC_HOST=openbot.example.invalid",
           "-e",
@@ -438,54 +431,73 @@ test.skipIf(!url)(
           "--adapter",
           "caddyfile",
         ]);
-        expect(railwayEdge.exitCode).toBe(0);
-        const docker = Bun.spawnSync([
-          "docker",
-          "run",
-          "--rm",
-          "-d",
-          "--network",
-          "host",
-          "--name",
-          ingress,
-          "-e",
-          `PORT=${port}`,
-          "-e",
-          "MDE_INGRESS_BIND=127.0.0.1",
-          "-e",
-          "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
-          "-e",
-          "MDE_PUBLIC_HOST=openbot.example.invalid",
-          "-e",
-          `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
-          "-e",
-          `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
-          image,
-        ]);
-        expect(docker.exitCode).toBe(0);
-        started = true;
+        expect(ipv6Fixture.exitCode).toBe(0);
         let ready = false;
-        for (let i = 0; i < 40; i++) {
-          try {
-            const response = await fetch(new URL("/health", proxy), {
-              signal: AbortSignal.timeout(1000),
-            });
-            if (response.ok) {
-              expect(await response.json()).toEqual({
-                path: "/health",
-                host: "openbot.example.invalid",
-                proto: "https",
-                ip: "127.0.0.1",
-                realIp: "127.0.0.1",
-                forwarded: null,
+        // Host networking ignores Docker port publishing. Retry startup only
+        // on a confirmed bind collision, never on an application failure.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const reservation = Bun.serve({
+            hostname: "127.0.0.1",
+            port: 0,
+            fetch: () => new Response(null, { status: 503 }),
+          });
+          const port = reservation.port;
+          await reservation.stop(true);
+          proxy = new URL(`http://127.0.0.1:${port}`);
+          const docker = Bun.spawnSync([
+            "docker",
+            "run",
+            "-d",
+            "--network",
+            "host",
+            "--name",
+            ingress,
+            "-e",
+            `PORT=${port}`,
+            "-e",
+            "MDE_INGRESS_BIND=127.0.0.1",
+            "-e",
+            "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
+            "-e",
+            "MDE_PUBLIC_HOST=openbot.example.invalid",
+            "-e",
+            `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
+            "-e",
+            `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
+            image,
+          ]);
+          expect(docker.exitCode).toBe(0);
+          started = true;
+          for (let i = 0; i < 40; i++) {
+            try {
+              const response = await fetch(new URL("/health", proxy), {
+                signal: AbortSignal.timeout(1000),
               });
-              ready = true;
-              break;
+              if (response.ok) {
+                expect(await response.json()).toEqual({
+                  path: "/health",
+                  host: "openbot.example.invalid",
+                  proto: "https",
+                  ip: "127.0.0.1",
+                  realIp: "127.0.0.1",
+                  forwarded: null,
+                });
+                ready = true;
+                break;
+              }
+            } catch {
+              // Wait only for local ingress startup.
             }
-          } catch {
-            // Wait only for local ingress startup.
+            await Bun.sleep(100);
           }
-          await Bun.sleep(100);
+          if (ready) break;
+          const logs = Bun.spawnSync(["docker", "logs", ingress]);
+          const diagnostic = logs.stderr.toString() + logs.stdout.toString();
+          Bun.spawnSync(["docker", "rm", "-f", ingress]);
+          started = false;
+          if (!diagnostic.includes("address already in use")) {
+            throw new Error(`Ingress startup failed: ${diagnostic}`);
+          }
         }
         expect(ready).toBe(true);
         // The public route never exposes the private readiness handler.
@@ -802,7 +814,7 @@ test.skipIf(!url)(
           proto: "https",
         });
       } finally {
-        if (started) Bun.spawnSync(["docker", "stop", ingress]);
+        if (started) Bun.spawnSync(["docker", "rm", "-f", ingress]);
         await nativeUpstream.stop(true);
         try {
           await server.stop(true);
