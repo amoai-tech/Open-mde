@@ -1,0 +1,25 @@
+app/src/components/maps/discovery-map.tsx
+  s_e3cdb9f2a7ebd8::t_a7175ba6f9ba5c 25,70-74,132-141,401-405
+app/src/lib/mde/rental-map-results.ts
+  s_e3cdb9f2a7ebd8::t_79593ee3a557b9 12-16,24,27-28,30-34,36,46-49,62,66,120
+app/tests/discovery-map.test.tsx
+  s_e3cdb9f2a7ebd8::t_15a2092c7c8dbe 194-199,403-408
+app/tests/rental-map-results.test.ts
+  s_e3cdb9f2a7ebd8::t_3cd6f877c38175 1,139-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c2d6d3a7075a90c761df7182d8328455d1d7a167",
+  "prompts": {},
+  "sessions": {
+    "s_e3cdb9f2a7ebd8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fc854ca-0fc4-41b8-97bf-d22211c285d2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
