@@ -33,6 +33,7 @@ import { still } from "./page-still";
 import {
   alerts,
   askFirst,
+  AT_ONCE_MS,
   confirmOf,
   deferred,
   engines,
@@ -646,7 +647,7 @@ describe.skipIf(!asked)("a press on the AI connection answers at once", () => {
           { text: "Bots use it when nobody picked a model.", present: true },
         );
         console.log(`[${engine}] make default: shown in ${ms.toFixed(1)} ms`);
-        expect(ms).toBeLessThan(100);
+        expect(ms).toBeLessThan(AT_ONCE_MS);
         expect(await shows(page, { button: "Make default", count: 0 }, 0)).toBe(
           true,
         );
@@ -693,7 +694,7 @@ describe.skipIf(!asked)("a press on the AI connection answers at once", () => {
           { button: "Make default" },
           { text: "Bots use it when nobody picked a model.", present: true },
         );
-        expect(ms).toBeLessThan(100);
+        expect(ms).toBeLessThan(AT_ONCE_MS);
         server.writes.release();
         // Back as it was: not the default, its button there to press again.
         expect(
@@ -730,7 +731,7 @@ describe.skipIf(!asked)("a press on the AI connection answers at once", () => {
             button: "Disconnecting…",
             disabled: true,
           }),
-        ).toBeLessThan(100);
+        ).toBeLessThan(AT_ONCE_MS);
         expect(
           await shows(page, { text: "Make it the default", present: true }, 0),
         ).toBe(true);
