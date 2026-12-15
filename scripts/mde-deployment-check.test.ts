@@ -84,6 +84,11 @@ test("passes over a SKIPPED newest deployment only for the revision the operator
   await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
     "openbot revision mismatch",
   );
+  // Naming an older SHA is not enough: --sha must have been skipped.
+  io.deployment = (role) => [rows(role)[1]];
+  await expect(verifyDeployment(named, expected, io)).rejects.toThrow(
+    "openbot runs an older revision without a skipped deployment of --sha",
+  );
   // A skipped row alone is never a running deployment.
   io.deployment = () => [
     { id: ids.mastra, status: "SKIPPED", meta: { commitHash: sha } },

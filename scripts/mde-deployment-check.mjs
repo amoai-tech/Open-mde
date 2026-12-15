@@ -83,14 +83,15 @@ function expectedSha(target, role) {
   return target[`${role}-sha`] ?? target.sha;
 }
 
-function latestDeployment(rows, role, sha) {
+function latestDeployment(rows, role, sha, reviewed = sha) {
   // Railway lists newest first. A SKIPPED deployment never ran, so it is the
   // only status passed over; BUILDING, FAILED or REMOVED still fail closed, and
   // the running one must match the expected SHA, never an older SUCCESS.
   // https://docs.railway.com/cli/deployment
-  const latest = Array.isArray(rows)
-    ? rows.find((row) => row?.status !== "SKIPPED")
-    : undefined;
+  const running = Array.isArray(rows)
+    ? rows.findIndex((row) => row?.status !== "SKIPPED")
+    : -1;
+  const latest = running < 0 ? undefined : rows[running];
   requireCheck(
     latest?.status === "SUCCESS" && uuid.test(latest.id ?? ""),
     `${role} deployment not ready`,
@@ -100,6 +101,12 @@ function latestDeployment(rows, role, sha) {
     `${role} source revision missing or invalid`,
   );
   requireCheck(latest.meta?.commitHash === sha, `${role} revision mismatch`);
+  // An older expected revision is only valid when Railway skipped --sha itself.
+  requireCheck(
+    sha === reviewed ||
+      rows.slice(0, running).some((row) => row.meta?.commitHash === reviewed),
+    `${role} runs an older revision without a skipped deployment of --sha`,
+  );
   return latest.id;
 }
 
@@ -161,8 +168,13 @@ async function checkedDeployment(target, io, role) {
     await io.deployment(role),
     role,
     expectedSha(target, role),
+    target.sha,
   );
-  io.report(`${role}: reviewed revision deployed`);
+  io.report(
+    expectedSha(target, role) === target.sha
+      ? `${role}: reviewed revision deployed`
+      : `${role}: operator-named older revision ${expectedSha(target, role).slice(0, 9)} running; reviewed ${target.sha.slice(0, 9)} was skipped`,
+  );
   return id;
 }
 
@@ -196,6 +208,7 @@ export async function verifyDeployment(
         await io.deployment(role),
         role,
         expectedSha(target, role),
+        target.sha,
       ) === id,
       "Deployment changed during verification",
     );
