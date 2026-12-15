@@ -14,6 +14,8 @@ const clock = () => now;
 
 test("only one initial grant; verified objects cannot be cloned into authority", async () => {
   const store = await createFixtureWorkflowStore();
+  // The replay assertions below are only meaningful on a guarded, insert-only store.
+  expect(store.supportsGuardedSnapshotWrites()).toBe(true);
   const body = fixtureSignedRun("initial", undefined, undefined, now + 60_000);
   const granted = await authorizeInitialPrivateRun(
     store,

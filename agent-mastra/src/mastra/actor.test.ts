@@ -1,0 +1,86 @@
+import { describe, expect, test } from "bun:test";
+import {
+  actorResolverDatabaseConfig,
+  businessDatabaseOptions,
+} from "../../../examples/mde/rentals/db";
+import {
+  actorTokenKey,
+  mintActorToken,
+} from "../../../examples/mde/rentals/token";
+
+const ref = "gczueoawsjyockieqqqg";
+const ca = "-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----";
+const env = (url: string) => ({
+  MDE_ACTOR_RESOLVER_DATABASE_URL: url,
+  MDE_BUSINESS_CA_PEM: ca,
+});
+const pooler = `postgresql://mde_actor_resolver_login.${ref}:pw@aws-2-us-east-1.pooler.supabase.com:5432/postgres`;
+
+describe("actor resolver connection", () => {
+  test("pins the database and verified TLS whatever the environment says", () => {
+    const options = businessDatabaseOptions(
+      actorResolverDatabaseConfig(env(pooler)),
+    );
+    expect(options.database).toBe("postgres");
+    expect(options.url).toContain("sslmode=verify-full");
+    expect(options.tls.rejectUnauthorized).toBe(true);
+  });
+
+  test("refuses the business login, a foreign host, a weakened DSN or a missing CA", () => {
+    for (const bad of [
+      pooler.replace("mde_actor_resolver_login", "mde_business_login"),
+      pooler.replace("aws-2-us-east-1.pooler.supabase.com", "evil.example"),
+      `${pooler}?sslmode=require`,
+      pooler.replace(`.${ref}`, ""),
+      pooler.replace("/postgres", "/other"),
+    ])
+      expect(() => actorResolverDatabaseConfig(env(bad))).toThrow();
+    expect(() =>
+      actorResolverDatabaseConfig({
+        MDE_ACTOR_RESOLVER_DATABASE_URL: pooler,
+      }),
+    ).toThrow();
+  });
+});
+
+describe("actor token contract", () => {
+  const key = "k".repeat(40);
+  const profile = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const claims = (token: string) =>
+    JSON.parse(Buffer.from(token.split(".")[0] ?? "", "hex").toString());
+
+  test("lives at most 55 seconds and never past the run", () => {
+    const now = new Date(1_800_000_000_000);
+    expect(
+      claims(mintActorToken({ profileId: profile, key, now })),
+    ).toMatchObject({ iat: 1_800_000_000, exp: 1_800_000_055, sub: profile });
+    expect(
+      claims(
+        mintActorToken({
+          profileId: profile,
+          key,
+          now,
+          expiresAtMs: 1_800_000_010_500,
+        }),
+      ).exp,
+    ).toBe(1_800_000_010);
+  });
+
+  test("refuses a spent run, a bad key and a non-UUID profile without quoting them", () => {
+    const now = new Date(1_800_000_000_000);
+    for (const input of [
+      { profileId: profile, key, now, expiresAtMs: now.getTime() },
+      { profileId: profile, key: "short", now },
+      { profileId: "ana", key, now },
+    ])
+      expect(() => mintActorToken(input)).toThrow(
+        "Invalid MDE actor token input",
+      );
+  });
+
+  test("reads only a well-formed key from the trusted environment", () => {
+    expect(actorTokenKey({ MDE_ACTOR_TOKEN_KEY: key })).toBe(key);
+    expect(actorTokenKey({ MDE_ACTOR_TOKEN_KEY: "short" })).toBeNull();
+    expect(actorTokenKey({})).toBeNull();
+  });
+});

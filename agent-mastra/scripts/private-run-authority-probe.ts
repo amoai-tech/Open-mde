@@ -31,6 +31,16 @@ if (
 ) {
   throw new Error("Disposable private-run probe target rejected");
 }
+// Optional barrier so concurrent probes claim at the same instant, not merely both start.
+const start = process.env.MDE_QA_PRIVATE_RUN_START
+  ? Number(process.env.MDE_QA_PRIVATE_RUN_START)
+  : 0;
+if (
+  start &&
+  (!Number.isSafeInteger(start) || Math.abs(start - Date.now()) > 30_000)
+) {
+  throw new Error("Disposable private-run probe target rejected");
+}
 const port = Bun.spawnSync(["docker", "port", name, "5432/tcp"]);
 if (
   port.exitCode !== 0 ||
@@ -50,6 +60,7 @@ try {
     undefined,
     expiry,
   );
+  if (start) await Bun.sleep(Math.max(0, start - Date.now()));
   const granted = await authorizeInitialPrivateRun(
     store,
     body,

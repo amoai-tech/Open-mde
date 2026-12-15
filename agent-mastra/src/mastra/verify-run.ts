@@ -9,6 +9,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 const MAX_RUN_TTL_MS = 600_000;
+/** Signer clock may run ahead of this host by at most this much; receipts must outlive exp + this. */
+export const RUN_CLOCK_SKEW_MS = 30_000;
 const verifiedRuns = new WeakSet<object>();
 declare const verified: unique symbol;
 export type VerifiedPrivateRun = Readonly<{
@@ -128,7 +130,7 @@ function verifySignedPrivateRun(
     typeof claims.exp !== "number" ||
     !Number.isSafeInteger(claims.exp) ||
     claims.exp <= now ||
-    claims.exp - now > MAX_RUN_TTL_MS ||
+    claims.exp - now > MAX_RUN_TTL_MS + RUN_CLOCK_SKEW_MS ||
     claims.depth !== 0 ||
     record(claims.initiator)?.kind !== "person" ||
     claims.handoff !== undefined

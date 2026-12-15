@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# SAN-1780: restricted actor resolver + actor-token contract against a fresh disposable PostgreSQL.
+# Loopback only. Never connects to hosted Supabase, native OpenBot or legacy MDE.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+name="mde-actor-resolver-qa-$(id -u)-$$"
+qa_password="$(openssl rand -hex 24)"
+admin_password="$(openssl rand -hex 24)"
+token_key="$(openssl rand -hex 32)"
+image='postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675'
+trap 'docker stop "$name" >/dev/null 2>&1 || true' EXIT
+# The default database name is `postgres`, the same one the production adapter pins.
+docker run --rm -d --name "$name" --publish 127.0.0.1::5432 \
+  -e POSTGRES_PASSWORD="$admin_password" "$image" >/dev/null
+ready=false
+for _ in $(seq 1 30); do
+  if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres -d postgres; then ready=true; break; fi
+  sleep 1
+done
+test "$ready" = true
+sql() { docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
+sql <<'SQL'
+create role anon;
+create role authenticated;
+create role service_role bypassrls;
+create schema if not exists extensions;
+create extension if not exists pgcrypto schema extensions;
+SQL
+sql -1 < supabase/probes/local_rls_bootstrap.sql
+for migration in supabase/migrations/*.sql; do sql -1 < "$migration" >/dev/null; done
+# Two customers under the native issuer, plus the same subject under a foreign issuer.
+sql >/dev/null <<SQL
+insert into public.profiles(id, identity_issuer, identity_subject, email) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'mde-native-development', 'qa-ana', 'ana@example.invalid'),
+  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'mde-native-development', 'qa-carlos', 'carlos@example.invalid'),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'other-issuer', 'qa-ana', 'foreign@example.invalid');
+insert into mde_private.actor_token_keys(id, secret) values ('primary', '$token_key');
+alter role mde_actor_resolver_login login password '$qa_password';
+SQL
+port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
+[[ "$port" =~ ^[0-9]+$ ]]
+# A wrong inherited database must not redirect the adapter, which pins its own.
+PG_DATABASE=wrong_database PGDATABASE=wrong_database \
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
+MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
+MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
+  bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+# Grant drift must be refused by the resolver's own catalog audit, not trusted.
+sql -c 'grant select on public.profiles to mde_actor_resolver;' >/dev/null
+PG_DATABASE=wrong_database PGDATABASE=wrong_database MDE_ACTOR_RESOLVER_QA_DRIFT=1 \
+MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
+MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
+MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
+  bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+echo 'Restricted actor resolver, actor token contract and grant drift: PASS'

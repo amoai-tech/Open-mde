@@ -52,7 +52,8 @@ export function isCurrentAuthorizedRun(
  * Claim the initial signed run exactly once using the adapter's guarded insert.
  * The caller must already authenticate native service transport. Never use an
  * in-memory store in the customer runtime; receipts must survive all replicas
- * and restarts. Keep them at least as long as native assertions can be accepted.
+ * and restarts. Keep each receipt until its `expires` plus RUN_CLOCK_SKEW_MS; pruning older
+ * rows is a storage-owner job (SAN-1807), not done here, so a pruner can never reopen a replay.
  */
 export async function authorizeInitialPrivateRun(
   store: Store,

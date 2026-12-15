@@ -94,6 +94,32 @@ The storage smoke creates a unique disposable PostgreSQL 16 container with a loo
 
 The existing viewing SQL probe independently tests the canonical transaction and duplicate-retry behavior. It does not prove that a real OpenBot/Mastra business tool transports that same actor/key across a crash; that journey remains outstanding. The existing Mastra Docker CI job now runs the storage smoke using disposable PostgreSQL. Standalone Bun processes test missing schema USAGE, invalid TLS trust, idle connection recovery, and checkpoint restart/restore. The built image is separately tested for enabled-storage startup, health, native agent discovery, and service-token-only route denials. Hosted deployment and real native actor-aware recovery remain separate acceptance checks.
 
+## Private customer authority at the native request boundary (SAN-1780)
+
+Private authority is off unless **all** of these are set on the Ask MDE Mastra service, and the private
+workflow storage above is enabled (it is the durable replay store). Anything missing or malformed leaves
+only public rental search and details; it never stops startup.
+
+| Variable | What it is |
+| --- | --- |
+| `MDE_NATIVE_RUN_KEY` | The scoped 32-byte run key (base64) that verifies OpenBot's signed run assertion. Not OpenBot's root key. |
+| `MDE_NATIVE_BOT_ID` | The server-selected Ask MDE bot id the assertion must name. |
+| `MDE_ACTOR_RESOLVER_DATABASE_URL` | Session-pooler URL for `mde_actor_resolver_login` only (never the business or profile login). Uses `MDE_BUSINESS_CA_PEM`. |
+| `MDE_ACTOR_TOKEN_KEY` | Signs the 55 s actor token; must equal `mde_private.actor_token_keys.primary`. |
+| `MDE_NATIVE_RUN_KEY_PREVIOUS`, `MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL` | Optional rotation overlap (epoch ms, at most 10 minutes ahead). |
+
+How a request is trusted: the service token middleware runs first; then the signed assertion (bot, run,
+thread, person, expiry) is verified and held in a private `WeakMap` keyed by Mastra's per-request
+`RequestContext`, so a client-supplied `requestContext` body cannot forge it and the model never sees it.
+The first private tool call claims the run once in durable storage (insert-only; a copied request is
+denied on every replica and after restart), resolves the profile with the restricted resolver, and mints a
+token valid for at most 55 s and never past the run's expiry. A request that never calls a private tool
+touches none of this. Receipts must outlive `exp` plus 30 s of allowed signer clock skew; pruning is the
+storage owner's job and must respect that.
+
+Disposable proof: `bash supabase/probes/run_actor_resolver_local.sh` (resolver, token, 42501 denials, grant
+drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race).
+
 ## References
 
 - [Pinned upstream Core 1.87.0 and PostgreSQL domain source](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.87.0/stores/pg) — inspect adapter initialization and actual package peer constraints.

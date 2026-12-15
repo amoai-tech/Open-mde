@@ -29,6 +29,10 @@ import {
 import { reasoningTagsFetch } from "../../../shared/reasoning-tags";
 import { signingFetch } from "./gemini-signatures";
 import {
+  bindRequestAuthority,
+  createNativeAuthority,
+} from "./native-authority";
+import {
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
 } from "./private-workflow-storage";
@@ -477,6 +481,15 @@ function carriesTheServerToken(request: Request): boolean {
 }
 
 const privateWorkflowStorage = await openPrivateWorkflowStorage();
+// Private customer authority needs the durable replay store; without it, or without complete trusted
+// configuration, this stays null and every request is public discovery only.
+const nativeAuthority =
+  process.env.MDE_ASK_MDE_ENABLED === "true"
+    ? createNativeAuthority(
+        process.env,
+        await privateWorkflowStorage?.storage.getStore("workflows"),
+      )
+    : null;
 
 export const mastra = new Mastra({
   agents,
@@ -505,6 +518,8 @@ export const mastra = new Mastra({
         ) {
           return context.json({ error: "actor_required" }, 403);
         }
+        // After the service token, so only OpenBot's server can present an assertion at all.
+        await bindRequestAuthority(context, nativeAuthority);
         return next();
       },
     ],

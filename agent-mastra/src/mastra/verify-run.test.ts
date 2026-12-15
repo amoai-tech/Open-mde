@@ -138,9 +138,8 @@ describe("native v1.2.14 private-run candidate", () => {
       { runId: "other" },
       { threadId: "other" },
       { exp: now },
-      { exp: now + 600_001 },
+      { exp: now + 630_001 },
       { exp: null },
-      { exp: Infinity },
       { depth: undefined },
       { depth: 1 },
       { initiator: undefined },
@@ -177,6 +176,35 @@ describe("native v1.2.14 private-run candidate", () => {
         now,
       ),
     ).toBeNull();
+  });
+  test("tolerates a signer clock a few seconds ahead, but not beyond the bound", () => {
+    // The signer sets exp to its own clock + 600000 ms; this host may be behind it.
+    for (const ahead of [5_000, 30_000])
+      expect(
+        verifyPrivateRun(
+          request({ ...claims, exp: now + 600_000 + ahead }),
+          key,
+          claims.botId,
+          now,
+        ),
+      ).not.toBeNull();
+    expect(
+      verifyPrivateRun(
+        request({ ...claims, exp: now + 630_001 }),
+        key,
+        claims.botId,
+        now,
+      ),
+    ).toBeNull();
+  });
+  test("rejects a non-finite expiry written as raw JSON", () => {
+    const raw = JSON.stringify(claims).replace(/"exp":\d+/, '"exp":1e999');
+    expect(raw).toContain("1e999");
+    const payload = Buffer.from(raw).toString("base64url");
+    const body = request();
+    body.requestContext["ag-ui"].context[1]!.value =
+      `${payload}.${createHmac("sha256", scoped).update(payload).digest("base64url")}`;
+    expect(verifyPrivateRun(body, key, claims.botId, now)).toBeNull();
   });
   test("rejects a same-length forged signature and duplicate bot context", () => {
     const forged = request();

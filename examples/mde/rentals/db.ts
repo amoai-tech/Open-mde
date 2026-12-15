@@ -43,10 +43,24 @@ export function businessDatabaseConfig(
   );
 }
 
+/**
+ * Dedicated profile-resolver login for the native Mastra identity boundary only.
+ * Use only with connectActorResolver; never pass this to connectBusinessDatabase.
+ */
+export function actorResolverDatabaseConfig(
+  env: Record<string, string | undefined>,
+): BusinessDatabaseConfig {
+  return restrictedDatabaseConfig(
+    env,
+    "MDE_ACTOR_RESOLVER_DATABASE_URL",
+    "mde_actor_resolver_login",
+  );
+}
+
 function restrictedDatabaseConfig(
   env: Record<string, string | undefined>,
   variable: string,
-  login: "mde_business_login",
+  login: "mde_business_login" | "mde_actor_resolver_login",
 ): BusinessDatabaseConfig {
   const raw = (env[variable] ?? "").trim();
   const ca = (env[BUSINESS_DATABASE_CA_VARIABLE] ?? "").trim();

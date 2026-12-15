@@ -68,7 +68,11 @@ printf 'Generated private tables (exact):\n%s\n' "$expected"
 # SAN-1780: two separate native Bun processes race the same signed run.
 # A third fresh process must deny replay; no hosted data is contacted.
 export MDE_QA_PRIVATE_RUN_CONTAINER="$name"
-export MDE_QA_PRIVATE_RUN_EXP="$(($(date +%s%3N) + 300000))"
+# Whole seconds only: GNU-only `%N` aborts on BSD/macOS `date`.
+now_ms=$(($(date +%s) * 1000))
+export MDE_QA_PRIVATE_RUN_EXP="$((now_ms + 300000))"
+# Both probes sleep until this instant after opening storage, so their guarded inserts really race.
+export MDE_QA_PRIVATE_RUN_START="$((now_ms + 8000))"
 export MDE_MASTRA_STORAGE_TARGET=dedicated
 run scripts/private-run-authority-probe.ts >"$scratch/claim-a.log" &
 claim_a=$!
@@ -80,11 +84,11 @@ wait "$claim_b" || claim_failed=true
 if [[ "$claim_failed" == true ]]; then echo "Disposable private-run claim failed"; exit 1; fi
 test "$(grep -hxc GRANTED "$scratch/claim-a.log" "$scratch/claim-b.log" | awk '{s+=$1} END{print s}')" = 1
 test "$(grep -hxc DENIED "$scratch/claim-a.log" "$scratch/claim-b.log" | awk '{s+=$1} END{print s}')" = 1
-run scripts/private-run-authority-probe.ts >"$scratch/claim-restart.log"
+MDE_QA_PRIVATE_RUN_START= run scripts/private-run-authority-probe.ts >"$scratch/claim-restart.log"
 grep -qx DENIED "$scratch/claim-restart.log"
 test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where workflow_name='mde-native-private-run-v1'")" = 1
 printf 'Initial replay: one grant, one concurrent denial, one fresh-process denial, one durable receipt\n'
-unset MDE_QA_PRIVATE_RUN_CONTAINER MDE_QA_PRIVATE_RUN_EXP MDE_MASTRA_STORAGE_TARGET
+unset MDE_QA_PRIVATE_RUN_CONTAINER MDE_QA_PRIVATE_RUN_EXP MDE_QA_PRIVATE_RUN_START MDE_MASTRA_STORAGE_TARGET
 # Separate owner and runtime, no grants on public or ability to create objects.
 sql -Atc "select relname, pg_get_userbyid(relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mastra_private' and c.relkind='r' order by relname"
 # Runtime cannot create schema/table, alter owned tables, or access unrelated public data.
