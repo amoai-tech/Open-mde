@@ -9,7 +9,7 @@ fail() { echo "::error::$*" >&2; exit 1; }
 repo=${GITHUB_REPOSITORY:?}
 # This workflow is for GitHub.com and the official CopilotKit distribution.
 [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "Invalid GitHub repository name"
-candidates=$(gh api --paginate --slurp "repos/$repo/pulls?state=open&base=main&per_page=100" |
+candidates=$(bash "$(dirname "$0")/gh.sh" api --paginate --slurp "repos/$repo/pulls?state=open&base=main&per_page=100" |
   jq -r --arg repo "$repo" '.[][] | select((.head.repo.full_name // "" | ascii_downcase) == ($repo | ascii_downcase)) |
   select((.head.ref | startswith("upgrade/upstream-")) or (.title | test("Integrate upstream v|Upgrade.*OpenBot"; "i"))) |
   [.number,.head.sha,.html_url] | @tsv')
@@ -17,7 +17,7 @@ while IFS=$'\t' read -r number sha url; do
   [[ -n "$number" ]] || continue
   [[ "$number" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid proposal number or head SHA; cannot safely deduplicate"
   # Fetch objects only. Never check out or run a proposal's files.
-  git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet --no-tags "https://github.com/$repo.git" "refs/pull/$number/head" || fail "Cannot inspect proposal $number"
+  bash "$(dirname "$0")/retry.sh" git -c credential.helper= -c 'credential.helper=!gh auth git-credential' fetch --quiet --no-tags "https://github.com/$repo.git" "refs/pull/$number/head" || fail "Cannot inspect proposal $number"
   [[ "$(git rev-parse FETCH_HEAD)" == "$sha" ]] || {
     echo "::error::Upgrade proposal changed during inspection; retry." >&2
     exit 1

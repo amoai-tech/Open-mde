@@ -210,6 +210,22 @@ async function draw() {
   );
 }
 
+test("the page is titled Proactivity and says what it holds, with no word of routines", async () => {
+  const view = await draw();
+  await view.findByRole("switch", { name: "Proactivity for everybody" });
+  const title = view.getByRole("heading", { level: 1 });
+  expect(title.textContent).toBe("Proactivity");
+  // The page's header and its sections speak of proactivity alone: no routine is set here.
+  const header = title.closest("header");
+  expect(header?.textContent?.toLowerCase()).not.toContain("routine");
+  // The section under the title doesn't say the title again.
+  expect(
+    view
+      .getAllByRole("heading")
+      .filter((heading) => heading.textContent === "Proactivity"),
+  ).toHaveLength(1);
+});
+
 test("each Bot shows how often people took up what it raised, and its breakdown counts only, skips by reason", async () => {
   const view = await draw();
   const row = await view.findByRole("button", { name: /Inbox Bot/ });
@@ -255,9 +271,7 @@ test("the switch turns check-ins off for the organization, and the limit saves o
   await view.findByText("Off. No Bot is proactive for anybody.");
 
   fireEvent.click(view.getByRole("button", { name: /Daily limit/ }));
-  const field = await view.findByLabelText(
-    "Checks a day per Bot, for each person",
-  );
+  const field = await view.findByLabelText("Looks per person per day");
   const save = view.getByRole("button", { name: "Save" });
   /*
    * Typed, not set: the box is a Base UI input, which reads keystrokes, so `fireEvent.change` would
@@ -279,5 +293,7 @@ test("the switch turns check-ins off for the organization, and the limit saves o
       body: { proactiveDailyRuns: 12 },
     }),
   );
-  await view.findByText("Up to 12 checks a day per Bot for each person");
+  await view.findByText(
+    "Up to 12 looks a day for each person. A Chief of Staff's round counts once.",
+  );
 });

@@ -394,7 +394,9 @@ paths:
         carried on once: asked again for the same calls, started is false
         and nothing more happens. A server older than this operation answers
         not found, and the caller sends its message as before. Only a person
-        in the conversation may ask, for a Bot in it.
+        in the conversation may ask, for a Bot in it. In a group
+        conversation, only the Bot named is carried on, as the caller, and no
+        other Bot there answers.
       security:
         - webSession: []
         - appOAuth: [conversations:write]
@@ -471,6 +473,22 @@ paths:
             type: string
             minLength: 2
             maxLength: 200
+        - name: match
+          in: query
+          description: 'What q is matched against. all, the default and what a
+            server older than it always does, is the conversation''s name from
+            its Bots, what it is called, the person''s first words in it and the
+            last thing said in it. words leaves its Bots'' names out, so a
+            conversation is found only by its own words: for a search that lists
+            Bots beside conversations, where a Bot''s name would otherwise bring
+            every conversation with it. Read only with q. A client sends words
+            only where getDeployment says conversationSearchWords.'
+          schema:
+            type: string
+            enum:
+              - all
+              - words
+            default: all
         - name: botId
           in: query
           description: Only the conversations this Bot takes part in, one-Bot
@@ -683,12 +701,16 @@ paths:
       tags:
         - Conversations
       operationId: updateConversation
-      summary: Rename or pin a conversation
+      summary: Rename or pin a conversation, or change its Bot
       description: Change what the conversation is called, whether the caller has it
-        pinned, or both. Only the person who started a conversation may rename
-        it; title null, or blank, gives the name back to OpenBot to write. A pin
-        is the caller's own and moves nothing for anybody else. The answer holds
-        what was changed.
+        pinned, which Bot carries it on, or any of them. Only the person who
+        started a conversation may rename it or change its Bot; title null, or
+        blank, gives the name back to OpenBot to write. A pin is the caller's
+        own and moves nothing for anybody else. The answer holds what was
+        changed. botId is refused 404 with BOT_NOT_FOUND for a Bot the caller
+        can't use, and 409 with CONFLICT for a group conversation, a task's own
+        conversation, or one a Bot is still answering in. A client offers it
+        only where getDeployment says conversationBotChange.
       security:
         - webSession: []
         - appOAuth:
@@ -788,7 +810,11 @@ paths:
       operationId: markConversationRead
       summary: Mark a conversation read
       description: Record that the caller has the conversation open now, so nothing
-        in it counts as unread for them.
+        in it counts as unread for them. With messageId, also where they read
+        to, which the caller's list then gives as lastReadMessageId, so the
+        conversation can open again at the first message after it. Without it,
+        the list's lastReadMessageId becomes null. The body may be left out, as
+        before messageId; a body that names no message reads as no messageId.
       security:
         - webSession: []
         - appOAuth:
@@ -796,6 +822,16 @@ paths:
         - apiKey: []
       parameters:
         - $ref: './common.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkConversationReadRequest'
+            examples:
+              request:
+                value:
+                  messageId: msg_01JD8Q2X4N7K
       responses:
         '204':
           description: The conversation is read.
@@ -3100,6 +3136,8 @@ components:
             when the conversation is read by its id.
           items:
             $ref: '#/components/schemas/ConversationWork'
+        importedFrom:
+          $ref: './imports.yaml#/components/schemas/ConversationImportedFrom'
     ConversationWork:
       type: object
       description: 'Something still owed an answer in a conversation: another Bot
@@ -3241,6 +3279,16 @@ components:
             - 'null'
           format: date-time
           description: When the caller last had it open. Null for never.
+        lastReadMessageId:
+          type: [string, 'null']
+          maxLength: 500
+          description: >-
+            The newest message the caller had on screen when they last read it,
+            as their app named it to markConversationRead: where they left off.
+            A conversation with something new opens at the first message after
+            it. Null when that read named no message (never read, or read by an
+            app that doesn't say). Absent from a server that predates it. An app
+            reads null and absence alike, and opens as it did before.
         canRename:
           type: boolean
           description: Whether the caller started it, and so may rename it.
@@ -3256,6 +3304,8 @@ components:
         busy:
           type: boolean
           description: Present and true while a Bot is working in it.
+        importedFrom:
+          $ref: './imports.yaml#/components/schemas/ConversationImportedFrom'
     ConversationPage:
       type: object
       required:
@@ -3318,6 +3368,16 @@ components:
         pinned:
           type: boolean
           description: Whether the caller has it pinned.
+        botId:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: \S
+          description: The Bot that carries the conversation on from here, for a
+            conversation with one Bot. The whole conversation so far becomes
+            that Bot's own history, so every Bot, a Bot connected over AG-UI
+            included, is sent everything said before as the messages of its
+            next run. Naming the Bot it already has changes nothing.
     UpdatedConversation:
       type: object
       description: What was changed, as it now stands.
@@ -3331,6 +3391,20 @@ components:
         pinned:
           type: boolean
           description: Whether the caller has it pinned, when that was changed.
+        botIds:
+          type: array
+          description: The Bots in the conversation now, when its Bot was changed.
+          items:
+            type: string
+        name:
+          type: string
+          description: The name OpenBot gives it from its Bots now, when its Bot was
+            changed.
+        threadId:
+          type: string
+          description: The caller's own thread in the conversation now, when its Bot
+            was changed. The new Bot's history is on it, so its messages,
+            approvals and reactions name this one from here on.
     ConversationActivity:
       type: object
       additionalProperties: false
@@ -3356,6 +3430,20 @@ components:
           type: string
           format: date-time
           description: When it was said.
+    MarkConversationReadRequest:
+      type: object
+      description: Where the caller read to, when their app knows. Keys it doesn't
+        name are ignored, as every body this operation took before it was.
+      additionalProperties: true
+      properties:
+        messageId:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: >-
+            The newest message the caller has on screen in the conversation,
+            by the id its transcript gives it. The caller's list gives it back
+            as lastReadMessageId until their next read.
     ConversationBusy:
       type: object
       additionalProperties: false
@@ -4228,8 +4316,12 @@ components:
         - resolved
         - failed
         - ready_for_review
+        - stopped
       description: 'Where a task stands: waiting on the person, being worked on,
-        marked done, failed, or finished and ready to read.'
+        marked done, failed, finished and ready to read, or stopped by OpenBot
+        before its Bot finished (`stopReason` says why; a reply in its
+        conversation carries it on). An app reads a value it doesn''t know as
+        nothing to say.'
     TaskStatusFilter:
       type: string
       enum:
@@ -4238,6 +4330,7 @@ components:
         - resolved
         - failed
         - ready_for_review
+        - stopped
       description: A status listTasks is asked for, one of the values TaskStatus
         answers.
     Task:
@@ -4333,11 +4426,18 @@ components:
             result is said.
         status:
           $ref: '#/components/schemas/TaskStatus'
+        stopReason:
+          oneOf:
+            - $ref: './schedules.yaml#/components/schemas/RunStopReason'
+            - type: 'null'
+          description: Why OpenBot stopped its turn, while its status is stopped. Null
+            otherwise, and absent from a server that predates it.
         failure:
           type:
             - string
             - 'null'
-          description: Why its turn could not finish, while it is failed.
+          description: Why its turn could not finish, while it is failed, or why OpenBot
+            stopped it, in one sentence for the person, while it is stopped.
         failedAt:
           type:
             - string
@@ -5235,7 +5335,7 @@ components:
           state: returned
     ConversationPageExample:
       summary: "One page of conversations, and the last."
-      value: {"conversations": [{"id": "5f0d6c0e-2f1a-4a53-9d51-6f3d6b1f6f10", "name": "General Assistant", "botIds": ["general-assistant"], "threadId": "6f3d6b1f-6f10-8a53-9d51-5f0d6c0e2f1a", "active": true, "lastMessageAt": "2026-11-14T12:00:00.000Z", "summary": "Quarterly forecast", "opening": "Can you draft the quarterly forecast?", "lastMessage": "Here is the first draft.", "lastMessageBotId": "general-assistant", "createdAt": "2026-11-13T09:00:00.000Z", "pinned": false, "lastReadAt": "2026-11-14T12:00:05.000Z", "canRename": true, "task": false, "work": []}], "nextCursor": null}
+      value: {"conversations": [{"id": "5f0d6c0e-2f1a-4a53-9d51-6f3d6b1f6f10", "name": "General Assistant", "botIds": ["general-assistant"], "threadId": "6f3d6b1f-6f10-8a53-9d51-5f0d6c0e2f1a", "active": true, "lastMessageAt": "2026-11-14T12:00:00.000Z", "summary": "Quarterly forecast", "opening": "Can you draft the quarterly forecast?", "lastMessage": "Here is the first draft.", "lastMessageBotId": "general-assistant", "createdAt": "2026-11-13T09:00:00.000Z", "pinned": false, "lastReadAt": "2026-11-14T12:00:05.000Z", "lastReadMessageId": "msg_01JD8Q2X4N7K", "canRename": true, "task": false, "work": []}], "nextCursor": null}
     ConversationResponseExample:
       summary: "A conversation with one Bot."
       value: {"conversation": {"id": "5f0d6c0e-2f1a-4a53-9d51-6f3d6b1f6f10", "name": "General Assistant", "botIds": ["general-assistant"], "threadId": "6f3d6b1f-6f10-8a53-9d51-5f0d6c0e2f1a", "active": true, "lastMessageAt": "2026-11-14T12:00:00.000Z", "work": []}}
