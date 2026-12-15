@@ -299,7 +299,7 @@ function LocationList({
               ) : null}
               <span className="block text-xs text-muted-foreground">
                 {price
-                  ? `${price.currency} ${price.amount.toLocaleString("en")} / month · `
+                  ? `${price.currency} ${price.amount.toLocaleString("en")} / ${price.period} · `
                   : ""}
                 {point
                   ? `Location precision: ${point.precision}`

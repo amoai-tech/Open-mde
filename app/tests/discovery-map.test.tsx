@@ -409,3 +409,19 @@ test("a new result page clears old selection and fits all new pins", () => {
     40,
   );
 });
+
+test("location list displays the actual price period", () => {
+  const tree = render(
+    <DiscoveryMap
+      results={[
+        {
+          ...record("A", 6.2),
+          price: { value: { amount: 150, currency: "USD", period: "night" } },
+        },
+      ]}
+      apiKey=""
+      mapId=""
+    />,
+  );
+  expect(tree.getByText(/USD 150 \/ night/)).toBeTruthy();
+});
