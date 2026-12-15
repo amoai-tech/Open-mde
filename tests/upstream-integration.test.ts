@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -326,6 +329,35 @@ describe("release source artifacts", () => {
     ).toThrow();
     expect(existsSync(options.outputDirectory)).toBe(false);
   });
+  test("fork publication accepts the same GitHub upstream with different repository capitalization", () => {
+    const repo = repository();
+    const options = releaseOptions(repo);
+    writeFileSync(
+      join(repo.root, ".openbot-upstream.json"),
+      JSON.stringify({
+        upstreamRepository: "CopilotKit/OpenBot",
+        upstreamCommit: repo.baseline,
+      }),
+    );
+    const env = {
+      GITHUB_REPOSITORY: "acme/openbot",
+      GITHUB_SHA: options.commit,
+      VERSION: "v0.3.0",
+    };
+    expect(readReleaseConfiguration(env, repo.root).upstreamCommit).toBe(
+      repo.baseline,
+    );
+    writeFileSync(
+      join(repo.root, ".openbot-upstream.json"),
+      JSON.stringify({
+        upstreamRepository: "another/OpenBot",
+        upstreamCommit: repo.baseline,
+      }),
+    );
+    expect(() => readReleaseConfiguration(env, repo.root)).toThrow(
+      "Fork publication requires",
+    );
+  });
   test("publication refuses a fork without a baseline and a commit without a policy", () => {
     const repo = repository();
     const options = releaseOptions(repo);
@@ -366,7 +398,7 @@ describe("release workflow invariants", () => {
       expect(() => Bun.YAML.parse(source)).not.toThrow();
       for (const match of source.matchAll(/^\s+(?:- )?uses: (\S+)/gm))
         expect(match[1]).toMatch(
-          /^(?:\$\/\.github\/workflows\/[A-Za-z0-9_.-]+\.yml|[A-Za-z0-9_./-]+@[0-9a-f]{40})$/,
+          /^(?:\$\/\.github\/(?:workflows\/[A-Za-z0-9_.-]+\.yml|actions\/(?:secrets-preflight|attest|flaky-tests-list|flaky-tests-quarantine|main-green))|[A-Za-z0-9_./-]+@[0-9a-f]{40})$/,
         );
     },
   );

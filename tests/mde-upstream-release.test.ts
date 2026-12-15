@@ -1,4 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { OpenBotUpdateDot } from "@/components/admin/openbot-update-notice";
 import { SidebarGroup } from "@/components/ui/sidebar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNavigationItems } from "@/lib/navigation";
@@ -14,9 +15,12 @@ export type SettingsArea = "personal" | "admin";
  * Each side is a page of its own, with an address, drawn as the Bots and Apps pages draw their tabs
  * (`BotsNavigation`, `AppsNavigation`): a tab that is a link, so it opens in a new window too.
  *
- * Only for whoever the account menu offers Admin to, an admin. Anybody else, and anybody whose
- * role is still loading, gets no switch at all: not a lone Personal, not an Admin that leads
- * nowhere. Their Settings sidebar is as it was.
+ * It is how an admin reaches Admin from the account menu: the menu lists Settings alone, which
+ * opens on Personal, and this switch goes to Admin in one press (`StripAccount`).
+ *
+ * Only for whoever may open Admin, an admin. Anybody else, and anybody whose role is still loading,
+ * gets no switch at all: not a lone Personal, not an Admin that leads nowhere. Their Settings
+ * sidebar is as it was.
  *
  * In the list, not the header: the header keeps the app sidebar's height (see admin-sidebar.tsx).
  */
@@ -28,10 +32,10 @@ export function SettingsAreaSwitch({ area }: { area: SettingsArea }) {
       <nav aria-label="Settings or Admin">
         <Tabs value={area}>
           {/*
-           * The track takes the fill these sidebars give their chosen row. The list's own `muted`
-           * is the sidebar's color in light, so on the sidebar the track would not show.
+           * The list sits in the page's card (`CARD_BESIDE_PAGE`), so the switch is drawn as the
+           * page's own tabs are: the chosen side on `card`, the track `muted`.
            */}
-          <TabsList className="w-full bg-foreground/5">
+          <TabsList className="w-full">
             <TabsTrigger
               nativeButton={false}
               render={<Link to="/settings" />}
@@ -45,6 +49,8 @@ export function SettingsAreaSwitch({ area }: { area: SettingsArea }) {
               value="admin"
             >
               Admin
+              {/* A newer OpenBot is out: said in Admin, marked here (Metabase's dot on its Admin entry). */}
+              <OpenBotUpdateDot />
             </TabsTrigger>
           </TabsList>
         </Tabs>

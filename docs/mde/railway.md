@@ -10,8 +10,8 @@
 | Railway project | [mde-openbot-dev](https://railway.com/project/255e1f45-798c-49e1-b268-9d01b530ce39) |
 | Environment | `development` — shared live prelaunch integration |
 | Live application | [Ask MDE](https://mde-openbot-development.up.railway.app/) |
-| Local source | `/home/sk/mde-open/` |
-| Local worktrees | `/home/sk/mde-open-wt/` |
+| Local source | Configured repository checkout (see [collaboration rules](development.md)) |
+| Local worktrees | Sibling `mde-open-wt/` directory |
 | Deployment owner task | [SAN-1764](https://linear.app/amo100/issue/SAN-1764) |
 | Reliability task | [SAN-1820](https://linear.app/amo100/issue/SAN-1820) |
 
@@ -34,7 +34,7 @@ flowchart TD
 
 OpenBot owns the UI, CopilotKit runtime, tenant, native sign-in, sessions, skills and authorization. Mastra owns agent execution and business tool integration, using the existing managed framework bridge. Profile owns the narrow business-profile provisioning boundary; its private listener being healthy does not prove the browser route is active. Supabase is the canonical business-data source, not a replacement for OpenBot's operational database. CopilotKit Intelligence owns durable thread/memory services according to the installed deployment; verify its configuration, not just the PostgreSQL volume.
 
-| Setting | [mde-openbot](https://railway.com/project/255e1f45-798c-49e1-b268-9d01b530ce39/service/229bbf5d-efa2-4dc5-985f-e9336587e74c/settings?environmentId=2f058b11-c64c-4747-8008-f09a82961aee) | [mde-mastra](https://railway.com/project/255e1f45-798c-49e1-b268-9d01b530ce39/service/ef0ea4b1-2801-41e2-ade8-ec76b854161a/settings?environmentId=2f058b11-c64c-4747-8008-f09a82961aee) | [mde-profile](https://railway.com/project/255e1f45-798c-49e1-b268-9d01b530ce39/service/e87fb84e-0d1e-4611-8571-0fb272cbc721/settings?environmentId=2f058b11-c64c-4747-8008-f09a82961aee) |
+| Setting | `mde-openbot` | `mde-mastra` | `mde-profile` |
 | --- | --- | --- | --- |
 | Dockerfile | [examples/mde/Dockerfile](../../examples/mde/Dockerfile) | [agent-mastra/Dockerfile](../../agent-mastra/Dockerfile) | [examples/mde/data/Dockerfile](../../examples/mde/data/Dockerfile) |
 | Build context | Repository root | Repository root | Repository root |
@@ -45,7 +45,7 @@ OpenBot owns the UI, CopilotKit runtime, tenant, native sign-in, sessions, skill
 | Persistent volume | /var/lib/postgresql | None attached | None attached |
 | Desired GitHub source | main, no source SHA pin | main, no source SHA pin | main, no source SHA pin |
 
-The table describes the intended service contract, not a certification that every setting is currently applied. On 10 December 2026, the two runtime services were observed pinned to a PR #95 candidate; Profile followed main. Profile reported Railpack despite the checked-in Dockerfile: verify effective build selection before changing it. Mastra had IPv6 egress enabled; retain working network settings. Recheck current sources, staged changes, trigger configuration and actual deployment IDs every time.
+The table describes the intended shared development service contract, not a certification of current or preview settings. Discover the actual IDs, build selection, networking, sources, staged changes, trigger configuration and deployments for the selected environment before making changes. Preserve working network settings. Record dated observations in the existing Linear task.
 
 ## 3. Configuration: verify, do not overwrite
 
@@ -103,26 +103,28 @@ Automatic service deployments are not atomic. Maintain compatible contracts acro
 Use GitHub/Linear for scope, Railway MCP for settings and deployment history, scoped Railway CLI for SSH and local probes. Read [collaboration rules](development.md). Run from the correct checkout; do not reset dirty work.
 
 ```bash
-cd /home/sk/mde-open
+cd "$(git rev-parse --show-toplevel)"
 git status --short
 git fetch origin main
 git rev-parse origin/main
 gh pr list -R amoai-tech/Open-mde --state open
 gh run list -R amoai-tech/Open-mde --branch main --limit 5
 
-export PROJECT_ID=255e1f45-798c-49e1-b268-9d01b530ce39
-export ENVIRONMENT_ID=2f058b11-c64c-4747-8008-f09a82961aee
-export OPENBOT_SERVICE_ID=229bbf5d-efa2-4dc5-985f-e9336587e74c
-export MASTRA_SERVICE_ID=ef0ea4b1-2801-41e2-ade8-ec76b854161a
-export PROFILE_SERVICE_ID=e87fb84e-0d1e-4611-8571-0fb272cbc721
-export PUBLIC_HTTPS_ORIGIN=https://mde-openbot-development.up.railway.app
+# Set these from the intended project dashboard and scoped CLI discovery.
+: "${PROJECT_ID:?Set the authorized project UUID}"
+railway status --project "$PROJECT_ID" --environment development --json
+: "${ENVIRONMENT_ID:?Set the selected environment UUID}"
+: "${OPENBOT_SERVICE_ID:?Set OpenBot service UUID}"
+: "${MASTRA_SERVICE_ID:?Set Mastra service UUID}"
+: "${PROFILE_SERVICE_ID:?Set Profile service UUID}"
+: "${PUBLIC_HTTPS_ORIGIN:?Set the selected public HTTPS origin}"
 
 railway --version
 railway whoami --json >/dev/null
-railway status --project "$PROJECT_ID" --environment development
+railway status --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID"
 for service in mde-openbot mde-mastra mde-profile; do
   railway deployment list --project "$PROJECT_ID" \
-    --environment development --service "$service" --limit 3
+    --environment "$ENVIRONMENT_ID" --service "$service" --limit 3
 done
 curl -fsS --max-time 15 "$PUBLIC_HTTPS_ORIGIN/health"
 ```
@@ -132,7 +134,6 @@ Read back source, Dockerfile, root directory, effective build settings, network,
 ```bash
 railway api describe deploymentTriggers
 railway api describe DeploymentTrigger
-
 ```
 
 If this interface is unavailable, use the service dashboard and report unknown evidence. Do not attempt undocumented mutations.
@@ -152,7 +153,7 @@ If this interface is unavailable, use the service dashboard and report unknown e
 : "${REVIEWED_SHA:?Set the exact reviewed release SHA}"
 test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
 test -z "$(git status --porcelain)"
-bunx --bun bun@1.4.3 scripts/mde-deployment-check.mjs \
+bunx --bun "$(node -p "require('./package.json').packageManager")" scripts/mde-deployment-check.mjs \
   --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" \
   --openbot "$OPENBOT_SERVICE_ID" --mastra "$MASTRA_SERVICE_ID" \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
@@ -191,7 +192,7 @@ Use [existing QA browser runner](../../scripts/mde-qa-browser.mjs), current test
 | Profile startup / sync | Effective build, /ready and dedicated DB identity; verify actual same-origin route before enabling browser sync. |
 | Lost chat / history | Native persistence and Intelligence replay; inspect mounted volume and identity; do not replace volumes. |
 
-Read scoped deployment logs using `railway logs --project "$PROJECT_ID" --environment development --service mde-mastra --lines 100` (repeat with affected service). Sanitize locally before sharing. Check native Observability metrics and alerts; compare actual limits, baseline and peaks before scaling. Startup healthchecks are not continuous uptime monitors. OpenBot has an attached volume: brief replacement downtime is possible; do not add replicas sharing it. Confirm daily backups actually complete and alert delivery works. Preserve the matching encryption key.
+Read scoped deployment logs using `railway logs --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" --service mde-mastra --lines 100` (repeat with affected service). Sanitize locally before sharing. Check native Observability metrics and alerts; compare actual limits, baseline and peaks before scaling. Startup healthchecks are not continuous uptime monitors. OpenBot has an attached volume: brief replacement downtime is possible; do not add replicas sharing it. Confirm daily backups actually complete and alert delivery works. Preserve the matching encryption key.
 
 On failure: stop rollout, identify first failing boundary, preserve evidence, have the authorized operator restore compatible previous images and variables (Railway rollback retention applies), verify source/trigger state and re-run health plus relevant customer checks. Image rollback does not restore data. Restore databases only through an explicitly authorized, rehearsed isolated recovery plan. Never use the active or Fintech volume as a restore test.
 
@@ -199,7 +200,7 @@ On failure: stop rollout, identify first failing boundary, preserve evidence, ha
 
 Record in existing Linear task/PR: full reviewed SHA, service/deployment IDs and actual runtime versions, CI links, source/trigger read-back, before/after health and data evidence, screenshots/traces stored privately, recovery reference, unresolved defects and next action. Do not mark Done from Online, health 200, local tests or one QA account alone. Delete only your own clean unused merged worktree after proving all commits preserved. No public launch without explicit owner authorization.
 
-The existing verifier checks source branch, permanent pin, trigger evidence and CI gating before the strict runtime checks. Append `--source-policy-only` to the scoped verifier command in section 6 to inspect both services even during a temporary candidate deployment. This mode does not certify runtime, customer acceptance or Profile. Empty trigger evidence fails certification; inspect the dashboard and subsequent real deployment events. Track unresolved drift and the next observed normal release under SAN-1820.
+In default mode, the verifier runs exact-revision runtime and public-health probes, checks source branch, pin, trigger evidence and CI gating, then rechecks deployment identities before success. Use `--runtime-only` for an authorized temporary candidate or controlled rollout with paused triggers; it does not certify source policy. Append `--source-policy-only` to the scoped verifier command in section 6 to inspect both services even during a temporary candidate deployment. This mode does not certify runtime, customer acceptance or Profile. Empty trigger evidence fails certification; inspect the dashboard and subsequent real deployment events. Track unresolved drift and the next observed normal release under SAN-1820.
 
 ## 10. Official references and how to use them
 
@@ -209,7 +210,7 @@ The existing verifier checks source branch, permanent pin, trigger evidence and 
 | [OpenBot architecture](https://github.com/CopilotKit/OpenBot/blob/main/docs/architecture.md) | Preserve one native runtime, private networking, authorization, thread replay and isolated computers. |
 | [OpenBot configuration](https://github.com/CopilotKit/OpenBot/blob/main/docs/configuration.md) | Check actual supported variable names and auth origins, using the installed release. |
 | [OpenBot deployment](https://github.com/CopilotKit/OpenBot/blob/main/docs/deployment.md) | Use signed native images, correct parent volume and native recovery process. |
-| [Pinned OpenBot v1.2.14 guides](https://github.com/CopilotKit/OpenBot/tree/v1.2.14/docs) | Match behavior to current reviewed image pin; recheck on upgrade rather than apply upstream main blindly. |
+| [OpenBot release guides](https://github.com/CopilotKit/OpenBot/releases) | Match behavior to current reviewed image pin; recheck on upgrade rather than apply upstream main blindly. |
 | [Railway autodeploy](https://docs.railway.com/deployments/github-autodeploys) | Source and Wait for CI controls. |
 | [Railway monorepo](https://docs.railway.com/deployments/monorepo) / [watch paths](https://docs.railway.com/builds/build-configuration#configure-watch-paths) | Root build context and selective deployment. |
 | [Railway service API](https://docs.railway.com/integrations/api/manage-services) | Discover current API operations; use CLI schema and explicit target. |

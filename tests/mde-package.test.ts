@@ -77,9 +77,7 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
       expect(skill.tools).toEqual([]);
     } else {
       for (const tool of skill.tools) {
-        expect(["exa/web_search_exa", "firecrawl/firecrawl_scrape"]).toContain(
-          tool,
-        );
+        expect(["@research/search", "@research/fetch"]).toContain(tool);
       }
     }
   }

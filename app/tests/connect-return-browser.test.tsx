@@ -8,8 +8,10 @@ import type {
   Page,
 } from "playwright-core";
 import { compile } from "tailwindcss";
+import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
 import { test } from "./renderer-crash";
+import { expectSettled } from "../../tests/support/settled-read";
 
 /**
  * Connecting an app from a Bot's card, and coming back to the conversation with the app connected
@@ -44,7 +46,11 @@ const engines = (process.env.OPENBOT_APP_ENGINES ?? "chromium")
 )[];
 
 const APP_DIR = join(import.meta.dir, "..");
-const ORIGIN = "http://openbot.test";
+/**
+ * OpenBot's address: a real server on this machine (`origin` below), which answers the verifier with
+ * real redirects, as a browser's fetch must follow them; everything else on it the test answers.
+ */
+let ORIGIN = "";
 const VENDOR = "https://slack.test";
 const CONSENT = `${VENDOR}/consent`;
 const SHIM = readFileSync(
@@ -128,8 +134,28 @@ async function stylesheet(classes: string[]): Promise<string> {
 const browsers = new Map<string, Browser>();
 let script: string;
 
+/**
+ * Where the verifier's requests go: the test running now answers them (`openContext`). A route
+ * can't answer with a redirect a page's fetch follows (Playwright refuses a 3xx there in WebKit, and
+ * Chromium's fetch fails on one), so the verifier is a real server's.
+ */
+let verifier: (request: Request) => Response = () =>
+  new Response(null, { status: 404 });
+let origin: ReturnType<typeof Bun.serve> | undefined;
+
 beforeAll(async () => {
   if (!asked) return;
+  origin = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: (request) =>
+      new URL(request.url).pathname === VERIFIER
+        ? verifier(request)
+        : new Response("<!doctype html><title>OpenBot</title>", {
+            headers: { "content-type": "text/html" },
+          }),
+  });
+  ORIGIN = `http://127.0.0.1:${origin.port}`;
   script = await bundle();
   const playwright = await import("playwright-core");
   for (const engine of engines) {
@@ -143,7 +169,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const browser of browsers.values()) await browser.close();
-});
+  await origin?.stop(true);
+}, BROWSER_TEARDOWN_MS);
 
 /** Styled for everything now on the page, so a screenshot is the app as it looks. */
 async function style(page: Page) {
@@ -154,16 +181,15 @@ async function style(page: Page) {
   );
   await page.addStyleTag({ content: await stylesheet([...new Set(classes)]) });
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() =>
-    Promise.race([
-      Promise.all(
-        document
-          .getAnimations()
-          .map((motion) => motion.finished.catch(() => undefined)),
-      ),
-      new Promise((done) => setTimeout(done, 1_500)),
-    ]),
-  );
+  await page.evaluate(() => {
+    // Every motion to its end at once, as Playwright's `animations: "disabled"` does: one that
+    // ends is finished, an endless one (a spinner, a scroll-driven fade) cancelled to its start.
+    for (const motion of document.getAnimations()) {
+      if (Number.isFinite(Number(motion.effect?.getComputedTiming().endTime)))
+        motion.finish();
+      else motion.cancel();
+    }
+  });
 }
 
 async function shoot(page: Page, step: string, engine: string) {
@@ -175,12 +201,28 @@ async function shoot(page: Page, step: string, engine: string) {
   });
 }
 
-/** What the server holds, which outlasts tabs and the trip to the sign-in and back. */
-type Server = { finished: boolean; recorded: boolean; confirms: number };
+/**
+ * What the server holds, which outlasts tabs and the trip to the sign-in and back. Where each action
+ * is authorized on its own (`perAction`), the person's browser comes back to the verifier, which holds
+ * what it brought (`held`) for the window to finish; `verifies` counts the window asking.
+ */
+type Server = {
+  finished: boolean;
+  recorded: boolean;
+  confirms: number;
+  perAction: boolean;
+  /** Slack's account is connected already, and what is authorized is one action of it. */
+  connected: boolean;
+  held: boolean;
+  verifies: number;
+};
+
+const VERIFIER = "/api/plugins/arcade/verify";
 
 /**
  * Waits for something the page tells the test (a confirm, an address handed over, a message sent),
- * woken by each call the page makes rather than by a clock.
+ * woken by each call the page makes rather than by a clock. A page that never says it meets the
+ * test's own timeout: no timer of ours races it (tests/real-clock-bounds.test.ts).
  */
 function listener() {
   let wake = () => {};
@@ -194,20 +236,9 @@ function listener() {
         wake = done;
       });
     },
-    async until(holds: () => boolean, what: string, ms = 10_000) {
-      const end = Date.now() + ms;
-      while (!holds()) {
-        const left = end - Date.now();
-        if (left <= 0) throw new Error(`never heard ${what}`);
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([
-          next,
-          new Promise<void>((done) => {
-            timer = setTimeout(done, left);
-          }),
-        ]);
-        clearTimeout(timer);
-      }
+    /** Until `holds`, which the test names `what` for the reader: each wake is a call the page made. */
+    async until(holds: () => boolean, _what: string) {
+      while (!holds()) await next;
     },
   };
 }
@@ -222,6 +253,8 @@ type Listener = ReturnType<typeof listener>;
 async function openContext(
   engine: string,
   desktop: boolean,
+  perAction = false,
+  connected = false,
 ): Promise<{
   context: BrowserContext;
   page: Page;
@@ -237,11 +270,45 @@ async function openContext(
     viewport: { width: 1000, height: 760 },
     reducedMotion: "reduce",
   });
-  const server: Server = { finished: false, recorded: false, confirms: 0 };
+  const server: Server = {
+    finished: false,
+    recorded: false,
+    confirms: 0,
+    perAction,
+    connected,
+    held: false,
+    verifies: 0,
+  };
   const handed: string[] = [];
   const asks: string[] = [];
   const carried: unknown[] = [];
   const page$ = listener();
+  /*
+   * The verifier, as the personal edition answers it. The person's browser arrives with the vendor's
+   * handle, which is held and handed back to the window. The window arrives with none, and finishes
+   * the one held, or, with nothing held yet, is sent to the list with why.
+   */
+  verifier = (request) => {
+    const to = (where: string) =>
+      new Response(null, {
+        status: 303,
+        headers: { location: `${ORIGIN}${where}` },
+      });
+    if (new URL(request.url).searchParams.has("flow_id")) {
+      server.held = true;
+      return to("/desktop-return");
+    }
+    server.verifies += 1;
+    page$.heard();
+    if (!server.held) return to("/connections?authorized=missing-handle");
+    server.held = false;
+    server.recorded = true;
+    return to(
+      server.connected
+        ? "/connections/composio-slack?action=Slack.SendMessage"
+        : "/connections/composio-slack",
+    );
+  };
   await context.exposeBinding("__server", () => ({ ...server }));
   await context.exposeBinding("__confirmed", () => {
     server.confirms += 1;
@@ -269,14 +336,20 @@ async function openContext(
        window.__openbotNavigate = (to) => window.__handed(to);
        ${SHIM}`,
     );
-  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
+  const inter = join(packageDir("@fontsource-variable/inter"), "files");
   await context.route(`${ORIGIN}/**`, (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/connect-return.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(figtree, path.split("/").pop() ?? "");
+    const font = join(inter, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
+    /*
+     * The verifier, as the personal edition answers it. The person's browser arrives with the
+     * vendor's handle, which is held and handed back to the window. The window arrives with none, and
+     * finishes the one held, or, with nothing held yet, is sent to the list with why.
+     */
+    if (path === VERIFIER) return route.fallback();
     if (path.startsWith("/api/")) return route.fulfill({ status: 404 });
     return route.fulfill({
       contentType: "text/html",
@@ -288,9 +361,13 @@ async function openContext(
     const path = new URL(route.request().url()).pathname;
     if (path === "/allow") {
       server.finished = true;
+      // Per action, back to the verifier with the vendor's handle; else to the app's page.
+      const back = server.perAction
+        ? `${ORIGIN}${VERIFIER}?flow_id=flow_1`
+        : `${ORIGIN}/connections/composio-slack?status=success&connectedAccountId=ca_1`;
       return route.fulfill({
         contentType: "text/html",
-        body: `<!doctype html><script>location.replace(${JSON.stringify(`${ORIGIN}/connections/composio-slack?status=success&connectedAccountId=ca_1`)})</script>`,
+        body: `<!doctype html><script>location.replace(${JSON.stringify(back)})</script>`,
       });
     }
     return route.fulfill({
@@ -335,7 +412,7 @@ async function connectedAndCarriedOn(
     .locator('[data-app-access="composio-slack"][data-state="ready"]')
     .waitFor({ timeout: 15_000 });
   await drawn.getByText("Slack is ready now.").waitFor({ timeout: 15_000 });
-  expect(await drawn.getByRole("button").count()).toBe(0);
+  await expectSettled(() => drawn.getByRole("button").count()).toBe(0);
   await page$.until(() => carried.length > 0, "the server carry the Bot on");
   expect(carried).toEqual([
     { botId: "assistant", apps: ["Slack"], toolCallIds: ["call-1"] },
@@ -343,7 +420,7 @@ async function connectedAndCarriedOn(
   await still(page);
   expect(carried).toHaveLength(1);
   expect(asks).toEqual([]);
-  expect(await page.getByText(CARRY_ON).count()).toBe(0);
+  await expectSettled(() => page.getByText(CARRY_ON).count()).toBe(0);
 }
 
 describe.skipIf(!asked)("Coming back from connecting an app", () => {
@@ -389,6 +466,127 @@ describe.skipIf(!asked)("Coming back from connecting an app", () => {
         expect(server.recorded).toBe(true);
         await shoot(page, "desktop-back", engine);
         // Nothing more was handed to the browser: no second sign-in.
+        expect(handed).toEqual([CONSENT]);
+      } finally {
+        await context.close();
+      }
+    }, 120_000);
+
+    /*
+     * Where each action is authorized on its own, the consent ends at the verifier, and in OpenBot
+     * Desktop the window asks the verifier to finish what the person's browser brought back. It
+     * asked once, on the first return: a look at the window mid-sign-in found nothing held, and the
+     * real return later was never finished. The same early return as Jerel's, on the other path.
+     */
+    test(`in OpenBot Desktop, where each action is authorized on its own, a look at the window mid-sign-in doesn't lose it: back from the browser, the verifier finishes it and the Bot carries on, in ${engine}`, async () => {
+      const opened = await openContext(engine, true, true);
+      const { context, page, server, handed, page$ } = opened;
+      try {
+        await page.goto(`${ORIGIN}/`);
+        const drawn = await card(page);
+        await drawn.getByRole("button", { name: "Connect Slack" }).click();
+        // No step of OpenBot's first: the sign-in goes straight to the browser.
+        await page$.until(() => handed.length > 0, "the sign-in handed over");
+        expect(handed).toEqual([CONSENT]);
+
+        // A look at the window while still signing in: the server holds nothing to finish yet.
+        await backToTheWindow(page);
+        await page$.until(() => server.verifies > 0, "the verifier asked");
+        await still(page);
+        expect(server.recorded).toBe(false);
+        expect(new URL(page.url()).pathname).toBe("/");
+        await shoot(page, "per-action-mid-sign-in", engine);
+
+        // Allowed in the browser, which comes back to the verifier and is handed back to the window.
+        const signIn = await context.newPage();
+        await signIn.goto(CONSENT);
+        await signIn.getByRole("link", { name: "Allow" }).click();
+        await signIn.waitForURL(`${ORIGIN}/desktop-return`);
+        await signIn.close();
+        expect(server.held).toBe(true);
+        await backToTheWindow(page);
+
+        await connectedAndCarriedOn(page, opened);
+        expect(server.recorded).toBe(true);
+        expect(server.held).toBe(false);
+        // The conversation stays where it was: finished in the background.
+        expect(new URL(page.url()).pathname).toBe("/");
+        await shoot(page, "per-action-back", engine);
+        expect(handed).toEqual([CONSENT]);
+        // Finished: a later return asks nothing more.
+        const asked = server.verifies;
+        await backToTheWindow(page);
+        await still(page);
+        expect(server.verifies).toBe(asked);
+        expect(server.confirms).toBe(0);
+      } finally {
+        await context.close();
+      }
+    }, 120_000);
+
+    /*
+     * The same early return on the app's own page, where one action at a time is authorized: the
+     * window used to open the verifier on the first return, and with nothing held yet it was sent to
+     * Connections with "That link doesn't say which authorization it finishes", and the real return
+     * was never finished.
+     */
+    test(`in OpenBot Desktop, Authorize on one action: a look at the window mid-sign-in doesn't lose it, and back from the browser the action is authorized, in ${engine}`, async () => {
+      const opened = await openContext(engine, true, true, true);
+      const { context, page, server, handed, page$ } = opened;
+      /*
+       * The page goes to the consent itself, and OpenBot Desktop's window hands a page leaving OpenBot
+       * to the person's browser and stays where it is: the vendor's pages, asked for by the window,
+       * are listed and answered with no content, which leaves the window's page where it is.
+       */
+      await page.route(`${VENDOR}/**`, (route) => {
+        handed.push(route.request().url());
+        page$.heard();
+        return route.fulfill({ status: 204 });
+      });
+      const app = `${ORIGIN}/connections/composio-slack`;
+      const action = page.locator('[data-action="Slack.SendMessage"]');
+      try {
+        await page.goto(app);
+        await action
+          .getByRole("button", { name: "Authorize" })
+          .click({ timeout: 15_000 });
+        await page.getByRole("button", { name: "Continue to consent" }).click();
+        await page$.until(() => handed.length > 0, "the consent handed over");
+        expect(handed).toEqual([CONSENT]);
+
+        // A look at the window while still signing in: nothing held, and the window stays put.
+        await backToTheWindow(page);
+        await page$.until(() => server.verifies > 0, "the verifier asked");
+        await page.waitForLoadState("load");
+        expect(server.recorded).toBe(false);
+        await action.getByRole("button", { name: "Authorize" }).waitFor();
+        expect(page.url()).toBe(app);
+        await shoot(page, "authorize-mid-sign-in", engine);
+
+        // Allowed in the browser, which comes back to the verifier and is handed back to the window.
+        const signIn = await context.newPage();
+        await signIn.goto(CONSENT);
+        await signIn.getByRole("link", { name: "Allow" }).click();
+        await signIn.waitForURL(`${ORIGIN}/desktop-return`);
+        await signIn.close();
+        expect(server.held).toBe(true);
+        // Closing the browser's page may give the window the focus already, and it is on its way.
+        await backToTheWindow(page).catch((error: Error) => {
+          if (!/context was destroyed|navigation/i.test(error.message))
+            throw error;
+        });
+
+        // Where the verifier sent the window: the app's page, with the action authorized.
+        await page.waitForURL(`${app}?action=Slack.SendMessage`, {
+          timeout: 15_000,
+        });
+        expect(server.recorded).toBe(true);
+        await action.waitFor({ timeout: 15_000 });
+        await still(page);
+        await expectSettled(() =>
+          action.getByRole("button", { name: "Authorize" }).count(),
+        ).toBe(0);
+        await shoot(page, "authorize-back", engine);
         expect(handed).toEqual([CONSENT]);
       } finally {
         await context.close();

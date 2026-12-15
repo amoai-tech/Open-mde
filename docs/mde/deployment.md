@@ -86,7 +86,7 @@ Before merging a release requiring controlled ordering, pause the existing autom
 3. With authenticated Railway CLI and a registered SSH public key (see [Railway SSH setup](https://docs.railway.com/cli/ssh)), run the pinned Bun verifier from a checkout whose model/Core pins match the reviewed revision. Replace every placeholder with the explicit authorized target:
 
 ```bash
-bunx --bun bun@1.4.3 scripts/mde-deployment-check.mjs \
+bunx --bun "$(node -p "require('./package.json').packageManager")" scripts/mde-deployment-check.mjs \
   --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" \
   --openbot "$OPENBOT_SERVICE_ID" --mastra "$MASTRA_SERVICE_ID" \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Trusted main, read-only. Scheduled runs discover only; manual runs request reviewed integration.
 set -euo pipefail
+helpers=$(cd "$(dirname "$0")" && pwd)
 repo=CopilotKit/OpenBot
 tag=${UPSTREAM_TAG:-}
 commit=${UPSTREAM_COMMIT:-}
@@ -24,7 +25,7 @@ fi
 [[ "$baseline" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid recorded baseline"
 git merge-base --is-ancestor "$baseline" "$main_commit" || fail "Recorded baseline is not an ancestor of main"
 if [[ -z "$tag" && -z "$commit" ]]; then
-  tag=$(gh api "repos/$repo/releases/latest" --jq .tag_name) || fail "Cannot discover official stable release"
+  tag=$(bash "$helpers/gh.sh" api "repos/$repo/releases/latest" --jq .tag_name) || fail "Cannot discover official stable release"
 elif [[ -z "$tag" || -z "$commit" ]]; then
   fail "Manual upgrades require both tag and commit."
 fi
@@ -47,7 +48,7 @@ trap 'rm -f -- "$manifest"' EXIT
 bash scripts/mde-upstream-release.sh "$tag" "$commit" > "$manifest"
 commit=$(jq -er .source.commit "$manifest")
 image=$(jq -er .artifacts.images.openbot.reference "$manifest")
-git fetch --no-tags "https://github.com/$repo.git" "refs/tags/$tag"
+bash "$helpers/retry.sh" git fetch --no-tags "https://github.com/$repo.git" "refs/tags/$tag"
 [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$commit" ]] || fail "Fetched release tag does not match verified commit"
 git merge-base --is-ancestor "$baseline" "$commit" || fail "Recorded baseline is not an ancestor of the target release"
 if git merge-base --is-ancestor "$commit" "$main_commit"; then

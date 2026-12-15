@@ -1,3 +1,4 @@
+import { BOT_GRANTS_READ_PATH } from "./bot-grants-api";
 import { CONVERSATIONS_PATH, problem, ROUTE_PATH } from "./conversations-api";
 import "./home-fallback-routing.fixture";
 
@@ -262,7 +263,7 @@ for (const refusal of [
       ]),
     );
     const hint = await view.findByText(
-      "OpenBot picks the right Bot. Type @ to choose one.",
+      "OpenBot picks the right Bot. Type @ to choose.",
     );
     expect(hint.classList.contains("invisible")).toBe(false);
     await submitHomeMessage(view, "ask analyst");
@@ -271,7 +272,7 @@ for (const refusal of [
     );
     expect(
       view
-        .getByText("OpenBot picks the right Bot. Type @ to choose one.")
+        .getByText("OpenBot picks the right Bot. Type @ to choose.")
         .classList.contains("invisible"),
     ).toBe(true);
     expect(starts).toEqual([]);
@@ -285,11 +286,15 @@ test("send opens the placeholder at once, before a Bot is picked or a channel ma
   const asked: string[] = [];
   global.fetch = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
-      // Only the writes: the page's own reads (who is signed in, the roster) are not the start.
-      if (init?.method === "POST")
-        asked.push(typeof input === "string" ? input : input.toString());
+      const url = typeof input === "string" ? input : input.toString();
+      // Only the writes: the page's own reads (who is signed in, the roster, every Bot's skills,
+      // which is a POST with the Bots in its body) are not the start.
+      if (init?.method === "POST" && url !== BOT_GRANTS_READ_PATH)
+        asked.push(url);
       // Routing never answers: whatever is on screen got there without it.
-      return new Promise<Response>(() => {});
+      if (url === ROUTE_PATH) return new Promise<Response>(() => {});
+      // The page's reads answer, as a server's do, so they never hold the page's places in flight.
+      return Response.json({ error: "Not found" }, { status: 404 });
     },
     { preconnect: originalFetch.preconnect },
   );
@@ -403,9 +408,18 @@ for (const status of [409, 500]) {
     const client = queryClientWithAgents([
       agent({ id: "default", name: "Default", visibility: "public" }),
     ]);
-    client.setQueryData(pluginKeys.skillsForAgent("default"), [
-      { slug: "first", title: "First skill", summary: "" },
-    ]);
+    // Every Bot's skills, as the one read of them all answers (`botsSkillsQueryOptions`).
+    client.setQueryData(pluginKeys.skillsForAgents(["default"]), {
+      default: [
+        {
+          slug: "first",
+          title: "First skill",
+          summary: "",
+          instructions: "",
+          tools: [],
+        },
+      ],
+    });
     const view = renderHome(client);
     const user = userEvent.setup({ document: view.container.ownerDocument });
     await user.click(await view.findByRole("textbox", { name: "Message" }));

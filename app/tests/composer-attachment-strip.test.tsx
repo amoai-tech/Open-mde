@@ -148,6 +148,22 @@ test("a text file over the extraction ceiling warns it may be read truncated", (
   expect(getByText(/· may be cut/)).toBeTruthy();
 });
 
+test("a long pasted attachment keeps its truncation explanation on its edit button", () => {
+  const { getByRole } = render(
+    <AttachmentStrip
+      files={[{ ...notes, pasted: true, mayTruncate: true }]}
+      images={[]}
+      onEdit={() => {}}
+      onRemove={() => {}}
+    />,
+  );
+  expect(
+    getByRole("button", { name: /Edit .* in the message box/ }).getAttribute(
+      "title",
+    ),
+  ).toContain("first 120,000 characters");
+});
+
 test("a picture the browser cannot draw becomes the file's tile, never an empty box", () => {
   // Pictures up to 100MB can be attached, and some will not draw in every browser (a phone's memory
   // limit, a file whose bytes are damaged). The thumbnail must then say what the file is, the way
