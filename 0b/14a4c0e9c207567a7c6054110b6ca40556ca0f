@@ -1,0 +1,25 @@
+agent-mastra/src/mastra/native-authority.ts
+  s_5fb176309928ca::t_9523ac1375b777 157,232-236
+agent-mastra/src/mastra/prune-receipts.test.ts
+  s_5fb176309928ca::t_33690b398ebf01 1-30
+agent-mastra/src/mastra/prune-receipts.ts
+  s_5fb176309928ca::t_4337b3849f02b6 7-13,20-22,28,33-34,36-40,44-57
+docs/mde/mastra-storage.md
+  s_5fb176309928ca::t_9d8f9c3667e424 130-139
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b14a4c0e9c207567a7c6054110b6ca40556ca0f",
+  "prompts": {},
+  "sessions": {
+    "s_5fb176309928ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc15d2b4-1821-48d7-8dea-551741d9a692",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
