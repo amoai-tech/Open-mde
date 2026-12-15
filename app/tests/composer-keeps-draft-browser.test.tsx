@@ -1,18 +1,18 @@
-import { isPhoenixFrame } from "./phoenix-frame";
 import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page } from "playwright-core";
 import { compile } from "tailwindcss";
 import { getGetBotResponseMock } from "@/lib/api/generated/bots/bots.msw";
+import { expectSettled } from "../../tests/support/settled-read";
+import { endWaitsAfterAll } from "../../tests/support/wait-until";
 import { personBody } from "./accounts-api";
 import { botGrantsBody } from "./bot-grants-api";
 import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
-import { test } from "./renderer-crash";
 import { addStyle } from "./page-style";
-import { endWaitsAfterAll } from "../../tests/support/wait-until";
-import { expectSettled } from "../../tests/support/settled-read";
+import { isPhoenixFrame } from "./phoenix-frame";
+import { test } from "./renderer-crash";
 
 /**
  * An unsent reply, and the files attached to it, stay with their conversation, in a real browser.
@@ -644,7 +644,9 @@ async function observeClosing(page: Page) {
   // Register the observer before the keyboard event to avoid a race with React's update.
   await detailClose(page).evaluate((node) => {
     const pane = node.closest('[data-slot="detail-pane"]')!;
-    const animated = pane.parentElement!;
+    // react-resizable-panels v4 inserts an inner layout div. The outer panel
+    // owns the animated flex width and inert attribute, not that inner div.
+    const animated = pane.closest('[data-slot="resizable-panel"]')!;
     const before = animated.getBoundingClientRect();
     // Sample inside the visible right edge of the wrapper, not the clipped close button.
     const x = Math.min(before.right, innerWidth) - 4;
@@ -699,7 +701,9 @@ async function closeDesktopDetails(page: Page, motion: string) {
   await still(page);
   expect(
     await panelTrigger(page).evaluate(
-      (node) => document.activeElement === node.parentElement,
+      (node) =>
+        document.activeElement ===
+        node.closest('[data-slot="resizable-panel"]'),
     ),
   ).toBe(true);
   await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
@@ -718,7 +722,9 @@ async function closeViaOwner(page: Page) {
   await still(page);
   expect(
     await panelTrigger(page).evaluate(
-      (node) => document.activeElement === node.parentElement,
+      (node) =>
+        document.activeElement ===
+        node.closest('[data-slot="resizable-panel"]'),
     ),
   ).toBe(true);
   await panelTrigger(page).click();
