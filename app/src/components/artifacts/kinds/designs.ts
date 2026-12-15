@@ -6,6 +6,7 @@ import {
 import type { ThemeOverride } from "@openbot/shared/artifacts/kinds";
 import { scheme } from "@openbot/tokens/scheme";
 import { createContext, useContext } from "react";
+import { mergeThemes } from "./theme";
 
 /**
  * The default look ("Ink and blue", @openbot/shared/artifacts/default-design) as the app draws it:
@@ -26,15 +27,7 @@ export function artifactTheme(...themes: (ThemeOverride | undefined)[]): {
   if (usesDefaultDesign(...themes)) {
     return { theme: DEFAULT_THEME, inDefault: true };
   }
-  const set = themes.filter((theme): theme is ThemeOverride => !!theme);
-  const merged: ThemeOverride = {};
-  for (const theme of set) {
-    Object.assign(merged, theme, {
-      colors: { ...merged.colors, ...theme.colors },
-      dark: { ...merged.dark, ...theme.dark },
-    });
-  }
-  return { theme: merged, inDefault: false };
+  return { theme: mergeThemes(...themes), inDefault: false };
 }
 
 /** Set by a deck drawn in the default, so each slide takes the default's backgrounds. */

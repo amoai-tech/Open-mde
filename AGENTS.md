@@ -8,7 +8,7 @@ See [CONTRIBUTING](CONTRIBUTING.md) for checks and [skill maintenance](docs/skil
 **Server first.** A change that needs the server lands in three steps, in this order: (a) a pull
 request with the API description only (the spec and its generated clients, no app code that calls
 it); (b) the server change that serves it; (c) the app code that calls it. Never app code before the
-server serves it: the required `server compatibility` check holds it until the server does. (a)
+server serves it: upstream requires the `server compatibility` check. MDE instead verifies the pinned official server contract with its own API and runtime checks; see CONTRIBUTING.md, MDE fork policy. (a)
 waits, pending, until (b) is ready and green, then (a) and (b) land together. Steps:
 [CONTRIBUTING.md, "Changes the server must serve"](CONTRIBUTING.md#changes-the-server-must-serve).
 

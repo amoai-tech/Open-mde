@@ -39,6 +39,7 @@ import {
   type BudgetFile,
   type Budgets,
   budgetFor,
+  ciRoot,
   fold,
   type Job,
   jobKey,
@@ -69,7 +70,7 @@ export {
   wildcard,
 } from "./ci-budget";
 
-const ROOT = join(import.meta.dir, "..");
+const ROOT = ciRoot();
 
 /**
  * The jobs that only add up the others (`verify`, and `tests` over the shards): they fail because a

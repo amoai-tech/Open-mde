@@ -37,7 +37,9 @@ type InterruptedAgent = {
 function CallArguments({ args }: { args: string }) {
   let lines: { label: string; value: string }[] | null = null;
   try {
-    lines = approvalDetails(JSON.parse(args));
+    const parsed = JSON.parse(args);
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed))
+      lines = approvalDetails(parsed);
   } catch {
     lines = null;
   }

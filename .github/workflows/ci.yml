@@ -64,18 +64,8 @@ concurrency:
   # instead of cancelling it, and skips what it passed (scripts/workflow-concurrency.test.ts).
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'ready_for_review' && (github.event.action != 'labeled' || github.event.label.name == 'full-ci' || github.event.label.name == 'release-blocker') }}
 
-# Runners. This repository's runs take Depot's runners (https://depot.dev/docs/github-actions/runner-types),
-# which have no concurrency cap: GitHub's 60 standard runners are shared across the organization, and
-# its larger runners were saturated, so jobs waited longer for a machine than they took to run
-# (measured 3-10 December 2026). Depot bills cores times minutes, so each job takes the smallest
-# runner that does not make the run meaningfully slower, measured (trial runs 49018466007 and 49018662815, 12 December 2026, against
-# main's push runs): Depot's 2 cores (`depot-ubuntu-24.04`) for the light checks, 4 for `changes`,
-# which every job waits on, the build and the memory soak, and 8 for the browser jobs and the test
-# shards. A job on more than 4 cores is listed, with what was measured, in
-# .github/runner-sizes.json (scripts/runner-class.test.ts). Pull requests from forks stay on
-# GitHub's free standard runners.
-# Every run, a release's included, takes these labels: no repository variable picks another runner
-# (scripts/ci-runners.test.ts, scripts/runner-class.test.ts).
+# MDE uses GitHub-hosted standard runners, with native Arm for image builds.
+# No paid runner pool is approved; runner policy is tested in scripts/runner-class.test.ts.
 jobs:
   # What this push has to run (scripts/ci-changes.ts). On a pull request, a job whose inputs are
   # unchanged since a commit where it passed is skipped, and `verify` reads the skip as a pass: test
@@ -1874,6 +1864,8 @@ jobs:
       - run: bash scripts/mde-mastra-storage-smoke.sh mde-mastra:ci-smoke
       - if: failure()
         uses: $/.github/actions/stop-on-failure
+        with:
+          runner: ubuntu-latest
 
   # MDE identity foundation: run the real SQL probe explicitly, not the
   # optional integration test in the generic Bun suite (which can skip).
@@ -1909,6 +1901,8 @@ jobs:
         run: bash supabase/probes/run_supabase_rebuild_local.sh
       - if: failure()
         uses: $/.github/actions/stop-on-failure
+        with:
+          runner: ubuntu-latest
 
   release-note:
     name: release note
@@ -1949,6 +1943,8 @@ jobs:
       # On a failure, cancels the run at once (.github/actions/stop-on-failure).
       - if: failure()
         uses: $/.github/actions/stop-on-failure
+        with:
+          runner: ubuntu-latest
 
 
   verify:

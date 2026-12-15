@@ -143,7 +143,7 @@ export function ChiefOfStaffSettingsPage() {
       learnMore={WHAT_IT_DOES}
       title="Chief of Staff settings"
     >
-      <ProactivityOffNotice off={off} />
+      <ProactivityOffNotice off={off} inSettings />
       <BotsSection enabled={chief !== null} off={off} />
       <ActivitySection enabled={chief !== null} />
       <ClosedSection enabled={chief !== null} />

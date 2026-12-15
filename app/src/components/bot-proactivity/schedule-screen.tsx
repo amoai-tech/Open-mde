@@ -57,7 +57,7 @@ export function ScheduleScreen({ agent }: { agent: AgentProfile }) {
             <ItemActions>
               <Button
                 render={(props) => (
-                  <Link to="/settings/chief-of-staff" {...props} />
+                  <Link to="/chief-of-staff/settings/schedule" {...props} />
                 )}
                 size="sm"
                 variant="outline"

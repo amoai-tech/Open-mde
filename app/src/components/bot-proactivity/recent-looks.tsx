@@ -18,6 +18,7 @@ import {
   botLooksQueryOptions,
   type ProactivityLook,
 } from "@/lib/bot-proactivity/queries";
+import { loadFailure } from "@/lib/load-failure";
 import type { ProactiveSetting } from "@/lib/proactive";
 import { relativeTime } from "@/lib/relative-time";
 import { activityLookRun, lookWaitsOnYou } from "@/lib/tasks-list/paused-run";
@@ -46,9 +47,19 @@ export function RecentLooks({
       }));
   return (
     <PageSection title="Recent looks">
+      {looks.error ? (
+        <p className="mt-2 text-destructive text-sm" role="alert">
+          {loadFailure(
+            looks.error,
+            "Could not load recent looks. Showing the last recorded checks.",
+          )}
+        </p>
+      ) : null}
       {rows.length === 0 ? (
         <p className="mt-2 text-muted-foreground text-sm">
-          It hasn't looked yet.
+          {looks.error
+            ? "No last recorded checks are available."
+            : "It hasn't looked yet."}
         </p>
       ) : (
         <PageRows>

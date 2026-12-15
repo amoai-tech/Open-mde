@@ -20,6 +20,7 @@ import { type ResolveHookSync, registerHooks } from "node:module";
 
 /** This engine's own package, whose node_modules a shared module's packages are found in. */
 const ENGINE = new URL("../package.json", import.meta.url).href;
+const SHARED = new URL("../../shared/", import.meta.url).href;
 
 /** A relative import that names no extension: `./model-call-policy`, not `./x.ts` or `./x.json`. */
 function extensionless(specifier: string): boolean {
@@ -48,8 +49,13 @@ const resolveShared: ResolveHookSync = (specifier, context, nextResolve) => {
       throw error;
     if (extensionless(specifier))
       return nextResolve(`${specifier}.ts`, context);
-    if (isPackage(specifier) && context.parentURL !== ENGINE)
-      return nextResolve(specifier, { ...context, parentURL: ENGINE });
+    if (isPackage(specifier) && context.parentURL?.startsWith(SHARED)) {
+      try {
+        return nextResolve(specifier, { ...context, parentURL: ENGINE });
+      } catch {
+        throw error;
+      }
+    }
     throw error;
   }
 };

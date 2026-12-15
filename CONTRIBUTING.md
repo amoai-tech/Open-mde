@@ -31,7 +31,7 @@ the app's screens and the words and roles its tests find them by, the design tok
 package list and lockfile): the server's side changes first, in a way that works with both the old
 and the new, and this repository's change follows.
 
-- **The check.** `server compatibility` is required on every pull request. Within a few minutes of
+- **The upstream check.** `server compatibility` is required on every upstream pull request. Within a few minutes of
   each push, the server's own checks run against the pull request's merge with `main`, which is what
   merges, and the answer appears as this status on the head. It runs every server check that reads
   what you changed, the API description included: a change that reaches nothing the server reads
@@ -52,6 +52,10 @@ and the new, and this repository's change follows.
 - **From a fork,** the check is red until a maintainer has read the change and runs it.
 - **Never get around it** with an admin merge. App code the server doesn't serve breaks every server
   change that follows until the server catches up.
+
+### MDE fork policy
+
+MDE consumes an authenticated, immutable upstream OpenBot release. The private upstream server check is not available to this fork; do not claim it passed or invent a substitute status. Keep app API calls within the pinned server contract and validate the API spec, real runtime and branded image. The actual GitHub branch rules require verify, MDE branded image, Static analysis (zizmor), an up-to-date head and an independent approval. Release notes remain part of verify, with the description-edit workflow rechecking them. MDE uses GitHub-hosted standard runners and owner-authorized releases; upstream-only automatic release, freeze and revert jobs must not run on MDE.
 
 ## The release note goes in the description, not in CHANGELOG.md
 

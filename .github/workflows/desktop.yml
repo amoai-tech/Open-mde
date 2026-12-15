@@ -99,6 +99,8 @@ jobs:
       # On a failure, stops the run's other jobs at once (.github/workflows/ci-stop.yml).
       - if: failure()
         uses: $/.github/actions/stop-on-failure
+        with:
+          runner: ubuntu-latest
 
   # The Rust regression tests that need a real container engine, on the Linux runner's Docker (the
   # others have none). They run beside the app builds rather than after the Linux one, where they
@@ -149,13 +151,14 @@ jobs:
         if: matrix.suite == 'images'
         run: cargo test --locked --lib local_images::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
-      # An announced release's images downloaded while the version that runs stays up, against the
-      # same node, registry and proxy, with Docker as OpenBot's engine: the update afterwards
-      # downloads nothing, and a disk short of room downloads nothing at all.
+      # Check the published desktop release feed independently of the image downloads.
       - name: Release feed live check
         if: matrix.suite == 'images'
         run: cargo test --locked --lib app_update::tests::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
+      # An announced release's images downloaded while the version that runs stays up, against the
+      # same node, registry and proxy, with Docker as OpenBot's engine: the update afterwards
+      # downloads nothing, and a disk short of room downloads nothing at all.
       - name: Update download ahead regression tests
         if: matrix.suite == 'engines'
         run: cargo test --locked --lib update_ready::live -- --ignored --test-threads=1
@@ -189,6 +192,8 @@ jobs:
       # On a failure, cancels the run at once (.github/actions/stop-on-failure).
       - if: failure()
         uses: $/.github/actions/stop-on-failure
+        with:
+          runner: ubuntu-latest
 
   # The three internal artifacts, built only when native testing is requested.
   app:

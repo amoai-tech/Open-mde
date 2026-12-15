@@ -197,7 +197,7 @@ function VisibilityRow({
       ? "It's published to everyone in the organization."
       : sharing === "people"
         ? `Only ${agent.mine ? "you" : "its owner"} and the people and teams it's published to can use it.`
-        : sharing === undefined
+        : sharing == null
           ? ""
           : "Only you can see it and start conversations with it.";
   return (

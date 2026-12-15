@@ -54,10 +54,22 @@ export function PageGlimpse({
   // frame (`useFrameAddress`), since the one in the cached version read may have run out.
   const live = Boolean(contentUrl);
 
+  const source = (
+    <div className="absolute inset-0 [&_[data-mode=thumbnail]]:h-full [&_[data-mode=thumbnail]]:rounded-none [&_[data-mode=thumbnail]]:ring-0">
+      <ScaledThumbnail kind="page" width={720}>
+        <SourceView files={files.slice(0, 1)} />
+      </ScaledThumbnail>
+    </div>
+  );
   return (
     <FittedScreen>
       {live && (!picture || (ranFirst && !shown)) ? (
-        <LiveFrame artifactId={artifactId} title={title} version={version} />
+        <LiveFrame
+          artifactId={artifactId}
+          title={title}
+          version={version}
+          fallback={picture ? null : source}
+        />
       ) : null}
       {picture ? (
         <img
@@ -78,13 +90,7 @@ export function PageGlimpse({
           width={thumbnail?.width}
         />
       ) : null}
-      {!live && !picture ? (
-        <div className="absolute inset-0 [&_[data-mode=thumbnail]]:h-full [&_[data-mode=thumbnail]]:rounded-none [&_[data-mode=thumbnail]]:ring-0">
-          <ScaledThumbnail kind="page" width={720}>
-            <SourceView files={files.slice(0, 1)} />
-          </ScaledThumbnail>
-        </div>
-      ) : null}
+      {!live && !picture ? source : null}
     </FittedScreen>
   );
 }
@@ -129,13 +135,16 @@ function LiveFrame({
   artifactId,
   version,
   title,
+  fallback,
 }: {
   artifactId: string;
   version: number;
   title: string;
+  fallback: ReactNode;
 }) {
   const address = useFrameAddress(artifactId, version);
-  if (!address) return null;
+  if (address === null) return fallback;
+  if (address === undefined) return null;
   return (
     <ScaledFrame
       artifactId={artifactId}

@@ -183,6 +183,14 @@
     "_authed/_app/group/new.tsx": {
       "oldAddress": true
     },
+    "_authed/_app/events.tsx": {
+      "partOf": "home",
+      "why": "MDE Discover's Events results, filters and record details, reached from Discover."
+    },
+    "_authed/_app/rentals.tsx": {
+      "partOf": "home",
+      "why": "MDE Discover's Rentals results, filters and record details, reached from Discover."
+    },
     "_authed/_app/index.tsx": {
       "screen": "home"
     },

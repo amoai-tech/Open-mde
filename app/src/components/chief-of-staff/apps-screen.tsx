@@ -23,7 +23,13 @@ export function ChiefOfStaffAppsScreen() {
       <ProactivityOffNotice off={off} />
       {/* Each app's switch: the one screen that changes which apps it reads. */}
       <div className="contents" data-proactivity-setting="chief-of-staff-apps">
-        <AppsSection off={off} />
+        {state.isSuccess ? (
+          <AppsSection off={off} />
+        ) : state.error ? (
+          <p role="alert" className="text-destructive text-sm">
+            Could not load Chief of Staff settings. Try again.
+          </p>
+        ) : null}
       </div>
     </PageShell>
   );

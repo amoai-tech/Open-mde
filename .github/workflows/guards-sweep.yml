@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: guards-sweep
+  group: guards-sweep-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

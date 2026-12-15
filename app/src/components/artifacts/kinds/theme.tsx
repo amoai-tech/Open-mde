@@ -15,8 +15,8 @@ import { fillScheme, resolveThemeVariables } from "./theme-colors";
  *
  * The override sets the scheme's own custom properties (`--primary`, `--chart-1`, `--radius`) on
  * the artifact's root, so every primitive and gallery component inside it follows, exactly as a
- * skin or a customer's theme does for the whole app. An artifact nobody set a theme for is drawn in
- * the default design ("Ink and blue", ./designs.ts), itself a theme made of the scheme's tokens.
+ * skin or a customer's theme does for the whole app. Decks, dashboards and documents without a theme
+ * use the default design ("Ink and blue", ./designs.ts); sheets and diagrams keep the plain tokens.
  *
  * The colours are resolved by `theme-colors.ts`: the person's colours exactly, the theme's surfaces
  * in both modes, and every text colour it leaves out derived readable on them.

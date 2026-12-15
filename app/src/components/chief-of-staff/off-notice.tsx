@@ -16,9 +16,11 @@ import { Button } from "@/components/ui/button";
 export function ProactivityOffNotice({
   off,
   className = "mt-8",
+  inSettings = false,
 }: {
   off: string | null;
   className?: string;
+  inSettings?: boolean;
 }) {
   if (off === null) return null;
   const byAdmin = off === "admin";
@@ -40,7 +42,7 @@ export function ProactivityOffNotice({
           ? "Your Chief of Staff can't run until they turn it back on."
           : "Turn it back on in your Chief of Staff's settings for it to run."}
       </AlertDescription>
-      {byAdmin ? null : (
+      {byAdmin || inSettings ? null : (
         <AlertAction>
           <Button
             render={(props) => (

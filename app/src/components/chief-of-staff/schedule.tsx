@@ -87,10 +87,14 @@ export function HowOftenSelect({
   disabled?: boolean;
   onChange: (minutes: number) => void;
 }) {
+  const custom = !ITEMS.some((item) => item.value === value);
+  const items = custom
+    ? [...ITEMS, { value, label: intervalLabel(value) }]
+    : ITEMS;
   return (
     <Select
       disabled={disabled}
-      items={ITEMS}
+      items={items}
       onValueChange={(minutes) => {
         if (minutes !== null && minutes !== value) onChange(minutes);
       }}
@@ -102,9 +106,9 @@ export function HowOftenSelect({
       </SelectTrigger>
       <SelectContent className="w-max min-w-(--anchor-width)">
         {/* The list marks the default ("Every 4 hours (default)"); the closed Select says only the pick. */}
-        {CHECK_IN_INTERVALS.map((interval) => (
-          <SelectItem key={interval.minutes} value={interval.minutes}>
-            {scheduleChoiceLabel(interval.minutes)}
+        {items.map((interval) => (
+          <SelectItem key={interval.value} value={interval.value}>
+            {scheduleChoiceLabel(interval.value)}
           </SelectItem>
         ))}
       </SelectContent>

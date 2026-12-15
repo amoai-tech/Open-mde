@@ -263,7 +263,7 @@ for (const refusal of [
       ]),
     );
     const hint = await view.findByText(
-      "OpenBot picks the right Bot. Type @ to choose one.",
+      "OpenBot picks the right Bot. Type @ to choose.",
     );
     expect(hint.classList.contains("invisible")).toBe(false);
     await submitHomeMessage(view, "ask analyst");
@@ -272,7 +272,7 @@ for (const refusal of [
     );
     expect(
       view
-        .getByText("OpenBot picks the right Bot. Type @ to choose one.")
+        .getByText("OpenBot picks the right Bot. Type @ to choose.")
         .classList.contains("invisible"),
     ).toBe(true);
     expect(starts).toEqual([]);

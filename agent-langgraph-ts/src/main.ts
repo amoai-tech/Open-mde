@@ -14,7 +14,9 @@ const { leaveOnSignal, leavingState, shutdownTimes } = await import(
 );
 
 // PORT=0 is any free port (a test starting it): the line below says the one it holds.
-const port = listenPort(process.env.PORT, 4215, { anyPort: true });
+const port = listenPort(process.env.PORT, 4215, {
+  anyPort: process.env.NODE_ENV !== "production",
+});
 if (!port.ok) {
   console.error(port.reason);
   process.exit(1);

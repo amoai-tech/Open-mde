@@ -48,8 +48,14 @@ export function TimeZoneNotice({
   onUpdate: (zone: string) => void;
 }) {
   const pair = `${device}|${kept}`;
-  const [hidden, setHidden] = useState(() => keptBefore(pair));
-  if (!device || hidden || !deviceZoneDiffers(kept, device)) return null;
+  const [hiddenPair, setHiddenPair] = useState<string | null>(null);
+  if (
+    !device ||
+    hiddenPair === pair ||
+    keptBefore(pair) ||
+    !deviceZoneDiffers(kept, device)
+  )
+    return null;
   const here = zoneName(device);
   return (
     // Inset as the rows' words are, so its edge lines up with them: never wider than the rows.
@@ -75,7 +81,7 @@ export function TimeZoneNotice({
             disabled={disabled}
             onClick={() => {
               keep(pair);
-              setHidden(true);
+              setHiddenPair(pair);
             }}
             size="sm"
             variant="ghost"

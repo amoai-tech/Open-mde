@@ -66,12 +66,15 @@ describe("a required status posted from outside this repository", () => {
    * guard merged before it had answered, though CONTRIBUTING.md called it required: the ruleset had
    * never required it, and the next guard change turned every server change red.
    */
-  test("the server's check is required, as CONTRIBUTING.md says", () => {
-    expect(POSTED.map((check) => check.context)).toContain(
-      "server compatibility",
-    );
-    expect(readFileSync(join(ROOT, "CONTRIBUTING.md"), "utf8")).toContain(
-      "`server compatibility` is required on every pull request",
+  test("MDE uses the three actual required checks, without claiming an upstream server check", () => {
+    expect(POSTED).toEqual([]);
+    expect(ALL.map((check) => check.context).sort()).toEqual([
+      "MDE branded image",
+      "Static analysis (zizmor)",
+      "verify",
+    ]);
+    expect(String(workflow("ci.yml").jobs.server?.if)).toContain(
+      "github.repository == 'CopilotKit/OpenBot'",
     );
   });
 
@@ -108,7 +111,7 @@ describe("every required check runs on every pull request", () => {
     });
 
   test("the release note runs again on a description edit, in a workflow and group of its own", () => {
-    const rn = workflow("release-note.yml");
+    const rn = workflow("release-note-edited.yml");
     expect(prTypes(rn)).toContain("edited");
     // An edit never starts, re-runs or cancels CI: CI does not listen for edits, and the release
     // note's group is not CI's.
@@ -119,7 +122,11 @@ describe("every required check runs on every pull request", () => {
     );
     // A CI-only pull request passes with `none`: the check has no exception by path, so the section
     // is needed on every one (scripts/release-note-check.test.ts pins `none`).
-    expect(Object.keys(workflow("ci.yml").jobs)).not.toContain("release-note");
+    expect(Object.keys(workflow("ci.yml").jobs)).toContain("release-note");
+    expect(workflow("ci.yml").jobs.verify).toHaveProperty("needs");
+    expect(
+      (workflow("ci.yml").jobs.verify as Job & { needs: string[] }).needs,
+    ).toContain("release-note");
   });
 
   test("no workflow, job or step still triggers on or waits for a merge group", () => {
@@ -152,12 +159,13 @@ describe("every required check runs on every pull request", () => {
     expect(String(ci.jobs.server?.if)).toContain(
       "github.event_name == 'pull_request'",
     );
-    // The release freeze ran in the queue's verify; it now runs in a pull request's.
-    const freeze = (ci.jobs.verify?.steps ?? []).find((step) =>
-      String((step as { run?: string }).run ?? "").includes(
-        "release-refs.ts freeze",
+    // MDE consumes official releases rather than running upstream's release freeze.
+    expect(
+      String(
+        workflow("release-freeze.yml").jobs[
+          Object.keys(workflow("release-freeze.yml").jobs)[0]
+        ]?.if,
       ),
-    );
-    expect(String(freeze?.if)).toContain("github.event_name == 'pull_request'");
+    ).toContain("github.repository == 'CopilotKit/OpenBot'");
   });
 });

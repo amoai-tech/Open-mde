@@ -59,6 +59,7 @@ export function ReportsToScreen({ agent }: { agent: AgentProfile }) {
         {failureSaid(state.error)}
       </p>
     );
+  if (chiefOfStaff?.botId === agent.id) return null;
   if (!chiefOfStaff)
     return (
       <PageSection>

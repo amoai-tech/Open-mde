@@ -53,7 +53,11 @@ export function AddModelKeyLink({ reason }: { reason: string }) {
       <a
         className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
         // Onboarding's step has no Back; once the AI is connected it goes on to `next`, here.
-        href={connectYourAiHref(window.location.pathname)}
+        href={connectYourAiHref(
+          window.location.pathname +
+            window.location.search +
+            window.location.hash,
+        )}
       >
         Connect your AI
       </a>

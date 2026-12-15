@@ -1,11 +1,4 @@
-/**
- * .github/required-checks.json against the ruleset that requires its checks (scripts/required-checks.ts).
- * The ruleset is GitHub's own answer for this repository (GET /repos/CopilotKit/OpenBot/rulesets/28439267,
- * recorded 11 Dec 2026 in required-checks.fixture.json, with "guards on main's tip" added as the
- * ruleset was before .github/workflows/guards.yml merged, and "server compatibility", posted by the
- * server's CI's GitHub App, added 12 Dec 2026), and the script runs against a `gh` that
- * returns it, or a drifted or switched-off copy.
- */
+/** Recorded MDE effective branch rule (15 Dec 2026), plus synthetic drift and disabled-rule cases. */
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
@@ -30,7 +23,10 @@ setDefaultTimeout(15_000);
 
 const ROOT = join(import.meta.dir, "..");
 const RULESET = JSON.parse(
-  readFileSync(join(import.meta.dir, "required-checks.fixture.json"), "utf8"),
+  readFileSync(
+    join(import.meta.dir, "required-checks-mde.fixture.json"),
+    "utf8",
+  ),
 ) as Ruleset;
 const OWN = JSON.parse(readFileSync(join(ROOT, LIST), "utf8")) as Listed;
 const work = mkdtempSync(join(tmpdir(), "required-checks-"));
@@ -54,7 +50,7 @@ function check(ruleset: Ruleset, listed: Listed) {
       env: {
         ...process.env,
         PATH: `${join(dir, "bin")}:${process.env.PATH}`,
-        GITHUB_REPOSITORY: "CopilotKit/OpenBot",
+        GITHUB_REPOSITORY: "amoai-tech/Open-mde",
         RULESET_ID: String(RULESET.id),
         CI_ROOT: dir,
       },
@@ -79,9 +75,8 @@ const requiring = (contexts: string[]): Ruleset => ({
 
 test("the ruleset, as GitHub reports it, requires what this repository's list names", () => {
   expect(requiredByRuleset(RULESET)).toEqual([
-    "guards on main's tip",
-    "release note",
-    "server compatibility",
+    "MDE branded image",
+    "Static analysis (zizmor)",
     "verify",
   ]);
   expect(differences(OWN, requiredByRuleset(RULESET))).toEqual({
@@ -90,12 +85,17 @@ test("the ruleset, as GitHub reports it, requires what this repository's list na
   });
   const result = check(RULESET, OWN);
   expect(result.exit).toBe(0);
-  expect(result.out).toContain("matches ruleset 28439267");
+  expect(result.out).toContain("matches ruleset");
 });
 
 test("a check the ruleset requires that the list does not name fails, and names it", () => {
   const result = check(
-    requiring(["verify", "release note", "verify (desktop)"]),
+    requiring([
+      "verify",
+      "MDE branded image",
+      "Static analysis (zizmor)",
+      "verify (desktop)",
+    ]),
     OWN,
   );
   expect(result.exit).toBe(1);
@@ -105,7 +105,9 @@ test("a check the ruleset requires that the list does not name fails, and names 
 test("a check the list names that the ruleset no longer requires fails, and names it", () => {
   const result = check(requiring(["verify"]), OWN);
   expect(result.exit).toBe(1);
-  expect(result.out).toMatch(/Listed but not required: [^\n]*release note/);
+  expect(result.out).toMatch(
+    /Listed but not required: [^\n]*MDE branded image/,
+  );
 });
 
 test("a ruleset that is not enforced fails, since main then requires nothing", () => {

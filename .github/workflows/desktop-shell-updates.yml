@@ -27,6 +27,8 @@ jobs:
     steps:
       # Nothing ships from a commit whose CI is not green (.github/actions/main-green).
       - uses: $/.github/actions/main-green
+        with:
+          wait-minutes: 4
       - name: Require a tag
         env:
           DISPATCHED_REF: ${{ github.ref }}

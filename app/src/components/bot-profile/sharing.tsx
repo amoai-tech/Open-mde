@@ -12,6 +12,7 @@ import {
   PageRows,
   PageSection,
 } from "@/components/layout/page-shell";
+import { copyText } from "@/components/settings/linked-accounts";
 import { SharedAppNotice } from "@/components/plugins/shared-app-notice";
 import { PeopleTypeahead } from "@/components/teams/people-typeahead";
 import { noTeamsAtAll, TeamChecklist } from "@/components/teams/team-checklist";
@@ -90,7 +91,7 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
   const unpublish = useMutation(unpublishTeamBotMutationOptions(queryClient));
   const audience = useOrganizationAudience();
   const link = useOutsideLink(teamBotLink(agent.id, null));
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [publishing, setPublishing] = useState(false);
   const published = data.data?.find((bot) => bot.botId === agent.id);
   const named = useTeamsNamed([
@@ -177,10 +178,8 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
               </ItemContent>
               <ItemActions>
                 <Button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(link.href)
-                      .then(() => setCopied(true))
+                  onClick={async () =>
+                    setCopied(await copyText(link.href, navigator.clipboard))
                   }
                   size="sm"
                   variant="outline"
@@ -189,6 +188,12 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
                 </Button>
               </ItemActions>
             </Item>
+            {copied === false ? (
+              <p className="px-3 pb-2.5 text-destructive text-xs" role="alert">
+                Couldn't copy the link. Check your clipboard permissions and try
+                again.
+              </p>
+            ) : null}
           </PageRows>
         ) : agent.visibility === "public" ? (
           // Public: who can use it, said once. Never "not published" beside "public".

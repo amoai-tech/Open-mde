@@ -39,7 +39,10 @@ export function discoveryRouteOptions(
       if (!(props.error instanceof SearchParamError))
         return <ErrorComponent {...props} />;
       return (
-        <PageShell title={domain.label}>
+        <PageShell
+          title={domain.label}
+          backButton={{ linkProps: { to: "/" }, label: "Discover" }}
+        >
           <div role="alert">
             <PageEmpty
               title="Invalid search filters"

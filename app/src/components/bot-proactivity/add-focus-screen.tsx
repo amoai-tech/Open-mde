@@ -47,6 +47,7 @@ export function AddFocusScreen({ agent }: { agent: AgentProfile }) {
     <form
       onSubmit={(event) => {
         event.preventDefault();
+        if (!settings.isSuccess || add.isPending || !subject.trim()) return;
         add.mutate(
           {
             botId: agent.id,
@@ -71,7 +72,7 @@ export function AddFocusScreen({ agent }: { agent: AgentProfile }) {
               Cancel
             </Button>
             <Button
-              disabled={add.isPending || !subject.trim()}
+              disabled={!settings.isSuccess || add.isPending || !subject.trim()}
               size="sm"
               type="submit"
             >
@@ -108,6 +109,11 @@ export function AddFocusScreen({ agent }: { agent: AgentProfile }) {
             />
           </Field>
         </FieldGroup>
+        {settings.error ? (
+          <p className="mt-4 text-destructive text-sm" role="alert">
+            {failureSaid(settings.error)}
+          </p>
+        ) : null}
         {add.error ? (
           <p className="mt-4 text-destructive text-sm" role="alert">
             {failureSaid(add.error)}

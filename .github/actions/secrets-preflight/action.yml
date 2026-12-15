@@ -61,7 +61,7 @@ runs:
           name="${name//[[:space:]]/}"
           reason="${line#*:}"
           reason="${reason#"${reason%%[![:space:]]*}"}"
-          if ! valid "$name" || [ "$line" = "$name" ] || [ -z "$reason" ]; then
+          if ! valid "$name" || [[ "$line" != *:* ]] || [ -z "$reason" ]; then
             echo "::error title=Secrets preflight::Each optional secret is 'NAME: why the job runs without it'; got '$line'."
             exit 2
           fi

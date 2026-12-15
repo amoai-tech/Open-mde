@@ -26,7 +26,7 @@ import { data, Evaluator, Lexer, Parser } from "@actions/expressions";
 // It reads a directory tree, which grows with the repository (scripts/test-timeouts.ts).
 setDefaultTimeout(15_000);
 
-const REPOSITORY = "CopilotKit/OpenBot";
+const REPOSITORY = "amoai-tech/Open-mde";
 const directory = join(import.meta.dir, "..", ".github/workflows");
 
 /**
@@ -420,15 +420,8 @@ const poolJobs = runnerJobs.filter(([file, , job]) =>
 );
 
 describe("the jobs on the larger runners are found", () => {
-  test("in CI, Desktop and the images", () => {
-    const found = poolJobs.map(([file, id]) => `${file}:${id}`);
-    for (const expected of [
-      "ci.yml:test",
-      "ci.yml:app-browser",
-      "desktop-build.yml:app",
-      "images.yml:component-images",
-    ])
-      expect(found).toContain(expected);
+  test("MDE has no unapproved paid runner pool", () => {
+    expect(poolJobs.map(([file, id]) => `${file}:${id}`)).toEqual([]);
   });
 
   test("Depot's labels count the cores Depot gives them", () => {
@@ -490,7 +483,7 @@ describe("a job on more than 4 cores is listed with what was measured", () => {
       ),
     );
     expect(most).toBe(16);
-    expect(most).toBeGreaterThan(SIZES.jobs["ci.yml:test"].cores);
+    expect(most).toBeGreaterThan(SIZES.jobs["ci.yml:test"]?.cores ?? LARGE);
   });
 });
 
@@ -571,8 +564,7 @@ describe("a test list's files at once follow its runner's cores", () => {
  * self-hosted priority pool the repository variable OPENBOT_PRIORITY_RUNNER named, while Depot had
  * room.
  */
-const HOSTED =
-  /^(depot-(ubuntu|windows|macos)-[\w.-]+|(ubuntu|windows|macos)-[\w.-]+)$/;
+const HOSTED = /^(ubuntu|windows|macos)-[\w.-]+$/;
 
 /** Every string inside a value, however deep. */
 const strings = (value: unknown): string[] =>
@@ -636,10 +628,10 @@ describe("every job runs on Depot or GitHub's own runners, whatever a repository
  * Every Arm leg builds on Depot's 16 Arm cores, as its amd64 twin builds on 16, so neither half of
  * an image is the slow one a release waits on.
  */
-const ARM = "depot-ubuntu-24.04-arm-16";
+const ARM = "ubuntu-24.04-arm";
 
-describe("every Arm leg runs on 16 Arm cores", () => {
-  test("each job's Arm runner, on every kind of run, is the 16-core one", () => {
+describe("every Arm leg runs on the native GitHub Arm runner", () => {
+  test("each job's Arm runner, on every kind of run, is the native GitHub Arm runner", () => {
     const offenders = new Set<string>();
     for (const [file, id, job] of runnerJobs)
       for (const run of [...PRIORITY_RUNS, ...STANDARD_RUNS])
@@ -732,7 +724,7 @@ describe("a pull request's big matrix holds only part of the larger runners at o
 // Stop a run cancels a pull request's run once its failed job has ended. On GitHub's shared 16-core pool
 // it queued 4 min 49 s behind the very jobs it was to cancel (10 Dec 2026). It is shared with other
 // repositories, so it names no runner of its own: it runs where its `runner` input says, and every
-// stop here passes Depot's small runner with its dispatch (the stop-on-failure action's `runner`),
+// stop here passes MDE's standard runner with its dispatch (the stop-on-failure action's `runner`),
 // never a larger runner. The start check dispatches nothing, so it passes none.
 describe("Stop a run runs on the small runner every stop passes it", () => {
   const STOP = "$/.github/actions/stop-on-failure";
@@ -749,11 +741,11 @@ describe("Stop a run runs on the small runner every stop passes it", () => {
     expect(stops.length).toBeGreaterThan(20);
   });
 
-  test.each(stops)("%s passes Depot's small runner", (_, file, step) => {
+  test.each(stops)("%s passes MDE's standard runner", (_, file, step) => {
     const c = { run: READY, file, vars: VARIABLES };
-    expect(evaluate(step.with?.runner, c)).toBe("depot-ubuntu-24.04-4");
+    expect(evaluate(step.with?.runner, c)).toBe("ubuntu-latest");
     expect(evaluate(step.with?.runner, { ...c, vars: {} })).toBe(
-      "depot-ubuntu-24.04-4",
+      "ubuntu-latest",
     );
   });
 

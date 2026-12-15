@@ -1,0 +1,28 @@
+{
+  "id": 1,
+  "name": "MDE effective branch checks (fixture)",
+  "enforcement": "active",
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "verify",
+            "integration_id": 15368
+          },
+          {
+            "context": "MDE branded image",
+            "integration_id": 15368
+          },
+          {
+            "context": "Static analysis (zizmor)",
+            "integration_id": 15368
+          }
+        ],
+        "strict_required_status_checks_policy": true
+      }
+    }
+  ]
+}

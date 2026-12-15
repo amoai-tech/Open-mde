@@ -20,6 +20,7 @@ import {
   unpublishTeamBot,
 } from "@/lib/api/generated/team-bots/team-bots";
 import { idempotencyKey, organizationId } from "@/lib/api/request";
+import { BOT_LIST_FRESH_MS } from "@/lib/agents/queries";
 import { appAccessKeys } from "@/lib/app-access/queries";
 import { inBackground } from "@/lib/in-background";
 import { currentOrganizationId } from "@/lib/organizations/current";
@@ -60,6 +61,7 @@ async function everyTeamBot(): Promise<TeamBot[]> {
 export function teamBotsQueryOptions() {
   return queryOptions({
     queryKey: teamBotKeys.all,
+    staleTime: BOT_LIST_FRESH_MS,
     queryFn: (): Promise<TeamBot[]> => everyTeamBot(),
   });
 }

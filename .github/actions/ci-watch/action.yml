@@ -36,11 +36,6 @@ inputs:
     required: false
     default: ${{ github.token }}
 
-outputs:
-  over_budget:
-    description: The whole run over its run-level budget, said in a line; empty when within it.
-    value: ${{ steps.watch.outputs.over_budget }}
-
 runs:
   using: composite
   steps:
