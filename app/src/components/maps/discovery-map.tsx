@@ -19,7 +19,7 @@ import { Card } from "@/components/ui/card";
 import type { DiscoveryResult, GeoPoint } from "@/lib/mde/discovery-contract";
 import { formatSelected } from "@/lib/mde/discovery-domains";
 
-const MAP_LOAD_TIMEOUT_MS = 15_000;
+export const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 type MapRecord = { result: DiscoveryResult; point: GeoPoint; key: string };
 type Selection = { pageKey: string; key: string; request: number };

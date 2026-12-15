@@ -226,11 +226,16 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
 });
 
 test("MDE exposes only browser map configuration to the Vite build", () => {
-  const stages = read("Dockerfile").split(
-    /^FROM ghcr\.io\/copilotkit\/openbot@sha256:[a-f0-9]{64}$/m,
-  );
+  const dockerfile = read("Dockerfile");
+  const stages = [...dockerfile.matchAll(/^FROM\s+[^\r\n]+/gm)];
   expect(stages).toHaveLength(2);
-  const [build, runtime] = stages;
+  const [buildStage, runtimeStage] = stages;
+  expect(buildStage[0]).toMatch(/ AS web-build$/i);
+  expect(runtimeStage[0]).toMatch(
+    /^FROM ghcr\.io\/copilotkit\/openbot@sha256:[a-f0-9]{64}$/,
+  );
+  const build = dockerfile.slice(buildStage.index, runtimeStage.index);
+  const runtime = dockerfile.slice(runtimeStage.index);
   const buildIndex = build.indexOf("bun run --filter app build");
   expect(buildIndex).toBeGreaterThanOrEqual(0);
   const frontend = build.slice(0, buildIndex);

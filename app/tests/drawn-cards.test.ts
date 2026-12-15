@@ -94,7 +94,13 @@ test("only the MDE tenant advertises its rental map renderer", () => {
 
 describe("a card the app declares", () => {
   const isDrawn = (name: string) => DRAWN_TOOL_CARDS.includes(name);
-  test.each(drawnCards(MDE_TENANT_ID).tools)(
+  test.each([
+    ...new Set([
+      ...drawnCards().tools,
+      ...drawnCards(MDE_TENANT_ID).tools,
+      ...drawnCards("openbot").tools,
+    ]),
+  ])(
     "%s stays in view once its turn has answered, or folds if it is a lookup",
     (declared) => {
       const turn: Message[] = [

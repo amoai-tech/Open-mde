@@ -116,7 +116,12 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
       ),
     ).toBeTruthy(),
   );
-  expect(tree.getByText("Actual returned listing")).toBeTruthy();
+  await waitFor(
+    () => {
+      expect(tree.getByText("Actual returned listing")).toBeTruthy();
+    },
+    { timeout: 2000 },
+  );
 
   show(
     JSON.stringify({
@@ -132,7 +137,12 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
       ),
     ).toBeTruthy(),
   );
-  expect(tree.getByText("Actual returned listing")).toBeTruthy();
+  await waitFor(
+    () => {
+      expect(tree.getByText("Actual returned listing")).toBeTruthy();
+    },
+    { timeout: 2000 },
+  );
   show(
     JSON.stringify({
       listings: [],

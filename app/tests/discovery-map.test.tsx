@@ -11,7 +11,10 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import * as Maps from "@vis.gl/react-google-maps";
 import { createContext, useContext, useEffect } from "react";
-import { DiscoveryMap } from "@/components/maps/discovery-map";
+import {
+  DiscoveryMap,
+  MAP_LOAD_TIMEOUT_MS,
+} from "@/components/maps/discovery-map";
 import type { DiscoveryResult } from "@/lib/mde/discovery-contract";
 
 beforeAll(() => GlobalRegistrator.register());
@@ -253,7 +256,7 @@ test("a slow map keeps the list available and recovers when tiles finally load",
     delay?: number,
     ...args: unknown[]
   ) => {
-    if (delay === 15_000 && typeof handler === "function") {
+    if (delay === MAP_LOAD_TIMEOUT_MS && typeof handler === "function") {
       timeout = () => handler(...args);
       return 0;
     }
