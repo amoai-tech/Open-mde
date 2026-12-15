@@ -1,0 +1,19 @@
+docs/mde/mastra-storage.md
+  s_5fb176309928ca::t_7530823de8b34a 102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "684f6192d81860db24414c8fc7f5194dfc79a34f",
+  "prompts": {},
+  "sessions": {
+    "s_5fb176309928ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc15d2b4-1821-48d7-8dea-551741d9a692",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
