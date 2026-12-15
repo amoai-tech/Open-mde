@@ -23,6 +23,7 @@ import { SEND_FILE_CONTENTS_TOOL } from "@openbot/shared/send-file";
 import { drawnSettingsToolRefs } from "@/components/settings-tools/settings-tool-card";
 import { embedConfig } from "@/lib/embed/config";
 import { appConfig } from "@/lib/generated/application-config";
+import { MDE_TENANT_ID } from "@/lib/mde/discovery-domains";
 import { LOOK_CARD_TOOL } from "./look-card-tool";
 import { MEMORY_TOOLS } from "./memory-tool";
 import { MORNING_BRIEF_TOOL } from "./morning-brief-tool";
@@ -81,7 +82,7 @@ export function drawnCards(tenantId = appConfig.brand.tenantId): {
 } {
   // Keep tenant-specific declarations aligned with the provider registration.
   const tools = DRAWN_TOOL_CARDS.filter(
-    (name) => name !== "searchRentals" || tenantId === "mde",
+    (name) => name !== "searchRentals" || tenantId === MDE_TENANT_ID,
   );
   return {
     tools: [...new Set([...tools, ...drawnSettingsToolRefs()])],

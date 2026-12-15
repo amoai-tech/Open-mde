@@ -24,9 +24,11 @@ In a signed-in Ask MDE conversation, search rentals and choose **Show map** on
 the native search result when available. Only returned MDE listing IDs and
 valid source coordinates become pins. Select a pin or location row, or choose
 **Fit all pins**. Missing coordinates and provider failures retain a usable
-location list; a slow map can recover when tiles arrive. After a load failure,
-choose **Retry map** to reopen it. If the provider remains unavailable, use the
-location list or reload the page.
+location list; a slow map can recover when tiles arrive. After a load or API
+authentication failure, choose **Retry map** to reopen it. If the provider
+remains unavailable, use the location list or reload the page. Selecting the
+same property again recenters it; an equivalent result page preserves the
+selection, while a changed page clears it and fits the new pins.
 
 Set the HTTP-referrer/API-restricted **browser** key as
 `VITE_GOOGLE_MAPS_API_KEY` and the Map ID as `VITE_GOOGLE_MAPS_MAP_ID` on the

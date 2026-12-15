@@ -34,9 +34,7 @@ const location = z.object({
   accuracy: z.literal("unknown"),
 });
 
-export function rentalMapResults(
-  answer: unknown,
-): { results: DiscoveryResult[]; returned: number } | undefined {
+function decodeSearchResult(answer: unknown) {
   let data = answer;
   // The native transport may carry a JSON-encoded result string.
   for (let i = 0; i < 2 && typeof data === "string"; i++) {
@@ -50,64 +48,81 @@ export function rentalMapResults(
   const parsed = searchResult.safeParse(data);
   if (!parsed.success || parsed.data.returned !== parsed.data.listings.length)
     return;
-  const results: DiscoveryResult[] = [];
-  const rows = parsed.data.listings.flatMap((raw) => {
-    const row = listing.safeParse(raw);
-    return row.success ? [row.data] : [];
-  });
+  return parsed.data;
+}
+
+function countListingIds(listings: readonly unknown[]) {
   // Count stable IDs before validating the rest of the row. A malformed
   // duplicate must not silently select the other copy's coordinates.
   const counts = new Map<string, number>();
   const identity = z.object({ listingId: z.guid() });
-  for (const raw of parsed.data.listings) {
+  for (const raw of listings) {
     const id = identity.safeParse(raw);
     if (!id.success) continue;
     const key = id.data.listingId.toLowerCase();
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  for (const row of rows) {
+  return counts;
+}
+
+function mapListing(row: z.infer<typeof listing>): DiscoveryResult | undefined {
+  const point = location.safeParse(row.location);
+  const geo = point.success
+    ? GeoPointSchema.safeParse({
+        lat: point.data.latitude,
+        lng: point.data.longitude,
+        precision: point.data.accuracy,
+      })
+    : undefined;
+  const price = PriceSchema.safeParse({
+    amount: row.priceMonthly,
+    currency: row.currency,
+    period: "month",
+  });
+  const result = DiscoveryResultSchema.safeParse({
+    ref: { ...row.ref, recordId: row.listingId.toLowerCase() },
+    title: row.title.slice(0, 300),
+    media: [],
+    facts: {
+      ...(row.neighborhood?.trim() &&
+      row.neighborhood.trim().toLowerCase() !== "unknown"
+        ? { neighborhood: { value: row.neighborhood.trim() } }
+        : {}),
+      ...(row.city?.trim() && row.city.trim().toLowerCase() !== "unknown"
+        ? { city: { value: row.city.trim() } }
+        : {}),
+    },
+    actions: [],
+    ...(geo?.success ? { location: { value: geo.data } } : {}),
+    ...(price.success ? { price: { value: price.data } } : {}),
+  });
+  return result.success ? result.data : undefined;
+}
+
+export function rentalMapResults(
+  answer: unknown,
+): { results: DiscoveryResult[]; returned: number } | undefined {
+  const page = decodeSearchResult(answer);
+  if (!page) return;
+  const counts = countListingIds(page.listings);
+  const results: DiscoveryResult[] = [];
+  for (const raw of page.listings) {
+    const parsed = listing.safeParse(raw);
+    if (!parsed.success) continue;
+    const row = parsed.data;
+    const id = row.listingId.toLowerCase();
+    // Exclude ambiguous duplicates, but retain unrelated valid rows.
     if (
       row.ref.provider !== "mde" ||
       row.ref.kind !== "rental" ||
-      row.ref.recordId.toLowerCase() !== row.listingId.toLowerCase()
+      row.ref.recordId.toLowerCase() !== id ||
+      counts.get(id) !== 1
     )
       continue;
-    // Drop every ambiguous duplicate, but retain unrelated valid rows.
-    if (counts.get(row.listingId.toLowerCase()) !== 1) continue;
-    const point = location.safeParse(row.location);
-    const geo = point.success
-      ? GeoPointSchema.safeParse({
-          lat: point.data.latitude,
-          lng: point.data.longitude,
-          precision: point.data.accuracy,
-        })
-      : undefined;
-    const price = PriceSchema.safeParse({
-      amount: row.priceMonthly,
-      currency: row.currency,
-      period: "month",
-    });
-    const result = DiscoveryResultSchema.safeParse({
-      ref: { ...row.ref, recordId: row.listingId.toLowerCase() },
-      title: row.title.slice(0, 300),
-      media: [],
-      facts: {
-        ...(row.neighborhood?.trim() &&
-        row.neighborhood.trim().toLowerCase() !== "unknown"
-          ? { neighborhood: { value: row.neighborhood.trim() } }
-          : {}),
-        ...(row.city?.trim() && row.city.trim().toLowerCase() !== "unknown"
-          ? { city: { value: row.city.trim() } }
-          : {}),
-      },
-      actions: [],
-      ...(geo?.success ? { location: { value: geo.data } } : {}),
-      ...(price.success ? { price: { value: price.data } } : {}),
-    });
-    if (!result.success) continue;
-    results.push(result.data);
+    const result = mapListing(row);
+    if (result) results.push(result);
   }
   // A malformed non-empty page is not an empty successful search.
-  if (results.length === 0 && parsed.data.returned > 0) return;
-  return { results, returned: parsed.data.returned };
+  if (results.length === 0 && page.returned > 0) return;
+  return { results, returned: page.returned };
 }

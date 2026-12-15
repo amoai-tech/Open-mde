@@ -6,7 +6,14 @@ import {
   useApiLoadingStatus,
   useMap,
 } from "@vis.gl/react-google-maps";
-import { useEffect, useMemo, useState } from "react";
+import {
+  type Dispatch,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { DiscoveryResult, GeoPoint } from "@/lib/mde/discovery-contract";
@@ -15,7 +22,53 @@ import { formatSelected } from "@/lib/mde/discovery-domains";
 const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 type MapRecord = { result: DiscoveryResult; point: GeoPoint; key: string };
-type Selection = { results: readonly DiscoveryResult[]; key: string };
+type Selection = { pageKey: string; key: string };
+type CameraIntent = {
+  pageKey: string;
+  selection?: Selection;
+  fitRequest: number;
+};
+
+/** Equivalent validated result pages keep their selection and camera. A changed
+ * ordering, record version, visible listing data or coordinate resets it. */
+function mapPageKey(results: readonly DiscoveryResult[]): string {
+  return JSON.stringify(
+    results.map(({ ref, title, location, price, facts }) => [
+      formatSelected(ref),
+      ref.recordVersion,
+      title,
+      location?.value?.lat,
+      location?.value?.lng,
+      location?.value?.precision,
+      price?.value?.amount,
+      price?.value?.currency,
+      facts.neighborhood?.value,
+      facts.city?.value,
+    ]),
+  );
+}
+
+/** Complement of the largest circular gap, including the wrap at 180 degrees. */
+function longitudeBounds(pins: readonly MapRecord[]) {
+  const [first, ...rest] = pins
+    .map(({ point }) => point.lng)
+    .sort((a, b) => a - b);
+  const last = rest.at(-1) ?? first;
+  let west = first;
+  let east = last;
+  let largestGap = first + 360 - last;
+  let previous = first;
+  for (const longitude of rest) {
+    const gap = longitude - previous;
+    if (gap > largestGap) {
+      largestGap = gap;
+      west = longitude;
+      east = previous;
+    }
+    previous = longitude;
+  }
+  return { west, east };
+}
 
 function mapRecords(results: readonly DiscoveryResult[]): MapRecord[] {
   return results.flatMap((result) =>
@@ -48,24 +101,11 @@ function fitPins(
     return;
   }
   const latitudes = pins.map(({ point }) => point.lat);
-  const longitudes = pins.map(({ point }) => point.lng).sort((a, b) => a - b);
-  // The shortest covering longitude interval excludes the largest circular gap.
-  // Maps accepts a west/east pair crossing the 180-degree meridian.
-  let gapIndex = longitudes.length - 1;
-  let largestGap = longitudes[0] + 360 - longitudes[gapIndex];
-  for (let i = 0; i < longitudes.length - 1; i++) {
-    const gap = longitudes[i + 1] - longitudes[i];
-    if (gap > largestGap) {
-      largestGap = gap;
-      gapIndex = i;
-    }
-  }
   map.fitBounds(
     {
       north: Math.max(...latitudes),
       south: Math.min(...latitudes),
-      east: longitudes[gapIndex],
-      west: longitudes[(gapIndex + 1) % longitudes.length],
+      ...longitudeBounds(pins),
     },
     40,
   );
@@ -76,11 +116,16 @@ function Camera({
   intent,
 }: {
   pins: readonly MapRecord[];
-  intent: { selection?: Selection; fitRequest: number };
+  intent: CameraIntent;
 }) {
   const map = useMap();
+  const applied = useRef<
+    { map: NonNullable<typeof map>; intent: CameraIntent } | undefined
+  >(undefined);
   useEffect(() => {
-    if (!map) return;
+    const last = applied.current;
+    if (!map || (last && last.map === map && last.intent === intent)) return;
+    applied.current = { map, intent };
     const pin = pins.find((item) => item.key === intent.selection?.key);
     if (pin) map.panTo({ lat: pin.point.lat, lng: pin.point.lng });
     else fitPins(map, pins);
@@ -88,49 +133,62 @@ function Camera({
   return null;
 }
 
-function MapCanvas({
-  pins,
-  mapId,
-  selection,
-  onSelect,
-}: {
-  pins: readonly MapRecord[];
-  mapId: string;
-  selection?: Selection;
-  onSelect: (key: string | undefined) => void;
-}) {
-  const status = useApiLoadingStatus();
+function useTileStatus() {
   const [tilesLoaded, setTilesLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const [fitRequest, setFitRequest] = useState(0);
-  const selected = selection?.key;
-  const intent = useMemo(
-    () => ({ selection, fitRequest }),
-    [selection, fitRequest],
-  );
   useEffect(() => {
     if (tilesLoaded) return;
-    const timer = window.setTimeout(
-      () => setTimedOut(true),
-      MAP_LOAD_TIMEOUT_MS,
-    );
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => {
+      setTimedOut(true);
+    }, MAP_LOAD_TIMEOUT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [tilesLoaded]);
-  if (
-    status === APILoadingStatus.AUTH_FAILURE ||
-    status === APILoadingStatus.FAILED
-  )
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Map unavailable. Use the location list below.
-      </p>
-    );
-  const first = pins[0]?.point;
-  if (!first) return null;
   let message = "Loading Google Maps…";
   if (tilesLoaded) message = "Google Maps";
   else if (timedOut)
     message = "Map unavailable for now. Use the location list below.";
+  return {
+    message,
+    tilesReady: () => {
+      setTilesLoaded(true);
+      setTimedOut(false);
+    },
+  };
+}
+
+function MapCanvas({
+  pins,
+  mapId,
+  pageKey,
+  selection,
+  onSelect,
+  onFailure,
+}: {
+  pins: readonly MapRecord[];
+  mapId: string;
+  pageKey: string;
+  selection?: Selection;
+  onSelect: Dispatch<string | undefined>;
+  onFailure: () => void;
+}) {
+  const status = useApiLoadingStatus();
+  const failed =
+    status === APILoadingStatus.AUTH_FAILURE ||
+    status === APILoadingStatus.FAILED;
+  useEffect(() => {
+    if (failed) onFailure();
+  }, [failed, onFailure]);
+  const { message, tilesReady } = useTileStatus();
+  const [fitRequest, setFitRequest] = useState(0);
+  const selected = selection?.key;
+  const intent = useMemo(
+    () => ({ pageKey, selection, fitRequest }),
+    [pageKey, selection, fitRequest],
+  );
+  const first = pins[0]?.point;
+  if (failed || !first) return null;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -157,10 +215,7 @@ function MapCanvas({
           defaultCenter={{ lat: first.lat, lng: first.lng }}
           defaultZoom={14}
           gestureHandling="cooperative"
-          onTilesLoaded={() => {
-            setTilesLoaded(true);
-            setTimedOut(false);
-          }}
+          onTilesLoaded={tilesReady}
           className="h-full w-full"
         >
           <Camera pins={pins} intent={intent} />
@@ -169,7 +224,9 @@ function MapCanvas({
               key={key}
               position={{ lat: point.lat, lng: point.lng }}
               title={result.title}
-              onClick={() => onSelect(key)}
+              onClick={() => {
+                onSelect(key);
+              }}
               zIndex={key === selected ? 2 : 1}
             />
           ))}
@@ -186,7 +243,7 @@ function LocationList({
 }: {
   results: readonly DiscoveryResult[];
   selected?: string;
-  onSelect: (key: string) => void;
+  onSelect: Dispatch<string>;
 }) {
   return (
     <ul
@@ -213,7 +270,9 @@ function LocationList({
               disabled={!point}
               aria-pressed={selected === key}
               className="w-full rounded-md border px-3 py-2 text-left text-sm aria-pressed:border-ring disabled:cursor-default"
-              onClick={() => onSelect(key)}
+              onClick={() => {
+                onSelect(key);
+              }}
             >
               <span className="block font-medium">{result.title}</span>
               {selected === key ? (
@@ -240,57 +299,97 @@ function LocationList({
   );
 }
 
+type MapConfig = { apiKey?: string; mapId?: string };
+type MapViewState = {
+  expanded: boolean;
+  loadFailed: boolean;
+  toggle: () => void;
+  fail: () => void;
+};
+function useMapView(): MapViewState {
+  const [expanded, setExpanded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const fail = useCallback(() => {
+    setLoadFailed(true);
+  }, []);
+  const toggle = () => {
+    if (loadFailed || !expanded) setLoadFailed(false);
+    setExpanded(loadFailed || !expanded);
+  };
+  return { expanded, loadFailed, toggle, fail };
+}
+
+function MapHeading({
+  pins,
+  total,
+  available,
+  view,
+}: {
+  pins: number;
+  total: number;
+  available: boolean;
+  view: MapViewState;
+}) {
+  let mapAction = view.expanded ? "Hide map" : "Show map";
+  if (view.loadFailed) mapAction = "Retry map";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <p className="text-sm font-medium">Rental locations</p>
+        <p className="text-xs text-muted-foreground">
+          {pins} of {total} listings have coordinates.
+        </p>
+      </div>
+      {available && pins > 0 ? (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-expanded={view.expanded && !view.loadFailed}
+          onClick={view.toggle}
+        >
+          {mapAction}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Map only records returned by the caller's validated, accepted search. No fetch or geocoding. */
 export function DiscoveryMap({
   results,
-  apiKey = import.meta.env?.VITE_GOOGLE_MAPS_API_KEY,
-  mapId = import.meta.env?.VITE_GOOGLE_MAPS_MAP_ID,
-}: {
-  results: readonly DiscoveryResult[];
-  apiKey?: string;
-  mapId?: string;
-}) {
+  // Native Bun browser harness has no Vite env object; retain an explicit optional boundary.
+  apiKey = (import.meta.env as ImportMetaEnv | undefined)
+    ?.VITE_GOOGLE_MAPS_API_KEY,
+  mapId = (import.meta.env as ImportMetaEnv | undefined)
+    ?.VITE_GOOGLE_MAPS_MAP_ID,
+}: MapConfig & { results: readonly DiscoveryResult[] }) {
   const pins = useMemo(() => mapRecords(results), [results]);
+  const pageKey = mapPageKey(results);
   const [selection, setSelection] = useState<Selection>();
+  // Reset once when a page changes, including A -> B -> A. Equivalent arrays
+  // are not a new page; every actual click still creates a fresh camera intent.
+  if (selection && selection.pageKey !== pageKey) setSelection(undefined);
   const activeSelection =
-    selection?.results === results ? selection : undefined;
-  const selected = activeSelection?.key;
-  const setSelected = (key: string | undefined) =>
-    setSelection(key === undefined ? undefined : { results, key });
-  const [expanded, setExpanded] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+    selection?.pageKey === pageKey ? selection : undefined;
+  const setSelected = (key: string | undefined) => {
+    setSelection(key === undefined ? undefined : { pageKey, key });
+  };
+  const view = useMapView();
   const available = Boolean(apiKey?.trim() && mapId?.trim());
   const hasPins = pins.length > 0;
-  const unavailable = !available || loadFailed;
-  let mapAction = expanded ? "Hide map" : "Show map";
-  if (loadFailed) mapAction = "Retry map";
+  const unavailable = !available || view.loadFailed;
   return (
     <Card
       role="region"
       className="space-y-3 p-3"
       aria-label="Rental search map"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium">Rental locations</p>
-          <p className="text-xs text-muted-foreground">
-            {pins.length} of {results.length} listings have coordinates.
-          </p>
-        </div>
-        {available && pins.length > 0 ? (
-          <Button
-            size="sm"
-            variant="outline"
-            aria-expanded={expanded && !loadFailed}
-            onClick={() => {
-              if (loadFailed || !expanded) setLoadFailed(false);
-              setExpanded(loadFailed || !expanded);
-            }}
-          >
-            {mapAction}
-          </Button>
-        ) : null}
-      </div>
+      <MapHeading
+        pins={pins.length}
+        total={results.length}
+        available={available}
+        view={view}
+      />
       {!hasPins && (
         <p role="status" className="text-sm text-muted-foreground">
           No listings have usable coordinates.
@@ -301,12 +400,14 @@ export function DiscoveryMap({
           Map unavailable. Use the location list below.
         </p>
       )}
-      {hasPins && !unavailable && expanded && apiKey && mapId && (
-        <APIProvider apiKey={apiKey} onError={() => setLoadFailed(true)}>
+      {hasPins && !unavailable && view.expanded && apiKey && mapId && (
+        <APIProvider apiKey={apiKey} onError={view.fail}>
           <MapCanvas
             pins={pins}
             mapId={mapId}
+            pageKey={pageKey}
             selection={activeSelection}
+            onFailure={view.fail}
             onSelect={setSelected}
           />
         </APIProvider>
@@ -318,7 +419,7 @@ export function DiscoveryMap({
       ) : null}
       <LocationList
         results={results}
-        selected={selected}
+        selected={activeSelection?.key}
         onSelect={setSelected}
       />
     </Card>

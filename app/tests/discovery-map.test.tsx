@@ -293,6 +293,75 @@ test("provider failure leaves the grounded location list usable", () => {
   expect(tree.getByText("Selected")).toBeTruthy();
 });
 
+test("provider auth failure exposes one-click retry and keeps the location list", () => {
+  const fixture = mapsFixture();
+  const status = spyOn(Maps, "useApiLoadingStatus").mockReturnValue(
+    Maps.APILoadingStatus.AUTH_FAILURE,
+  );
+  const tree = render(
+    <DiscoveryMap
+      results={[record("A", 6.2)]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  expect(
+    tree.getByText("Map unavailable. Use the location list below."),
+  ).toBeTruthy();
+  expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
+  fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
+  expect(tree.getByText("Selected")).toBeTruthy();
+  status.mockReturnValue(Maps.APILoadingStatus.LOADED);
+  fireEvent.click(tree.getByRole("button", { name: "Retry map" }));
+  expect(tree.getByLabelText("Interactive Google map")).toBeTruthy();
+  expect(fixture.panTo).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+});
+
+test("equivalent result arrays keep selection without unsolicited camera movement", () => {
+  const fixture = mapsFixture();
+  const results = [record("A", 6.2), record("B", 6.3)];
+  const tree = render(
+    <DiscoveryMap results={results} apiKey="synthetic" mapId="synthetic" />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  fireEvent.click(tree.getByRole("button", { name: "Pin Apartment A" }));
+  fixture.panTo.mockClear();
+  fixture.fitBounds.mockClear();
+  tree.rerender(
+    <DiscoveryMap
+      results={structuredClone(results)}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  expect(
+    tree
+      .getByRole("button", { name: /Apartment A Selected/ })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  expect(fixture.panTo).not.toHaveBeenCalled();
+  expect(fixture.fitBounds).not.toHaveBeenCalled();
+  fireEvent.click(tree.getByRole("button", { name: /Apartment A Selected/ }));
+  expect(fixture.panTo).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+  tree.rerender(
+    <DiscoveryMap
+      results={[record("A", 6.4), record("B", 6.3)]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  expect(tree.queryByText("Selected")).toBeNull();
+  tree.rerender(
+    <DiscoveryMap
+      results={structuredClone(results)}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  expect(tree.queryByText("Selected")).toBeNull();
+});
+
 test("a new result page clears old selection and fits all new pins", () => {
   const fixture = mapsFixture();
   const tree = render(

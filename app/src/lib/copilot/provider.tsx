@@ -9,6 +9,7 @@ import { withClientName } from "@/lib/client";
 import { deploymentCapabilitiesQueryOptions } from "@/lib/deployment/queries";
 import { apiUrl } from "@/lib/embed/config";
 import { appConfig } from "@/lib/generated/application-config";
+import { MDE_TENANT_ID } from "@/lib/mde/discovery-domains";
 import {
   organizationHeaders,
   useCurrentOrganizationId,
@@ -121,7 +122,9 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
         <OrchestrationTools />
         {/* A Bot making, changing, finding, exporting and sharing artifacts. Answered on the server. */}
         <ArtifactTools />
-        {appConfig.brand.tenantId === "mde" ? <MdeRentalMapTool /> : null}
+        {appConfig.brand.tenantId === MDE_TENANT_ID ? (
+          <MdeRentalMapTool />
+        ) : null}
         {/* A Bot offering a check-in on what the two of them just looked at. Runs on the server. */}
         <CheckInOfferTool />
         {/* A Bot raising something for the person, with Work on it and Hide. Runs on the server. */}
