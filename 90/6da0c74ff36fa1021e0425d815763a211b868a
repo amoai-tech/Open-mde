@@ -1,0 +1,39 @@
+tests/mde-profile-postgres.integration.test.ts
+  s_a8d51ef5dca16a::t_fb4a6693b0ac0a 418-441
+  s_e3cdb9f2a7ebd8::t_2304076ced7795 15,292-295,299-320,330-334,504-558,682-693,788-794,798-802
+examples/mde/data/runtime.md
+  s_a8d51ef5dca16a::t_6aea863dc2b848 247-261
+  s_a8d51ef5dca16a::t_fc30e96cd465c4 163-188
+  s_a8d51ef5dca16a::t_73b23be6174bac 210-226
+  s_a8d51ef5dca16a::t_b80da0ca2b1409 160-162
+  s_a8d51ef5dca16a::t_7b8a538c795a1f 189-191,207-209
+  s_a8d51ef5dca16a::t_5e2b7e242744a4 227-229,244-246
+  s_a8d51ef5dca16a::t_edc1018e5918ef 262-264
+  s_a8d51ef5dca16a::t_83893909b44621 152-159,192-206,230-243,265-272,279-280
+examples/mde/data/Caddyfile
+  s_a8d51ef5dca16a::t_a6be3643cb512e 17-20,22,28-30,40-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "906da0c74ff36fa1021e0425d815763a211b868a",
+  "prompts": {},
+  "sessions": {
+    "s_a8d51ef5dca16a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d7e7a1d7-068a-4cb6-a630-8fa5ab1b3fad",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    },
+    "s_e3cdb9f2a7ebd8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fc854ca-0fc4-41b8-97bf-d22211c285d2",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
