@@ -1,8 +1,16 @@
-/** Restricted, server-only MDE rental inventory reads; no private viewing methods. */
+/**
+ * Restricted, server-only MDE rental reads plus the verified-actor viewing calls.
+ *
+ * Viewing calls take a short-lived signed actor token that SQL verifies; this module never signs,
+ * never accepts a bare customer id and never reads a viewing table directly.
+ */
 import { SQL } from "bun";
 
 export const BUSINESS_DATABASE_URL_VARIABLE = "MDE_BUSINESS_DATABASE_URL";
 export const BUSINESS_DATABASE_CA_VARIABLE = "MDE_BUSINESS_CA_PEM";
+/** The separate resolver login: it can only look up a profile id, never request or read viewings. */
+export const ACTOR_RESOLVER_DATABASE_URL_VARIABLE =
+  "MDE_ACTOR_RESOLVER_DATABASE_URL";
 /** A small pool: the pooler already multiplexes, and four is enough for one Ask MDE replica. */
 export const BUSINESS_DATABASE_POOL_SIZE = 4;
 
@@ -43,10 +51,20 @@ export function businessDatabaseConfig(
   );
 }
 
+export function actorResolverDatabaseConfig(
+  env: Record<string, string | undefined>,
+): BusinessDatabaseConfig {
+  return restrictedDatabaseConfig(
+    env,
+    ACTOR_RESOLVER_DATABASE_URL_VARIABLE,
+    "mde_actor_resolver_login",
+  );
+}
+
 function restrictedDatabaseConfig(
   env: Record<string, string | undefined>,
   variable: string,
-  login: "mde_business_login",
+  login: "mde_business_login" | "mde_actor_resolver_login",
 ): BusinessDatabaseConfig {
   const raw = (env[variable] ?? "").trim();
   const ca = (env[BUSINESS_DATABASE_CA_VARIABLE] ?? "").trim();
@@ -277,6 +295,54 @@ export interface RentalDatabase {
   close(): Promise<void>;
 }
 
+/** What `mde_private.request_viewing` takes. `scheduledAt` is already a normalized UTC instant. */
+export type RequestViewingCall = {
+  actorToken: string;
+  listingId: string;
+  scheduledAt: string;
+  notes: string | null;
+  requestKey: string;
+};
+
+/** The persisted receipt, as the one atomic RPC returns it. */
+export type ViewingReceiptRow = {
+  lead_id: string;
+  showing_id: string;
+  apartment_id: string;
+  scheduled_at: string;
+  status: string;
+  idempotent_replay: boolean;
+};
+
+export type ListMyViewingsCall = {
+  actorToken: string;
+  limit: number;
+  /** Keyset cursor from the previous page's last row; both fields or neither. */
+  before: { at: string; id: string } | null;
+};
+
+/** One row of `mde_private.list_my_viewings`, timestamps as UTC text at microsecond precision. */
+export type ViewingRow = {
+  viewing_id: string;
+  apartment_id: string;
+  scheduled_at: string;
+  showing_status: string;
+  lead_status: string;
+  requested_at: string;
+};
+
+export interface ViewingDatabase {
+  requestViewing(call: RequestViewingCall): Promise<ViewingReceiptRow>;
+  listMyViewings(call: ListMyViewingsCall): Promise<ViewingRow[]>;
+  close(): Promise<void>;
+}
+
+/** Looks up the one stable profile id for a verified native identity. */
+export interface ActorResolver {
+  resolveProfileActor(actorId: string): Promise<string | null>;
+  close(): Promise<void>;
+}
+
 function readerColumnAudit(tx: SQL) {
   return tx`
     not exists (
@@ -362,33 +428,77 @@ async function assertRestrictedLogin(tx: SQL): Promise<void> {
   }
 }
 
+type TransactionOptions = {
+  readOnly: boolean;
+  /** True: SET the reader capability. False: the login itself holds EXECUTE on the RPC. */
+  reader: boolean;
+  mapError: (error: unknown) => RentalError;
+};
+const READER: TransactionOptions = {
+  readOnly: true,
+  reader: true,
+  mapError: toRentalError,
+};
+
 async function withTransaction<T>(
   sql: SQL,
   operation: (tx: SQL) => Promise<T>,
+  options: TransactionOptions = READER,
 ): Promise<T> {
   let connection: Awaited<ReturnType<SQL["reserve"]>>;
   try {
     // Abort a queued reservation rather than waiting behind a saturated pool.
     connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
   } catch (error) {
+    // Nothing was sent yet, so this can never be an unknown write outcome.
     throw toRentalError(error);
   }
   try {
     return await connection.begin(async (tx) => {
-      await tx`set transaction read only`;
+      if (options.readOnly) await tx`set transaction read only`;
       await tx`set local statement_timeout = '5s'`;
       await tx`set local lock_timeout = '2s'`;
       await tx`set local transaction_timeout = '10s'`;
       await assertRestrictedLogin(tx);
-      // The login has no direct EXECUTE on the public rental RPC; it SETs the reader capability.
-      await tx`set local role mde_rental_reader`;
+      // The reader capability is SET; the viewing RPCs are executed by the login itself.
+      if (options.reader) await tx`set local role mde_rental_reader`;
       return operation(tx);
     });
   } catch (error) {
-    throw toRentalError(error);
+    throw options.mapError(error);
   } finally {
     connection.release();
   }
+}
+
+/**
+ * Map a failure of the write. A SQLSTATE from the server means the transaction rolled back; any
+ * other failure after the statement was sent (lost socket, client timeout) may have committed, so
+ * it is reported as an unknown outcome that the same request key resolves.
+ */
+function toViewingWriteError(error: unknown, sent: () => boolean): RentalError {
+  if (error instanceof RentalError) return error;
+  const state = sqlState(error);
+  const message =
+    typeof error === "object" && error !== null && "message" in error
+      ? String((error as { message: unknown }).message)
+      : "";
+  // P0001 is generic PL/pgSQL; only this exact function message is a key conflict.
+  if (
+    state === "P0001" &&
+    message.includes("Request key reused for a different viewing")
+  ) {
+    return new RentalError("CONFLICT");
+  }
+  const mapped = toRentalError(error);
+  if (!sent()) return mapped;
+  const rolledBack =
+    state !== undefined &&
+    /^[0-9A-Z]{5}$/.test(state) &&
+    !isConnectionLoss(state);
+  return rolledBack
+    ? mapped
+    : new RentalError("OUTCOME_UNKNOWN", mapped.connectionLost);
 }
 
 export function createRentalDatabase(sql: SQL): RentalDatabase {
@@ -435,6 +545,105 @@ export function createRentalDatabase(sql: SQL): RentalDatabase {
           `;
         return rows[0] ?? null;
       });
+    },
+
+    async close() {
+      await sql.close({ timeout: 5 });
+    },
+  };
+}
+
+const VIEWING_COLUMNS = (tx: SQL) => tx`
+  v.viewing_id, v.apartment_id,
+  to_char(v.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as scheduled_at,
+  v.showing_status, v.lead_status,
+  to_char(v.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as requested_at`;
+
+/** The verified-actor viewing calls. Parameterized RPC only; the token is the only identity. */
+export function createViewingDatabase(sql: SQL): ViewingDatabase {
+  return {
+    async requestViewing(call) {
+      let sent = false;
+      return await withTransaction(
+        sql,
+        async (tx) => {
+          sent = true;
+          const [row] = await tx<{ receipt: unknown }[]>`
+            select mde_private.request_viewing(
+              ${call.actorToken}::text,
+              ${call.listingId}::uuid,
+              ${call.scheduledAt}::timestamptz,
+              ${call.notes}::text,
+              ${call.requestKey}::text
+            ) as receipt`;
+          const receipt =
+            typeof row?.receipt === "string"
+              ? JSON.parse(row.receipt)
+              : row?.receipt;
+          if (typeof receipt !== "object" || receipt === null) {
+            throw new RentalError("OUTCOME_UNKNOWN");
+          }
+          return receipt as ViewingReceiptRow;
+        },
+        {
+          readOnly: false,
+          reader: false,
+          mapError: (error) => toViewingWriteError(error, () => sent),
+        },
+      );
+    },
+
+    async listMyViewings(call) {
+      return await withTransaction(
+        sql,
+        (tx) => tx<ViewingRow[]>`
+          select ${VIEWING_COLUMNS(tx)}
+          from mde_private.list_my_viewings(
+            ${call.actorToken}::text,
+            ${call.limit}::integer,
+            ${call.before?.at ?? null}::timestamptz,
+            ${call.before?.id ?? null}::uuid
+          ) v`,
+        { readOnly: true, reader: false, mapError: toRentalError },
+      );
+    },
+
+    async close() {
+      await sql.close({ timeout: 5 });
+    },
+  };
+}
+
+/** The resolver login SETs the resolver capability, the only role that may execute the lookup. */
+export function createActorResolver(sql: SQL): ActorResolver {
+  return {
+    async resolveProfileActor(actorId) {
+      let connection: Awaited<ReturnType<SQL["reserve"]>>;
+      try {
+        connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
+      } catch (error) {
+        throw toRentalError(error);
+      }
+      try {
+        return await connection.begin(async (tx) => {
+          await tx`set transaction read only`;
+          await tx`set local statement_timeout = '5s'`;
+          const [login] = await tx<{ ok: boolean }[]>`
+            select session_user = 'mde_actor_resolver_login' and current_user = session_user as ok`;
+          if (!login?.ok) {
+            reportFailure("CONFIGURATION");
+            throw new RentalError("CONFIGURATION");
+          }
+          await tx`set local role mde_actor_resolver`;
+          const [row] = await tx<{ id: string | null }[]>`
+            select mde_private.resolve_profile_actor(${actorId}::text) as id`;
+          return row?.id ?? null;
+        });
+      } catch (error) {
+        throw toRentalError(error);
+      } finally {
+        connection.release();
+      }
     },
 
     async close() {

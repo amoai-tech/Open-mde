@@ -199,3 +199,7 @@ Use the [shared Mermaid instructions](README.md#how-to-use-these-mermaid-diagram
 - [ ] Run relevant tests, reauthorization, concurrent retries, and record real results.
 
 - [ ] Update the existing task and PR with dated evidence, actual tests, missing proof and next action. No completion claim from this document alone.
+
+## SAN-1782 status: viewing tools built, not yet exposed
+
+`requestViewing` and `listMyViewings` exist in `agent-mastra/src/mastra/mde-tools.ts` with typed contracts in `rental-contract.ts` and the adapter calls in `examples/mde/rentals/db.ts` (`mde_private.request_viewing`, `list_my_viewings`, `resolve_profile_actor`; no migration). They are **not registered** for customers: `PRIVATE_VIEWING_TOOLS_ENABLED` stays `false`, and turning it on without a `ViewingAuthority` throws at import. The authority answers from trusted server state only (the verified run's customer and the recorded decision on one proposal digest), so it lands with SAN-1780. Status is always `requested`; a lost response is `OUTCOME_UNKNOWN`, read back with `listMyViewings` or retried with the same `requestKey`. Disposable proof: `bash supabase/probes/run_viewing_adapter_local.sh` (and the existing `run_viewing_local.sh` for the SQL).

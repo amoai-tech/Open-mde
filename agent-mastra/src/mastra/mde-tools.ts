@@ -1,5 +1,5 @@
-/** Only read-only rental tools are registered. Private actions belong to later PRs. */
-import { createTool } from "@mastra/core/tools";
+/** Read-only rental tools are registered. The private viewing tools are defined but stay off. */
+import { createTool, type ToolExecutionContext } from "@mastra/core/tools";
 import {
   businessDatabaseConfig,
   connectBusinessDatabase,
@@ -7,13 +7,20 @@ import {
   type RentalDatabase,
   RentalError,
   toRentalError,
+  type ViewingDatabase,
 } from "../../../examples/mde/rentals/db";
 import {
   createRentalTools,
+  createViewingTools,
   GetRentalDetailsInputSchema,
   GetRentalDetailsOutputSchema,
+  ListMyViewingsInputSchema,
+  ListMyViewingsOutputSchema,
+  RequestViewingInputSchema,
+  RequestViewingOutputSchema,
   SearchRentalsInputSchema,
   SearchRentalsOutputSchema,
+  type ViewingAuthority,
 } from "./rental-contract";
 
 /**
@@ -165,5 +172,71 @@ const { searchRentalsTool, getRentalDetailsTool } =
 export const mdeRentalTools = {
   searchRentals: searchRentalsTool,
   getRentalDetails: getRentalDetailsTool,
-  // Private tools remain unregistered until verified actor and consent transport are proven.
+  // Private viewing tools are not here: see PRIVATE_VIEWING_TOOLS_ENABLED.
 };
+
+/**
+ * The private viewing tools: stable ids `requestViewing` and `listMyViewings`. Each call needs a
+ * `ViewingAuthority` that answers from trusted server state (the verified run's customer and the
+ * recorded approval of this exact proposal); the model and the client supply neither.
+ */
+export function createMdeViewingToolDefinitions(
+  database: ViewingDatabase,
+  authority: ViewingAuthority<ToolExecutionContext>,
+) {
+  const service = createViewingTools({ database, authority });
+
+  const requestViewingTool = createTool({
+    id: "requestViewing",
+    description:
+      "Request an apartment viewing for the signed-in customer, only after they have reviewed and approved " +
+      "this exact proposal: the selected listing id from searchRentals, the date and time with its UTC offset, " +
+      "and any note. Use one stable requestKey per proposal and reuse it unchanged to retry. " +
+      "Success means the viewing was requested and saved, status `requested`; it is never confirmed by the broker. " +
+      "If the outcome is unknown, do not say it failed: call listMyViewings or retry with the same requestKey. " +
+      "A changed time, listing or note needs a new proposal, a new approval and a new requestKey.",
+    inputSchema: RequestViewingInputSchema,
+    outputSchema: RequestViewingOutputSchema,
+    // Native approval is the prompt; the authority still checks the recorded decision server-side.
+    requireApproval: true,
+    execute: async (input, context) => service.requestViewing(input, context),
+  });
+
+  const listMyViewingsTool = createTool({
+    id: "listMyViewings",
+    description:
+      "List the signed-in customer's own viewing requests, newest first, with status and time. " +
+      "Pass `nextCursor` back as `cursor` for older ones. An empty list means they have none. " +
+      "Never list or infer anyone else's viewings.",
+    inputSchema: ListMyViewingsInputSchema,
+    outputSchema: ListMyViewingsOutputSchema,
+    execute: async (input, context) => service.listMyViewings(input, context),
+  });
+
+  return { requestViewingTool, listMyViewingsTool };
+}
+
+/**
+ * Stays false until SAN-1780's verified actor and approval transport is merged and wired below.
+ * It is a code constant, not an environment variable, so a deployment setting cannot expose the
+ * tools by accident.
+ */
+export const PRIVATE_VIEWING_TOOLS_ENABLED: boolean = false;
+
+/** `{}` while off; fails closed at import if the switch is turned on without an authority. */
+export function selectViewingTools<T>(
+  enabled: boolean,
+  build: (() => T) | undefined,
+): T | Record<string, never> {
+  if (!enabled) return {};
+  if (build === undefined) {
+    throw new Error("Private viewing tools need a verified actor authority.");
+  }
+  return build();
+}
+
+// shortcut: no viewing pool or authority is built here yet; SAN-1780 supplies both with the switch.
+export const mdeViewingTools = selectViewingTools(
+  PRIVATE_VIEWING_TOOLS_ENABLED,
+  undefined,
+);
