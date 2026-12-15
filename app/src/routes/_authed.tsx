@@ -1,3 +1,4 @@
+import { LINK_ORGANIZATION_PARAM } from "@openbot/shared/bot-link";
 import type { QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -58,7 +59,12 @@ import {
   invitationIn,
   rememberInvitationLink,
 } from "../lib/organizations/invitation-link";
+import {
+  followLinkedOrganization,
+  linkedOrganizationOf,
+} from "../lib/organizations/link-organization";
 import { organizationKeys } from "../lib/organizations/queries";
+import { restorePersistedReads } from "../lib/persisted-reads";
 import { learnShortenedToolNames } from "../lib/plugins/tool-names";
 import { serviceTermsRequired } from "../lib/service-terms/queries";
 import { SkinAccountSync } from "../skins/account-sync";
@@ -84,7 +90,12 @@ function refused(refusal: EmbedRefusal, href: string) {
 
 type GuardArgs = {
   context: { queryClient: QueryClient };
-  location: { pathname: string; href: string };
+  location: {
+    pathname: string;
+    href: string;
+    /** The router always hands it; a test that calls the gate by itself may not. */
+    search?: Record<string, unknown>;
+  };
   preload: boolean;
 };
 
@@ -196,6 +207,33 @@ async function guard({ context, location, preload }: GuardArgs) {
           preload ? location.href : fittedReturnPath(location.href),
         );
     throw redirect({ to: "/sign", search: next ? { next } : {} });
+  }
+  /*
+   * The last model list, Bots and apps this browser saw for this person, back in the cache before
+   * any screen asks for them, so the composer and its model picker draw at once and refresh quietly
+   * (lib/persisted-reads.ts). Read from this browser's own storage: it never waits on the server.
+   * A hover changes nothing: the visit puts them back.
+   */
+  if (!preload) await restorePersistedReads(context.queryClient, user.id);
+  /*
+   * A link that names its organization opens there (lib/organizations/link-organization.ts): the
+   * app works in it first when it is one of the person's, and the address drops it. One that isn't
+   * theirs stays in the address for the page to say so. A hover changes nothing, and nor does an
+   * embedded OpenBot, which works in the one organization its host named. A switch that fails leaves
+   * the person where they were, and the page says what it finds there.
+   */
+  const linked = linkedOrganizationOf(location.search ?? {});
+  if (
+    !preload &&
+    !embedConfig() &&
+    linked !== undefined &&
+    (await followLinkedOrganization(context.queryClient, linked).catch(
+      () => "none" as const,
+    )) === "here"
+  ) {
+    const { [LINK_ORGANIZATION_PARAM]: _named, ...search } =
+      location.search ?? {};
+    throw redirect({ to: location.pathname, search, replace: true } as never);
   }
   /*
    * The questions the gates below decide on go out together, so the wait is the slowest one and

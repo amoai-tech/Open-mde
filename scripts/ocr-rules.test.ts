@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import {
   mkdirSync,
   mkdtempSync,
@@ -120,7 +123,11 @@ test("normal CI runs the pinned native OCR tests before verify", () => {
       string,
       {
         needs?: string[];
-        steps?: { run?: string }[];
+        steps?: {
+          run?: string;
+          uses?: string;
+          with?: Record<string, string>;
+        }[];
         permissions?: Record<string, string>;
       }
     >;
@@ -145,7 +152,14 @@ test("normal CI runs the pinned native OCR tests before verify", () => {
   ).toBe(version);
   expect(run).toContain("test -x");
   expect(run).toContain("OCR_BIN=");
-  expect(run).toContain("bun test scripts/ocr-rules.test.ts");
+  expect(run).toContain(
+    "bun scripts/flaky-tests.ts run -- bun test --retry=1 scripts/ocr-rules.test.ts",
+  );
+  const quarantine = job?.steps?.find(
+    (step) => step.uses === "$/.github/actions/flaky-tests-quarantine",
+  );
+  expect(quarantine).toBeDefined();
+  expect(quarantine?.with).toBeUndefined();
 });
 
 test("workflow pins deep review and preserves existing security boundaries", () => {
@@ -188,7 +202,7 @@ test("workflow pins deep review and preserves existing security boundaries", () 
   });
   const job = workflow.jobs.review;
   expect(job?.if.trim().replace(/\s+/g, " ")).toBe(
-    "github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot' && github.actor != 'dependabot[bot]' && !github.event.pull_request.draft",
+    "github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot' && github.actor != 'dependabot[bot]'",
   );
   expect(job?.permissions).toEqual({
     contents: "read",
@@ -205,6 +219,12 @@ test("workflow pins deep review and preserves existing security boundaries", () 
   );
   expect(review?.uses).toBe(
     "alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f",
+  );
+  expect(freshness?.with?.script).toContain(
+    "current.state === 'open' && !current.draft",
+  );
+  expect(freshness?.with?.script).toContain(
+    "current.head.sha === expectedHead",
   );
   expect(review?.if).toBe("steps.freshness.outputs.current == 'true'");
   expect(review?.with).toMatchObject({

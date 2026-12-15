@@ -78,7 +78,9 @@ import { createAgentMutationOptions } from "@/lib/agents/mutations";
 import { publicVisibilityWords } from "@/lib/agents/public-words";
 import { testAgentConnection } from "@/lib/agents/queries";
 import { CreateBotRequestHarness } from "@/lib/api/generated/model";
-import { giveBotApp } from "@/lib/app-access/mutations";
+import { idempotencyKey } from "@/lib/api/request";
+import { sendRetrying } from "@/lib/api/retrying";
+import { giveBotApp, takeBackBotAppFor } from "@/lib/app-access/mutations";
 import {
   type GiveableApp,
   giveableAppsQueryOptions,
@@ -301,7 +303,7 @@ function NewBotFlow({
   const giveable = useQuery(giveableAppsQueryOptions()).data ?? [];
   /*
    * In the personal edition there is nothing to pick: every Bot gets every tool of every app that is
-   * turned on, at its first run (`withPersonalDefaults` in server/src/plugins/personal-defaults.ts),
+   * turned on, at its first run (`withPersonalDefaults` in the server),
    * and one Bot can't be left out of one. So the sheet lists every app that is turned on, the same
    * list Connections shows as on, and not only the ones this person could give.
    */
@@ -350,7 +352,8 @@ function NewBotFlow({
    * The ticked apps being given, which start once the Bot exists and run while the created view
    * shows. The hand-over waits for them too, so the Bot's page opens with its apps on it.
    */
-  const giving = useRef<Promise<unknown>>(Promise.resolve());
+  const giving = useRef<Promise<string[]>>(Promise.resolve([]));
+  const [failedRevocations, setFailedRevocations] = useState<string[]>();
   /**
    * The template's skills as they went on the new Bot, said on the created view: a slug that was
    * taken puts one under another slug than the note named, and the view says which.
@@ -365,7 +368,8 @@ function NewBotFlow({
     const wait = () =>
       new Promise((resolve) => window.setTimeout(resolve, beatMs));
     void Promise.all([wait(), giving.current, sayingOfSkills.current]).then(
-      async ([, , saying]) => {
+      async ([, failed, saying]) => {
+        if (failed.length > 0) return;
         // Held a beat longer when it says a skill moved or was left off, so it can be read.
         if (saying && !cancelled) await wait();
         if (!cancelled) onCreatedRef.current(createdId);
@@ -467,10 +471,20 @@ function NewBotFlow({
         : {}),
     });
     /*
-     * The ticked apps, given once the Bot exists, while the created view says it is ready: the Bot
-     * is made, and that is what the view says. A refusal is not a failed create: its page lists every
-     * app it could be given with a switch each. So each is tried, none holds up the others, and none
-     * stops the hand-over.
+     * The apps as the person left them, once the Bot exists, while the created view reports
+     * that app choices are being applied. A refusal is not a failed create: its
+     * page lists every app it could be given with a switch each. So each is tried, none holds up the
+     * others. An unconfirmed revocation is different: do not automatically hand over a Bot
+     * whose app access may be broader than the person chose.
+     *
+     * AN UNTICKED APP IS A NO, AND IS SENT AS ONE. Where an organization's apps are open, OpenBot
+     * gives a person's own Bot every app they connected the first time its apps are read, unless the
+     * person decided that app on that Bot. A tick sent nothing before, so the server had nothing to
+     * keep and gave back every app the person unticked (Alex, 13 Dec 2026: a private Bot made with
+     * every app unticked opened with all twelve on). So each unticked app is taken back on the new
+     * Bot, which the server keeps as the person's decision, across runs and restarts, as the switch
+     * on the Bot's page does. Each is tried again while its failure may pass, so one dropped request
+     * doesn't leave an app on that the person said no to.
      */
     const brought = template?.skills ?? [];
     // The template's skills, offered on the new Bot as a person would on its Skills page.
@@ -485,11 +499,32 @@ function NewBotFlow({
       skillsToTell(brought.length, places),
     );
     giving.current = Promise.allSettled([
-      ...giveable
-        .filter((app) => !leftOut.has(app.key))
-        .map((app) => giveBotApp({ agentId: agent.id, app: app.key })),
+      ...giveable.map((app) => {
+        const variables = {
+          agentId: agent.id,
+          app: app.key,
+          key: idempotencyKey(),
+        };
+        return sendRetrying<unknown>(
+          () =>
+            leftOut.has(app.key)
+              ? takeBackBotAppFor(variables)
+              : giveBotApp(variables),
+          { tries: APP_CHOICE_TRIES },
+        );
+      }),
       offering,
-    ]).then(() => queryClient.invalidateQueries({ queryKey: pluginKeys.all }));
+    ]).then(async (results) => {
+      const failed = giveable
+        .filter(
+          (app, index) =>
+            leftOut.has(app.key) && results[index]?.status === "rejected",
+        )
+        .map((app) => app.displayName);
+      setFailedRevocations(failed);
+      await queryClient.invalidateQueries({ queryKey: pluginKeys.all });
+      return failed;
+    });
     setCreatedId(agent.id);
   };
 
@@ -557,6 +592,7 @@ function NewBotFlow({
           brought={template?.skills ?? []}
           name={name.trim()}
           offered={offered}
+          failedRevocations={failedRevocations}
         />
       </MotionConfig>
     );
@@ -805,6 +841,12 @@ export const MASTRA_UNREACHABLE =
 const CREATED_BEAT_MS = 1600;
 /** Shorter with reduced motion: nothing is moving, so the pause is only long enough to read. */
 const CREATED_BEAT_REDUCED_MS = 900;
+/**
+ * Tries for each app's give or no once the Bot exists, with backoff between (`sendRetrying`): enough
+ * for a dropped request or a busy moment to pass, few enough that the hand-over, which waits for
+ * them, is never held for long.
+ */
+const APP_CHOICE_TRIES = 3;
 const ORB_LAYOUT_ID = "new-bot-orb";
 
 /**
@@ -815,19 +857,21 @@ const ORB_LAYOUT_ID = "new-bot-orb";
  * middle, grows, settles into its finished state with a check beside it, and the Bot is named as
  * ready. Then the caller closes the sheet and takes the person there.
  *
- * It is a status, announced once, with nothing to press: closing the sheet now leaves the Bot made
- * and on the roster, which is the same place the hand-over would have led.
+ * Normally it hands over automatically. If a revocation cannot be confirmed, it keeps the warning
+ * visible until closed; the Bot remains on the roster for the person to review its access.
  */
 function CreatedView({
   name,
   brought,
   offered,
+  failedRevocations,
 }: {
   name: string;
   /** The skills of the template it was made from; none without one. */
   brought: readonly BotTemplateSkill[];
   /** Where each went on the Bot, once they have; undefined while they go on. */
   offered: readonly TemplateSkillPlace[] | undefined;
+  failedRevocations: string[] | undefined;
 }) {
   const said = offered ? createdSkillWords(brought, offered) : null;
   return (
@@ -865,7 +909,9 @@ function CreatedView({
         transition={{ delay: 0.3, duration: 0.35, ease: EASE_OUT }}
       >
         <h2 className="break-words font-semibold text-xl tracking-tight">
-          {name} is ready
+          {failedRevocations?.length === 0
+            ? `${name} is ready`
+            : `${name} was created`}
         </h2>
         {said ? (
           <p
@@ -875,7 +921,24 @@ function CreatedView({
             {said}
           </p>
         ) : null}
-        <p className="mt-1 text-muted-foreground text-sm">Taking you to it…</p>
+        {failedRevocations === undefined ? (
+          <p className="mt-1 text-muted-foreground text-sm">
+            Applying app choices…
+          </p>
+        ) : failedRevocations.length > 0 ? (
+          <div className="mt-2 space-y-3">
+            <p role="alert" className="text-sm text-destructive">
+              Could not confirm that these apps were turned off:{" "}
+              {failedRevocations.join(", ")}. Review their access on the Bot's
+              Apps page before using it.
+            </p>
+            <SheetClose render={<Button variant="outline" />}>Close</SheetClose>
+          </div>
+        ) : (
+          <p className="mt-1 text-muted-foreground text-sm">
+            Taking you to it…
+          </p>
+        )}
       </motion.div>
     </div>
   );
@@ -1221,7 +1284,7 @@ function TemplateNote({
 /**
  * The personal edition's apps: every app that is turned on, by name, with nothing to tick. A new Bot
  * gets all of them, as every Bot has, and turning one off in Connections takes it from every Bot
- * (`EVERY_BOT_REFUSAL` in server/src/plugins/personal-defaults.ts). A box to untick would promise a
+ * (`EVERY_BOT_REFUSAL` in the server). A box to untick would promise a
  * choice the server doesn't offer.
  */
 function EveryAppList({

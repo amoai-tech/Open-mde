@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,

@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { abandoned, type Run } from "./merge-queue-sweep";

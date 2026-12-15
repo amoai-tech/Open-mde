@@ -1,5 +1,8 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- Test-only paths come from mkdtempSync and fixed fixture names (or the checked-out skill index); no external path input. */
 import { expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,

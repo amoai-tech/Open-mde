@@ -50,6 +50,7 @@ jobs:
       contents: read
       # To read the notes the test steps left on their jobs.
       checks: read
+      actions: read # Read the requested run before checking accepted-main provenance.
       # To open, update, reopen and close the flaky-test issues.
       issues: write
     steps:
@@ -59,16 +60,18 @@ jobs:
           sparse-checkout: |
             scripts/flaky-tests.ts
             scripts/flaky-tests-watch.ts
+            scripts/fetch-retry.ts
+            scripts/ci-tick.ts
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.3
+          bun-version: 1.4.5
           no-cache: true
       - name: Flaky tests
         env:
           GH_TOKEN: ${{ github.token }}
           # The jobs that run tests: only their notes are read.
-          JOBS: ^(tests \(|app \(real browser)
+          JOBS: ^(tests \(|app \(real browser|API spec$|startup \(|compose config$|python harness \(|OCR specialist coverage$|core$|live \(|app / app \()
           RUN_ID: ${{ inputs.run }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |

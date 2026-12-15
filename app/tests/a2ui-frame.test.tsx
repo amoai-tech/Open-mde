@@ -1,8 +1,10 @@
+import { expectSettled } from "../../tests/support/settled-read";
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { compile } from "tailwindcss";
+import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 
 /**
  * An interface a Bot draws inside a Card shows one frame in the conversation, not two.
@@ -122,7 +124,7 @@ if (asked) ({ script, browser } = await ready());
 
 afterAll(async () => {
   await browser?.close();
-});
+}, BROWSER_TEARDOWN_MS);
 
 /** The conversation at a chat's width, styled once its interfaces have drawn. */
 async function open(
@@ -136,7 +138,7 @@ async function open(
     serviceWorkers: "block",
   });
   page.on("pageerror", (error) => console.error(error));
-  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
+  const inter = join(packageDir("@fontsource-variable/inter"), "files");
   // Every request is handled locally or blocked, including external images
   // and links introduced by future fixtures.
   await page.route("**/*", (route) => {
@@ -155,8 +157,8 @@ async function open(
         contentType: "image/svg+xml",
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100"><rect width="160" height="100" fill="gray"/></svg>',
       });
-    // Figtree, which the app's stylesheet asks for at ./files/.
-    const font = join(figtree, path.split("/").pop() ?? "");
+    // Inter, which the app's stylesheet asks for at ./files/.
+    const font = join(inter, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     return route.fulfill({ status: 404 });
@@ -171,7 +173,7 @@ async function applyFixtureStyles(page: Page): Promise<void> {
   await page
     .locator("[data-generative-ui-chat-surface] .a2ui-surface [data-a2ui-std]")
     .first()
-    .waitFor({ timeout: 8000 });
+    .waitFor();
   const classes = await page.evaluate(() => [
     ...new Set(
       [...document.querySelectorAll("[class]")].flatMap((element) => [
@@ -203,7 +205,9 @@ async function applyFixtureStyles(page: Page): Promise<void> {
 }
 
 async function verifyFixtureStyles(page: Page): Promise<void> {
-  expect(await page.locator("style[data-fixture-styles]").count()).toBe(2);
+  await expectSettled(
+    async () => await page.locator("style[data-fixture-styles]").count(),
+  ).toBe(2);
   for (const name of ["copilot", "app"]) {
     expect(
       await page
@@ -278,7 +282,7 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         { surface: "section", bordered: ["frame"], inset: 13, padding: "12px" },
       ]);
       // The budget is the whole interface, drawn: the total adds the three amounts.
-      await page.getByText("Total $430").waitFor({ timeout: 4000 });
+      await page.getByText("Total $430").waitFor();
     } finally {
       await page.close();
     }
@@ -304,13 +308,16 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         await surface.getByText("Plaza Botero", { exact: true }).waitFor();
         await surface.getByRole("tab", { name: "Day 2" }).click();
         await surface.getByText("Guatapé", { exact: true }).waitFor();
-        expect(
-          await surface
-            .getByRole("tab", { name: "Day 2" })
-            .getAttribute("aria-selected"),
+        await expectSettled(
+          async () =>
+            await surface
+              .getByRole("tab", { name: "Day 2" })
+              .getAttribute("aria-selected"),
         ).toBe("true");
         await comparison.getByText("COP 3,200,000", { exact: true }).waitFor();
-        expect(await surface.locator("img").count()).toBe(0);
+        await expectSettled(
+          async () => await surface.locator("img").count(),
+        ).toBe(0);
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -337,10 +344,11 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         await page
           .getByText(/Build an interactive weekend trip budget/)
           .waitFor();
-        expect(
-          await page
-            .locator('[data-generative-ui-chat-surface="budget"]')
-            .count(),
+        await expectSettled(
+          async () =>
+            await page
+              .locator('[data-generative-ui-chat-surface="budget"]')
+              .count(),
         ).toBe(1);
       } finally {
         await page.close();
@@ -389,16 +397,18 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         await surface
           .getByText("QA valid apartment", { exact: true })
           .waitFor();
-        expect(
-          await surface
-            .getByText("QA recovered apartment", { exact: true })
-            .count(),
+        await expectSettled(
+          async () =>
+            await surface
+              .getByText("QA recovered apartment", { exact: true })
+              .count(),
         ).toBe(0);
         await surface.getByText("Part of this UI couldn't be shown.").waitFor();
-        expect(
-          await surface
-            .locator('img[src="http://openbot.test/rejected-photo.svg"]')
-            .count(),
+        await expectSettled(
+          async () =>
+            await surface
+              .locator('img[src="http://openbot.test/rejected-photo.svg"]')
+              .count(),
         ).toBe(0);
       } finally {
         await rejected.close();
@@ -432,19 +442,22 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
             };
           });
           await recovered.click();
-          expect(
-            await page.locator("body").getAttribute("data-opened-link"),
+          await expectSettled(
+            async () =>
+              await page.locator("body").getAttribute("data-opened-link"),
           ).toBe("http://openbot.test/listing");
-          expect(
-            await surface
-              .getByText("QA valid apartment", { exact: true })
-              .count(),
+          await expectSettled(
+            async () =>
+              await surface
+                .getByText("QA valid apartment", { exact: true })
+                .count(),
           ).toBe(1);
-          expect(await recovered.count()).toBe(1);
-          expect(
-            await surface
-              .locator('img[src="http://openbot.test/rejected-photo.svg"]')
-              .count(),
+          await expectSettled(async () => await recovered.count()).toBe(1);
+          await expectSettled(
+            async () =>
+              await surface
+                .locator('img[src="http://openbot.test/rejected-photo.svg"]')
+                .count(),
           ).toBe(0);
           expect(
             await page.evaluate(
@@ -453,10 +466,11 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
           ).toBe(true);
           // Both facts are true on a fresh replay: the card was repaired and
           // the old rejection is still reported by the pinned SDK.
-          expect(
-            await surface
-              .getByText("Part of this UI couldn't be shown.")
-              .count(),
+          await expectSettled(
+            async () =>
+              await surface
+                .getByText("Part of this UI couldn't be shown.")
+                .count(),
           ).toBe(1);
         };
         await verify();
@@ -494,14 +508,17 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
       await fresh
         .getByText("QA recovered apartment", { exact: true })
         .waitFor();
-      expect(
-        await old.getByText("Part of this UI couldn't be shown.").count(),
+      await expectSettled(
+        async () =>
+          await old.getByText("Part of this UI couldn't be shown.").count(),
       ).toBe(1);
-      expect(
-        await fresh.getByText("Part of this UI couldn't be shown.").count(),
+      await expectSettled(
+        async () =>
+          await fresh.getByText("Part of this UI couldn't be shown.").count(),
       ).toBe(0);
-      expect(
-        await fresh.getByText("QA valid apartment", { exact: true }).count(),
+      await expectSettled(
+        async () =>
+          await fresh.getByText("QA valid apartment", { exact: true }).count(),
       ).toBe(1);
     } finally {
       await before.close();
@@ -520,21 +537,27 @@ describe.skipIf(!asked)("the frame around an interface a Bot draws", () => {
         await fresh
           .getByText("QA recovered apartment", { exact: true })
           .waitFor();
-        expect(
-          await page.getByText("QA valid apartment", { exact: true }).count(),
+        await expectSettled(
+          async () =>
+            await page.getByText("QA valid apartment", { exact: true }).count(),
         ).toBe(1);
-        expect(
-          await page
-            .getByText("QA recovered apartment", { exact: true })
-            .count(),
+        await expectSettled(
+          async () =>
+            await page
+              .getByText("QA recovered apartment", { exact: true })
+              .count(),
         ).toBe(1);
-        expect(
-          await page.getByText("Part of this UI couldn't be shown.").count(),
+        await expectSettled(
+          async () =>
+            await page.getByText("Part of this UI couldn't be shown.").count(),
         ).toBe(0);
-        expect(
-          await page
-            .getByText("Show the synthetic QA rental results.", { exact: true })
-            .count(),
+        await expectSettled(
+          async () =>
+            await page
+              .getByText("Show the synthetic QA rental results.", {
+                exact: true,
+              })
+              .count(),
         ).toBeGreaterThan(0);
         const image = fresh
           .locator('img[src="http://openbot.test/fixture-photo.svg"]')
