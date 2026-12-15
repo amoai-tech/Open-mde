@@ -1,0 +1,18 @@
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 355-375,423
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 256,271-273,279-281,303-305
+examples/mde/README.md
+  h_19419f0c5aa8e2 29-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a17770fb3c5460f2243c72f4aaf10e56d203ef66",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
