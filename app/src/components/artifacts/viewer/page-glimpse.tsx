@@ -26,7 +26,7 @@ const SCREEN_HEIGHT = 720;
  *   viewer uses (never `allow-same-origin`), loaded lazily, out of reach of the pointer and the
  *   keyboard. Its bridge gives it the app's theme and nothing else. When the picture arrives, it
  *   takes the frame's place once it has loaded.
- * - With neither (no artifacts host here), the page's own source.
+ * - With neither a picture nor a usable frame address (including a refused fresh read), the page's own already-read source.
  */
 export function PageGlimpse({
   artifactId,

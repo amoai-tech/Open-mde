@@ -3384,9 +3384,15 @@ describe("the rules name the jobs the workflows run", () => {
       "update_ready::live",
     ]);
     for (const step of runs) {
-      expect(suite.map((name) => `matrix.suite == '${name}'`)).toContain(
-        String(step.if),
-      );
+      if (step.run?.includes("app_update::tests::live")) {
+        expect(step.if).toBe(
+          "!cancelled() && matrix.suite == 'images' && steps.build-tests.outcome == 'success' && hashFiles('scripts/flaky-tests.ts') != ''",
+        );
+      } else {
+        expect(suite.map((name) => `matrix.suite == '${name}'`)).toContain(
+          String(step.if),
+        );
+      }
     }
     for (const name of suite) {
       expect(runs.some((step) => step.if === `matrix.suite == '${name}'`)).toBe(

@@ -283,19 +283,6 @@ function usePingNotifications(
 }
 
 /**
- * The badge on the sidebar's Bots item: how many things wait on this person across all their Bots,
- * or a dot when the only news is something unread. Opening Bots lists what is behind the number
- * first, under Needs you.
- *
- * It also sends the browser notifications, since it is the one piece of the app that is always on
- * screen and always reading this.
- *
- * Renders nothing when nothing is waiting, so a quiet day costs the sidebar nothing.
- *
- * `onIcon` draws it to sit on an icon's corner rather than at the end of a row: the count in a
- * 16px circle that a second digit widens, small enough to leave an 18px icon readable under it.
- */
-/**
  * A count of what needs the person, as every menu entry and tab draws it: the Bots entry, the Chief of
  * Staff's entry and its Tasks tab. On an icon (the strip) it sits small on the icon's corner; beside a
  * label it sits at the row's end, or where `className` puts it.
@@ -330,6 +317,19 @@ export function NeedsYouCount({
   );
 }
 
+/**
+ * The badge on the sidebar's Bots item: how many things wait on this person across all their Bots,
+ * or a dot when the only news is something unread. Opening Bots lists what is behind the number
+ * first, under Needs you.
+ *
+ * It also sends the browser notifications, since it is the one piece of the app that is always on
+ * screen and always reading this.
+ *
+ * Renders nothing when nothing is waiting, so a quiet day costs the sidebar nothing.
+ *
+ * `onIcon` draws it to sit on an icon's corner rather than at the end of a row: the count in a
+ * 16px circle that a second digit widens, small enough to leave an 18px icon readable under it.
+ */
 export function BotsNavBadge({ onIcon = false }: { onIcon?: boolean } = {}) {
   const attention = useQuery(botAttentionQueryOptions());
   const lastPing = useQuery(lastPingQueryOptions());

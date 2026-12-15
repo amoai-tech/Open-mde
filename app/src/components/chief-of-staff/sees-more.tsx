@@ -277,7 +277,13 @@ export const readAppLabel = (name: string) => `Read ${name}`;
  * as soon as it changes. It reads only through an app's actions that read, with the person's own
  * account. A cut-off connection says so, with where to connect it again.
  */
-export function AppsSection({ off }: { off: string | null }) {
+export function AppsSection({
+  off,
+  settingsUnknown = false,
+}: {
+  off: string | null;
+  settingsUnknown?: boolean;
+}) {
   const apps = useQuery(chiefOfStaffAppsQueryOptions());
   const update = useMutation(
     updateChiefOfStaffAppsMutationOptions(queryClient),
@@ -351,7 +357,9 @@ export function AppsSection({ off }: { off: string | null }) {
                   <Switch
                     aria-label={readAppLabel(app.name)}
                     checked={reads(app)}
-                    disabled={off === "admin" || update.isPending}
+                    disabled={
+                      settingsUnknown || off === "admin" || update.isPending
+                    }
                     onCheckedChange={(enabled) =>
                       update.mutate({ appId: app.appId, enabled })
                     }

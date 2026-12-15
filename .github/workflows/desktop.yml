@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - "desktop/**"
+      - "scripts/flaky-tests.ts"
+      - "scripts/fetch-retry.ts"
       - "shared/harnesses.json"
       - "shared/marks/**"
       - "shared/recorder-extension.json"
@@ -66,10 +68,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: $/.github/actions/stop-on-failure
-        with:
-          at: start
-          runner: ubuntu-latest
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
@@ -166,6 +164,7 @@ jobs:
       - name: Install the Linux system libraries
         run: bash desktop/scripts/install-linux-build-deps.sh "$RUNNER_TEMP/apt-archives"
       - name: Build the tests
+        id: build-tests
         run: cargo test --locked --lib --no-run
         working-directory: desktop/src-tauri
       # The back end's image download against a real containerd: the k3s node the CLI creates, a
@@ -176,7 +175,7 @@ jobs:
         working-directory: desktop/src-tauri
       # Check the published desktop release feed independently of the image downloads.
       - name: Release feed live check
-        if: "!cancelled() && matrix.suite == 'images'"
+        if: "!cancelled() && matrix.suite == 'images' && steps.build-tests.outcome == 'success' && hashFiles('scripts/flaky-tests.ts') != ''"
         run: bun ../../scripts/flaky-tests.ts run --root desktop/src-tauri --rerun cargo -- cargo test --locked --lib app_update::tests::live -- --ignored --test-threads=1
         working-directory: desktop/src-tauri
       # An announced release's images downloaded while the version that runs stays up, against the

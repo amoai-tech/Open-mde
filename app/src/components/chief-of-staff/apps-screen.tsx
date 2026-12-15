@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { WHOLE_ROWS } from "@/components/layout/page-parts";
 import { PageShell } from "@/components/layout/page-shell";
+import { Button } from "@/components/ui/button";
 import { chiefOfStaffQueryOptions } from "@/lib/chief-of-staff/queries";
+import { loadFailure } from "@/lib/load-failure";
 import { ProactivityOffNotice } from "./off-notice";
 import { BACK_TO_SETTINGS } from "./page-frame";
 import { AppsSection } from "./sees-more";
@@ -23,13 +25,25 @@ export function ChiefOfStaffAppsScreen() {
       <ProactivityOffNotice off={off} />
       {/* Each app's switch: the one screen that changes which apps it reads. */}
       <div className="contents" data-proactivity-setting="chief-of-staff-apps">
-        {state.isSuccess ? (
-          <AppsSection off={off} />
-        ) : state.error ? (
-          <p role="alert" className="text-destructive text-sm">
-            Could not load Chief of Staff settings. Try again.
-          </p>
+        {state.error ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-destructive text-sm">
+              {loadFailure(
+                state.error,
+                "Could not load Chief of Staff settings.",
+              )}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void state.refetch()}
+              disabled={state.isFetching}
+            >
+              Retry
+            </Button>
+          </div>
         ) : null}
+        <AppsSection off={off} settingsUnknown={!state.isSuccess} />
       </div>
     </PageShell>
   );

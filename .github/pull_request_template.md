@@ -158,9 +158,10 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
 
 ## A Bot can explain it
 
-- [ ] This adds or changes nothing a person sees or does. Or its passage in `docs/` is in this pull
-      request, and a new route is in `app/src/routes/-screen-guide.json` with its guide topic. Name
-      the server's change that adds the guide entry: it lands with the pin move that brings this in.
+- [ ] Either this changes nothing a person sees or does, or the changed docs passage and screen-guide
+      entry are named here (including any new route in `app/src/routes/-screen-guide.json`).
+      Identify the server guide change in the pinned release, or the upstream server change that
+      must land before app code uses it.
 
 ## Changelog
 

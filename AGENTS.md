@@ -5,11 +5,12 @@ Before planning an app screen/feature, read [app guidelines](docs/app-guidelines
 Use the matching [skill](.claude/skills/INDEX.md) from `.claude/skills/` (Codex mirror: `.agents/skills/`); edit canonical files only. Load relevant specialists on demand. Simple explanations need no skill.
 See [CONTRIBUTING](CONTRIBUTING.md) for checks and [skill maintenance](docs/skills-maintenance.md) for independent verification.
 
-**Server first.** A change that needs the server lands in three steps, in this order: (a) a pull
-request with the API description only (the spec and its generated clients, no app code that calls
-it); (b) the server change that serves it; (c) the app code that calls it. Never app code before the
-server serves it: upstream requires the `server compatibility` check. MDE instead verifies the pinned official server contract with its own API and runtime checks; see CONTRIBUTING.md, MDE fork policy. (a)
-waits, pending, until (b) is ready and green, then (a) and (b) land together. Steps:
+**Server first.** Upstream lands (a) the API description and generated clients, (b) the server change,
+and (c) the app code, in that order. Test (a) and (b) together before (a) merges, then land (b)
+immediately after it; app code follows only once the server serves it. **MDE fork exception:** MDE
+does not author the private upstream server or follow its three-PR sequence. Consume the authenticated
+pinned OpenBot release and validate its API contract, branded image and actual runtime before calling
+a new server capability. Do not fabricate the upstream server compatibility check. See
 [CONTRIBUTING.md, "Changes the server must serve"](CONTRIBUTING.md#changes-the-server-must-serve).
 
 

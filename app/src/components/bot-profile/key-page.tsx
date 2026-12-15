@@ -58,8 +58,8 @@ const KEY_EMPTY = "Enter the key your agent expects.";
  *
  * The field is the New Bot sheet's Key field. Saved, it is the update's write-only `auth`, as the
  * New Bot sheet sends it (`agentInputFrom`); an empty field is refused here, since sent it would
- * leave the key as it is. Removing says beside its button what it does, and asks nothing more.
- * Either way the person goes back to Setup, where the row reads the server's answer.
+ * leave the key as it is. Removing explains the effect and asks for confirmation.
+ * Either way the person returns to where they came from (Setup by default).
  *
  * Any Bot at an address of its own has it, whatever runs it. Only whoever manages the Bot can
  * change it; anybody else is told so.

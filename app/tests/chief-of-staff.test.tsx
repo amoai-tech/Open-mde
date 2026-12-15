@@ -328,6 +328,7 @@ const WAKE_UP = {
 };
 
 type Server = {
+  stateUnavailable?: boolean;
   state: {
     chiefOfStaff: (typeof CHIEF & SeesMore) | null;
     off: string | null;
@@ -480,7 +481,10 @@ function serve() {
       };
       return Response.json(server.state);
     }
-    if (path === BASE) return Response.json(server.state);
+    if (path === BASE)
+      return server.stateUnavailable
+        ? problemResponse(403, "Settings unavailable.")
+        : Response.json(server.state);
     if (path === `${BASE}/bot` && sent.method === "PUT") {
       const { botId } = sent.body as { botId: string | null };
       const chosen = COVERAGE.find((bot) => bot.botId === botId);
@@ -1582,6 +1586,22 @@ test("Settings: Your apps names the apps it reads and opens Apps it reads, where
         .getAttribute("aria-checked"),
     ).toBe("false"),
   );
+});
+
+test("Settings: app switches stay disabled while settings are unavailable and recover after retry", async () => {
+  server.stateUnavailable = true;
+  const { view } = drawn("/chief-of-staff/settings/apps");
+  const gmail = await view.findByRole("switch", { name: "Read Gmail" });
+  const retry = await view.findByRole("button", { name: "Retry" });
+  expect(gmail.hasAttribute("data-disabled")).toBe(true);
+  fireEvent.click(gmail);
+  expect(writes).toHaveLength(0);
+  server.stateUnavailable = false;
+  fireEvent.click(retry);
+  await waitFor(() => expect(gmail.hasAttribute("data-disabled")).toBe(false));
+  fireEvent.click(gmail);
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]?.path).toBe(`${BASE}/apps`);
 });
 
 test("Settings: Pause sends paused, and When it looks says it won't look until it is started again", async () => {

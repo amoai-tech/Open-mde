@@ -175,7 +175,11 @@ export function AttachmentStrip({
                 aria-label={`Edit ${file.name} in the message box`}
                 className="absolute inset-0 cursor-pointer rounded-md outline-none transition-colors hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={() => onEdit(file.id)}
-                title="Edit in the message box"
+                title={
+                  file.mayTruncate === true
+                    ? "Edit in the message box. The Bot reads only the first 120,000 characters of this file."
+                    : "Edit in the message box"
+                }
                 type="button"
               />
             ) : null}

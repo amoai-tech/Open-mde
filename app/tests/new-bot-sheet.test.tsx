@@ -122,6 +122,7 @@ let given: string[] = [];
 let takenBack: string[] = [];
 let takeBackKeys: string[] = [];
 let takeBackFailures = 0;
+let takeBackDenied = false;
 /** Every app that is turned on, as listApps lists them, and every path the sheet asked for. */
 let servers: TodayServer[] = [];
 let requested: string[] = [];
@@ -238,6 +239,7 @@ beforeEach(() => {
   takenBack = [];
   takeBackKeys = [];
   takeBackFailures = 0;
+  takeBackDenied = false;
   servers = [];
   requested = [];
   skillsThere = [];
@@ -316,6 +318,7 @@ beforeEach(() => {
         const key = new Headers(init.headers).get("Idempotency-Key") ?? "";
         takenBack.push(String(path));
         takeBackKeys.push(key);
+        if (takeBackDenied) return new Response(null, { status: 403 });
         if (takeBackFailures > 0) {
           takeBackFailures -= 1;
           return new Response(null, { status: 503 });
@@ -739,11 +742,40 @@ test("a no that fails for a moment is sent again with the same key, until it goe
   await user.type(await view.findByLabelText("Name"), "No Slack");
   await user.click(await view.findByRole("checkbox", { name: "Slack" }));
   await user.click(view.getByRole("button", { name: "Create Bot" }));
-  expect(await view.findByText("No Slack is ready")).toBeTruthy();
+  expect(
+    await view.findByText("No Slack is ready", {}, { timeout: 4000 }),
+  ).toBeTruthy();
   await waitFor(() => expect(takenBack).toHaveLength(2), { timeout: 4000 });
   expect(new Set(takeBackKeys).size).toBe(1);
   expect(given).toEqual([]);
 });
+
+test("a refused revocation does not claim the Bot is ready or automatically hand it over", async () => {
+  giveable = [
+    {
+      key: "composio-slack",
+      displayName: "Slack",
+      logo: null,
+      account: "personal",
+    },
+  ];
+  takeBackDenied = true;
+  const created: string[] = [];
+  const { view, user } = await opened((id) => created.push(id));
+  await user.type(await view.findByLabelText("Name"), "No Slack");
+  await user.click(await view.findByRole("checkbox", { name: "Slack" }));
+  await user.click(view.getByRole("button", { name: "Create Bot" }));
+  const alert = await view.findByRole("alert");
+  expect(alert.textContent).toContain(
+    "Could not confirm that these apps were turned off: Slack",
+  );
+  expect(view.queryByText("No Slack is ready")).toBeNull();
+  expect(view.queryByText("Taking you to it…")).toBeNull();
+  expect(takenBack).toHaveLength(1);
+  expect(given).toEqual([]);
+  await new Promise((resolve) => setTimeout(resolve, 1800));
+  expect(created).toEqual([]);
+}, 5000);
 
 test("a person with no apps to give is asked nothing about apps", async () => {
   const { view } = await opened();

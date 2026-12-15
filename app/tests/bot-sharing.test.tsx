@@ -452,6 +452,26 @@ test("a published Bot of yours can be updated, unpublished and its link copied",
   expect(await view.findByRole("button", { name: "Update" })).toBeTruthy();
 });
 
+test("a denied clipboard write shows an actionable failure instead of Copied", async () => {
+  serving([PUBLISHED], "user");
+  const view = draw(BOT);
+  const user = userEvent.setup({ document });
+  const clipboard = navigator.clipboard;
+  const originalWrite = clipboard.writeText;
+  clipboard.writeText = async () => {
+    throw new Error("Clipboard denied");
+  };
+  try {
+    await user.click(await view.findByRole("button", { name: "Copy link" }));
+    expect((await view.findByRole("alert")).textContent).toContain(
+      "Check your clipboard permissions",
+    );
+    expect(view.queryByRole("button", { name: "Copied" })).toBeNull();
+  } finally {
+    clipboard.writeText = originalWrite;
+  }
+});
+
 /** Moves the page to `url`, as loading it there would. */
 function openAt(url: string) {
   (

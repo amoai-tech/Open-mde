@@ -26,10 +26,6 @@ rules:
   # rejects fork, pull-request and merge-group runs before reading annotations or writing
   # quarantine state (scripts/flaky-tests-watch.ts).
 
-  # run that may have been a fork's. Supersede needs it to end an older head's run the moment a newer
-  # one is requested, which nothing in the pending new run can do. It checks nothing out, downloads
-  # nothing, runs nothing from the run, cancels by exact id within the same pull request only, and
-  # leaves forks alone. (CI's other housekeeping runs on a schedule: .github/workflows/ci-sweep.yml.)
   dangerous-triggers:
     ignore:
       - ci-watch.yml
@@ -40,6 +36,9 @@ rules:
       - contributor-ci.yml
       - flaky-tests.yml
 
+      # Supersede uses workflow_run to end an older head's run when a new one is requested.
+      # It checks out and downloads nothing, executes no triggering-run code, and cancels by exact
+      # ID within the same PR only, leaving forks alone.
       - supersede.yml
       # Main red revert acts the moment a push run on main ends red. Each job's `if` admits only a
       # push run (main's own commit, never a pull request's or a fork's); it checks out main and runs

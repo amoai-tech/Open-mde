@@ -1,27 +1,15 @@
 name: security / advisories (zizmor)
 
-# zizmor's online audits over every workflow and action here, once a day: an advisory published for
-# an action since it was pinned (known-vulnerable-actions), and the audits that ask GitHub about each
-# pinned commit and tag. security_zizmor.yml runs every audit that needs no API on every pull request
-# and push to main that touches a workflow, and the online ones on the `uses:` lines it added; this
-# catches what changed in the world rather than in this repository.
-#
-# A new advisory is no commit's doing, so this is a scheduled run, not a push run: a red one goes on
-# the `main-red` issue for the agents (scripts/main-red.ts reads every scheduled workflow's newest run
-# on main), and never opens a revert of whichever commit was on main. One run a day asks GitHub about
-# every pinned action once, from the token's shared hour, where before every run of
-# security_zizmor.yml did.
-#
-# What passes goes on the day's list of audited `uses:` lines (scripts/zizmor-online.sh), which every
-# push to main and pull request reads for the rest of the UTC day: a line on it is not asked about
-# again. So it runs just after midnight UTC, when the list's key moves to the new day.
+# Upstream-only daily advisory audit and cache producer. MDE's required security_zizmor.yml runs
+# the full online and offline scan on every PR and on its own schedule; it never consumes this cache.
+# Keep this upstream reference for compatibility with the shared incremental audit helper.
 on:
   schedule:
     - cron: "17 0 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: zizmor-advisories
+  group: zizmor-advisories-${{ github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -54,7 +42,7 @@ jobs:
           zizmor="$dir/unpacked/zizmor-$version.data/scripts/zizmor"
           chmod +x "$zizmor"
           echo "ZIZMOR=$zizmor" >> "$GITHUB_ENV"
-      # The day's list's key, as security_zizmor.yml reads it. This run reads no list: it asks about
+      # The upstream day's list key. This run reads no list: it asks about
       # every line.
       - name: Today's audited uses
         id: audited

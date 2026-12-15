@@ -147,7 +147,7 @@ describe("the Chief of Staff's default timing", () => {
       "DEFAULT_SCHEDULE_MINUTES = CHIEF_OF_STAFF_DEFAULT.intervalMinutes",
     );
     expect(read("app/src/components/chief-of-staff/schedule.tsx")).toContain(
-      "scheduleChoiceLabel(interval.minutes)",
+      "scheduleChoiceLabel(interval.value)",
     );
     const phone = await import("../../mobile/src/shared-copy/tool-name.js");
     expect(phone.CHIEF_OF_STAFF_DEFAULT).toEqual(CHIEF_OF_STAFF_DEFAULT);

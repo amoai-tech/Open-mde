@@ -56,5 +56,9 @@ runs:
         while IFS= read -r prefix; do
           if [ -n "$prefix" ]; then args+=(--ignore "$prefix"); fi
         done <<< "$IGNORE"
-        if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+        case "${DRY_RUN,,}" in
+          true|1) args+=(--dry-run) ;;
+          false|0) ;;
+          *) echo "::error::dry-run must be true or false."; exit 2 ;;
+        esac
         bun "$SCRIPT" "${args[@]}"

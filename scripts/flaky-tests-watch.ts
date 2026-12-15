@@ -605,11 +605,14 @@ export async function notesOf(
       break;
     }
   }
-  const read = checks
-    .filter(
-      (check) => check.output.annotations_count > 0 && jobs.test(check.name),
-    )
-    .slice(0, MAX_JOBS);
+  const annotated = checks.filter(
+    (check) => check.output.annotations_count > 0 && jobs.test(check.name),
+  );
+  if (annotated.length > MAX_JOBS)
+    console.warn(
+      `::warning::Flaky-test annotation read capped at ${MAX_JOBS} of ${annotated.length} jobs; remaining annotations were not read in this run.`,
+    );
+  const read = annotated.slice(0, MAX_JOBS);
   const observations: Observation[] = [];
   for (const check of read) {
     const annotations = await github.call<
