@@ -47,10 +47,10 @@ export function parseTarget(args) {
     fullSha.test(values.sha ?? ""),
     "Supply the full reviewed Git commit with --sha",
   );
-  for (const name of ["openbot-sha", "mastra-sha"]) {
+  for (const value of [values["openbot-sha"], values["mastra-sha"]]) {
     requireCheck(
-      values[name] === undefined || fullSha.test(values[name]),
-      `Supply a full Git commit with --${name}`,
+      value === undefined || fullSha.test(value),
+      "Supply a full Git commit with --openbot-sha and --mastra-sha",
     );
   }
   let url;
@@ -80,7 +80,10 @@ export function parseTarget(args) {
 // A service may run an older revision than --sha only when the operator names
 // it with --openbot-sha / --mastra-sha, e.g. after a docs-only skip.
 function expectedSha(target, role) {
-  return target[`${role}-sha`] ?? target.sha;
+  return (
+    (role === "mastra" ? target["mastra-sha"] : target["openbot-sha"]) ??
+    target.sha
+  );
 }
 
 function latestDeployment(rows, role, sha, reviewed = sha) {
@@ -374,7 +377,9 @@ export async function runtimeProbe(role, target, expected, deployment) {
       (role === "mastra" ? target.mastra : target.openbot);
   const deploymentIdentity = env.RAILWAY_DEPLOYMENT_ID === deployment;
   const revisionIdentity =
-    env.RAILWAY_GIT_COMMIT_SHA === (target[`${role}-sha`] ?? target.sha);
+    env.RAILWAY_GIT_COMMIT_SHA ===
+    ((role === "mastra" ? target["mastra-sha"] : target["openbot-sha"]) ??
+      target.sha);
   const model =
     env.BOT_PROVIDER === expected.provider && env.BOT_MODEL === expected.model;
   const probes =
