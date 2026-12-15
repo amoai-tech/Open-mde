@@ -692,3 +692,8 @@ if (import.meta.main) {
     process.exit(0);
   }
 }
+
+export function aggregate(name: string): boolean {
+  const own = name.replace(/^.+ \/ /, "");
+  return AGGREGATES.has(own) || /^verify \(.+\)$/.test(own);
+}

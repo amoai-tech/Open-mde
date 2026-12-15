@@ -56,8 +56,10 @@ const SETTINGS: Change = {
     { label: "Action Recording", before: "Off", after: "On" },
     {
       label: "Daily limit",
-      before: "Up to 24 checks a day per Bot for each person",
-      after: "Up to 6 checks a day per Bot for each person",
+      before:
+        "Up to 24 looks a day for each person. A Chief of Staff's round counts once.",
+      after:
+        "Up to 6 looks a day for each person. A Chief of Staff's round counts once.",
     },
     { label: "Proactivity · Members", before: "Inherit", after: "Off" },
   ],
@@ -185,7 +187,7 @@ export const CALLS: Call[] = [
       organization: ORGANIZATION,
       screens: [
         { label: "Activity", path: "/admin/audit" },
-        { label: "Routines", path: "/admin/proactive" },
+        { label: "Proactivity", path: "/admin/proactive" },
         { label: "Permissions", path: "/admin/permissions" },
       ],
     },

@@ -8,11 +8,17 @@
       "ci.yml/component-dockerfiles": 16,
       "desktop-build.yml/app": 3,
       "desktop-upgrade.yml/upgrade": 1,
-      "model-lock.yml/check": 15
+      "model-lock.yml/check": 15,
+      "ci.yml/app-browser-webkit": 6
     }
   },
   "CI": {
     "run": 11,
+    "runner minutes": 135,
+    "pull requests": {
+      "run": 12,
+      "runner minutes": 125
+    },
     "jobs": {
       "changes": 2,
       "OCR specialist coverage": 2,
@@ -27,7 +33,7 @@
       "tests": 2,
       "tests (changed files)": 8,
       "startup (macos-latest)": 4,
-      "startup (windows-latest)": 4,
+      "startup (windows-latest)": 3,
       "typescript langgraph engine": 3,
       "python harness (agent-crewai)": 5,
       "python harness (agent-claude-sdk)": 5,
@@ -50,12 +56,40 @@
       "MDE identity PostgreSQL": 5,
       "MDE Mastra Docker runtime": 5,
       "release note": 1,
-      "verify": 1
+      "verify": 1,
+      "app (*)": 4,
+      "app (real browser, memory soak)": 6,
+      "server serves this commit": 8,
+      "budget (cost of a push)": 2
     },
     "limits": {
       "time limit": 60,
       "slowest job": 12,
       "why": "MDE runs the full upstream browser shards on standard GitHub-hosted runners; preserve the existing WebKit timeout and 12-minute browser budgets rather than losing coverage. All job budgets and global job-count limits remain enforced."
+    }
+  },
+  "Release note": {
+    "limits": {
+      "slowest job": 1,
+      "why": "The release note, a workflow of its own since the merge queue went (.github/workflows/release-note.yml): one job that reads the description in seconds, as it did at 1 minute inside CI. Not swept: it runs on every edit of a description, and its time is its runner's start."
+    }
+  },
+  "Guards on main's tip": {
+    "limits": {
+      "slowest job": 5,
+      "why": "The guards on the pull request merged onto main's tip (.github/workflows/guards.yml, scripts/guards-on-tip.ts): the packages, then the CI-of-CI set and the tests that walk the tree, four at a time, 98 seconds on a laptop. On every push, and again when a push to main changes a guard. Not swept: its time is its runner's start and the packages."
+    }
+  },
+  "Release freeze check": {
+    "limits": {
+      "slowest job": 1,
+      "why": "The release freeze's check (.github/workflows/release-freeze-check.yml): one job that reads the pull request and the freeze's marker in seconds, on every push. On the release's own pull request alone it also waits for the release's images (up to 25 minutes), which costs a runner nothing but its wait, once per release. Not swept: its time is its runner's start."
+    }
+  },
+  "Main is green": {
+    "limits": {
+      "slowest job": 1,
+      "why": "The check that holds a pull request while main is red (.github/workflows/main-is-green.yml, scripts/main-is-green.ts): one job that reads main's runs in two requests at most, in seconds, on every push. Not swept: its time is its runner's start."
     }
   },
   "Desktop": {

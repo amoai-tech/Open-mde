@@ -18,6 +18,10 @@ import {
 } from "@/components/channels/composer";
 import { heldFileOf } from "@/components/channels/composer/attachments";
 import { ModelPicker } from "@/components/channels/composer/model-picker";
+import {
+  handDraftOn,
+  takeDraft,
+} from "@/components/channels/composer/saved-draft";
 import { WorkingNow } from "@/components/channels/working-now";
 import { BusinessLink } from "@/components/edition/business-link";
 import { HomeField, useHomeIntro } from "@/components/home/home-field";
@@ -35,7 +39,7 @@ import {
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentListQueryOptions, isSharedWithYou } from "@/lib/agents/queries";
-import { firstConversationGreeting } from "@/lib/auth/greeting";
+import { firstConversationGreeting, wroteInAny } from "@/lib/auth/greeting";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { CreateRecoveryError } from "@/lib/channels/create-recovery";
 import {
@@ -43,6 +47,7 @@ import {
   endPendingStart,
   onFailedStart,
   pendingStartPath,
+  startDraftKey,
   stashFailedStart,
   takeFailedStart,
 } from "@/lib/channels/pending-start";
@@ -102,7 +107,7 @@ function Greeting() {
   const choose = () =>
     firstConversationGreeting(
       user,
-      channels.isSuccess && channels.data.length === 0,
+      channels.isSuccess && !wroteInAny(channels.data),
     );
   // Whether the list was still on its way when the page drew, so the line has to be kept for it.
   const [waits] = useState(() => channels.isPending);
@@ -245,6 +250,8 @@ function RouteComponent() {
   const draftInteracted = useRef(false);
   /* The message box's area, which the orb's field behind the page follows. */
   const area = useRef<HTMLDivElement>(null);
+  /* All of Home, where a file let go anywhere goes to the box. */
+  const page = useRef<HTMLDivElement>(null);
   const intro = useHomeIntro();
   /*
    * The placeholder's code, fetched while home is open, so Send draws it at once. It is split into
@@ -283,11 +290,20 @@ function RouteComponent() {
   const fallback = fallbackBot(agents);
   /*
    * The model and thinking effort to run on, picked before OpenBot has picked the Bot. It starts on
-   * the catalogue's default and is saved with the conversation the Bot answers in, before the first
+   * the catalogue's default, or on the Bot's own when the box already names one, and is saved with the conversation the Bot answers in, before the first
    * message runs, as `/channel/new` saves it.
    */
   const models = useQuery(modelCatalogueQueryOptions());
-  const draftModel = usePickedBotModel(models.data, agents);
+  /** The Bot named with `@` in the box, before sending: null while OpenBot is still to pick. */
+  const [mentioned, setMentioned] = useState<string | null>(null);
+  /*
+   * The Bot the first message goes to when the box already says: locked to it, or named with `@`.
+   * The picker shows that Bot's default, which is what the first message runs on.
+   */
+  const addressed =
+    lockedBot ??
+    (mentioned ? agents?.find((agent) => agent.id === mentioned) : undefined);
+  const draftModel = usePickedBotModel(models.data, agents, addressed);
   const { pickFor } = draftModel;
 
   /**
@@ -314,7 +330,7 @@ function RouteComponent() {
       ? suggested
       : typedStart;
     // A `/` skill stays at the start of the words, where the server finds it and gives the Bot its
-    // instructions, only if the Bot holds it (server/src/plugins/picked-skill.ts).
+    // instructions, only if the Bot holds it (the server).
     try {
       if (!starter && !typedStart.isCurrent()) return;
       if (draft.agentId) {
@@ -362,6 +378,16 @@ function RouteComponent() {
       });
     } catch (caught) {
       if (!starter && !typedStart.isCurrent()) return;
+      /*
+       * What was typed in the placeholder's box while the Bot was picked comes back too: after the
+       * message it followed, or, for a starter task (whose words were never in the box), into the
+       * box's own draft, after whatever the person had written there.
+       */
+      if (starter) handDraftOn(startDraftKey(pendingId), draftKey);
+      const after = starter
+        ? { text: "", files: [] }
+        : await takeDraft(startDraftKey(pendingId));
+      if (!starter && !typedStart.isCurrent()) return;
       stashFailedStart(
         starter
           ? {
@@ -369,15 +395,20 @@ function RouteComponent() {
               error: failureOf(caught, "Couldn't start that task. Try again."),
             }
           : {
-              text: draft.text,
-              ...(mdeHome && segments ? { segments } : {}),
+              text: [draft.text, after.text].filter(Boolean).join("\n\n"),
+              ...(mdeHome && segments
+                ? { segments: [...segments, ...(after.text ? [{ type: "text" as const, text: `\n\n${after.text}` }] : [])] }
+                : {}),
               error: failureOf(
                 caught,
                 "Couldn't start the conversation. Try again.",
               ),
-              files: draft.attachments
-                .map(heldFileOf)
-                .filter((file) => file !== undefined),
+              files: [
+                ...draft.attachments
+                  .map(heldFileOf)
+                  .filter((file) => file !== undefined),
+                ...after.files,
+              ],
             },
       );
       if (router.state.location.pathname === pendingStartPath(pendingId))
@@ -423,7 +454,8 @@ function RouteComponent() {
   };
 
   return (
-    <div className="relative flex flex-1 min-h-0 w-full flex-col">
+    // All of Home takes a dropped file, as the box does (`dropArea`).
+    <div className="relative flex flex-1 min-h-0 w-full flex-col" ref={page}>
       {/*
        * The toggle bar floats over the top of the scrolling area rather than above it, so the
        * orb's field runs to the pane's top edge. Drawn above it, the field stopped 80px down
@@ -481,6 +513,8 @@ function RouteComponent() {
            * with it, so on a first visit it can never show before the box does.
            */}
           <div className="mt-2 flex w-full max-w-3xl flex-col" data-intro="box">
+            {/* Short enough for one line on a phone in Inter (308px of the 328px a 390px window leaves
+                it), so the face arriving can't wrap it and move the heading. */}
             {/*
              * In the page from the first paint and invisible until there is a Bot to send to, so its
              * arrival moves nothing. Said out loud: a message that silently reaches somebody you did
@@ -503,7 +537,7 @@ function RouteComponent() {
                     ? fallback
                       ? "Ask MDE is unavailable. Type @ to choose another Bot."
                       : "Ask MDE is unavailable. Try again in a moment."
-                    : "OpenBot picks the right Bot. Type @ to choose one."}
+                    : "OpenBot picks the right Bot. Type @ to choose."}
             </p>
             {/* The starter tasks start at the box's left edge, over its first word. */}
             <div
@@ -562,13 +596,22 @@ function RouteComponent() {
                 key={`${restores}:${lockedBot?.id ?? ""}`}
                 // Files wait in the box until the message has a conversation to go to; see `startBehind`.
                 holdsFilesUntilSent
+                dropArea={page}
                 // An unsent first message stays in the box when somebody looks elsewhere: each Bot's
                 // box keeps its own.
                 draftKey={draftKey}
                 attachmentLimits={attachmentLimits}
+                onAddressedChange={setMentioned}
                 modelPicker={
                   <ModelPicker
-                    catalogue={models.data}
+                    // A Bot connected from outside OpenBot picks its own model: nothing to pick here.
+                    catalogue={
+                      addressed?.runsOnOpenBotModel === false
+                        ? undefined
+                        : models.data
+                    }
+                    defaultModel={draftModel.defaultModel}
+                    defaultPick={draftModel.defaultPick}
                     disabled={!fallback}
                     onChange={draftModel.choose}
                     value={draftModel.value}

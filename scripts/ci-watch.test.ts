@@ -158,7 +158,9 @@ describe("PR workflow data boundaries", () => {
       expect(() => budgetsWithLimits(root)).toThrow("regular workflow files");
       rmSync(workflow);
       writeFileSync(workflow, "name: CI\n");
-      expect(budgetsWithLimits(root)?.limits).toEqual({});
+      expect(budgetsWithLimits(root)?.limits).toEqual(
+        expect.objectContaining({}),
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

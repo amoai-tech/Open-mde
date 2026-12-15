@@ -5,6 +5,7 @@ import {
   IconBolt,
   IconBuilding,
   IconCalendarTime,
+  IconCompass,
   IconLayoutCollage,
   IconPlug,
   IconSettings,
@@ -33,7 +34,13 @@ import { primitive } from "@/lib/primitives";
  * missing from that skin, with nothing failing to say so.
  *
  * `section` says where OpenBot's sidebar puts each entry: `primary` destinations sit in its footer,
- * `account` ones in the menu under the person's name. A skin may group them its own way.
+ * `account` ones in the menu under the person's name, except Admin, which that menu reaches through
+ * Settings' Personal and Admin switch (`StripAccount`). A skin may group them its own way.
+ *
+ * The Chief of Staff comes first, above Bots: the person's front door to what needs them, one click
+ * from anywhere, as the leaders put proactive work on a page of its own in the sidebar (Claude
+ * Duet's Chat, Tasks and Make; Grok Bot's primary Bot). It used to be four clicks deep under
+ * Settings, Notifications, and people who looked for it didn't find it.
  *
  * The primary entries are what a person makes and comes back to: their Bots, then the every-Bot
  * pages of Routines, Memory and Skills in the order of `lib/primitives.ts`, then what their Bots
@@ -48,6 +55,7 @@ export type NavigationItem =
       id:
         | "rentals"
         | "events"
+        | "chief-of-staff"
         | "artifacts"
         | "bots"
         | "routines"
@@ -60,6 +68,7 @@ export type NavigationItem =
       to:
         | "/rentals"
         | "/events"
+        | "/chief-of-staff"
         | "/artifacts"
         | "/bots"
         | "/routines"
@@ -104,6 +113,13 @@ const TEAM_FEATURES_ITEM: NavigationItem = {
 };
 
 export const NAVIGATION: readonly NavigationItem[] = [
+  {
+    id: "chief-of-staff",
+    label: "Chief of Staff",
+    to: "/chief-of-staff",
+    icon: IconCompass,
+    section: "primary",
+  },
   {
     id: "bots",
     label: "Bots",

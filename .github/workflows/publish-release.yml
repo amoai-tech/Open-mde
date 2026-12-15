@@ -399,6 +399,7 @@ jobs:
     uses: $/.github/workflows/ci.yml
     permissions:
       contents: read
+      checks: read
       # CI's jobs ask for it, and a called job cannot have more than its caller grants: one that asked
       # for more would stop this call from starting. They use it on a pull request only, to cancel
       # their run at its first failure (.github/actions/stop-on-failure). On this push event `changes`
