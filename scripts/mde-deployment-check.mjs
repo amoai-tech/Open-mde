@@ -47,10 +47,13 @@ export function parseTarget(args) {
     fullSha.test(values.sha ?? ""),
     "Supply the full reviewed Git commit with --sha",
   );
-  for (const value of [values["openbot-sha"], values["mastra-sha"]]) {
+  for (const [flag, value] of [
+    ["--openbot-sha", values["openbot-sha"]],
+    ["--mastra-sha", values["mastra-sha"]],
+  ]) {
     requireCheck(
       value === undefined || fullSha.test(value),
-      "Supply a full Git commit with --openbot-sha and --mastra-sha",
+      `Supply a full Git commit with ${flag}`,
     );
   }
   let url;
@@ -91,10 +94,9 @@ function latestDeployment(rows, role, sha, reviewed = sha) {
   // only status passed over; BUILDING, FAILED or REMOVED still fail closed, and
   // the running one must match the expected SHA, never an older SUCCESS.
   // https://docs.railway.com/cli/deployment
-  const running = Array.isArray(rows)
-    ? rows.findIndex((row) => row?.status !== "SKIPPED")
-    : -1;
-  const latest = running < 0 ? undefined : rows[running];
+  const latest = Array.isArray(rows)
+    ? rows.find((row) => row?.status !== "SKIPPED")
+    : undefined;
   requireCheck(
     latest?.status === "SUCCESS" && uuid.test(latest.id ?? ""),
     `${role} deployment not ready`,
@@ -107,7 +109,9 @@ function latestDeployment(rows, role, sha, reviewed = sha) {
   // An older expected revision is only valid when Railway skipped --sha itself.
   requireCheck(
     sha === reviewed ||
-      rows.slice(0, running).some((row) => row.meta?.commitHash === reviewed),
+      rows
+        .slice(0, rows.indexOf(latest))
+        .some((row) => row.meta?.commitHash === reviewed),
     `${role} runs an older revision without a skipped deployment of --sha`,
   );
   return latest.id;
