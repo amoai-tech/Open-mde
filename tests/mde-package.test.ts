@@ -226,16 +226,20 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
 });
 
 test("MDE exposes only browser map configuration to the Vite build", () => {
-  const [build, runtime] = read("Dockerfile").split(
-    "FROM ghcr.io/copilotkit/openbot@sha256:",
+  const stages = read("Dockerfile").split(
+    /^FROM ghcr\.io\/copilotkit\/openbot@sha256:[a-f0-9]{64}$/m,
   );
-  const frontend = build.slice(0, build.indexOf("bun run --filter app build"));
+  expect(stages).toHaveLength(2);
+  const [build, runtime] = stages;
+  const buildIndex = build.indexOf("bun run --filter app build");
+  expect(buildIndex).toBeGreaterThanOrEqual(0);
+  const frontend = build.slice(0, buildIndex);
   for (const name of ["VITE_GOOGLE_MAPS_API_KEY", "VITE_GOOGLE_MAPS_MAP_ID"]) {
     expect(frontend).toContain(`ARG ${name}\n`);
     expect(frontend).toContain(`ENV ${name}=$${name}\n`);
     expect(runtime).not.toContain(name);
   }
-  expect(new Set(build.match(/\w*GOOGLE_MAPS\w*/g))).toEqual(
+  expect(new Set(build.match(/\w*GOOGLE_MAPS\w*/g) ?? [])).toEqual(
     new Set(["VITE_GOOGLE_MAPS_API_KEY", "VITE_GOOGLE_MAPS_MAP_ID"]),
   );
 });
