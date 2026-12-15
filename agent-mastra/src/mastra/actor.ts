@@ -18,7 +18,9 @@ import {
 } from "./private-run-authority";
 
 /**
- * One resolver pool per owning runtime, not per request. The owner closes it with
+ * One resolver pool per owning runtime, not per request. It lives as long as the process: it
+ * connects lazily, idle connections close after 30 s and none outlives 60 s (see
+ * `businessDatabaseOptions`), so no signal handler is needed; a test owner closes it with
  * `SQL.close({ timeout: 5 })`. Pins `database: "postgres"` and verified TLS, so an inherited
  * PG_DATABASE / PGDATABASE or `sslmode` cannot redirect or weaken it.
  */

@@ -38,7 +38,7 @@ export type MintActorTokenOptions = {
   key: string;
   now?: Date;
   /** Upper bound from the verified native run, in milliseconds. */
-  expiresAtMs?: number;
+  expiresAtMs: number;
 };
 
 export function mintActorToken({
@@ -58,7 +58,7 @@ export function mintActorToken({
   const issuedAt = Math.floor(now.getTime() / 1000);
   const expiresAt = Math.min(
     issuedAt + ACTOR_TOKEN_TTL_SECONDS,
-    expiresAtMs === undefined ? Infinity : Math.floor(expiresAtMs / 1000),
+    Math.floor(expiresAtMs / 1000),
   );
   if (!Number.isFinite(expiresAt) || expiresAt <= issuedAt) throw invalid();
   const encoded = Buffer.from(

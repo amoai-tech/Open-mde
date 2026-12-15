@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   actorResolverDatabaseConfig,
   businessDatabaseOptions,
+  RentalError,
 } from "../../../examples/mde/rentals/db";
 import {
   actorTokenKey,
@@ -34,12 +35,12 @@ describe("actor resolver connection", () => {
       pooler.replace(`.${ref}`, ""),
       pooler.replace("/postgres", "/other"),
     ])
-      expect(() => actorResolverDatabaseConfig(env(bad))).toThrow();
+      expect(() => actorResolverDatabaseConfig(env(bad))).toThrow(RentalError);
     expect(() =>
       actorResolverDatabaseConfig({
         MDE_ACTOR_RESOLVER_DATABASE_URL: pooler,
       }),
-    ).toThrow();
+    ).toThrow(RentalError);
   });
 });
 
@@ -52,7 +53,14 @@ describe("actor token contract", () => {
   test("lives at most 55 seconds and never past the run", () => {
     const now = new Date(1_800_000_000_000);
     expect(
-      claims(mintActorToken({ profileId: profile, key, now })),
+      claims(
+        mintActorToken({
+          profileId: profile,
+          key,
+          now,
+          expiresAtMs: now.getTime() + 600_000,
+        }),
+      ),
     ).toMatchObject({ iat: 1_800_000_000, exp: 1_800_000_055, sub: profile });
     expect(
       claims(
@@ -70,8 +78,13 @@ describe("actor token contract", () => {
     const now = new Date(1_800_000_000_000);
     for (const input of [
       { profileId: profile, key, now, expiresAtMs: now.getTime() },
-      { profileId: profile, key: "short", now },
-      { profileId: "ana", key, now },
+      {
+        profileId: profile,
+        key: "short",
+        now,
+        expiresAtMs: now.getTime() + 9_000,
+      },
+      { profileId: "ana", key, now, expiresAtMs: now.getTime() + 9_000 },
     ])
       expect(() => mintActorToken(input)).toThrow(
         "Invalid MDE actor token input",

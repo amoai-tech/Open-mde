@@ -17,7 +17,10 @@ for _ in $(seq 1 30); do
   if docker exec "$name" pg_isready -q -h 127.0.0.1 -U postgres -d postgres; then ready=true; break; fi
   sleep 1
 done
-test "$ready" = true
+if [[ "$ready" != true ]]; then
+  echo "Disposable PostgreSQL did not become ready" >&2
+  exit 1
+fi
 sql() { docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres "$@"; }
 sql <<'SQL'
 create role anon;
@@ -33,7 +36,8 @@ sql >/dev/null <<SQL
 insert into public.profiles(id, identity_issuer, identity_subject, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'mde-native-development', 'qa-ana', 'ana@example.invalid'),
   ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'mde-native-development', 'qa-carlos', 'carlos@example.invalid'),
-  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'other-issuer', 'qa-ana', 'foreign@example.invalid');
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'other-issuer', 'qa-ana', 'foreign@example.invalid'),
+  ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'other-issuer', 'qa-foreign-only', 'foreign-only@example.invalid');
 insert into mde_private.actor_token_keys(id, secret) values ('primary', '$token_key');
 alter role mde_actor_resolver_login login password '$qa_password';
 SQL

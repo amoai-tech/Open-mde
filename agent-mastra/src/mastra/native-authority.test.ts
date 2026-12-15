@@ -13,6 +13,7 @@ import {
   bindRequestAuthority,
   createNativeAuthority,
   type NativeAuthority,
+  requireActorToken,
 } from "./native-authority";
 import { authorizeInitialPrivateRun } from "./private-run-authority";
 import {
@@ -272,6 +273,37 @@ describe("native request authority", () => {
     expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
   });
 
+  test("requireActorToken gives the customer's token or throws UNAUTHENTICATED", async () => {
+    const { value, now } = await authority();
+    const ana = new RequestContext();
+    bindNativeAuthority(
+      ana,
+      fixtureSignedRun("run-t", "ana", "t-t", now + 30_000),
+      value,
+    );
+    expect(
+      payloadOf(await requireActorToken({ requestContext: ana })).sub,
+    ).toBe(ANA);
+    for (const context of [
+      { requestContext: new RequestContext() },
+      { requestContext: undefined },
+      {},
+    ])
+      await expect(requireActorToken(context)).rejects.toMatchObject({
+        code: "UNAUTHENTICATED",
+      });
+    // A replayed run is denied at the claim, so the tool call is UNAUTHENTICATED, not a write.
+    const replay = new RequestContext();
+    bindNativeAuthority(
+      replay,
+      fixtureSignedRun("run-t", "ana", "t-t", now + 30_000),
+      value,
+    );
+    await expect(
+      requireActorToken({ requestContext: replay }),
+    ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
+
   test("incomplete trusted configuration leaves private authority off", async () => {
     const store = await createFixtureWorkflowStore();
     expect(createNativeAuthority({}, store)).toBeNull();
@@ -299,6 +331,41 @@ describe("native request authority", () => {
         store,
       ),
     ).toBeNull();
+    // Partial or malformed configuration is refused with a fixed log line, never a half-working authority.
+    const complete = {
+      MDE_NATIVE_RUN_KEY: fixtureRunConfig.scopedKey,
+      MDE_NATIVE_BOT_ID: "qa-native-bot",
+      MDE_ACTOR_TOKEN_KEY: tokenKey,
+      MDE_ACTOR_RESOLVER_DATABASE_URL:
+        "postgresql://mde_actor_resolver_login.gczueoawsjyockieqqqg:pw@aws-2-us-east-1.pooler.supabase.com:5432/postgres",
+      MDE_BUSINESS_CA_PEM:
+        "-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----",
+    };
+    expect(createNativeAuthority(complete, store)).not.toBeNull();
+    for (const bad of [
+      { MDE_NATIVE_RUN_KEY: "not-a-key" },
+      { MDE_NATIVE_BOT_ID: "" },
+      { MDE_ACTOR_TOKEN_KEY: "short" },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: "not-a-key",
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "1",
+      },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "soon",
+      },
+    ])
+      expect(createNativeAuthority({ ...complete, ...bad }, store)).toBeNull();
+    expect(
+      createNativeAuthority(
+        {
+          ...complete,
+          MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+          MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() + 60_000),
+        },
+        store,
+      ),
+    ).not.toBeNull();
     const none = new RequestContext();
     bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
     expect(actorAuthorityFor(none)).toBeNull();
@@ -351,10 +418,8 @@ describe("through the real Mastra server", () => {
     });
   }
 
-  test("only a verified, unreplayed request reaches the tool as authority; public requests are unaffected", async () => {
-    const seen: unknown[] = [];
+  async function build(value: NativeAuthority | null, seen: unknown[]) {
     const server = provider(seen);
-    const { value, now } = await authority({ clock: Date.now });
     const probe = createTool({
       id: "probeAuthority",
       description: "Report whether the request holds private authority.",
@@ -391,6 +456,13 @@ describe("through the real Mastra server", () => {
       browserStream: false,
       tools: {},
     });
+    return { app, server };
+  }
+
+  test("only a verified, unreplayed request reaches the tool as authority; public requests are unaffected", async () => {
+    const seen: unknown[] = [];
+    const { value, now } = await authority({ clock: Date.now });
+    const { app, server } = await build(value, seen);
     const call = async (body: Record<string, unknown>) => {
       const response = await app.request("/api/agents/ask-mde/generate", {
         method: "POST",
@@ -440,5 +512,46 @@ describe("through the real Mastra server", () => {
       false, // client-supplied keys
     ]);
     expect(now).toBeGreaterThan(0);
+  });
+  test("public requests still complete when private authority is unavailable or off", async () => {
+    const run = fixtureSignedRun(
+      "run-down",
+      "ana",
+      "t-down",
+      Date.now() + 30_000,
+    );
+    const down = await authority({
+      clock: Date.now,
+      store: {
+        supportsGuardedSnapshotWrites: () => true,
+        persistWorkflowSnapshot: async () => {
+          throw new Error("sensitive-fixture-detail");
+        },
+      },
+    });
+    for (const value of [down.value, null]) {
+      const seen: unknown[] = [];
+      const { app, server } = await build(value, seen);
+      try {
+        const response = await app.request("/api/agents/ask-mde/generate", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            messages: "hi",
+            maxSteps: 3,
+            runId: run.runId,
+            memory: { ...run.memory, resource: run.memory.thread },
+            requestContext: run.requestContext,
+          }),
+        });
+        expect(response.status).toBe(200);
+        expect((await response.json()).text).toBe("done");
+        expect(
+          JSON.parse((seen[0] as { content: string }).content).granted,
+        ).toBe(false);
+      } finally {
+        server.stop(true);
+      }
+    }
   });
 });

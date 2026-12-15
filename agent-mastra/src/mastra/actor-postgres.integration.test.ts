@@ -1,5 +1,5 @@
 // Disposable PostgreSQL only: run through supabase/probes/run_actor_resolver_local.sh.
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { SQL } from "bun";
 import { businessDatabaseOptions } from "../../../examples/mde/rentals/db";
 import { mintActorToken } from "../../../examples/mde/rentals/token";
@@ -73,6 +73,11 @@ if (resolverUrl)
       max: 2,
     });
 
+    afterAll(async () => {
+      await admin.close({ timeout: 1 });
+      await sql.close({ timeout: 1 });
+    });
+
     test.skipIf(!drift)(
       "the catalog audit refuses a resolver that gained table access",
       async () => {
@@ -92,6 +97,13 @@ if (resolverUrl)
         ).toBe(CARLOS);
         expect(
           await resolvePrivateRunProfile(sql, await authorized("qa-nobody")),
+        ).toBeNull();
+        // Only a foreign issuer has this subject: the native issuer must not see it.
+        expect(
+          await resolvePrivateRunProfile(
+            sql,
+            await authorized("qa-foreign-only"),
+          ),
         ).toBeNull();
       });
 
@@ -126,11 +138,16 @@ if (resolverUrl)
           `${body}.${flipped}`,
           `${body}.${signature.slice(0, -2)}`,
           `${ana}00`,
-          mintActorToken({ profileId: ANA, key: "x".repeat(40) }),
+          mintActorToken({
+            profileId: ANA,
+            key: "x".repeat(40),
+            expiresAtMs: Date.now() + 30_000,
+          }),
           mintActorToken({
             profileId: ANA,
             key: tokenKey,
             now: new Date(Date.now() - 120_000),
+            expiresAtMs: Date.now() + 30_000,
           }),
           `${encoded}.${createHmac("sha256", tokenKey).update(encoded).digest("hex")}`,
         ])

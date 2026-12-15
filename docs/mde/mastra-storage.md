@@ -96,9 +96,13 @@ The existing viewing SQL probe independently tests the canonical transaction and
 
 ## Private customer authority at the native request boundary (SAN-1780)
 
-Private authority is off unless **all** of these are set on the Ask MDE Mastra service, and the private
-workflow storage above is enabled (it is the durable replay store). Anything missing or malformed leaves
-only public rental search and details; it never stops startup.
+Private authority is off unless `MDE_ASK_MDE_ENABLED=true`, **all** of these are set on the Ask MDE Mastra
+service, and the private workflow storage above is enabled (it is the durable replay store). Anything
+missing or malformed (including the rotation pair) turns it off with one fixed log line and leaves only
+public rental search and details; it never stops startup.
+
+**Status:** this PR provides the boundary and `requireActorToken(context)`. No registered tool calls it yet:
+the viewing tools (SAN-1782, PR #108) are switched off and will wire it after this PR is approved.
 
 | Variable | What it is |
 | --- | --- |

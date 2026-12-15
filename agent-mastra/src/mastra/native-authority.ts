@@ -10,6 +10,7 @@
  * public rental discovery never depends on any of this.
  */
 import type { SQL } from "bun";
+import { RentalError } from "../../../examples/mde/rentals/db";
 import {
   type ActorAuthority,
   actorTokenKey,
@@ -24,7 +25,7 @@ import {
   authorizeInitialPrivateRun,
   type PrivateRunConfig,
 } from "./private-run-authority";
-import { verifyPrivateRun } from "./verify-run";
+import { decodeRunAssertionKey, verifyPrivateRun } from "./verify-run";
 
 type ClaimStore = Parameters<typeof authorizeInitialPrivateRun>[0];
 
@@ -56,6 +57,19 @@ export function actorAuthorityFor(
 }
 
 /**
+ * What a private tool's authority needs from this boundary: a fresh actor token (at most 55 s)
+ * for the verified customer of this request, or a thrown `UNAUTHENTICATED`. Consent for a specific
+ * action is separate and belongs to the caller (SAN-1782); this proves only who is signed in.
+ */
+export async function requireActorToken(context: {
+  requestContext?: unknown;
+}): Promise<string> {
+  const token = await actorAuthorityFor(context?.requestContext)?.tokenForRun();
+  if (!token) throw new RentalError("UNAUTHENTICATED");
+  return token;
+}
+
+/**
  * Build from trusted deployment environment only. Anything missing or malformed leaves private
  * authority off (null) with a fixed log line, and public discovery untouched; it never throws.
  * `MDE_NATIVE_RUN_KEY` is the scoped 32-byte run key, not OpenBot's root key.
@@ -66,23 +80,40 @@ export function createNativeAuthority(
 ): NativeAuthority | null {
   const scopedKey = (env.MDE_NATIVE_RUN_KEY ?? "").trim();
   const botId = (env.MDE_NATIVE_BOT_ID ?? "").trim();
-  const tokenKey = actorTokenKey(env);
-  if (!scopedKey || !botId || !tokenKey || !store) return null;
   const previousKey = (env.MDE_NATIVE_RUN_KEY_PREVIOUS ?? "").trim();
+  const previousUntil = Number(env.MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL);
+  const tokenKey = actorTokenKey(env);
+  // Nothing configured at all is a public-only deployment: quiet. Anything partial or malformed is
+  // a misconfiguration worth one fixed line, because otherwise every private call just fails.
+  const configured = [
+    scopedKey,
+    botId,
+    previousKey,
+    env.MDE_ACTOR_RESOLVER_DATABASE_URL,
+    env.MDE_ACTOR_TOKEN_KEY,
+  ].some((value) => (value ?? "").trim() !== "");
+  if (!configured) return null;
+  const disabled = (): null => {
+    console.warn("Private customer authority disabled: configuration rejected");
+    return null;
+  };
+  if (
+    !store ||
+    !tokenKey ||
+    !botId ||
+    !decodeRunAssertionKey(scopedKey) ||
+    (previousKey &&
+      (!decodeRunAssertionKey(previousKey) ||
+        !Number.isSafeInteger(previousUntil)))
+  )
+    return disabled();
   try {
     return {
       run: {
         scopedKey,
         botId,
         ...(previousKey
-          ? {
-              rotation: {
-                previousKey,
-                previousValidUntil: Number(
-                  env.MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL,
-                ),
-              },
-            }
+          ? { rotation: { previousKey, previousValidUntil: previousUntil } }
           : {}),
       },
       store,
@@ -90,8 +121,7 @@ export function createNativeAuthority(
       tokenKey,
     };
   } catch {
-    console.warn("Private customer authority disabled: configuration rejected");
-    return null;
+    return disabled();
   }
 }
 
