@@ -363,7 +363,9 @@ function MapUnavailable({ loadFailed }: { loadFailed: boolean }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => window.location.reload()}
+            onClick={() => {
+              window.location.reload();
+            }}
           >
             Reload to retry maps
           </Button>
