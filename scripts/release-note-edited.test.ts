@@ -98,7 +98,14 @@ describe("editing the description revalidates a completed release note", () => {
         (step) =>
           (step.with as { "sparse-checkout"?: string } | undefined)?.[
             "sparse-checkout"
-          ] === "scripts/release-note-edited.ts",
+          ]
+            ?.trim()
+            .split("\n")
+            .sort()
+            .join(",") ===
+          ["scripts/gh.sh", "scripts/gh.ts", "scripts/release-note-edited.ts"]
+            .sort()
+            .join(","),
       ),
     ).toBe(true);
   });

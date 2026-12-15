@@ -676,7 +676,7 @@ async function observeClosing(page: Page) {
 
 async function closeDesktopDetails(page: Page, motion: string) {
   const close = page.getByRole("button", { name: "Close details" });
-  expect(await close.isVisible()).toBe(true);
+  await expectSettled(async () => await close.isVisible()).toBe(true);
   await close.focus();
   expect(await close.evaluate((node) => document.activeElement === node)).toBe(
     true,
@@ -702,7 +702,7 @@ async function closeDesktopDetails(page: Page, motion: string) {
       (node) => document.activeElement === node.parentElement,
     ),
   ).toBe(true);
-  expect(await message(page).innerText()).toBe(REPLY);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
 }
 
 async function closeViaOwner(page: Page) {
@@ -730,7 +730,7 @@ async function closeViaOwner(page: Page) {
   expect(
     await message(page).evaluate((node) => document.activeElement === node),
   ).toBe(true);
-  expect(await message(page).innerText()).toBe(REPLY);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
 }
 
 async function assertPanelDraft(page: Page) {
@@ -739,8 +739,8 @@ async function assertPanelDraft(page: Page) {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  expect(await message(page).innerText()).toBe(REPLY);
-  expect(await message(page).count()).toBe(1);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
+  await expectSettled(async () => await message(page).count()).toBe(1);
 }
 
 async function resizeAndCloseDetails(page: Page, name: string) {
@@ -764,7 +764,7 @@ async function resizeAndCloseDetails(page: Page, name: string) {
   await page
     .getByRole("dialog", { name: "Test details" })
     .waitFor({ state: "hidden" });
-  expect(await message(page).innerText()).toBe(REPLY);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
   await still(page);
   expect(
     await panelTrigger(page).evaluate(

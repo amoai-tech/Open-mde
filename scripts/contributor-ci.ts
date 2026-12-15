@@ -106,7 +106,11 @@ function isTeamRun(run: Run, repository: string, now: number): boolean {
   if (!ACTIVE.has(run.status) || isContributorRun(run, repository)) {
     return false;
   }
-  if (run.path === OWN_WORKFLOW) return false;
+  if (
+    run.path === OWN_WORKFLOW ||
+    run.path === ".github/workflows/contributor-ci.yml"
+  )
+    return false;
   if (now - Date.parse(run.created_at) > WAITING_RUN_HOURS * 3_600_000) {
     return false;
   }

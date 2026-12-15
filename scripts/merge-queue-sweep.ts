@@ -13,6 +13,8 @@
  * Env: GITHUB_REPOSITORY and GH_TOKEN (contents: read, actions: write).
  */
 
+import { GH } from "./gh";
+
 export type Run = {
   id: number;
   name: string;
@@ -40,7 +42,7 @@ export function abandoned(runs: Run[], liveRefs: Set<string>): Run[] {
 // ---------------------------------------------------------------------------------------------
 
 function gh(args: string[]): string {
-  const result = Bun.spawnSync(["gh", "api", ...args], {
+  const result = Bun.spawnSync([...GH, "api", ...args], {
     stdout: "pipe",
     stderr: "pipe",
   });

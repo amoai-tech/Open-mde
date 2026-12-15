@@ -127,7 +127,15 @@ export function readsCi(file: string, source: string): boolean {
     READS_CI.test(withoutComments(source)) ||
     localImports(file, source).some(
       (path) => path.startsWith("scripts/") || path.startsWith(".github/"),
-    )
+    ) ||
+    [
+      ...withoutComments(source).matchAll(
+        /new URL\(\s*"((?:\.\.\/)+[^"]+)"\s*,\s*import\.meta\.url/g,
+      ),
+    ].some(([, spec]) => {
+      const path = normalize(join(dirname(file), spec as string));
+      return path.startsWith("scripts/") || path.startsWith(".github/");
+    })
   );
 }
 

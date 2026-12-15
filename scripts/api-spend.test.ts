@@ -193,6 +193,11 @@ describe("every caller declares its cost", () => {
         rest: rest("flaky-tests list per run"),
         why: "the tests set aside, once a run (flaky-tests.test.ts)",
       },
+      "release-note: CHANGELOG.md is the release's, and the description has the note":
+        {
+          rest: rest("release note read, PR and first page of changed files"),
+          why: "reads the current PR and its files; extra pages and release-policy checks cost more",
+        },
       "api: The published releases": {
         rest: 0,
         why: "gh release list is GraphQL: the line's graphql",

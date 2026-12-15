@@ -307,6 +307,7 @@ describe("which open pull requests a push to main sends back through the guards"
 
 type Job = {
   name?: string;
+  if?: string;
   "runs-on"?: string;
   "timeout-minutes"?: number;
   permissions?: Record<string, string>;
@@ -326,7 +327,7 @@ const workflow = (file: string) =>
 describe("guards.yml and guards-sweep.yml", () => {
   const guardsWf = workflow("guards.yml");
   const sweepWf = workflow("guards-sweep.yml");
-  test("the guards run on every pull request and on a dispatch, and are a required check", () => {
+  test("upstream guards remain compatible; MDE requires its own up-to-date verify check", () => {
     expect(guardsWf.on.pull_request?.types).toEqual(
       expect.arrayContaining(["opened", "synchronize", "reopened"]),
     );
@@ -338,10 +339,19 @@ describe("guards.yml and guards-sweep.yml", () => {
     ).checks;
     expect(required).toContainEqual(
       expect.objectContaining({
-        context: "guards on main's tip",
-        workflow: "guards.yml",
-        job: "guards",
+        context: "verify",
+        workflow: "ci.yml",
+        job: "verify",
       }),
+    );
+    expect(
+      required.some((check) => check.context === "guards on main's tip"),
+    ).toBe(false);
+    expect(guardsWf.jobs.guards?.if).toContain(
+      "github.repository == 'CopilotKit/OpenBot'",
+    );
+    expect(sweepWf.jobs.sweep?.if).toContain(
+      "github.repository == 'CopilotKit/OpenBot'",
     );
     expect(guardsWf.jobs.guards?.name).toBe("guards on main's tip");
   });
@@ -381,9 +391,9 @@ describe("guards.yml and guards-sweep.yml", () => {
       issues: "read",
     });
   });
-  test("both run on Depot, by label, never a variable or a self-hosted pool", () => {
+  test("both use standard GitHub runners, never a variable or a self-hosted pool", () => {
     for (const job of [guardsWf.jobs.guards, sweepWf.jobs.sweep]) {
-      expect(job?.["runs-on"]).toMatch(/'?depot-ubuntu-24\.04(-\d+)?'?/);
+      expect(job?.["runs-on"]).toBe("ubuntu-latest");
       expect(job?.["runs-on"]).not.toMatch(/vars\.|openbot-/);
       expect(job?.["timeout-minutes"]).toBeGreaterThan(0);
     }

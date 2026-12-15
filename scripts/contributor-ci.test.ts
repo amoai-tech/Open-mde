@@ -275,7 +275,7 @@ describe("contributor CI looks when CI starts or finishes, not on a tight timer"
     Bun.YAML.parse(readFileSync(join(ROOT, path), "utf8")) as Workflow & {
       name: string;
     };
-  const workflow = read(OWN_WORKFLOW);
+  const workflow = read(".github/workflows/contributor-ci.yml");
 
   // It ran every five minutes on a 16-core runner: 288 runs a day on the most expensive machine.
   test("it runs on a standard runner, every 15 minutes at the most often as a fallback", () => {
@@ -327,7 +327,11 @@ describe("contributor CI looks when CI starts or finishes, not on a tight timer"
     });
     const result = plan(
       facts({
-        active: [own, fork({ id: 3 })],
+        active: [
+          own,
+          { ...own, id: 4, path: ".github/workflows/contributor-ci.yml" },
+          fork({ id: 3 }),
+        ],
         jobsOf: () => [
           { status: "queued", created_at: minutesAgo(WAIT_MINUTES + 2) },
         ],

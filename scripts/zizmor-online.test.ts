@@ -67,7 +67,16 @@ const envOf = (step: Step, values: Record<string, string>) =>
     ]),
   );
 
-const step = stepOf(WORKFLOW, "Run zizmor");
+const required = stepOf(WORKFLOW, "Run zizmor");
+// Exercise the upstream incremental helper independently of MDE's required full audit.
+const step: Step = {
+  run: `set -euo pipefail\nargs=(--min-severity low --config .github/zizmor.yml --no-progress)\nbash scripts/zizmor.sh "\${args[@]}" --no-online-audits .\nbash scripts/zizmor-online.sh "$EVENT" "\${args[@]}"`,
+  env: {
+    GH_TOKEN: `\${{ github.token }}`,
+    EVENT: `\${{ github.event_name }}`,
+    ZIZMOR_AUDITED: `\${{ runner.temp }}/zizmor-audited/uses`,
+  },
+};
 const daily = stepOf(DAILY, "Run zizmor, online audits included");
 
 const CHECKOUT =
@@ -177,7 +186,38 @@ function run(
 const flags = "--min-severity low --config .github/zizmor.yml --no-progress";
 const offline = `${flags} --no-online-audits .`;
 
-describe("zizmor's online audits (security_zizmor.yml, zizmor-advisories.yml)", () => {
+describe("required MDE security audit", () => {
+  test("every required run audits the whole tree and fails closed if online audits fail", () => {
+    expect(required.env?.ZIZMOR_REQUIRE_ONLINE).toBe("1");
+    expect(required.run).not.toContain("--no-online-audits");
+    const green = run(
+      "pull_request",
+      { "README.md": "changed\n" },
+      { which: required },
+    );
+    expect(green.exit).toBe(0);
+    expect(green.asked).toEqual([`${flags} .`]);
+    const refused = run(
+      "pull_request",
+      { "README.md": "changed\n" },
+      {
+        which: required,
+        env: { FAKE_ZIZMOR_REFUSE: "1", ZIZMOR_ATTEMPTS: "2" },
+      },
+    );
+    expect(refused.exit).toBe(1);
+    expect(refused.asked).toEqual([`${flags} .`, `${flags} .`]);
+    const finding = run(
+      "pull_request",
+      { "README.md": "changed\n" },
+      { which: required, env: { FAKE_ZIZMOR_FINDING: "13" } },
+    );
+    expect(finding.exit).toBe(13);
+    expect(finding.asked).toEqual([`${flags} .`]);
+  });
+});
+
+describe("upstream incremental and daily zizmor audit helpers", () => {
   test("a pull request: every offline audit on every workflow, the online ones on the files whose uses: it added, and those lines go on today's list", () => {
     const result = run("pull_request", {
       ".github/workflows/b.yml": workflow("b", CHECKOUT, CACHE),
@@ -306,7 +346,7 @@ describe("zizmor's online audits (security_zizmor.yml, zizmor-advisories.yml)", 
     const tools = `\${{ ${hashed} }}`;
     const path = `\${{ runner.temp }}/zizmor-audited`;
     const prefix = `\${{ steps.audited.outputs.prefix }}`;
-    for (const file of [WORKFLOW, DAILY]) {
+    for (const file of [DAILY]) {
       const steps = stepsOf(file);
       const key = steps.find((s) => s.id === "audited");
       expect(key?.env?.TOOLS).toBe(tools);
@@ -342,7 +382,7 @@ describe("zizmor's online audits (security_zizmor.yml, zizmor-advisories.yml)", 
     }
   });
 
-  test("the stand-in asks as zizmor 1.32.0 did over this repository's own workflows: 21 requests, every one an advisory", () => {
+  test("the stand-in asks as zizmor 1.32.0 did over this repository's own workflows: 22 requests, every one an advisory", () => {
     const dir = mkdtempSync(join(work, "tree-"));
     const done = Bun.spawnSync(["bash", FAKE, ...flags.split(" "), "."], {
       cwd: ROOT,

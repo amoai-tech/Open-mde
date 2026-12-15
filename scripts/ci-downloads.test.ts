@@ -111,6 +111,8 @@ const RUN_LOCAL = /--pull[ =]never\b/;
  * commit, 11 Dec 2026). A new action is read the same way and added here, or this test fails.
  */
 export const ACTIONS: Record<string, string> = {
+  "alibaba/open-code-review":
+    "pinned composite installs its CLI with npm (default fetch-retries 2) and uses setup-node tool-cache",
   "actions/checkout":
     "git fetch retried by its retry-helper (3 tries, 10-20 s apart)",
   "actions/upload-artifact": "the artifact client retries each request",

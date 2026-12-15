@@ -371,7 +371,10 @@ describe("main-is-green.ts on GitHub", () => {
 type Workflow = {
   name: string;
   on: Record<string, { workflows?: string[]; branches?: string[] } | null>;
-  jobs: Record<string, { name?: string; steps?: { run?: string }[] }>;
+  jobs: Record<
+    string,
+    { name?: string; if?: string; steps?: { run?: string }[] }
+  >;
 };
 const workflow = (file: string) =>
   Bun.YAML.parse(
@@ -395,12 +398,24 @@ describe("one list of watched workflows", () => {
     for (const { file, name } of WATCHED) {
       const watched = workflow(file);
       expect(watched.name).toBe(name);
-      expect(watched.on.push?.branches).toContain("main");
+      if (file === "ci.yml")
+        expect(watched.on.push?.branches).toContain("main");
+      else {
+        expect(file).toBe("desktop.yml");
+        expect(watched.on).toHaveProperty("pull_request");
+      }
     }
     const sweep = workflow("main-is-green-sweep.yml").on.workflow_run;
     expect([...(sweep?.workflows ?? [])].sort()).toEqual(names);
     expect(sweep?.branches).toEqual(["main"]);
     const revert = workflow("main-red-revert.yml").on.workflow_run;
     expect([...(revert?.workflows ?? [])].sort()).toEqual(names);
+    for (const file of [
+      "main-is-green.yml",
+      "main-is-green-sweep.yml",
+      "main-red-revert.yml",
+    ])
+      for (const job of Object.values(workflow(file).jobs))
+        expect(job.if).toContain("github.repository == 'CopilotKit/OpenBot'");
   });
 });

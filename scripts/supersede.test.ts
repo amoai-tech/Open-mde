@@ -102,7 +102,11 @@ describe("a newer head's run ends the older heads' runs", () => {
 });
 
 describe("it runs no pull request's code, and only for this repository's pull requests", () => {
-  const evaluate = (expression: string, event: Record<string, unknown>) => {
+  const evaluate = (
+    expression: string,
+    event: Record<string, unknown>,
+    repository = REPOSITORY,
+  ) => {
     const body = expression.replace(/\s+/g, " ").trim();
     const tree = new Parser(
       new Lexer(body).lex().tokens,
@@ -115,7 +119,7 @@ describe("it runs no pull request's code, and only for this repository's pull re
         JSON.stringify({
           github: {
             event_name: "workflow_run",
-            repository: REPOSITORY,
+            repository,
             event: { workflow_run: event },
           },
         }),
@@ -136,6 +140,16 @@ describe("it runs no pull request's code, and only for this repository's pull re
     expect(run("pull_request", "someone/OpenBot")).toBe(false);
     expect(run("merge_group", REPOSITORY)).toBe(false);
     expect(run("push", REPOSITORY)).toBe(false);
+    expect(
+      evaluate(
+        job.if ?? "",
+        {
+          event: "pull_request",
+          head_repository: { full_name: "amoai-tech/Open-mde" },
+        },
+        "amoai-tech/Open-mde",
+      ),
+    ).toBe(false);
   });
 
   test("on a requested run only, with no checkout and only the permission to cancel", () => {

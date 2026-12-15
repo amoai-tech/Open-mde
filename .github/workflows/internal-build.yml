@@ -76,13 +76,24 @@ jobs:
     timeout-minutes: 10 # writes the summary, in seconds
     permissions:
       actions: read
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/gh.sh
+            scripts/ci-diagnostic.sh
+          sparse-checkout-cone-mode: false
       - name: Link the installers
+        continue-on-error: true
         env:
+          CI_STEP: diagnostic
           GH_TOKEN: ${{ github.token }}
           MANIFEST_VERSION: ${{ needs.prepare.outputs.manifest_version }}
           BACKEND_TAG: ${{ inputs.backend_tag }}
         run: |
+          cat > "$RUNNER_TEMP/installer-links.sh" <<'SCRIPT'
           set -euo pipefail
           {
             echo "## Internal build"
@@ -93,9 +104,11 @@ jobs:
             echo
             echo "Installers, kept 30 days:"
             echo
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+            bash scripts/gh.sh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
               --jq '.artifacts[] | select(.name | startswith("openbot-desktop-")) | "\(.name)\t\(.id)"' |
               while IFS=$'\t' read -r name id; do
                 echo "- [$name](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$id)"
               done
           } >> "$GITHUB_STEP_SUMMARY"
+          SCRIPT
+          bash scripts/ci-diagnostic.sh "Installer links" -- bash "$RUNNER_TEMP/installer-links.sh"

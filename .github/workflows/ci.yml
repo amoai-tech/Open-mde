@@ -1899,9 +1899,13 @@ jobs:
         run: python3 supabase/probes/test_rental_import_safety.py
       - name: Verify all 12 disposable business tables and rental search
         run: bash supabase/probes/run_neighborhoods_local.sh
-      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
-        with:
-          version: '3.2.0'
+      - name: Install pinned Supabase CLI
+        run: |
+          set -euo pipefail
+          # Install the official version in runner-local storage; do not alter the repo's dependencies.
+          bash scripts/retry.sh npm install --prefix "$RUNNER_TEMP/mde-supabase-cli" --no-audit --no-fund --no-save supabase@3.2.0
+          test "$("$RUNNER_TEMP/mde-supabase-cli/node_modules/.bin/supabase" --version)" = 3.2.0
+          echo "$RUNNER_TEMP/mde-supabase-cli/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Verify declarative schema drift, Supabase reset, types and advisors
         run: bash supabase/probes/run_supabase_rebuild_local.sh
       - if: failure()

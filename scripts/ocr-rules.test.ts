@@ -202,7 +202,7 @@ test("workflow pins deep review and preserves existing security boundaries", () 
   });
   const job = workflow.jobs.review;
   expect(job?.if.trim().replace(/\s+/g, " ")).toBe(
-    "github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot' && github.actor != 'dependabot[bot]' && !github.event.pull_request.draft",
+    "github.event.pull_request.head.repo.full_name == github.repository && github.event.sender.type != 'Bot' && github.actor != 'dependabot[bot]'",
   );
   expect(job?.permissions).toEqual({
     contents: "read",
@@ -219,6 +219,12 @@ test("workflow pins deep review and preserves existing security boundaries", () 
   );
   expect(review?.uses).toBe(
     "alibaba/open-code-review@90457245bcd4a0af3ad32856c8a4f03051c43e5f",
+  );
+  expect(freshness?.with?.script).toContain(
+    "current.state === 'open' && !current.draft",
+  );
+  expect(freshness?.with?.script).toContain(
+    "current.head.sha === expectedHead",
   );
   expect(review?.if).toBe("steps.freshness.outputs.current == 'true'");
   expect(review?.with).toMatchObject({

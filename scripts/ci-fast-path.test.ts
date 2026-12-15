@@ -155,7 +155,7 @@ const whole = (decision: ReturnType<typeof decide>) =>
   Object.fromEntries(NARROWED.map((output) => [output, decision.run[output]]));
 
 describe("a pull request's fast path, on real pull requests' files", () => {
-  test("#3279, a harness's Python lock and the model lock: their tests alone, no browser, no startup", () => {
+  test("#3279, a harness's Python lock and the model lock: affected tests including MDE home, no full browser suite or startup", () => {
     const decision = pullRequest([
       "agent-crewai/requirements.in",
       "agent-crewai/requirements.txt",
@@ -171,7 +171,9 @@ describe("a pull request's fast path, on real pull requests' files", () => {
     // The test that reads every harness's lock by its name, and the model lock's own.
     expect(decision.tests).toContain("scripts/python-locks.test.ts");
     expect(decision.tests).toContain("shared/model-lock.test.ts");
-    expect(decision.browserTests).toEqual([]);
+    expect(decision.browserTests).toEqual([
+      "app/tests/home-no-answer.test.tsx",
+    ]);
     // Jobs the fast path does not narrow keep their own rules.
     expect(decision.run.python_harness).toBe(true);
     expect(decision.run.static).toBe(true);

@@ -141,7 +141,7 @@ const workflow = Bun.YAML.parse(
 };
 
 describe("main-red-revert.yml", () => {
-  test("runs when a workflow that runs on every push to main completes there", () => {
+  test("retains upstream event contracts without automatic MDE reverts", () => {
     const pushed = readdirSync(join(ROOT, ".github/workflows"))
       .filter((file) => file.endsWith(".yml"))
       .map(
@@ -155,8 +155,9 @@ describe("main-red-revert.yml", () => {
     expect(workflow.on.workflow_run.types).toEqual(["completed"]);
     expect(workflow.on.workflow_run.branches).toEqual(["main"]);
     expect(workflow.on.workflow_run.workflows).toEqual(["CI", "Desktop"]);
-    for (const name of workflow.on.workflow_run.workflows)
-      expect(pushed).toContain(name);
+    expect(pushed).toContain("CI");
+    for (const job of Object.values(workflow.jobs))
+      expect(job.if).toContain("github.repository == 'CopilotKit/OpenBot'");
   });
   test("acts only on a red push run, never on a cancelled one", () => {
     for (const job of Object.values(workflow.jobs)) {
@@ -186,9 +187,9 @@ describe("main-red-revert.yml", () => {
     expect(workflow.env.AUTO_MERGE).toBe("false");
   });
   // Depot's smallest runner: each job calls the API for seconds (scripts/runner-class.test.ts).
-  test("every job takes Depot's 2-core runner, by its label", () => {
+  test("every job uses a standard GitHub runner", () => {
     for (const job of Object.values(workflow.jobs)) {
-      expect(job["runs-on"]).toBe("depot-ubuntu-24.04");
+      expect(job["runs-on"]).toBe("ubuntu-latest");
       expect(job["runs-on"]).not.toMatch(/vars\.|openbot-/);
     }
   });

@@ -141,6 +141,12 @@ const diagnostic = (step: Step) => step.env?.CI_STEP === "diagnostic";
 
 // Readers that are the job's real work, not a report on it: a failure here is a real failure.
 const REQUIRED: Record<string, string> = {
+  ".github/workflows/ci-watch.yml | watch | Flakes and budgets":
+    "the standalone MDE watcher is doing its actual work, not reporting another job",
+  ".github/workflows/flaky-tests.yml | watch | Flaky tests":
+    "the standalone MDE watcher records test results and must report a failure of that work",
+  ".github/workflows/upstream-upgrade.yml | integrate | actions/upload-artifact upstream-integration-${{ github.run_id }}":
+    "retains the candidate and review evidence required by the existing MDE upgrade workflow",
   ".github/workflows/ci.yml | test-total | actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333":
     "the shards' test counts, which decide the suite's result",
   ".github/workflows/desktop-build.yml | app | Download the pinned image manifest":

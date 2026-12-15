@@ -36,9 +36,8 @@ jobs:
     if: >-
       github.repository == 'CopilotKit/OpenBot' && (
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
-    # Depot's small runner, not the 16-core pool: there it would queue behind the very jobs it is to
-    # end (scripts/runner-class.test.ts).)
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    # Use a standard GitHub runner rather than a reserved upstream pool.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

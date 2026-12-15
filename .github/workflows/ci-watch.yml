@@ -59,7 +59,7 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid run ID"; exit 1; }
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+            run=$(bash scripts/gh.sh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
           else
             run=$(jq -c '.workflow_run' "$GITHUB_EVENT_PATH")
           fi

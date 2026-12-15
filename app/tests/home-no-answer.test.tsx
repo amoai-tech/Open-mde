@@ -374,9 +374,12 @@ describe.skipIf(!asked)(
             });
             await topics.waitFor();
             await style(page);
-            expect(await topics.getByRole("button").count()).toBe(6);
-            expect(
-              await page.getByRole("textbox", { name: "Message" }).count(),
+            await expectSettled(
+              async () => await topics.getByRole("button").count(),
+            ).toBe(6);
+            await expectSettled(
+              async () =>
+                await page.getByRole("textbox", { name: "Message" }).count(),
             ).toBe(1);
             expect(
               await page.evaluate(
@@ -392,7 +395,7 @@ describe.skipIf(!asked)(
             await rentals.focus();
             await page.keyboard.press("Enter");
             const box = page.getByRole("textbox", { name: "Message" });
-            expect(await box.textContent()).toBe(
+            await expectSettled(async () => await box.textContent()).toBe(
               "Find furnished apartments in Laureles.",
             );
             expect(trail).toEqual({ routed: 0, unanswered: 0 });
@@ -407,7 +410,7 @@ describe.skipIf(!asked)(
             }
             await page.getByRole("button", { name: "Send message" }).click();
             await page.getByRole("alert").waitFor();
-            expect(await box.textContent()).toBe(
+            await expectSettled(async () => await box.textContent()).toBe(
               "Find furnished apartments in Laureles.",
             );
             expect(trail).toEqual({ routed: 0, unanswered: 1 });
@@ -445,9 +448,9 @@ describe.skipIf(!asked)("MDE Discover recipient", () => {
         expect(trail.creates).toEqual([["org-ask-mde"]]);
         expect(trail.routed).toBe(0);
         expect(new URL(page.url()).pathname).toBe("/channel/created-channel");
-        expect(await page.getByTestId("started-message").textContent()).toBe(
-          "Find two-bedroom apartments under COP 3M.",
-        );
+        await expectSettled(
+          async () => await page.getByTestId("started-message").textContent(),
+        ).toBe("Find two-bedroom apartments under COP 3M.");
       } finally {
         await page.close();
       }
@@ -474,7 +477,7 @@ describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
         for (let attempt = 1; attempt <= 2; attempt++) {
           await page.getByRole("button", { name: "Send message" }).click();
           await page.getByRole("alert").waitFor();
-          expect(await box.textContent()).toBe(
+          await expectSettled(async () => await box.textContent()).toBe(
             "Find furnished apartments in Laureles.",
           );
           await page
@@ -495,11 +498,12 @@ describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
       try {
         await send(page, "Find apartments");
         await page.getByRole("alert").waitFor();
-        expect(await page.getByRole("alert").textContent()).toContain(
-          "Ask MDE is unavailable",
-        );
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () => await page.getByRole("alert").textContent(),
+        ).toContain("Ask MDE is unavailable");
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find apartments");
         expect(trail.creates).toEqual([]);
         expect(trail.routed).toBe(0);
@@ -524,7 +528,9 @@ describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByRole("alert").waitFor();
         expect(trail.creates).toEqual([["other-bot"]]);
-        expect(await box.textContent()).toContain("@Other Bot");
+        await expectSettled(async () => await box.textContent()).toContain(
+          "@Other Bot",
+        );
         // The original chip must survive so editing the failed draft does not change its recipient.
         await box.press("End");
         await page.keyboard.type(" again");
@@ -532,8 +538,8 @@ describe.skipIf(!asked)("MDE Discover recovery and overrides", () => {
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByTestId("started-message").waitFor();
         expect(trail.creates).toEqual([["other-bot"], ["other-bot"]]);
-        expect(
-          await page.getByTestId("started-message").textContent(),
+        await expectSettled(
+          async () => await page.getByTestId("started-message").textContent(),
         ).toContain("again");
       } finally {
         await page.close();
@@ -565,9 +571,9 @@ describe.skipIf(!asked)("MDE Discover review regressions", () => {
           await page.getByTestId("started-message").waitFor();
           expect(trail.creates).toEqual([["org-ask-mde"]]);
           expect(trail.routed).toBe(0);
-          expect(await page.getByTestId("started-message").textContent()).toBe(
-            question,
-          );
+          await expectSettled(
+            async () => await page.getByTestId("started-message").textContent(),
+          ).toBe(question);
         } finally {
           await page.close();
         }
@@ -578,25 +584,28 @@ describe.skipIf(!asked)("MDE Discover review regressions", () => {
       const page = await open(engine, "dark", trail, true, 390, false, true);
       try {
         await page.getByRole("textbox", { name: "Message" }).waitFor();
-        expect(
-          await page
-            .getByRole("heading", { name: "Discover Medellín" })
-            .count(),
+        await expectSettled(
+          async () =>
+            await page
+              .getByRole("heading", { name: "Discover Medellín" })
+              .count(),
         ).toBe(1);
-        expect(
-          await page
-            .getByRole("region", { name: "Discovery topics" })
-            .getByRole("button")
-            .count(),
+        await expectSettled(
+          async () =>
+            await page
+              .getByRole("region", { name: "Discovery topics" })
+              .getByRole("button")
+              .count(),
         ).toBe(6);
         await page.getByRole("button", { name: "Add Rentals prompt" }).click();
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByRole("alert").waitFor();
-        expect(await page.getByRole("alert").textContent()).toContain(
-          "More than one Ask MDE",
-        );
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () => await page.getByRole("alert").textContent(),
+        ).toContain("More than one Ask MDE");
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find furnished apartments in Laureles.");
         expect(trail.creates).toEqual([]);
         expect(trail.routed).toBe(0);
@@ -622,14 +631,16 @@ describe.skipIf(!asked)("MDE uncertain create recovery", () => {
         await send(page, "Find two bedrooms");
         await page.getByRole("alert").waitFor();
         expect(trail.committed?.size).toBe(1);
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find two bedrooms");
         // A full reload must not make a fresh create key for the unsent home draft.
         await page.reload();
         await page.getByRole("textbox", { name: "Message" }).waitFor();
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find two bedrooms");
         trail.succeed = true;
         await page.getByRole("button", { name: "Send message" }).click();
@@ -640,9 +651,9 @@ describe.skipIf(!asked)("MDE uncertain create recovery", () => {
         expect(trail.creates).toEqual([["org-ask-mde"], ["org-ask-mde"]]);
         expect(trail.routed).toBe(0);
         expect(new URL(page.url()).pathname).toBe("/channel/committed-1");
-        expect(await page.getByTestId("started-message").textContent()).toBe(
-          "Find two bedrooms",
-        );
+        await expectSettled(
+          async () => await page.getByTestId("started-message").textContent(),
+        ).toBe("Find two bedrooms");
       } finally {
         await page.close();
       }
@@ -671,9 +682,9 @@ describe.skipIf(!asked)("MDE safe retry and native compatibility", () => {
         await page.keyboard.type("hello");
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByRole("alert").waitFor();
-        expect(await page.getByRole("alert").textContent()).toContain(
-          "previous conversation start is unconfirmed",
-        );
+        await expectSettled(
+          async () => await page.getByRole("alert").textContent(),
+        ).toContain("previous conversation start is unconfirmed");
         expect(trail.keys).toHaveLength(1);
         expect(trail.committed?.size).toBe(1);
         expect(trail.creates).toEqual([["org-ask-mde"]]);
@@ -692,7 +703,9 @@ describe.skipIf(!asked)("MDE safe retry and native compatibility", () => {
           .getByRole("button", { name: "I checked history — clear recovery" })
           .click();
         expect(trail.keys).toHaveLength(1);
-        expect(await box.textContent()).toContain("@Other Bot");
+        await expectSettled(async () => await box.textContent()).toContain(
+          "@Other Bot",
+        );
         trail.succeed = true;
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByTestId("started-message").waitFor();
@@ -713,11 +726,12 @@ describe.skipIf(!asked)("MDE safe retry and native compatibility", () => {
       try {
         await send(page, "Find rentals");
         await page.getByRole("alert").waitFor();
-        expect(await page.getByRole("alert").textContent()).toContain(
-          "Bot permission revoked",
-        );
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () => await page.getByRole("alert").textContent(),
+        ).toContain("Bot permission revoked");
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find rentals");
         expect(trail.creates).toEqual([["org-ask-mde"]]);
         trail.refusal = undefined;
@@ -753,7 +767,9 @@ describe.skipIf(!asked)("MDE safe retry and native compatibility", () => {
           await page
             .getByRole("button", { name: `Add ${name} prompt` })
             .click();
-          expect((await box.textContent())?.length).toBeGreaterThan(0);
+          await expectSettled(
+            async () => (await box.textContent())?.length,
+          ).toBeGreaterThan(0);
           await box.fill("");
         }
         expect(trail.creates).toEqual([]);
@@ -782,8 +798,9 @@ describe.skipIf(!asked)("MDE safe retry and native compatibility", () => {
         await page.locator("[data-app-starting]").waitFor();
         await page.goBack();
         await page.getByRole("alert").waitFor();
-        expect(
-          await page.getByRole("textbox", { name: "Message" }).textContent(),
+        await expectSettled(
+          async () =>
+            await page.getByRole("textbox", { name: "Message" }).textContent(),
         ).toBe("Find rentals with a balcony");
         expect(trail.creates).toEqual([["org-ask-mde"]]);
         expect(trail.routed).toBe(0);
@@ -857,10 +874,12 @@ describe.skipIf(!asked)("MDE create handoff safeguards", () => {
         await box.fill("A second draft");
         await page.getByRole("button", { name: "Send message" }).click();
         await page.getByRole("alert").waitFor();
-        expect(await page.getByRole("alert").textContent()).toContain(
-          "still starting",
+        await expectSettled(
+          async () => await page.getByRole("alert").textContent(),
+        ).toContain("still starting");
+        await expectSettled(async () => await box.textContent()).toBe(
+          "A second draft",
         );
-        expect(await box.textContent()).toBe("A second draft");
         expect(trail.creates).toEqual([["org-ask-mde"]]);
         expect(trail.uploads).toBe(1);
       } finally {

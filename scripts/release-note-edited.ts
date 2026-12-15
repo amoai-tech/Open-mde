@@ -12,6 +12,8 @@
  * Env: REPOSITORY, HEAD_SHA, PR_NUMBER and GH_TOKEN (actions: write).
  */
 
+import { GH } from "./gh";
+
 export type Job = {
   name: string;
   conclusion: string | null;
@@ -41,7 +43,7 @@ export function rerunsOnEdit(conclusion: string): boolean {
 // ---------------------------------------------------------------------------------------------
 
 function gh(args: string[]): string {
-  const result = Bun.spawnSync(["gh", "api", ...args], {
+  const result = Bun.spawnSync([...GH, "api", ...args], {
     stdout: "pipe",
     stderr: "pipe",
   });
@@ -151,7 +153,7 @@ if (import.meta.main) {
     );
   } else {
     const rerun = Bun.spawnSync(
-      ["gh", "run", "rerun", String(run.id), "--failed", "--repo", repository],
+      [...GH, "run", "rerun", String(run.id), "--failed", "--repo", repository],
       { stdout: "inherit", stderr: "inherit" },
     );
     if (rerun.exitCode !== 0) process.exit(rerun.exitCode ?? 1);
