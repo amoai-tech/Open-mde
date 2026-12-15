@@ -1543,12 +1543,7 @@ describe.concurrent.skipIf(!asked)(
           await page.goto(`${origin()}/channel/long-turn`);
           await answerShown(page, LONG_NEWEST, 120_000);
           const opening = await withReplayRetry(() =>
-            measuredOpening(
-              engine,
-              measured,
-              () => page.reload(),
-              "reloaded",
-            ),
+            measuredOpening(engine, measured, () => page.reload(), "reloaded"),
           );
           report(engine, "reloaded", opening);
           expectBounded(opening);
@@ -1596,13 +1591,10 @@ describe.concurrent.skipIf(!asked)(
           const devtools = await page.context().newCDPSession(page);
           for (const how of ["cold", "reloaded"] as const) {
             const allocated = await withReplayRetry(() =>
-              allocatedOpening(
-                page,
-                devtools,
-                () =>
-                  how === "cold"
-                    ? page.goto(`${origin()}/channel/long-turn`)
-                    : page.reload(),
+              allocatedOpening(page, devtools, () =>
+                how === "cold"
+                  ? page.goto(`${origin()}/channel/long-turn`)
+                  : page.reload(),
               ),
             );
             console.log(
