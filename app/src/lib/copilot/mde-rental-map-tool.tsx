@@ -6,7 +6,7 @@ import { InlineApproval } from "@/components/approvals/inline-approval";
 import { ToolLine } from "@/components/channels/tool-line";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
 import { rentalMapResults } from "@/lib/mde/rental-map-results";
-import { refusalOf, toolResultFailed } from "@/lib/plugins/tool-result";
+import { asText, refusalOf, toolResultFailed } from "@/lib/plugins/tool-result";
 
 function RentalSearchMap({
   answer,
@@ -16,7 +16,7 @@ function RentalSearchMap({
   complete: boolean;
 }) {
   const page = useMemo(() => rentalMapResults(answer), [answer]);
-  const refusal = refusalOf(answer);
+  const refusal = refusalOf(asText(answer));
   if (refusal !== undefined)
     return (
       <ToolLine
@@ -66,6 +66,8 @@ function RentalSearchMap({
 export function MdeRentalMapTool() {
   useRenderTool({
     name: "searchRentals",
+    // The server owns search arguments and authorization. Accept its actual
+    // argument shape for rendering, but derive every pin from its result only.
     parameters: z.object({}).passthrough(),
     render: ({ result, status, toolCallId }) => (
       <InlineApproval

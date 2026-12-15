@@ -86,9 +86,14 @@ const callName = (declared: string) =>
     ? `mcp__${declared.slice(0, declared.indexOf("/"))}__${declared.slice(declared.indexOf("/") + 1)}`
     : declared;
 
+test("only the MDE tenant advertises its rental map renderer", () => {
+  expect(drawnCards("mde").tools).toContain("searchRentals");
+  expect(drawnCards("openbot").tools).not.toContain("searchRentals");
+});
+
 describe("a card the app declares", () => {
   const isDrawn = (name: string) => DRAWN_TOOL_CARDS.includes(name);
-  test.each(drawnCards().tools)(
+  test.each(drawnCards("mde").tools)(
     "%s stays in view once its turn has answered, or folds if it is a lookup",
     (declared) => {
       const turn: Message[] = [

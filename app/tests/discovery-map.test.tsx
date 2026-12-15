@@ -189,6 +189,49 @@ test("Fit all pins explicitly refits after panning even with no selected pin", (
   );
 });
 
+test("reselecting a pin or list row recenters even after selection is unchanged", () => {
+  const fixture = mapsFixture();
+  const tree = render(
+    <DiscoveryMap
+      results={[record("A", 6.2), record("B", 6.3)]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  fireEvent.click(tree.getByRole("button", { name: "Pin Apartment A" }));
+  fixture.panTo.mockClear();
+  fireEvent.click(tree.getByRole("button", { name: /Apartment A Selected/ }));
+  expect(fixture.panTo).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+  fixture.panTo.mockClear();
+  fireEvent.click(tree.getByRole("button", { name: "Pin Apartment A" }));
+  expect(fixture.panTo).toHaveBeenCalledWith({ lat: 6.2, lng: -75.59 });
+});
+
+test("Fit all pins uses the short longitude interval across the date line", () => {
+  const fixture = mapsFixture();
+  const a = {
+    ...record("A"),
+    location: {
+      value: { lat: 6.2, lng: 179.9, precision: "unknown" as const },
+    },
+  };
+  const b = {
+    ...record("B"),
+    location: {
+      value: { lat: 6.3, lng: -179.9, precision: "unknown" as const },
+    },
+  };
+  const tree = render(
+    <DiscoveryMap results={[a, b]} apiKey="synthetic" mapId="synthetic" />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  expect(fixture.fitBounds).toHaveBeenCalledWith(
+    { north: 6.3, south: 6.2, west: 179.9, east: -179.9 },
+    40,
+  );
+});
+
 test("a slow map keeps the list available and recovers when tiles finally load", () => {
   const fixture = mapsFixture();
   let timeout: (() => void) | undefined;
@@ -237,6 +280,15 @@ test("provider failure leaves the grounded location list usable", () => {
     tree.getByText("Map unavailable. Use the location list below."),
   ).toBeTruthy();
   expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
+  const retry = tree.getByRole("button", { name: "Retry map" });
+  expect(retry.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(retry);
+  expect(tree.getByLabelText("Interactive Google map")).toBeTruthy();
+  expect(
+    tree
+      .getByRole("button", { name: "Hide map" })
+      .getAttribute("aria-expanded"),
+  ).toBe("true");
   fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
   expect(tree.getByText("Selected")).toBeTruthy();
 });
@@ -388,10 +440,22 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
     tree.queryByText("Map results unavailable for this search."),
   ).toBeNull();
   expect(tree.queryByLabelText("Rental search map")).toBeNull();
+  show(JSON.stringify("Refused. Encoded search refusal."));
+  await waitFor(() => {
+    expect(tree.getByText("Blocked: Search MDE rentals")).toBeTruthy();
+    expect(tree.getByText("Encoded search refusal.")).toBeTruthy();
+    expect(
+      tree.queryByText("Map results unavailable for this search."),
+    ).toBeNull();
+  });
   show("Refused.");
-  await waitFor(() =>
-    expect(tree.getByText("Blocked: Search MDE rentals")).toBeTruthy(),
-  );
+  await waitFor(() => {
+    expect(tree.getByText("Blocked: Search MDE rentals")).toBeTruthy();
+    expect(tree.queryByText("Encoded search refusal.")).toBeNull();
+    expect(
+      tree.queryByText("This search is not authorized for this account."),
+    ).toBeNull();
+  });
   expect(
     tree.queryByText("Map results unavailable for this search."),
   ).toBeNull();

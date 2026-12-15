@@ -69,7 +69,7 @@ export function rentalMapResults(
     if (
       row.ref.provider !== "mde" ||
       row.ref.kind !== "rental" ||
-      row.ref.recordId !== row.listingId
+      row.ref.recordId.toLowerCase() !== row.listingId.toLowerCase()
     )
       continue;
     // Drop every ambiguous duplicate, but retain unrelated valid rows.
@@ -88,7 +88,7 @@ export function rentalMapResults(
       period: "month",
     });
     const result = DiscoveryResultSchema.safeParse({
-      ref: row.ref,
+      ref: { ...row.ref, recordId: row.listingId.toLowerCase() },
       title: row.title.slice(0, 300),
       media: [],
       facts: {

@@ -15,6 +15,7 @@ import { formatSelected } from "@/lib/mde/discovery-domains";
 const MAP_LOAD_TIMEOUT_MS = 15_000;
 
 type MapRecord = { result: DiscoveryResult; point: GeoPoint; key: string };
+type Selection = { results: readonly DiscoveryResult[]; key: string };
 
 function mapRecords(results: readonly DiscoveryResult[]): MapRecord[] {
   return results.flatMap((result) =>
@@ -47,13 +48,24 @@ function fitPins(
     return;
   }
   const latitudes = pins.map(({ point }) => point.lat);
-  const longitudes = pins.map(({ point }) => point.lng);
+  const longitudes = pins.map(({ point }) => point.lng).sort((a, b) => a - b);
+  // The shortest covering longitude interval excludes the largest circular gap.
+  // Maps accepts a west/east pair crossing the 180-degree meridian.
+  let gapIndex = longitudes.length - 1;
+  let largestGap = longitudes[0] + 360 - longitudes[gapIndex];
+  for (let i = 0; i < longitudes.length - 1; i++) {
+    const gap = longitudes[i + 1] - longitudes[i];
+    if (gap > largestGap) {
+      largestGap = gap;
+      gapIndex = i;
+    }
+  }
   map.fitBounds(
     {
       north: Math.max(...latitudes),
       south: Math.min(...latitudes),
-      east: Math.max(...longitudes),
-      west: Math.min(...longitudes),
+      east: longitudes[gapIndex],
+      west: longitudes[(gapIndex + 1) % longitudes.length],
     },
     40,
   );
@@ -64,12 +76,12 @@ function Camera({
   intent,
 }: {
   pins: readonly MapRecord[];
-  intent: { selected?: string; fitRequest: number };
+  intent: { selection?: Selection; fitRequest: number };
 }) {
   const map = useMap();
   useEffect(() => {
     if (!map) return;
-    const pin = pins.find((item) => item.key === intent.selected);
+    const pin = pins.find((item) => item.key === intent.selection?.key);
     if (pin) map.panTo({ lat: pin.point.lat, lng: pin.point.lng });
     else fitPins(map, pins);
   }, [map, pins, intent]);
@@ -79,21 +91,22 @@ function Camera({
 function MapCanvas({
   pins,
   mapId,
-  selected,
+  selection,
   onSelect,
 }: {
   pins: readonly MapRecord[];
   mapId: string;
-  selected?: string;
+  selection?: Selection;
   onSelect: (key: string | undefined) => void;
 }) {
   const status = useApiLoadingStatus();
   const [tilesLoaded, setTilesLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
+  const selected = selection?.key;
   const intent = useMemo(
-    () => ({ selected, fitRequest }),
-    [selected, fitRequest],
+    () => ({ selection, fitRequest }),
+    [selection, fitRequest],
   );
   useEffect(() => {
     if (tilesLoaded) return;
@@ -238,11 +251,10 @@ export function DiscoveryMap({
   mapId?: string;
 }) {
   const pins = useMemo(() => mapRecords(results), [results]);
-  const [selection, setSelection] = useState<{
-    results: readonly DiscoveryResult[];
-    key: string;
-  }>();
-  const selected = selection?.results === results ? selection.key : undefined;
+  const [selection, setSelection] = useState<Selection>();
+  const activeSelection =
+    selection?.results === results ? selection : undefined;
+  const selected = activeSelection?.key;
   const setSelected = (key: string | undefined) =>
     setSelection(key === undefined ? undefined : { results, key });
   const [expanded, setExpanded] = useState(false);
@@ -250,6 +262,8 @@ export function DiscoveryMap({
   const available = Boolean(apiKey?.trim() && mapId?.trim());
   const hasPins = pins.length > 0;
   const unavailable = !available || loadFailed;
+  let mapAction = expanded ? "Hide map" : "Show map";
+  if (loadFailed) mapAction = "Retry map";
   return (
     <Card
       role="region"
@@ -267,13 +281,13 @@ export function DiscoveryMap({
           <Button
             size="sm"
             variant="outline"
-            aria-expanded={expanded}
+            aria-expanded={expanded && !loadFailed}
             onClick={() => {
-              if (!expanded) setLoadFailed(false);
-              setExpanded(!expanded);
+              if (loadFailed || !expanded) setLoadFailed(false);
+              setExpanded(loadFailed || !expanded);
             }}
           >
-            {expanded ? "Hide map" : "Show map"}
+            {mapAction}
           </Button>
         ) : null}
       </div>
@@ -292,7 +306,7 @@ export function DiscoveryMap({
           <MapCanvas
             pins={pins}
             mapId={mapId}
-            selected={selected}
+            selection={activeSelection}
             onSelect={setSelected}
           />
         </APIProvider>

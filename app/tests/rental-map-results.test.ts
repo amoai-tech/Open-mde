@@ -111,3 +111,11 @@ test("malformed duplicate identity excludes both copies, not the unrelated renta
     good.listingId,
   ]);
 });
+
+test("case variants of the same rental UUID resolve to the canonical identity", () => {
+  const listing = row(1, point);
+  listing.ref.recordId = listing.listingId.toUpperCase();
+  expect(rentalMapResults(response(listing))?.results[0]?.ref.recordId).toBe(
+    listing.listingId,
+  );
+});
