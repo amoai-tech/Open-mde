@@ -8,6 +8,7 @@ import { type ReactNode, useMemo } from "react";
 import { withClientName } from "@/lib/client";
 import { deploymentCapabilitiesQueryOptions } from "@/lib/deployment/queries";
 import { apiUrl } from "@/lib/embed/config";
+import { appConfig } from "@/lib/generated/application-config";
 import {
   organizationHeaders,
   useCurrentOrganizationId,
@@ -28,6 +29,7 @@ import { GenerateImageTool } from "./generate-image-tool";
 import { GENERATIVE_UI_DESIGN_SKILL } from "./generative-ui";
 import { HandoffTool } from "./handoff-tool";
 import { LookCardTool } from "./look-card-tool";
+import { MdeRentalMapTool } from "./mde-rental-map-tool";
 import { MemoryTools } from "./memory-tool";
 import { MorningBriefTool } from "./morning-brief-tool";
 import { NextStepTool } from "./next-step-tool";
@@ -119,6 +121,7 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
         <OrchestrationTools />
         {/* A Bot making, changing, finding, exporting and sharing artifacts. Answered on the server. */}
         <ArtifactTools />
+        {appConfig.brand.tenantId === "mde" ? <MdeRentalMapTool /> : null}
         {/* A Bot offering a check-in on what the two of them just looked at. Runs on the server. */}
         <CheckInOfferTool />
         {/* A Bot raising something for the person, with Work on it and Hide. Runs on the server. */}
