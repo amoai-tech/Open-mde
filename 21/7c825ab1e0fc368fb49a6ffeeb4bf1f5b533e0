@@ -1,0 +1,16 @@
+examples/mde/data/runtime.md
+  h_19419f0c5aa8e2 182-183,223-225,237-251,256-270
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 15,696-697,797-803
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "217c825ab1e0fc368fb49a6ffeeb4bf1f5b533e0",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
