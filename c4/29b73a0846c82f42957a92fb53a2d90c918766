@@ -1,0 +1,14 @@
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 366-368
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c429b73a0846c82f42957a92fb53a2d90c918766",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
