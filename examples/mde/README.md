@@ -26,9 +26,9 @@ valid source coordinates become pins. Select a pin or location row, or choose
 **Fit all pins**. Missing coordinates and provider failures retain a usable
 location list; a slow map can recover when tiles arrive. After a tile timeout,
 hide and show the map again or wait for the remaining tiles. A script-load or
-API authentication failure requires a page reload to retry the SDK; resolve
-configuration or billing errors first. Save any unsent draft before reloading.
-Selecting the
+API authentication failure requires a fresh SDK session. Resolve configuration
+or billing errors first, save any unsent draft, then choose **Reload to retry
+maps**. The app never reloads automatically after a map failure. Selecting the
 same property again recenters it; an equivalent result page preserves the
 selection, while a changed page clears it and fits the new pins.
 

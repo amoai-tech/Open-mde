@@ -352,6 +352,27 @@ function MapHeading({
   );
 }
 
+/** The SDK can retain a terminal failure for the lifetime of the app. Let the person restart it explicitly, as in the native route recovery screen. */
+function MapUnavailable({ loadFailed }: { loadFailed: boolean }) {
+  return (
+    <div className="space-y-2 text-sm text-muted-foreground">
+      <p role="status">Map unavailable. Use the location list below.</p>
+      {loadFailed && (
+        <div className="space-y-1">
+          <p>Save any unsent work before trying again.</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => window.location.reload()}
+          >
+            Reload to retry maps
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function useMapSelection(results: readonly DiscoveryResult[]) {
   const pageKey = mapPageKey(results);
   const [selection, setSelection] = useState<Selection>();
@@ -399,10 +420,7 @@ export function DiscoveryMap({
         </p>
       )}
       {hasPins && unavailable && (
-        <div role="status" className="space-y-1 text-sm text-muted-foreground">
-          <p>Map unavailable. Use the location list below.</p>
-          {view.loadFailed && <p>Reload the page to retry Google Maps.</p>}
-        </div>
+        <MapUnavailable loadFailed={view.loadFailed} />
       )}
       {hasPins && !unavailable && view.expanded && apiKey && mapId && (
         <APIProvider apiKey={apiKey} onError={view.fail}>

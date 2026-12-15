@@ -253,6 +253,7 @@ test("a slow map keeps the list available and recovers when tiles finally load",
 });
 
 test("provider failure leaves the grounded location list usable", () => {
+  const reload = spyOn(window.location, "reload").mockImplementation(() => {});
   const fixture = mapsFixture();
   const tree = render(
     <DiscoveryMap
@@ -267,12 +268,17 @@ test("provider failure leaves the grounded location list usable", () => {
     tree.getByText("Map unavailable. Use the location list below."),
   ).toBeTruthy();
   expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
-  expect(tree.getByText("Reload the page to retry Google Maps.")).toBeTruthy();
+  expect(
+    tree.getByRole("button", { name: "Reload to retry maps" }),
+  ).toBeTruthy();
   expect(tree.queryByRole("button", { name: "Retry map" })).toBeNull();
   expect(tree.queryByRole("button", { name: "Show map" })).toBeNull();
   expect(fixture.provider).toHaveBeenCalledTimes(1);
   fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
   expect(tree.getByText("Selected")).toBeTruthy();
+  expect(reload).not.toHaveBeenCalled();
+  fireEvent.click(tree.getByRole("button", { name: "Reload to retry maps" }));
+  expect(reload).toHaveBeenCalledTimes(1);
 });
 
 test("provider auth failure requires reload and keeps the location list", () => {
@@ -294,7 +300,9 @@ test("provider auth failure requires reload and keeps the location list", () => 
   expect(tree.queryByLabelText("Interactive Google map")).toBeNull();
   fireEvent.click(tree.getByRole("button", { name: /Apartment A Location/ }));
   expect(tree.getByText("Selected")).toBeTruthy();
-  expect(tree.getByText("Reload the page to retry Google Maps.")).toBeTruthy();
+  expect(
+    tree.getByRole("button", { name: "Reload to retry maps" }),
+  ).toBeTruthy();
   expect(tree.queryByRole("button", { name: "Retry map" })).toBeNull();
   expect(fixture.provider).toHaveBeenCalledTimes(1);
 });
