@@ -179,8 +179,8 @@ public requests reach a service over Railway's private IPv6 network from
 `fd12:0:8:0:a000:<n>:8000:1`, with n seen as a, b, c, 4f, 50, 9e, 9f, a1, a4,
 a5. The project's own services live in `fd12:986d:88b1:1::/64`. Public POST
 request SLe6ETWuR0aadoAjAax-fw (22:58:28.992 UTC) matches a flow from n=c
-within 1 ms. The candidate range is `fd12:0:8:0:a000::/80`: Railway infrastructure
-only, since no container of this project can originate it. Railway publishes
+within 1 ms. The candidate range is `fd12:0:8:0:a000::/80`: an observed edge-peer range; the different project subnet does not prove that
+other workloads cannot originate from this range. Railway publishes
 no ranges and says its specifications may change, so this is an observation,
 not a guarantee. Not measured: the health-probe source (flow logs did not record
 it) and whether the edge overwrites a client-supplied X-Real-IP. Leave the
@@ -220,8 +220,9 @@ the existing browser retry handles non-2xx responses.
 - Hostname: a Railway service domain is created per service and is not
   documented as movable, so the ingress gets a new hostname (expected
   `mde-ingress-development.up.railway.app`). Cutover therefore changes
-  `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL`, the new host in `TRUSTED_ORIGINS` and
-  `MDE_PUBLIC_HOST`, and adds the new Google OAuth redirect URI (owner action;
+  `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+  `MDE_OPENBOT_ORIGIN` on Profile, and `MDE_PUBLIC_HOST` on ingress,
+  and adds the new Google OAuth redirect URI (owner action;
   keep the old URI). Sessions on the old host end. Existing sign-ins on
   mde-openbot-development.up.railway.app keep working until cutover.
 - OpenBot: preserve its public OAuth origin, native volume, API/socket paths
@@ -233,32 +234,40 @@ the existing browser retry handles non-2xx responses.
   issuer, organization and single replica. Confirm /ready after the reviewed
   ACL migration, and test authorized scope before any real customer write.
 
-**Cutover acceptance:** verify the candidate on an authorized isolated
-development target before moving the existing hostname. Confirm unauthenticated
-valid POST returns 401, unsupported method 405 with Allow, wrong origin 403,
-malformed body/query 400, unknown business path 404, and /ready is not proxied
-to Profile. Prove native login/OAuth redirects, cookie attribution, native
-API, health, streaming and WebSocket behavior; compare two genuine client
-addresses and spoofed headers to the existing direct native path. Use two
-genuine authorized QA customer contexts to prove one stable UUID per customer,
-no duplicate profiles, logout denial and real persisted audit evidence.
-Only then enable the opt-in build flag. Keep the original hostname target
-and previous image/build configuration available for immediate rollback.
+**Cutover acceptance:** separate origin-independent ingress checks from
+authentication checks. Before cutover, verify untrusted peer rejection (403),
+unsupported method (405 with Allow), unknown business paths (404), native
+passthrough including /ready, health, SSE and WebSocket, and forwarding-header
+overwrite against Railway logs for two genuine client addresses. The canonical
+profile path has no trailing slash; the slash variant returns 404.
+Do not expect login or a valid-origin POST to succeed on the canary while
+OpenBot and Profile still use the old origin.
+
+After the coordinated origin change, verify a valid-origin unauthenticated
+POST returns 401, wrong origin 403, malformed authenticated body/query 400,
+native Google login and OAuth redirects, cookie attribution, and authorized
+profile POST 200. Use two genuine authorized QA customer contexts to prove one
+stable UUID per customer, no duplicate profiles, logout denial and persisted
+audit evidence. Only then enable the opt-in build flag.
 
 **Owner-approved order and rollback (Railway development only):**
 
 1. Create service `mde-ingress` from this repo, `RAILWAY_DOCKERFILE_PATH=examples/mde/data/Ingress.Dockerfile`,
-   the variables above, one replica, no volume, no healthcheck path, then generate
-   its domain targeting port 8080. Rollback: delete the service.
-2. Canary on the new hostname only: the acceptance list above, plus native
-   sign-in preview, SSE chat and WebSocket. mde-openbot and its hostname are
-   untouched. Rollback: none needed.
-3. Cutover: set the four variables above on mde-openbot, add the Google redirect
-   URI, redeploy. Rollback: restore the previous values of those variables
-   (kept in 1Password before the change) and redeploy; the old hostname
-   still targets mde-openbot.
-4. Only after step 3 returns 401 and 200 correctly, build mde-openbot with
-   `VITE_MDE_PROFILE_SYNC=1`. Rollback: build with 0.
+   the ingress variables above, one replica, no volume, no healthcheck path,
+   then generate its domain targeting port 8080. Rollback: delete the candidate.
+2. Canary on the new hostname: run only the origin-independent ingress checks
+   above. OpenBot and Profile origins remain untouched. Stop if edge trust or
+   header overwrite cannot be established.
+3. Record previous settings securely. Register the new Google callback while
+   retaining the old one. In a coordinated development cutover, set
+   `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+   `MDE_OPENBOT_ORIGIN` to the exact new HTTPS origin on Profile, and confirm
+   `MDE_PUBLIC_HOST` on ingress. Redeploy affected services and verify readiness,
+   then run the post-cutover authentication checks above. Rollback: restore
+   previous OpenBot and Profile origin settings and images, redeploy, and
+   verify login on the original hostname; retain the old OAuth callback.
+4. Only after step 3 passes, build OpenBot with `VITE_MDE_PROFILE_SYNC=1`
+   and verify browser-triggered profile synchronization. Rollback: build with 0.
 Do not enable profile sync, alter Railway routing, apply migrations, or use
 real credentials merely to run the local test.
 

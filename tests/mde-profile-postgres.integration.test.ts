@@ -12,7 +12,7 @@ import {
 import { serveProfile } from "../examples/mde/data/server";
 
 const url = process.env.MDE_PROFILE_QA_URL;
-const BUSINESS_NAMESPACE = PROFILE_PATH.replace(/\/[^/]+$/, "");
+const BUSINESS_NAMESPACE = "/mde/business";
 
 test.skipIf(!url)(
   "restricted database login provisions two stable profiles across concurrent replicas",
@@ -693,6 +693,8 @@ test.skipIf(!url)(
         );
         expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
         expect((await call("a", {}, "/other")).status).toBe(404);
+        expect((await call("a", {}, "/")).status).toBe(404);
+        expect((await call("a", { method: "GET" }, "/")).status).toBe(404);
         expect(
           (await call("a", { body: JSON.stringify({ profileId: ids[12] }) }))
             .status,
@@ -792,6 +794,13 @@ test.skipIf(!url)(
         expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
         expect((await call("a")).status).toBe(502);
         expect((await fetch(new URL("/health", proxy))).status).toBe(200);
+        const nativeDuringOutage = await fetch(new URL(nativePath, proxy));
+        expect(nativeDuringOutage.status).toBe(200);
+        expect(await nativeDuringOutage.json()).toMatchObject({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+        });
       } finally {
         if (started) Bun.spawnSync(["docker", "stop", ingress]);
         await nativeUpstream.stop(true);
