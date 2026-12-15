@@ -1,0 +1,33 @@
+agent-mastra/src/mastra/actor-postgres.integration.test.ts
+  s_5fb176309928ca::t_cca9b66fb66508 2,76-80,101-107,141-145,150
+agent-mastra/src/mastra/actor.test.ts
+  s_5fb176309928ca::t_9b75e59632a7fc 5,38,43,56-63,81-87
+agent-mastra/src/mastra/actor.ts
+  s_5fb176309928ca::t_4547923a3c8238 21-23
+agent-mastra/src/mastra/native-authority.test.ts
+  s_5fb176309928ca::t_1a4a9fffe71a28 16,276-306,334-368,421,459-465,516-556
+agent-mastra/src/mastra/native-authority.ts
+  s_5fb176309928ca::t_740be17e278c3b 13,28,59-71,84-109,116,124
+docs/mde/mastra-storage.md
+  s_5fb176309928ca::t_783ec881e2314e 99-105
+examples/mde/rentals/token.ts
+  s_5fb176309928ca::t_3b908d2c9efd88 41,61
+supabase/probes/run_actor_resolver_local.sh
+  s_5fb176309928ca::t_eac219e2f505d0 20-23,39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b8c3d0923df2770c983cfa163634762f2873704",
+  "prompts": {},
+  "sessions": {
+    "s_5fb176309928ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc15d2b4-1821-48d7-8dea-551741d9a692",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
