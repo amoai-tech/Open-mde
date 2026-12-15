@@ -1,0 +1,48 @@
+.github/real-clock-bounds.json
+  h_d6ab5cbf015cfa 222-227
+.github/workflows/ci.yml
+  h_d6ab5cbf015cfa 187,203-204,218,224,328-329,376,428,465,487,1914-1915
+.github/workflows/contributor-ci.yml
+  h_d6ab5cbf015cfa 49
+.github/workflows/desktop-shell-updates.yml
+  h_d6ab5cbf015cfa 19,29-31,48,90-91
+.github/workflows/desktop-upgrade.yml
+  h_d6ab5cbf015cfa 26
+.github/workflows/desktop.yml
+  h_d6ab5cbf015cfa 69-78,107,110,141-146,175,179-180,187,194,201,207,213,220
+.github/workflows/flaky-tests.yml
+  h_d6ab5cbf015cfa 53,74
+.github/workflows/publish-release.yml
+  h_d6ab5cbf015cfa 354
+.github/workflows/release.yml
+  h_d6ab5cbf015cfa 65
+.github/workflows/security-floor.yml
+  h_d6ab5cbf015cfa 83
+.github/workflows/upstream-upgrade.yml
+  h_d6ab5cbf015cfa 237
+desktop/scripts/signed-build.test.ts
+  h_d6ab5cbf015cfa 566-567
+scripts/flaky-tests.test.ts
+  h_d6ab5cbf015cfa 366,383,386,389-392,411-414,475
+scripts/github-requests.test.ts
+  h_d6ab5cbf015cfa 583-591,599-600,677-702
+scripts/ocr-rules.test.ts
+  h_d6ab5cbf015cfa 126-130,155-162
+scripts/required-checks.test.ts
+  h_d6ab5cbf015cfa 202-220
+scripts/runner-tools.test.ts
+  h_d6ab5cbf015cfa 235-236,240
+scripts/stop-on-failure-cascade.test.ts
+  h_d6ab5cbf015cfa 321-322,327-334,337
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2ae311af91bc26a59fbd7f2e26f25d7b816384b",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}

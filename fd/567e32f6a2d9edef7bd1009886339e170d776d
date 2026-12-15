@@ -1,0 +1,40 @@
+.github/workflows/ci.yml
+  h_d6ab5cbf015cfa 323,401,433,492,517,528
+.github/workflows/desktop.yml
+  h_d6ab5cbf015cfa 155-158,198-200
+.github/workflows/internal-build.yml
+  h_d6ab5cbf015cfa 59-61
+.github/workflows/publish-release.yml
+  h_d6ab5cbf015cfa 477
+agent-mastra/src/mastra/index.test.ts
+  h_d6ab5cbf015cfa 338-341
+agent-mastra/test/reasoning-turns.ts
+  h_d6ab5cbf015cfa 12
+api/client-boundary.allow.ts
+  h_d6ab5cbf015cfa 596-601
+app/src/components/channels/composer/composer.tsx
+  h_d6ab5cbf015cfa 591-594
+app/src/routes/_authed/_app/index.tsx
+  h_d6ab5cbf015cfa 400-407
+app/tests/app-navigation.test.tsx
+  h_d6ab5cbf015cfa 772
+biome.json
+  h_d6ab5cbf015cfa 25
+scripts/ci-budget.test.ts
+  h_d6ab5cbf015cfa 165-175,206-215,244-262,498
+scripts/ci-changes.test.ts
+  h_d6ab5cbf015cfa 2740-2750,2752-2771,2989-2992,3303,3306,3314,3324
+shared/model-lock.json
+  h_d6ab5cbf015cfa 939-940
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd567e32f6a2d9edef7bd1009886339e170d776d",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}

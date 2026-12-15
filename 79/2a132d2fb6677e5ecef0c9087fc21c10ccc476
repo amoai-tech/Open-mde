@@ -1,0 +1,26 @@
+.github/api-budgets.json
+  h_d6ab5cbf015cfa 254
+.github/workflows/ci-watch.yml
+  h_d6ab5cbf015cfa 62-72,97
+.github/workflows/desktop-upgrade.yml
+  h_d6ab5cbf015cfa 29-30,152-158
+.github/workflows/merge-queue-sweep.yml
+  h_d6ab5cbf015cfa 54-55
+scripts/ci-watch.test.ts
+  h_d6ab5cbf015cfa 195-196,203-211,217-226,247-249
+scripts/merge-queue-sweep.ts
+  h_d6ab5cbf015cfa 16,49-54
+scripts/stop-on-failure-cascade.test.ts
+  h_d6ab5cbf015cfa 93-96,393,395-401,404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "792a132d2fb6677e5ecef0c9087fc21c10ccc476",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}

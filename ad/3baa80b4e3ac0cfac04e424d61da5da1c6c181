@@ -1,0 +1,60 @@
+.env.example
+  h_d6ab5cbf015cfa 555
+.github/actions/behind-upstream/action.yml
+  h_d6ab5cbf015cfa 59-63
+.github/pull_request_template.md
+  h_d6ab5cbf015cfa 161-164
+.github/workflows/desktop.yml
+  h_d6ab5cbf015cfa 9-10,167,178
+.github/workflows/release.yml
+  h_d6ab5cbf015cfa 203
+.github/workflows/zizmor-advisories.yml
+  h_d6ab5cbf015cfa 3-5,12,45
+.github/zizmor.yml
+  h_d6ab5cbf015cfa 39-41
+AGENTS.md
+  h_d6ab5cbf015cfa 8-13
+agent-crewai/requirements.in
+  h_d6ab5cbf015cfa 21
+app/src/components/agents/new-bot-sheet.tsx
+  h_d6ab5cbf015cfa 355-356,371-372,474-475,477-478,517-527,595,860-861,867,874,912-914,924-941
+app/src/components/artifacts/viewer/page-glimpse.tsx
+  h_d6ab5cbf015cfa 29
+app/src/components/bot-profile/attention.tsx
+  h_d6ab5cbf015cfa 320-332
+app/src/components/bot-profile/key-page.tsx
+  h_d6ab5cbf015cfa 61-62
+app/src/components/channels/composer/attachment-strip.tsx
+  h_d6ab5cbf015cfa 178-182
+app/src/components/chief-of-staff/apps-screen.tsx
+  h_d6ab5cbf015cfa 4,6,28-44,46
+app/src/components/chief-of-staff/sees-more.tsx
+  h_d6ab5cbf015cfa 280-286,360-362
+app/tests/another-account-card.test.tsx
+  h_d6ab5cbf015cfa 189-237
+app/tests/bot-sharing.test.tsx
+  h_d6ab5cbf015cfa 455-474
+app/tests/chief-of-staff.test.tsx
+  h_d6ab5cbf015cfa 331,484-487,1591-1606
+app/tests/composer-attachment-strip.test.tsx
+  h_d6ab5cbf015cfa 151-166
+app/tests/new-bot-sheet.test.tsx
+  h_d6ab5cbf015cfa 125,242,321,745-747,753-779
+scripts/ci-changes.test.ts
+  h_d6ab5cbf015cfa 3387-3395
+scripts/flaky-tests-watch.ts
+  h_d6ab5cbf015cfa 608-615
+shared/tests/chief-of-staff-schedule.test.ts
+  h_d6ab5cbf015cfa 150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad3baa80b4e3ac0cfac04e424d61da5da1c6c181",
+  "prompts": {},
+  "humans": {
+    "h_d6ab5cbf015cfa": {
+      "author": "amo-tech-ai <it@socialmediaville.ca>"
+    }
+  }
+}
