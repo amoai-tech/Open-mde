@@ -1,0 +1,22 @@
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 22
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 14-17,259
+app/tests/drawn-cards.test.ts
+  h_19419f0c5aa8e2 97-103
+app/tests/mde-rental-map-tool.test.tsx
+  h_19419f0c5aa8e2 119-124,140-145
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 229-230,232-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b00d232a2d890b0e98914d733ce49c26a8cf694",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
