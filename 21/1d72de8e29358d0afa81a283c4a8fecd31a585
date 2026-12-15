@@ -1,0 +1,14 @@
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 229-230,232-236,242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "211d72de8e29358d0afa81a283c4a8fecd31a585",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
