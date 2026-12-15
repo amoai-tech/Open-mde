@@ -11,6 +11,7 @@ import {
 import { useBotLook } from "@/components/agents/bot-look";
 import {
   ChatTranscript,
+  type NewerMessages,
   type OlderMessages,
   skillLabels,
 } from "@/components/channels/chat-transcript";
@@ -41,6 +42,7 @@ import {
 import { StarPrompt } from "@/components/star-prompt/star-prompt";
 import { deleteAttachment } from "@/lib/api/generated/conversations/conversations";
 import { idempotencyKey, organizationId } from "@/lib/api/request";
+import { readThrough, useOpenedUnread } from "@/lib/channels/mark-read";
 import {
   canHandToBot,
   handToBot,
@@ -51,6 +53,8 @@ import {
   onTurnFinishedAway,
   turnsGoingAway,
 } from "@/lib/channels/turns-finished-away";
+import type { ModelFallback } from "@/lib/copilot/model-fallback";
+import type { Retrying } from "@/lib/copilot/reconnecting";
 import type { ComposerAttachmentLimits } from "@/lib/deployment/queries";
 import type { Failure } from "@/lib/load-failure";
 import { useNotificationPermission } from "@/lib/notifications/permission";
@@ -76,6 +80,7 @@ export function ConversationView({
   attachmentLimits,
   disabled = false,
   onSendHeld,
+  onAddressedChange,
   pending = false,
   autoFocus = false,
   stopped,
@@ -85,7 +90,8 @@ export function ConversationView({
   stoppedDismissed,
   onDismissStopped,
   working,
-  reconnecting = false,
+  reconnecting = null,
+  modelFallbacks,
   stoppable,
   queueWhileBusy = false,
   queueKey,
@@ -95,6 +101,7 @@ export function ConversationView({
   readOnly = false,
   kept = false,
   older,
+  newer,
   intro,
   starterSuggestions,
   onSubmit,
@@ -103,6 +110,7 @@ export function ConversationView({
   modelPicker,
   draftKey,
   composerOpening,
+  starting = false,
 }: {
   messages: readonly Message[];
   threadId?: string;
@@ -140,6 +148,8 @@ export function ConversationView({
   disabled?: boolean;
   /** Writing is open and sending waits on the caller; forwarded to the composer. */
   onSendHeld?: () => void;
+  /** Which Bot the message in the box goes to, as it changes; forwarded to the composer. */
+  onAddressedChange?: (agentId: string | null) => void;
   /**
    * A turn is in flight: the Bot has been asked something and has not come back yet.
    *
@@ -170,8 +180,10 @@ export function ConversationView({
   onDismissStopped?: () => void;
   /** Work the conversation waits on that is not this tab's run. Drawn at the end of the transcript. */
   working?: ReactNode;
-  /** The Bot is waiting to reconnect to its model; see the transcript's `reconnecting`. */
-  reconnecting?: boolean;
+  /** The Bot is waiting to ask its model again; see the transcript's `reconnecting`. */
+  reconnecting?: Retrying | null;
+  /** Answers given on another model after a refusal; see the transcript's `modelFallbacks`. */
+  modelFallbacks?: ReadonlyMap<string, ModelFallback>;
   /**
    * There is a run for Stop to abort, which is a narrower fact than `pending` and is the honest one
    * to draw a Stop button from. Defaults to `pending` for a caller with no gap between the two.
@@ -225,6 +237,8 @@ export function ConversationView({
   kept?: boolean;
   /** Older messages of a long conversation still to read as the person scrolls back; see `ChatTranscript`. */
   older?: OlderMessages;
+  /** What's new couldn't be read after every try: said over the view with Try again; see `ChatTranscript`. */
+  newer?: NewerMessages;
   /**
    * The top of the conversation, drawn above the first message and scrolled away with it. Only
    * where Bots are orbs (`useBotLook`); elsewhere the transcript starts at its first message.
@@ -236,8 +250,11 @@ export function ConversationView({
    */
   starterSuggestions?: ReactNode;
   onSubmit: (draft: ComposerDraft) => void | Promise<void>;
-  /** Stop the Bot mid-answer; forwarded to turn the send button into a stop button. */
-  onStop?: () => void;
+  /**
+   * Stop the Bot mid-answer; forwarded to turn the send button into a stop button. `forNext` is
+   * Send now's stop: the turn makes way for a queued message, so it is not said to have stopped.
+   */
+  onStop?: (stop?: { forNext?: boolean }) => void;
   voiceCall?: { active: boolean; supported: boolean; onStart(): void };
   /** The composer's model picker. See `Composer`. */
   modelPicker?: ReactNode;
@@ -248,6 +265,12 @@ export function ConversationView({
    * opens, and a message put back in the draft afterwards would not show otherwise.
    */
   composerOpening?: number;
+  /**
+   * The conversation is still being made: the "Picking a Bot" placeholder. Its box is live, and what
+   * is typed there goes on to the conversation's box (`draftKey`, `handDraftOn`); nothing about the
+   * conversation itself, such as the ask to star OpenBot, is offered until it exists.
+   */
+  starting?: boolean;
 }) {
   /*
    * THE QUEUE LIVES HERE BECAUSE BOTH HALVES OF IT DO.
@@ -646,7 +669,7 @@ export function ConversationView({
       return;
     }
     if (!next.queue.some((message) => message.next)) return;
-    if (canStop) onStop?.();
+    if (canStop) onStop?.({ forNext: true });
     else stopWhenStoppable.current = true;
   };
   /** The latest, for a Send now that goes once its message is taken back. */
@@ -673,7 +696,7 @@ export function ConversationView({
     }
     if (canStop && stopWhenStoppable.current) {
       stopWhenStoppable.current = false;
-      onStop?.();
+      onStop?.({ forNext: true });
     }
   }, [canStop, inFlight, onStop]);
 
@@ -903,8 +926,30 @@ export function ConversationView({
     busyRetry,
   ]);
 
+  const dropArea = useRef<HTMLDivElement>(null);
+  // Whether it opens where the Bot's newest answer starts (`opening-place.ts`).
+  const openedUnread = useOpenedUnread(channelId);
+  const unreadOnOpen = useCallback(() => openedUnread().unseen, [openedUnread]);
+  // Where the person left off, which several unread answers open after (`firstUnreadAfter`).
+  const readThroughOnOpen = useCallback(
+    () => openedUnread().readThrough,
+    [openedUnread],
+  );
+  // What the conversation is marked read through: the newest message on screen.
+  const onReadThrough = useCallback(
+    (messageId: string) => {
+      if (channelId !== undefined) readThrough(channelId, messageId);
+    },
+    [channelId],
+  );
+
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    // The whole conversation takes a dropped file, as the box does (`dropArea`).
+    <div
+      className="flex flex-col flex-1 min-h-0"
+      data-slot="conversation"
+      ref={dropArea}
+    >
       <div className="flex flex-1 min-h-0">
         {/*
          * The commands and their names as one string, rather than the option objects.
@@ -924,9 +969,13 @@ export function ConversationView({
           onSendQueuedNow={disabled ? undefined : sendQueuedNow}
           queued={queued}
           restoring={restoring}
+          unreadOnOpen={unreadOnOpen}
+          readThroughOnOpen={readThroughOnOpen}
+          onReadThrough={onReadThrough}
           readOnly={readOnly}
           kept={kept}
           older={older}
+          {...(newer ? { newer } : {})}
           {...(stopped ? { stopped } : {})}
           {...(refusals ? { refusals } : {})}
           {...((stopped || refusals) && stoppedNotice ? { stoppedNotice } : {})}
@@ -938,6 +987,7 @@ export function ConversationView({
           {...(stopped && onDismissStopped ? { onDismissStopped } : {})}
           working={working}
           reconnecting={reconnecting}
+          {...(modelFallbacks ? { modelFallbacks } : {})}
         />
       </div>
       {/* The composer's column, shared with a group conversation; see `ComposerColumn`. */}
@@ -961,9 +1011,11 @@ export function ConversationView({
          * every time, mostly empty, so its presence says nothing. It also waits while OpenBot Desktop has not yet
          * said whether notifications are on (`checking`), or the card could draw, be counted as
          * shown, and vanish when the answer is "not asked yet". And never in a conversation that
-         * cannot take a message: the brief "Picking a Bot" screen, or one whose Bot was deleted.
+         * cannot take a message yet or at all: the brief "Picking a Bot" screen, or one whose Bot was
+         * deleted.
          */}
         {disabled ||
+        starting ||
         stopped ||
         // A turn refused here is said under its message, and counts as an error the same way.
         (refusals?.size ?? 0) > 0 ||
@@ -1003,6 +1055,9 @@ export function ConversationView({
           autoFocus={autoFocus}
           {...(channelId ? { channelId } : {})}
           holdsFilesUntilSent={holdsFilesUntilSent}
+          // No channel yet: this box's Send makes the conversation (`/channel/new`).
+          startsConversation={channelId === undefined}
+          dropArea={dropArea}
           {...(attachmentLimits ? { attachmentLimits } : {})}
           {...(commands ? { commands } : {})}
           className="relative w-full mt-auto"
@@ -1010,6 +1065,7 @@ export function ConversationView({
           voiceCall={voiceCall}
           disabled={disabled}
           {...(onSendHeld ? { onSendHeld } : {})}
+          {...(onAddressedChange ? { onAddressedChange } : {})}
           droppedAttachments={droppedAttachments}
           onQueue={
             queueWhileBusy

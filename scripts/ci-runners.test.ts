@@ -70,13 +70,9 @@ describe("MDE uses available standard runners", () => {
   });
 
   // About two macOS runners serve the organization, and every merge group waited on one.
-  test("ci.yml: a merge group runs startup on Windows only; a pull request and main run macOS too", () => {
+  test("ci.yml: startup runs both supported OSes", () => {
     const matrix = jobs("ci.yml").startup.strategy?.matrix;
     expect(matrix?.os).toEqual(["macos-latest", "windows-latest"]);
-    expect(matrix?.exclude).toEqual([
-      {
-        os: `\${{ github.event_name == 'merge_group' && 'macos-latest' || 'none' }}`,
-      },
-    ]);
+    expect(matrix?.exclude ?? []).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { PageEmpty, PageRows, PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import {
   Item,
   ItemContent,
@@ -205,6 +205,7 @@ function DiscoveryView({
     >
       <PageShell
         title={domain.label}
+        backButton={{ linkProps: { to: "/" }, label: "Discover" }}
         description={domain.description}
         width="full"
         action={
@@ -233,13 +234,13 @@ function DiscoveryFilters({
     <div className="flex flex-wrap items-end gap-3">
       <Field className="w-48">
         <FieldLabel htmlFor={`${domain.id}-max`}>Max price</FieldLabel>
-        <Input
+        <SearchInput
           id={`${domain.id}-max`}
           inputMode="numeric"
           placeholder="Any"
           value={state.search.max ?? ""}
-          onChange={(event) => {
-            const value = Number(event.target.value.replace(/\D/g, ""));
+          onInput={(event) => {
+            const value = Number(event.currentTarget.value.replace(/\D/g, ""));
             state.change({ max: value > 0 ? value : undefined });
           }}
         />

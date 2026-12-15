@@ -15,7 +15,8 @@ owner_password=$(openssl rand -hex 24)
 runtime_password=$(openssl rand -hex 24)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 export POSTGRES_PASSWORD
-docker run --rm -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=mde_mastra "$image" >/dev/null
+bash ../scripts/pull-image.sh "$image"
+docker run --pull=never --rm -d --name "$name" -p 127.0.0.1::5432 -e POSTGRES_PASSWORD -e POSTGRES_DB=mde_mastra "$image" >/dev/null
 unset POSTGRES_PASSWORD
 ready=false
 for _ in $(seq 1 30); do

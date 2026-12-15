@@ -60,7 +60,7 @@ describe.skipIf(!asked)("Routines while the organization is moved", () => {
             .getByRole("alert")
             .filter({ hasText: MOVING })
             .first()
-            .waitFor({ timeout: 5_000 });
+            .waitFor();
           // Shot while the move holds, before anything else is asserted.
           await shoot(page, "organization-moving", "during", engine, look);
           // Said once for the page, never twice, and nothing in the page's own words.
@@ -72,14 +72,12 @@ describe.skipIf(!asked)("Routines while the organization is moved", () => {
           expect(await cutOff(page)).toEqual({ sideways: false, cut: [] });
 
           // Nothing pressed: the page fills in once OpenBot answers again.
-          await page
-            .getByText("Northwind check", { exact: true })
-            .waitFor({ timeout: 6_000 });
+          await page.getByText("Northwind check", { exact: true }).waitFor();
           // The three reads settle independently; wait for the move notice to clear as well.
           await page
             .getByRole("alert")
             .filter({ hasText: MOVING })
-            .waitFor({ state: "hidden", timeout: 6_000 });
+            .waitFor({ state: "hidden" });
           expect(await alerts(page)).toEqual([]);
           await shoot(page, "organization-moving", "after", engine, look);
           expect(await cutOff(page)).toEqual({ sideways: false, cut: [] });

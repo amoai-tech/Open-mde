@@ -79,13 +79,19 @@ jobs:
               exit 1
             }
           done
+          # Use only helpers from the same trusted revision as the verifier. Older verifiers are self-contained.
+          for helper in gh.sh retry.sh; do
+            if git cat-file -e "$trusted:scripts/$helper" 2>/dev/null; then
+              git show "$trusted:scripts/$helper" > "$tmp/$helper"
+            fi
+          done
           bash "$tmp/mde-upstream-release.sh" "$tag" "$commit" > "$tmp/manifest.json"
           bash "$tmp/mde-check-upgrade-pins.sh" "$tmp/manifest.json" "$tmp/pins"
       - name: Build the MDE image without secrets
         run: docker build -f examples/mde/Dockerfile -t mde-openbot:ci .
       - name: Verify the actual packaged browser assets
         run: |
-          docker run --rm --network none --entrypoint /bin/sh mde-openbot:ci -ec '
+          docker run --pull=never --rm --network none --entrypoint /bin/sh mde-openbot:ci -ec '
             grep -Fq "<title>MDE AI</title>" /app/app/dist/index.html
             test -s /app/app/dist/artifact-print.html
             grep -Fq '\''"name": "MDE AI"'\'' /app/app/dist/manifest.webmanifest

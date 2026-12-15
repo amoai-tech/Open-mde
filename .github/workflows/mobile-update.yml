@@ -55,6 +55,13 @@ jobs:
           persist-credentials: false
       # No cache, here or for the EAS CLI below: this job bundles what installed apps will run, so
       # it reads nothing another run could have written.
+      - name: Check secret configuration
+        uses: $/.github/actions/secrets-preflight
+        timeout-minutes: 1
+        with:
+          required: EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
