@@ -370,3 +370,41 @@ test("check-stable-pins --list gives this check OpenBot's real pins, the way the
   // The example Bots stand in for other people's agents and pin old versions on purpose.
   expect(pins.some((pin) => pin.file.startsWith("examples/"))).toBe(false);
 });
+
+test("invalid window and ignore arguments fail before reading pins or contacting GitHub", () => {
+  for (const args of [
+    ["--window", "0"],
+    ["--window", "-1"],
+    ["--window", "2.5"],
+    ["--window", "no"],
+    ["--window", "9007199254740992"],
+    ["--window"],
+    ["--ignore", "../other"],
+    ["--ignore", "scripts/../app/"],
+    ["--ignore", "/tmp/"],
+    ["--ignore", "C:/temp"],
+    ["--ignore", "extension\\nested"],
+    ["--ignore"],
+  ]) {
+    const result = Bun.spawnSync(
+      [
+        process.execPath,
+        "--no-env-file",
+        "scripts/behind-upstream.ts",
+        "--pins",
+        "/nonexistent-test-pins.json",
+        ...args,
+      ],
+      {
+        cwd: ROOT,
+        env: { PATH: process.env.PATH },
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    expect(result.exitCode, args.join(" ")).toBe(2);
+    expect(result.stderr.toString()).toMatch(
+      /must be (a positive integer|a repository-relative path prefix)/,
+    );
+  }
+});

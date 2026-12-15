@@ -623,7 +623,42 @@ if (import.meta.main) {
     process.exit(2);
   }
   const root = option("--root") ?? process.cwd();
-  const windowDays = Number(option("--window") ?? WINDOW_DAYS);
+  const rawWindow = option("--window");
+  const windowDays = Number(rawWindow ?? WINDOW_DAYS);
+  if (
+    (args.includes("--window") &&
+      (!rawWindow || !/^[1-9]\d*$/.test(rawWindow))) ||
+    !Number.isSafeInteger(windowDays) ||
+    windowDays <= 0
+  ) {
+    console.error(
+      "The --window argument must be a positive integer number of days.",
+    );
+    process.exit(2);
+  }
+  if (
+    args.some(
+      (arg, at) =>
+        arg === "--ignore" && (!args[at + 1] || args[at + 1]?.startsWith("--")),
+    ) ||
+    ignore.some(
+      (prefix) =>
+        prefix.startsWith("/") ||
+        prefix.includes("\\") ||
+        [...prefix].some(
+          (character) =>
+            character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+        ) ||
+        prefix.split("/").some((part) => part === ".." || part === ".") ||
+        prefix.trim() !== prefix ||
+        /^[A-Za-z]:/.test(prefix),
+    )
+  ) {
+    console.error(
+      "Each --ignore argument must be a repository-relative path prefix.",
+    );
+    process.exit(2);
+  }
   const now = new Date();
   const pins = (JSON.parse(readFileSync(pinsFile, "utf8")) as Pin[]).filter(
     (pin) => !ignore.some((prefix) => pin.file.startsWith(prefix)),
