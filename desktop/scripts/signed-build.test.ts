@@ -563,8 +563,8 @@ test("Desktop macOS signing builds both Macs on the Apple silicon runner and che
     "darwin-x86_64",
   ]);
   for (const platform of platforms) {
-    // Depot's Apple silicon macOS 15, clear of GitHub's five-macOS-job cap.
-    expect(platform.runner).toBe("depot-macos-15");
+    // GitHub-hosted macOS 15 is arm64; the fork uses no paid runner pool.
+    expect(platform.runner).toBe("macos-15");
     expect(platform["rust-target"]).toBe(
       rustTarget("darwin", platform.arch) as string,
     );

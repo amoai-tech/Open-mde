@@ -232,10 +232,12 @@ describe("Windows jobs check the runner image for the tools they run", () => {
       const checkout = steps.findIndex((step) =>
         step.uses?.startsWith("actions/checkout@"),
       );
+      const preflight =
+        steps[checkout + 1]?.uses === "$/.github/actions/secrets-preflight";
       expect(
         guard!.index,
         `${id}: the runner check must follow the checkout`,
-      ).toBe(checkout + 1);
+      ).toBe(checkout + (preflight ? 2 : 1));
       const step = steps[guard!.index];
       expect(step.shell).toBe("bash");
       if (

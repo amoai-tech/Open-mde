@@ -199,3 +199,22 @@ describe("MDE consumes official OpenBot releases, not upstream distribution auto
         );
   });
 });
+
+test("API release validation retains the upstream commit graph and full release certification", () => {
+  const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
+  const api = ci.slice(ci.indexOf("\n  api:\n"), ci.indexOf("\n  mobile:"));
+  expect(api).toContain("fetch-depth: 0");
+  expect(api).not.toContain("--depth=1");
+  expect(api).toContain(
+    "scripts/release-manifest.ts --validate-policy --before-publish",
+  );
+  const release = readFileSync(
+    join(ROOT, ".github/workflows/publish-release.yml"),
+    "utf8",
+  );
+  expect(release).toContain('OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"');
+  for (const job of Object.values(workflow("desktop-shell-updates.yml").jobs))
+    expect(String(job.if)).toContain(
+      "github.repository == 'CopilotKit/OpenBot'",
+    );
+});

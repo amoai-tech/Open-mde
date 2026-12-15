@@ -219,6 +219,12 @@
       ],
       "expression": "while(Date.now()<until)",
       "reason": "The orb's reaction must peak and be back at rest by itself within its own length (NOTICE_MS) and a margin: that window is what the test checks."
+    },
+    {
+      "file": "tests/mde-profile-postgres.integration.test.ts",
+      "context": [],
+      "expression": "expect(elapsed).toBeLessThan(9000)",
+      "reason": "The actual queued database reservation deadline is a 5-second safety contract. Holding the sole pool connection forces the real timeout; the test also checks the TimeoutError, lower bound and absence of a provisioning receipt. A slow runner fails safely rather than incorrectly passing."
     }
   ]
 }

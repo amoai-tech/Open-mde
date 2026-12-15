@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   release-tag:
+    if: github.repository == 'CopilotKit/OpenBot'
     name: Dispatched from a release tag
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -25,6 +26,9 @@ jobs:
       # To read CI's runs at this commit (.github/actions/main-green).
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Nothing ships from a commit whose CI is not green (.github/actions/main-green).
       - uses: $/.github/actions/main-green
         with:
@@ -41,6 +45,7 @@ jobs:
           echo "Building ${DISPATCHED_REF#refs/tags/} at $GITHUB_SHA"
 
   signed-artifacts:
+    if: github.repository == 'CopilotKit/OpenBot'
     name: Signed updater (${{ matrix.platform.name }})
     needs: release-tag
     environment: desktop-shell-signing
@@ -74,8 +79,6 @@ jobs:
           # The dispatched tag's commit, the one the environment rule checked.
           ref: ${{ github.sha }}
           persist-credentials: false
-      # Every tool this job runs that the runner image lacks, named before anything runs
-      # (scripts/check-runner-tools.sh; scripts/runner-tools.test.ts keeps the list whole).
       - name: Secrets this job reads are set
         uses: $/.github/actions/secrets-preflight
         timeout-minutes: 1
@@ -84,6 +87,8 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD != '' }}
+      # Every tool this job runs that the runner image lacks, named before anything runs
+      # (scripts/check-runner-tools.sh; scripts/runner-tools.test.ts keeps the list whole).
       - name: Check the runner image's tools
         if: runner.os == 'Windows'
         shell: bash

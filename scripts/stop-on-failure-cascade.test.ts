@@ -314,18 +314,27 @@ describe("every job a pull request starts stops the head's checks at its own fai
     for (const file of [
       "ci.yml",
       "desktop.yml",
-      "desktop-upgrade.yml",
       "desktop-macos-signing.yml",
       "desktop-signing.yml",
     ])
       expect(PUSHED).toContain(file);
+    expect(ALL_PUSHED).toContain("desktop-upgrade.yml");
+    expect(STOPPING.has("desktop-upgrade.yml")).toBe(false);
     expect(stopping.map(([name]) => name)).toContain("ci.yml: test-total");
     expect(stopping.length).toBeGreaterThan(20);
   });
 
-  test("each ends with the stop and may cancel", () => {
+  test("OCR is a required read-only security check without cancellation privileges", () => {
+    const jobs = workflow("ci.yml").jobs;
+    expect(jobs["ocr-rules"].permissions).toEqual({ contents: "read" });
+    expect(needsOf(jobs.verify)).toContain("ocr-rules");
+    expect(jobs["ocr-rules"].steps?.some(isStop)).toBe(false);
+  });
+
+  test("each other job ends with the stop and may cancel", () => {
     const missing = working
       .filter(([, , , job]) => !job.uses)
+      .filter(([name]) => name !== "ci.yml: ocr-rules")
       .filter(
         ([, , , job]) =>
           !isStop(job.steps?.at(-1)) || job.permissions?.actions !== "write",

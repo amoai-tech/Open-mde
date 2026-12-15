@@ -580,13 +580,23 @@ function resolved(path: string, assigned: Map<string, string>): string {
   const start = /^\$\{?(\w+)\}?(?=\/)/.exec(path);
   const head = start ? assigned.get(start[1] as string) : undefined;
   const filled = head && start ? head + path.slice(start[0].length) : path;
-  return filled.replace(/\$\{?\w*repository\w*\}?/gi, "$owner/$repo");
+  const repository = /^repos\/\$\{?(\w+)\}?(?=\/)/.exec(filled);
+  const literal = repository
+    ? assigned.get(repository[1] as string)
+    : undefined;
+  const complete =
+    literal && repository && /^[\w.-]+\/[\w.-]+$/.test(literal)
+      ? `repos/${literal}${filled.slice(repository[0].length)}`
+      : filled;
+  return complete.replace(/\$\{?\w*repository\w*\}?/gi, "$owner/$repo");
 }
 
 /** The plain `name="..."` assignments in a script, for `resolved`. */
 function assignments(text: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const m of text.matchAll(/^\s*(\w+)="([^"`]*)"\s*$/gm))
+    out.set(m[1] as string, m[2] as string);
+  for (const m of text.matchAll(/^\s*(\w+)=([\w.-]+\/[\w.-]+)\s*$/gm))
     out.set(m[1] as string, m[2] as string);
   return out;
 }
@@ -664,6 +674,32 @@ describe("every REST call in .github/ and scripts/ names a route GitHub has", ()
         table,
       );
     expect(call("POST", "repos/$GITHUB_REPOSITORY/git/refs")).toBe(true);
+    const repo = assignments("repo=CopilotKit/OpenBot");
+    expect(resolved("repos/$repo/releases/latest", repo)).toBe(
+      "repos/CopilotKit/OpenBot/releases/latest",
+    );
+    expect(
+      known(
+        {
+          where: "",
+          line: "",
+          method: "GET",
+          path: resolved("repos/$repo/releases/latest", repo),
+        },
+        table,
+      ),
+    ).toBe(true);
+    expect(
+      known(
+        {
+          where: "",
+          line: "",
+          method: "GET",
+          path: resolved("repos/$repo/releazes/latest", repo),
+        },
+        table,
+      ),
+    ).toBe(false);
     expect(
       call(
         "POST",

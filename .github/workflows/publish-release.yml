@@ -351,6 +351,7 @@ jobs:
         name: Decide what runs again
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENBOT_REQUIRE_FULL_RELEASE_CI: "true"
         run: bun scripts/release-ci-gate.ts "$GITHUB_SHA"
       - if: steps.decide.outputs.full_checks == 'false'
         run: bun install --frozen-lockfile

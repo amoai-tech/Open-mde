@@ -50,6 +50,7 @@ jobs:
       contents: read
       # To read the notes the test steps left on their jobs.
       checks: read
+      actions: read # Read the requested run before checking accepted-main provenance.
       # To open, update, reopen and close the flaky-test issues.
       issues: write
     steps:
@@ -70,7 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # The jobs that run tests: only their notes are read.
-          JOBS: ^(tests \(|app \(real browser)
+          JOBS: ^(tests \(|app \(real browser|API spec$|startup \(|compose config$|python harness \(|OCR specialist coverage$|core$|live \(|app / app \()
           RUN_ID: ${{ inputs.run }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |

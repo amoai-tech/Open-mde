@@ -123,7 +123,11 @@ test("normal CI runs the pinned native OCR tests before verify", () => {
       string,
       {
         needs?: string[];
-        steps?: { run?: string }[];
+        steps?: {
+          run?: string;
+          uses?: string;
+          with?: Record<string, string>;
+        }[];
         permissions?: Record<string, string>;
       }
     >;
@@ -148,7 +152,14 @@ test("normal CI runs the pinned native OCR tests before verify", () => {
   ).toBe(version);
   expect(run).toContain("test -x");
   expect(run).toContain("OCR_BIN=");
-  expect(run).toContain("bun test scripts/ocr-rules.test.ts");
+  expect(run).toContain(
+    "bun scripts/flaky-tests.ts run -- bun test --retry=1 scripts/ocr-rules.test.ts",
+  );
+  const quarantine = job?.steps?.find(
+    (step) => step.uses === "$/.github/actions/flaky-tests-quarantine",
+  );
+  expect(quarantine).toBeDefined();
+  expect(quarantine?.with).toBeUndefined();
 });
 
 test("workflow pins deep review and preserves existing security boundaries", () => {

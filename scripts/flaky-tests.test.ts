@@ -363,8 +363,7 @@ describe("the token stays out of the test steps", () => {
         }
       >;
     };
-    const runsTests =
-      /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts|\btest-shard/;
+    const runsTests = /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts/;
     const jobs = Object.entries(workflow.jobs).filter(([, job]) =>
       (job.steps ?? []).some((step) =>
         runsTests.test(`${step.run ?? ""} ${step.uses ?? ""}`),
@@ -381,10 +380,16 @@ describe("the token stays out of the test steps", () => {
     );
     expect(reads.map(([id]) => id)).toEqual(["changes"]);
     expect(jobs.map(([id]) => id).sort()).toEqual([
+      "api",
       "app-browser",
       "app-browser-desktop",
+      "app-browser-soak",
       "app-browser-webkit",
       "changed-tests",
+      "ocr-rules",
+      "python-harness",
+      "python-harness-compose",
+      "startup",
       "test",
     ]);
     for (const [id, job] of jobs) {
@@ -403,7 +408,10 @@ describe("the token stays out of the test steps", () => {
       }).toEqual({
         id,
         listFirst: true,
-        from: `${"$"}{{ needs.changes.outputs.flaky_tests }}`,
+        from:
+          id === "ocr-rules"
+            ? undefined
+            : `${"$"}{{ needs.changes.outputs.flaky_tests }}`,
         needs: true,
       });
       for (const step of steps) {
@@ -464,8 +472,7 @@ test("the watch reads the notes of every job that runs tests, and of no other, a
       { name?: string; steps?: { run?: string; uses?: string }[] }
     >;
   };
-  const runsTests =
-    /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts|\btest-shard/;
+  const runsTests = /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts/;
   for (const [id, job] of Object.entries(ci.jobs)) {
     const named = jobs.test(job.name ?? id);
     const tests = (job.steps ?? []).some((step) =>

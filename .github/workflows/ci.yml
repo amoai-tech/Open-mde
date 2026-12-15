@@ -184,6 +184,7 @@ jobs:
   # without API credentials or application dependencies in ordinary PR CI.
   ocr-rules:
     name: OCR specialist coverage
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -199,6 +200,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      # Security policy tests are never set aside by the flaky-test list.
+      - uses: $/.github/actions/flaky-tests-quarantine
       - name: Run pinned native OCR routing and coverage tests
         env:
           OCR_NO_UPDATE: '1'
@@ -212,13 +215,13 @@ jobs:
           test -x "$prefix/node_modules/.bin/ocr"
           # Isolate these tests from root browser preloads; copy exact checked-out inputs.
           mkdir -p "$snapshot/scripts" "$snapshot/.opencodereview" "$snapshot/.github/workflows"
-          cp scripts/ocr-rules.test.ts "$snapshot/scripts/"
+          cp scripts/ocr-rules.test.ts scripts/flaky-tests.ts scripts/fetch-retry.ts "$snapshot/scripts/"
           cp .opencodereview/rule.json "$snapshot/.opencodereview/"
           mkdir -p "$snapshot/.opencodereview/cli"
           cp .opencodereview/cli/package.json .opencodereview/cli/package-lock.json "$snapshot/.opencodereview/cli/"
           cp .github/workflows/ci.yml .github/workflows/opencode-review-nvidia.yml "$snapshot/.github/workflows/"
           cd "$snapshot"
-          OCR_BIN="$prefix/node_modules/.bin/ocr" bun test scripts/ocr-rules.test.ts
+          OCR_BIN="$prefix/node_modules/.bin/ocr" bun scripts/flaky-tests.ts run -- bun test --retry=1 scripts/ocr-rules.test.ts
 
   static:
     name: format, lint, types
@@ -322,6 +325,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Release provenance requires the integrated upstream ancestry.
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
@@ -368,7 +373,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          bash scripts/retry.sh git fetch --no-tags --depth=1 origin "$BASE_REF"
+          bash scripts/retry.sh git fetch --no-tags origin "$BASE_REF"
           if ! git cat-file -e FETCH_HEAD:api/openapi.yaml 2>/dev/null; then
             echo "::notice::$BASE_REF has no api/openapi.yaml yet, so this pull request cannot break it."
             exit 0
@@ -420,7 +425,7 @@ jobs:
           # holds is never in the way.
           refspecs=()
           for release in "${releases[@]}"; do refspecs+=("+refs/tags/$release:refs/held-releases/$release"); done
-          bash scripts/retry.sh git fetch --no-tags --depth=1 "https://github.com/$RELEASE_SOURCE.git" "${refspecs[@]}"
+          bash scripts/retry.sh git fetch --no-tags "https://github.com/$RELEASE_SOURCE.git" "${refspecs[@]}"
           for release in "${releases[@]}"; do
             if ! git cat-file -e "refs/held-releases/$release:api/openapi.yaml" 2>/dev/null; then
               echo "$release has no api/openapi.yaml, so no client of it uses this API."
@@ -457,7 +462,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          bash scripts/retry.sh git fetch --no-tags --depth=1 origin "$BASE_REF"
+          bash scripts/retry.sh git fetch --no-tags origin "$BASE_REF"
           if ! git cat-file -e FETCH_HEAD:api/asyncapi.yaml 2>/dev/null; then
             echo "::notice::$BASE_REF has no api/asyncapi.yaml yet, so this pull request cannot break it."
             exit 0
@@ -479,7 +484,7 @@ jobs:
       # migrations, and the release manifest it attached says which database it left.
       - name: Fetch the release tags
         if: needs.changes.outputs.release_policy == 'true'
-        run: bash scripts/retry.sh git fetch --no-tags --depth=1 --filter=blob:none "https://github.com/$RELEASE_SOURCE.git" '+refs/tags/v*:refs/tags/v*'
+        run: bash scripts/retry.sh git fetch --no-tags --filter=blob:none "https://github.com/$RELEASE_SOURCE.git" '+refs/tags/v*:refs/tags/v*'
       # As publishing does: every download the cosign installer makes is retried on any error.
       - name: Retry the cosign installer's downloads on any error
         if: needs.changes.outputs.release_policy == 'true'
@@ -1906,8 +1911,8 @@ jobs:
 
   release-note:
     name: release note
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-    needs: [changes, static, api, mobile, app-browser, app-browser-webkit, app-browser-desktop, test, test-total, changed-tests, startup, langgraph-ts, python-harness, python-harness-compose, build, component-list, component-dockerfiles]
+    if: github.event_name == 'pull_request'
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5 # usually seconds
     permissions:

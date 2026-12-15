@@ -23,6 +23,7 @@ on:
     paths:
       - "desktop/src-tauri/**"
       - "desktop/scripts/upgrade-legs.ts"
+      - "scripts/registry-retry.sh"
       - "docker-compose.yml"
       - "backend-images.env"
       - "release-policy.json"
