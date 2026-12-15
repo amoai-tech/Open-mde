@@ -1,0 +1,16 @@
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 11
+app/tests/mde-rental-map-tool.test.tsx
+  h_19419f0c5aa8e2 1-195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bf5e82be5a8192063a99811836cadae8da3de4ca",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
