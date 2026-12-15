@@ -1,0 +1,18 @@
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 15-16,100-103
+app/src/lib/copilot/mde-rental-map-tool.tsx
+  h_19419f0c5aa8e2 2,9,19-27
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 273,380-397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "858cace766fa27f3a73130894745e95f10681008",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
