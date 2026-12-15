@@ -1,0 +1,51 @@
+.github/workflows/ci.yml
+  s_5fb176309928ca::t_53baaf2225fd60 1869
+agent-mastra/scripts/private-run-authority-probe.ts
+  s_5fb176309928ca::t_79483414036de2 34-43,63
+agent-mastra/src/mastra/actor-postgres.integration.test.ts
+  s_5fb176309928ca::t_c684a56a4bb017 1-181
+agent-mastra/src/mastra/actor.test.ts
+  s_5fb176309928ca::t_8e126ee59e6073 1-86
+agent-mastra/src/mastra/actor.ts
+  s_5fb176309928ca::t_52b0b595b73461 1-139
+agent-mastra/src/mastra/index.ts
+  s_5fb176309928ca::t_fa7a9bed300bab 31-34,484-492,521-522
+agent-mastra/src/mastra/native-authority.test.ts
+  s_5fb176309928ca::t_4afda48388a23e 1-444
+agent-mastra/src/mastra/native-authority.ts
+  s_5fb176309928ca::t_d5a442d020fb12 1-221
+agent-mastra/src/mastra/private-run-authority.test.ts
+  s_5fb176309928ca::t_9b66c3ef727321 17-18
+agent-mastra/src/mastra/private-run-authority.ts
+  s_5fb176309928ca::t_48810b3d099ec9 55-56
+agent-mastra/src/mastra/verify-run.test.ts
+  s_5fb176309928ca::t_c84f3f11bc35cf 141,180-208
+agent-mastra/src/mastra/verify-run.ts
+  s_5fb176309928ca::t_d57af84295a71c 12-13,133
+docs/mde/mastra-storage.md
+  s_5fb176309928ca::t_3f8469dcd9aa38 97-122
+examples/mde/rentals/db.ts
+  s_5fb176309928ca::t_a3ce05df4e90a6 46-59,63
+examples/mde/rentals/token.ts
+  s_5fb176309928ca::t_dca23f26378226 1-78
+scripts/mde-mastra-storage-smoke.sh
+  s_5fb176309928ca::t_6215078c1f1e43 71-75,87,91
+supabase/probes/run_actor_resolver_local.sh
+  s_5fb176309928ca::t_7260a436562aea 1-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a934a93f8bed258022e870e9253970afb0d371c2",
+  "prompts": {},
+  "sessions": {
+    "s_5fb176309928ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc15d2b4-1821-48d7-8dea-551741d9a692",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
