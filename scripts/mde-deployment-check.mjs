@@ -20,6 +20,8 @@ export function parseTarget(args) {
     mastra: { type: "string" },
     url: { type: "string" },
     sha: { type: "string" },
+    "openbot-sha": { type: "string" },
+    "mastra-sha": { type: "string" },
     "source-policy-only": { type: "boolean" },
     "runtime-only": { type: "boolean" },
   });
@@ -45,6 +47,15 @@ export function parseTarget(args) {
     fullSha.test(values.sha ?? ""),
     "Supply the full reviewed Git commit with --sha",
   );
+  for (const [flag, value] of [
+    ["--openbot-sha", values["openbot-sha"]],
+    ["--mastra-sha", values["mastra-sha"]],
+  ]) {
+    requireCheck(
+      value === undefined || fullSha.test(value),
+      `Supply a full Git commit with ${flag}`,
+    );
+  }
   let url;
   try {
     url = new URL(values.url);
@@ -69,11 +80,23 @@ export function parseTarget(args) {
   return { ...values, url: url.origin };
 }
 
-function latestDeployment(rows, role, sha) {
-  // Official Railway CLI contract: --limit 1 returns the latest deployment.
+// A service may run an older revision than --sha only when the operator names
+// it with --openbot-sha / --mastra-sha, e.g. after a docs-only skip.
+function expectedSha(target, role) {
+  return (
+    (role === "mastra" ? target["mastra-sha"] : target["openbot-sha"]) ??
+    target.sha
+  );
+}
+
+function latestDeployment(rows, role, sha, reviewed = sha) {
+  // Railway lists newest first. A SKIPPED deployment never ran, so it is the
+  // only status passed over; BUILDING, FAILED or REMOVED still fail closed, and
+  // the running one must match the expected SHA, never an older SUCCESS.
   // https://docs.railway.com/cli/deployment
-  // Never search backwards for an older SUCCESS, even at the same SHA.
-  const latest = Array.isArray(rows) ? rows[0] : undefined;
+  const latest = Array.isArray(rows)
+    ? rows.find((row) => row?.status !== "SKIPPED")
+    : undefined;
   requireCheck(
     latest?.status === "SUCCESS" && uuid.test(latest.id ?? ""),
     `${role} deployment not ready`,
@@ -83,6 +106,14 @@ function latestDeployment(rows, role, sha) {
     `${role} source revision missing or invalid`,
   );
   requireCheck(latest.meta?.commitHash === sha, `${role} revision mismatch`);
+  // An older expected revision is only valid when Railway skipped --sha itself.
+  requireCheck(
+    sha === reviewed ||
+      rows
+        .slice(0, rows.indexOf(latest))
+        .some((row) => row.meta?.commitHash === reviewed),
+    `${role} runs an older revision without a skipped deployment of --sha`,
+  );
   return latest.id;
 }
 
@@ -140,8 +171,17 @@ function runtimeChecks(role, result) {
 }
 
 async function checkedDeployment(target, io, role) {
-  const id = latestDeployment(await io.deployment(role), role, target.sha);
-  io.report(`${role}: reviewed revision deployed`);
+  const id = latestDeployment(
+    await io.deployment(role),
+    role,
+    expectedSha(target, role),
+    target.sha,
+  );
+  io.report(
+    expectedSha(target, role) === target.sha
+      ? `${role}: reviewed revision deployed`
+      : `${role}: operator-named older revision ${expectedSha(target, role).slice(0, 9)} running; reviewed ${target.sha.slice(0, 9)} was skipped`,
+  );
   return id;
 }
 
@@ -171,7 +211,12 @@ export async function verifyDeployment(
     ["openbot", openbot],
   ]) {
     requireCheck(
-      latestDeployment(await io.deployment(role), role, target.sha) === id,
+      latestDeployment(
+        await io.deployment(role),
+        role,
+        expectedSha(target, role),
+        target.sha,
+      ) === id,
       "Deployment changed during verification",
     );
   }
@@ -335,7 +380,10 @@ export async function runtimeProbe(role, target, expected, deployment) {
     env.RAILWAY_SERVICE_ID ===
       (role === "mastra" ? target.mastra : target.openbot);
   const deploymentIdentity = env.RAILWAY_DEPLOYMENT_ID === deployment;
-  const revisionIdentity = env.RAILWAY_GIT_COMMIT_SHA === target.sha;
+  const revisionIdentity =
+    env.RAILWAY_GIT_COMMIT_SHA ===
+    ((role === "mastra" ? target["mastra-sha"] : target["openbot-sha"]) ??
+      target.sha);
   const model =
     env.BOT_PROVIDER === expected.provider && env.BOT_MODEL === expected.model;
   const probes =
@@ -556,7 +604,7 @@ function createRailwayIo(target) {
           "list",
           ...scope(role),
           "--limit",
-          "1",
+          "10",
           "--json",
         ]),
         role,
