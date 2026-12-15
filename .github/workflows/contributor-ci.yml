@@ -46,15 +46,19 @@ jobs:
       actions: write
       # To say so on the pull request.
       pull-requests: write
+      issues: read # Read PR issue comments before posting the deduplicated status.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/contributor-ci.ts
+          sparse-checkout: |
+            scripts/contributor-ci.ts
+            scripts/gh.ts
+            scripts/gh.sh
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.3
+          bun-version: 1.4.5
           no-cache: true
       - name: Pause or resume contributor CI
         env:

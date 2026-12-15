@@ -25,6 +25,7 @@ rules:
   # the default branch, never the run's code, downloads no artifact, runs nothing from the run, and
   # rejects fork, pull-request and merge-group runs before reading annotations or writing
   # quarantine state (scripts/flaky-tests-watch.ts).
+
   dangerous-triggers:
     ignore:
       - ci-watch.yml
@@ -34,3 +35,17 @@ rules:
       - opencode-review-nvidia.yml
       - contributor-ci.yml
       - flaky-tests.yml
+
+      # Supersede uses workflow_run to end an older head's run when a new one is requested.
+      # It checks out and downloads nothing, executes no triggering-run code, and cancels by exact
+      # ID within the same PR only, leaving forks alone.
+      - supersede.yml
+      # Main red revert acts the moment a push run on main ends red. Each job's `if` admits only a
+      # push run (main's own commit, never a pull request's or a fork's); it checks out main and runs
+      # main's own script, and reads the run only through the API.
+      - main-red-revert.yml
+      # Main is green sweep runs the moment a watched push run on main finishes, to run the open
+      # pull requests' "main is green" checks again. Its job's `if` admits only a push run (main's
+      # own commit) or a dispatch; it checks out main and runs main's own script, and reads runs
+      # and pull requests only through the API.
+      - main-is-green-sweep.yml

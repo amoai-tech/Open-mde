@@ -289,3 +289,21 @@ test("rows added above keep the boundary and the first drawn row where they were
   rerender({ ids: rowIds(100).filter((id) => id !== "r3") });
   expect(result.current).toMatchObject({ from: 59, split: 79 });
 });
+
+test("late history after an empty opening starts at the newest page", () => {
+  const { result, rerender } = renderHook(
+    ({ ids }) => useTranscriptPages(ids, false),
+    { initialProps: { ids: [] as string[] } },
+  );
+  rerender({ ids: rowIds(100) });
+  expect(result.current).toMatchObject({ from: 80, split: 80 });
+});
+
+test("history merged above a single live row holds the opening boundary on that row", () => {
+  const { result, rerender } = renderHook(
+    ({ ids }) => useTranscriptPages(ids, false),
+    { initialProps: { ids: ["live"] } },
+  );
+  rerender({ ids: [...rowIds(100), "live"] });
+  expect(result.current.split).toBe(100);
+});

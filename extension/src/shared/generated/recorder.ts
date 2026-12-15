@@ -492,6 +492,17 @@ export type RecorderProblem = Problem & {
 };
 
 /**
+ * Which history a sync reads.
+ */
+export type ImportSyncSource =
+  (typeof ImportSyncSource)[keyof typeof ImportSyncSource];
+
+export const ImportSyncSource = {
+  "claude-enterprise": "claude-enterprise",
+  "chatgpt-enterprise": "chatgpt-enterprise",
+} as const;
+
+/**
  * A parameter is malformed.
  */
 export type InvalidRequestResponse = Problem;
@@ -552,7 +563,7 @@ export type TooManyRequestsResponse = Problem;
 export type RecorderConnectionNotFoundResponse = Problem;
 
 /**
- * The Idempotency-Key was already used for a different request.
+ * The Idempotency-Key was already used for a different request (IDEMPOTENCY_KEY_CONFLICT: use a new key), or the first request with it is still being answered (IDEMPOTENCY_IN_PROGRESS: send it again with the same key after Retry-After).
  */
 export type IdempotencyConflictResponse = Problem;
 

@@ -156,6 +156,13 @@ conditional update, `LISTEN`/`NOTIFY` for fan-out.
       [docs/api-and-migrations.md](https://github.com/amoai-tech/Open-mde/blob/main/docs/api-and-migrations.md): nothing a released app uses is
       removed, renamed or tightened in place, and no migration breaks a running server.
 
+## A Bot can explain it
+
+- [ ] Either this changes nothing a person sees or does, or the changed docs passage and screen-guide
+      entry are named here (including any new route in `app/src/routes/-screen-guide.json`).
+      Identify the server guide change in the pinned release, or the upstream server change that
+      must land before app code uses it.
+
 ## Changelog
 
 <!--
