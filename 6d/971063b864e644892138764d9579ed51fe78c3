@@ -1,0 +1,22 @@
+app/src/lib/copilot/mde-rental-map-tool.tsx
+  h_19419f0c5aa8e2 17-18,34,41-52
+app/src/lib/mde/rental-map-results.ts
+  h_19419f0c5aa8e2 39,58-59,61-67,76,111-112
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 340-355
+app/tests/rental-map-results.test.ts
+  h_19419f0c5aa8e2 25-27,47,64,82,87-88,96-113
+examples/mde/README.md
+  h_19419f0c5aa8e2 33-46,113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6d971063b864e644892138764d9579ed51fe78c3",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
