@@ -628,8 +628,30 @@ export function createActorResolver(sql: SQL): ActorResolver {
         return await connection.begin(async (tx) => {
           await tx`set transaction read only`;
           await tx`set local statement_timeout = '5s'`;
+          await tx`set local lock_timeout = '2s'`;
+          await tx`set local transaction_timeout = '10s'`;
+          // The login is the only member, with SET only; the capability may look up one profile
+          // and nothing else. Drift fails closed as CONFIGURATION, not as a denial.
+          // Functions are found by catalog OID: a qualified name needs schema USAGE the login lacks.
           const [login] = await tx<{ ok: boolean }[]>`
-            select session_user = 'mde_actor_resolver_login' and current_user = session_user as ok`;
+            with fn as (
+              select p.oid, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'mde_private'
+                and p.proname in ('resolve_profile_actor', 'request_viewing', 'list_my_viewings')
+            )
+            select session_user = 'mde_actor_resolver_login' and current_user = session_user
+              and l.rolcanlogin and not (l.rolinherit or l.rolsuper or l.rolbypassrls or l.rolcreaterole or l.rolcreatedb or l.rolreplication)
+              and not (r.rolcanlogin or r.rolinherit or r.rolsuper or r.rolbypassrls or r.rolcreaterole or r.rolcreatedb or r.rolreplication)
+              and exists (select 1 from pg_auth_members m where m.member = l.oid and m.roleid = r.oid and m.set_option and not m.inherit_option and not m.admin_option)
+              and (select count(*) from pg_auth_members m where m.member = l.oid) = 1
+              and has_schema_privilege(r.oid, 'mde_private', 'USAGE')
+              and (select count(*) from fn where fn.proname = 'resolve_profile_actor' and has_function_privilege(r.oid, fn.oid, 'EXECUTE')) = 1
+              and not exists (select 1 from fn where fn.proname <> 'resolve_profile_actor' and has_function_privilege(r.oid, fn.oid, 'EXECUTE'))
+              and not exists (select 1 from fn where has_function_privilege(l.oid, fn.oid, 'EXECUTE'))
+              and not has_schema_privilege(l.oid, 'mde_private', 'CREATE')
+              and not has_schema_privilege(r.oid, 'mde_private', 'CREATE') as ok
+            from pg_roles l cross join pg_roles r
+            where l.rolname = session_user and r.rolname = 'mde_actor_resolver'`;
           if (!login?.ok) {
             reportFailure("CONFIGURATION");
             throw new RentalError("CONFIGURATION");

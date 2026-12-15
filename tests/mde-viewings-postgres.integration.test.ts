@@ -370,3 +370,39 @@ test.skipIf(!resolverUrl)(
     }
   },
 );
+
+test.skipIf(!resolverUrl || !adminUrl)(
+  "resolver privilege drift fails closed as a configuration fault, not a denial",
+  async () => {
+    const admin = pool(disposable(adminUrl, "postgres"), 1);
+    const resolver = createActorResolver(
+      pool(disposable(resolverUrl, "mde_actor_resolver_login"), 1),
+    );
+    const widened =
+      "mde_private.request_viewing(text, uuid, timestamptz, text, text)";
+    try {
+      await admin.unsafe(
+        `grant execute on function ${widened} to mde_actor_resolver`,
+      );
+      expect(
+        await code(() => resolver.resolveProfileActor("native-customer-ana")),
+      ).toBe("CONFIGURATION");
+    } finally {
+      await admin.unsafe(
+        `revoke execute on function ${widened} from mde_actor_resolver`,
+      );
+      await resolver.close();
+      await admin.close();
+    }
+    const again = createActorResolver(
+      pool(disposable(resolverUrl, "mde_actor_resolver_login"), 1),
+    );
+    try {
+      expect(await again.resolveProfileActor("native-customer-ana")).toBe(
+        "66666666-6666-4666-8666-666666666666",
+      );
+    } finally {
+      await again.close();
+    }
+  },
+);

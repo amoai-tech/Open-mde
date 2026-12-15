@@ -206,7 +206,7 @@ export function createMdeViewingToolDefinitions(
     id: "listMyViewings",
     description:
       "List the signed-in customer's own viewing requests, newest first, with status and time. " +
-      "Pass `nextCursor` back as `cursor` for older ones. An empty list means they have none. " +
+      "Pass `nextCursor` back as `cursor` for older ones. `empty: true` on the first page means they have none; an empty later page only means there are no older ones. " +
       "Never list or infer anyone else's viewings.",
     inputSchema: ListMyViewingsInputSchema,
     outputSchema: ListMyViewingsOutputSchema,

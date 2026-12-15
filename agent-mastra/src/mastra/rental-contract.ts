@@ -434,9 +434,15 @@ export function createRentalTools({ database }: { database: RentalDatabase }) {
 export const RequestViewingInputSchema = z
   .object({
     listingId: z.guid().describe("Exact listing id the customer selected."),
-    scheduledAt: isoDateTime.describe(
-      "Requested viewing instant with a UTC offset, e.g. 2026-12-18T14:00:00-05:00 for Bogotá.",
-    ),
+    scheduledAt: isoDateTime
+      // The persisted instant has millisecond precision; refuse more rather than silently round.
+      .refine(
+        (value) => !/\.\d{4,}/.test(value),
+        "at most millisecond precision",
+      )
+      .describe(
+        "Requested viewing instant with a UTC offset, e.g. 2026-12-18T14:00:00-05:00 for Bogotá.",
+      ),
     notes: z
       .string()
       .max(2000)
@@ -554,7 +560,7 @@ export const ListMyViewingsOutputSchema = z
   .strict();
 export type ListMyViewingsOutput = z.infer<typeof ListMyViewingsOutputSchema>;
 
-const CURSOR_AT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/;
+const CURSOR_AT = z.iso.datetime({ precision: 6 });
 
 function encodeCursor(row: ViewingRow): string {
   return Buffer.from(
@@ -572,7 +578,7 @@ function decodeCursor(cursor: string): { at: string; id: string } {
       Array.isArray(value) &&
       value.length === 2 &&
       typeof value[0] === "string" &&
-      CURSOR_AT.test(value[0]) &&
+      CURSOR_AT.safeParse(value[0]).success &&
       z.guid().safeParse(value[1]).success
     ) {
       return { at: value[0], id: value[1] };

@@ -369,13 +369,47 @@ describe("listMyViewings: own records, bounded pages", () => {
     expect(await code(() => t.list({ cursor: "garbage" }, "ana"))).toBe(
       "INVALID_INPUT",
     );
-    const anas = await t.list({ limit: 1 }, "ana");
-    const carlos = await t.list({ cursor: anas.nextCursor ?? "" }, "carlos");
+    const anasAll = (await t.list({}, "ana")).viewings.map((v) => v.viewingId);
+    const carlosOwn = (await t.list({}, "carlos")).viewings.map(
+      (v) => v.viewingId,
+    );
+    // Ana's oldest row as the cursor position: Carlos has older rows to page into than Ana's cursor.
+    const anas = await t.list({ limit: 3 }, "ana");
+    const shortPage = await t.list({ limit: 2 }, "ana");
+    for (const cursor of [anas.nextCursor, shortPage.nextCursor]) {
+      if (cursor === null) continue;
+      const crossed = await t.list({ cursor }, "carlos");
+      // Whatever the position, Carlos only ever gets his own rows, never one of Ana's.
+      expect(
+        crossed.viewings.every((v) => carlosOwn.includes(v.viewingId)),
+      ).toBe(true);
+      expect(crossed.viewings.some((v) => anasAll.includes(v.viewingId))).toBe(
+        false,
+      );
+    }
+    expect(shortPage.nextCursor).not.toBeNull();
+    expect(await refused(() => t.list({ limit: 51 }, "ana"))).toBe(true);
+  });
+});
+
+describe("input precision", () => {
+  test("sub-millisecond time and impossible cursor dates are refused before any database call", async () => {
+    const t = setup();
+    t.authority.approve("ana", proposal);
     expect(
-      carlos.viewings.every(
-        (v) => !anas.viewings.some((a) => a.viewingId === v.viewingId),
+      await refused(() =>
+        t.request(
+          { ...proposal, scheduledAt: "2030-12-20T14:00:00.123456-05:00" },
+          "ana",
+        ),
       ),
     ).toBe(true);
-    expect(await refused(() => t.list({ limit: 51 }, "ana"))).toBe(true);
+    const impossible = Buffer.from(
+      JSON.stringify(["2026-02-30T00:00:00.000000Z", LISTING]),
+    ).toString("base64url");
+    expect(await code(() => t.list({ cursor: impossible }, "ana"))).toBe(
+      "INVALID_INPUT",
+    );
+    expect(t.database.calls).toBe(0);
   });
 });
