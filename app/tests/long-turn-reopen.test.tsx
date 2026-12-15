@@ -668,6 +668,8 @@ type Join = {
   closed: boolean;
   /** Its replay: events sent, of how many, and since when it is held on the page reading. */
   replaying: boolean;
+  /** All stored events of the replay reached the socket. */
+  completed: boolean;
   sent: number;
   of: number;
   heldSince: number | null;
@@ -777,16 +779,40 @@ async function openingOver(
   );
 }
 
+/** An opening whose page ended its join before a complete replay: discard and try again. */
+class NoReplayMeasured extends Error {}
+
 /**
  * The memory and allocation measurements must not pass without a joined replay: a slow runner can
  * end the page's join at its deadline before a socket opens, and a socket without the join token
  * never replays. The late-join regression exercises that ended join separately.
  */
 function expectReplayMeasured(tag: string, since: number): void {
-  if (!joinsOf(tag, since).some((join) => join.joined && join.of > 0))
-    throw new Error(
+  if (!joinsOf(tag, since).some((join) => join.joined && join.completed))
+    throw new NoReplayMeasured(
       `No joined replay was measured for the opening (${joinsSaid(tag, since)})`,
     );
+}
+
+/**
+ * Measure an opening again when the page ended its join at the deadline before a complete replay.
+ * The retry starts a fresh opening; the reported peak belongs only to the attempt that replayed all
+ * of its stored events.
+ */
+async function withReplayRetry<T>(
+  measure: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await measure();
+    } catch (error) {
+      if (!(error instanceof NoReplayMeasured)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 function realtime(threadId: string) {
@@ -1056,6 +1082,7 @@ async function replay(
   const thread = threads.get(threadId);
   if (!thread) return;
   join.replaying = true;
+  join.completed = false;
   try {
     // What is stored when the join comes: a turn still running stores more while it is replayed.
     const stored = thread.events.slice();
@@ -1065,7 +1092,8 @@ async function replay(
       join.sent += 1;
     }
     const last = `${threadId}-${stored.length}`;
-    await send("replay_complete", { latestEventId: last });
+    if (!(await send("replay_complete", { latestEventId: last }))) return;
+    join.completed = true;
     // A run still going: the join hears the rest of it as it comes (`runTheRest`).
     if (threadId === RUNNING_THREAD) {
       let sent = stored.length;
@@ -1136,6 +1164,7 @@ beforeAll(async () => {
               joined: false,
               closed: false,
               replaying: false,
+              completed: false,
               sent: 0,
               of: 0,
               heldSince: null,
@@ -1202,12 +1231,22 @@ beforeAll(async () => {
             joined: false,
             closed: false,
             replaying: false,
+            completed: false,
             sent: 0,
             of: 0,
             heldSince: null,
           };
           joinOn.set(socket, join);
           joins.add(join);
+        } else {
+          // A rejoin on the same socket is a new join, not the closed one left behind.
+          join.opened = Date.now();
+          join.closed = false;
+          join.replaying = false;
+          join.completed = false;
+          join.sent = 0;
+          join.of = 0;
+          join.heldSince = null;
         }
         join.joined = true;
         const carried = join;
@@ -1481,11 +1520,13 @@ describe.concurrent.skipIf(!asked)(
         const measured = await newMeasuredPage(engine);
         const { page } = measured;
         try {
-          const opening = await measuredOpening(
-            engine,
-            measured,
-            () => page.goto(`${origin()}/channel/long-turn`),
-            "new-tab",
+          const opening = await withReplayRetry(() =>
+            measuredOpening(
+              engine,
+              measured,
+              () => page.goto(`${origin()}/channel/long-turn`),
+              "new-tab",
+            ),
           );
           report(engine, "new tab", opening);
           expectBounded(opening);
@@ -1501,11 +1542,13 @@ describe.concurrent.skipIf(!asked)(
         try {
           await page.goto(`${origin()}/channel/long-turn`);
           await answerShown(page, LONG_NEWEST, 120_000);
-          const opening = await measuredOpening(
-            engine,
-            measured,
-            () => page.reload(),
-            "reloaded",
+          const opening = await withReplayRetry(() =>
+            measuredOpening(
+              engine,
+              measured,
+              () => page.reload(),
+              "reloaded",
+            ),
           );
           report(engine, "reloaded", opening);
           expectBounded(opening);
@@ -1552,10 +1595,15 @@ describe.concurrent.skipIf(!asked)(
         try {
           const devtools = await page.context().newCDPSession(page);
           for (const how of ["cold", "reloaded"] as const) {
-            const allocated = await allocatedOpening(page, devtools, () =>
-              how === "cold"
-                ? page.goto(`${origin()}/channel/long-turn`)
-                : page.reload(),
+            const allocated = await withReplayRetry(() =>
+              allocatedOpening(
+                page,
+                devtools,
+                () =>
+                  how === "cold"
+                    ? page.goto(`${origin()}/channel/long-turn`)
+                    : page.reload(),
+              ),
             );
             console.log(
               `chromium, ${how}: ${Math.round(allocated.bytes / 1024 ** 2)} MiB of JavaScript allocated opening it; the most:\n${allocated.most}`,
