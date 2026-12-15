@@ -1,0 +1,37 @@
+tests/mde-viewings-tools.test.ts
+  s_f3cf4f59174916::t_064c3df035eb53 1-358,363-364
+  s_f3cf4f59174916::t_cbf30b26cd5974 359-362,365-381
+tests/mde-viewings-postgres.integration.test.ts
+  s_f3cf4f59174916::t_9563756c122e3e 1-279,281,283-285
+  s_f3cf4f59174916::t_207099314b384c 280,282,286-372
+.github/workflows/ci.yml
+  s_f3cf4f59174916::t_e97d23f4a517b1 1869-1870
+agent-mastra/src/mastra/mde-tools.ts
+  s_f3cf4f59174916::t_a7ae3758725b10 1-2,10,14,17-20,23,175,177-242
+agent-mastra/src/mastra/rental-contract.ts
+  s_f3cf4f59174916::t_fc8c228a2fbdbb 2,9-10,429-715
+docs/mde/plan/rental/03-mastra-tools-and-viewing.md
+  s_f3cf4f59174916::t_24f946562cda55 202-205
+examples/mde/rentals/db.ts
+  s_f3cf4f59174916::t_440de2e197a500 1-6,11-13,54-63,67,298-345,431-442,446,453,458,463-464,468,474-503,555-653
+scripts/ci-changes.ts
+  s_f3cf4f59174916::t_73f83c08b7c804 294
+supabase/probes/run_viewing_adapter_local.sh
+  s_f3cf4f59174916::t_70056587c1579a 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "452a933f254027891c438678def1cbd7a560d189",
+  "prompts": {},
+  "sessions": {
+    "s_f3cf4f59174916": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fc8b0ed8-ad2c-42ed-9978-c3c1a2e4f876",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
