@@ -22,7 +22,9 @@ const response = (...listings: ReturnType<typeof row>[]) => ({
 
 test("real rental wire shape maps exact IDs and source coordinates, not guessed precision", () => {
   const input = response(row(1, point), row(2, null));
-  const results = rentalMapResults(JSON.stringify(JSON.stringify(input)));
+  const page = rentalMapResults(JSON.stringify(JSON.stringify(input)));
+  const results = page?.results;
+  expect(page?.returned).toBe(2);
   expect(results).toHaveLength(2);
   expect(results?.[0].ref.recordId).toBe(input.listings[0].listingId);
   expect(results?.[0].location?.value).toEqual({
@@ -42,7 +44,7 @@ test("invalid, partial and invented accuracy coordinates remain unmapped", () =>
       row(3, { ...point, accuracy: "exact" }),
       row(4, { ...point, longitude: "−75.59" }),
     ),
-  );
+  )?.results;
   expect(results).toHaveLength(4);
   expect(results?.every((result) => result.location === undefined)).toBe(true);
 });
@@ -59,7 +61,7 @@ test("rejects duplicate or mismatched IDs, incomplete answers and non-search pay
   ).toBeUndefined();
   expect(rentalMapResults("Refused.")).toBeUndefined();
   expect(rentalMapResults({ coordinates: [6.245, -75.59] })).toBeUndefined();
-  expect(rentalMapResults(response())).toEqual([]);
+  expect(rentalMapResults(response())).toEqual({ results: [], returned: 0 });
 });
 
 test("blank title, malformed rows and bad identities do not hide valid rentals", () => {
@@ -77,15 +79,35 @@ test("blank title, malformed rows and bad identities do not hide valid rentals",
     row(6, point),
     row(6, null),
   );
-  const results = rentalMapResults({
+  const page = rentalMapResults({
     ...input,
     listings: [...input.listings, null],
     returned: input.returned + 1,
   });
+  expect(page?.returned).toBe(7);
+  const results = page?.results;
   expect(results?.map((item) => item.ref.recordId)).toEqual([
     blank.listingId,
     good.listingId,
   ]);
   expect(results?.[0].title).toBe("Untitled listing");
   expect(results?.[0].location?.value?.lat).toBe(6.245);
+});
+
+test("malformed duplicate identity excludes both copies, not the unrelated rental", () => {
+  const duplicate = row(1, point);
+  const good = row(2, point);
+  const input = response(duplicate, good);
+  const page = rentalMapResults({
+    ...input,
+    returned: 3,
+    listings: [
+      ...input.listings,
+      { listingId: duplicate.listingId, title: null },
+    ],
+  });
+  expect(page?.returned).toBe(3);
+  expect(page?.results.map((item) => item.ref.recordId)).toEqual([
+    good.listingId,
+  ]);
 });

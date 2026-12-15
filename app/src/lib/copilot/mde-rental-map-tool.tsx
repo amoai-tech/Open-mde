@@ -14,8 +14,8 @@ function RentalSearchMap({
   answer: unknown;
   complete: boolean;
 }) {
-  const results = useMemo(() => rentalMapResults(answer), [answer]);
-  if (results === undefined) {
+  const page = useMemo(() => rentalMapResults(answer), [answer]);
+  if (page === undefined) {
     return (
       <div className="space-y-1">
         <ToolLine
@@ -31,13 +31,25 @@ function RentalSearchMap({
       </div>
     );
   }
+  const { results, returned } = page;
   if (results.length === 0)
     return (
       <p className="text-sm text-muted-foreground">
         No rentals matched this search.
       </p>
     );
-  return <DiscoveryMap results={results} />;
+  return (
+    <div className="space-y-2">
+      {returned > results.length ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          Showing {results.length} of {returned} returned listings.{" "}
+          {returned - results.length} omitted because their records could not be
+          validated.
+        </p>
+      ) : null}
+      <DiscoveryMap results={results} />
+    </div>
+  );
 }
 
 /** Render only the actual server-owned rental search tool; no model-authored pin arguments. */

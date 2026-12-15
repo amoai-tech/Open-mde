@@ -36,7 +36,7 @@ const location = z.object({
 
 export function rentalMapResults(
   answer: unknown,
-): DiscoveryResult[] | undefined {
+): { results: DiscoveryResult[]; returned: number } | undefined {
   let data = answer;
   // The native transport may carry a JSON-encoded result string.
   for (let i = 0; i < 2 && typeof data === "string"; i++) {
@@ -55,9 +55,16 @@ export function rentalMapResults(
     const row = listing.safeParse(raw);
     return row.success ? [row.data] : [];
   });
+  // Count stable IDs before validating the rest of the row. A malformed
+  // duplicate must not silently select the other copy's coordinates.
   const counts = new Map<string, number>();
-  for (const row of rows)
-    counts.set(row.listingId, (counts.get(row.listingId) ?? 0) + 1);
+  const identity = z.object({ listingId: z.guid() });
+  for (const raw of parsed.data.listings) {
+    const id = identity.safeParse(raw);
+    if (!id.success) continue;
+    const key = id.data.listingId.toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   for (const row of rows) {
     if (
       row.ref.provider !== "mde" ||
@@ -66,7 +73,7 @@ export function rentalMapResults(
     )
       continue;
     // Drop every ambiguous duplicate, but retain unrelated valid rows.
-    if (counts.get(row.listingId) !== 1) continue;
+    if (counts.get(row.listingId.toLowerCase()) !== 1) continue;
     const point = location.safeParse(row.location);
     const geo = point.success
       ? GeoPointSchema.safeParse({
@@ -101,5 +108,6 @@ export function rentalMapResults(
     results.push(result.data);
   }
   // A malformed non-empty page is not an empty successful search.
-  return results.length === 0 && parsed.data.returned > 0 ? undefined : results;
+  if (results.length === 0 && parsed.data.returned > 0) return;
+  return { results, returned: parsed.data.returned };
 }

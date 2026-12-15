@@ -337,6 +337,22 @@ test("native CopilotKit renders a completed rental tool result, not its model ar
         </CopilotKitProvider>
       </QueryClientProvider>,
     );
+  const original = JSON.parse(answer);
+  show(
+    JSON.stringify({
+      ...original,
+      listings: [...original.listings, null],
+      returned: 2,
+    }),
+  );
+  await waitFor(() =>
+    expect(
+      tree.getByText(
+        "Showing 1 of 2 returned listings. 1 omitted because their records could not be validated.",
+      ),
+    ).toBeTruthy(),
+  );
+  expect(tree.getByText("Actual returned listing")).toBeTruthy();
   show(
     JSON.stringify({
       listings: [],
