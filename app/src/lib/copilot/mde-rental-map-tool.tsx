@@ -1,11 +1,12 @@
 import { useRenderTool } from "@copilotkit/react-core/v2";
+import { outcomeForPerson } from "@openbot/shared/approval-outcomes";
 import { useMemo } from "react";
 import { z } from "zod";
 import { InlineApproval } from "@/components/approvals/inline-approval";
 import { ToolLine } from "@/components/channels/tool-line";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
 import { rentalMapResults } from "@/lib/mde/rental-map-results";
-import { toolResultFailed } from "@/lib/plugins/tool-result";
+import { refusalOf, toolResultFailed } from "@/lib/plugins/tool-result";
 
 function RentalSearchMap({
   answer,
@@ -15,6 +16,15 @@ function RentalSearchMap({
   complete: boolean;
 }) {
   const page = useMemo(() => rentalMapResults(answer), [answer]);
+  const refusal = refusalOf(answer);
+  if (refusal !== undefined)
+    return (
+      <ToolLine
+        label="Search MDE rentals"
+        refused
+        detail={outcomeForPerson(refusal)}
+      />
+    );
   if (page === undefined) {
     return (
       <div className="space-y-1">

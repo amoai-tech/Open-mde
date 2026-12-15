@@ -270,7 +270,7 @@ test("a new result page clears old selection and fits all new pins", () => {
   );
 });
 
-test("native CopilotKit renders a completed rental tool result, not its model arguments", async () => {
+test("integration: native CopilotKit renders grounded rental results and truthful tool outcomes", async () => {
   const id = "8f1a6f3e-0000-4000-8000-000000000001";
   const call = {
     id: "search-map-call",
@@ -377,6 +377,24 @@ test("native CopilotKit renders a completed rental tool result, not its model ar
   await waitFor(() =>
     expect(tree.getByText(/Search MDE rentals, didn.t work/)).toBeTruthy(),
   );
+  show("Refused. This search is not authorized for this account.");
+  await waitFor(() =>
+    expect(tree.getByText("Blocked: Search MDE rentals")).toBeTruthy(),
+  );
+  expect(
+    tree.getByText("This search is not authorized for this account."),
+  ).toBeTruthy();
+  expect(
+    tree.queryByText("Map results unavailable for this search."),
+  ).toBeNull();
+  expect(tree.queryByLabelText("Rental search map")).toBeNull();
+  show("Refused.");
+  await waitFor(() =>
+    expect(tree.getByText("Blocked: Search MDE rentals")).toBeTruthy(),
+  );
+  expect(
+    tree.queryByText("Map results unavailable for this search."),
+  ).toBeNull();
   tree.unmount();
   client.clear();
 });

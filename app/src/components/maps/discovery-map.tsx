@@ -12,6 +12,8 @@ import { Card } from "@/components/ui/card";
 import type { DiscoveryResult, GeoPoint } from "@/lib/mde/discovery-contract";
 import { formatSelected } from "@/lib/mde/discovery-domains";
 
+const MAP_LOAD_TIMEOUT_MS = 15_000;
+
 type MapRecord = { result: DiscoveryResult; point: GeoPoint; key: string };
 
 function mapRecords(results: readonly DiscoveryResult[]): MapRecord[] {
@@ -95,7 +97,10 @@ function MapCanvas({
   );
   useEffect(() => {
     if (tilesLoaded) return;
-    const timer = window.setTimeout(() => setTimedOut(true), 15_000);
+    const timer = window.setTimeout(
+      () => setTimedOut(true),
+      MAP_LOAD_TIMEOUT_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [tilesLoaded]);
   if (
