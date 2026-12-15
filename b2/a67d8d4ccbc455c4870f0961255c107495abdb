@@ -1,0 +1,14 @@
+app/tests/composer-keeps-draft-browser.test.tsx
+  h_19419f0c5aa8e2 7-8,14-15,647-649,704-706,725-727
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2a67d8d4ccbc455c4870f0961255c107495abdb",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
