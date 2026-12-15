@@ -51,6 +51,8 @@ jobs:
       - name: Cancel abandoned merge group runs
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_RESERVE_PERCENT: "30"
+          GH_RATE_LIMIT_MAX_WAIT: "0"
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           set -euo pipefail

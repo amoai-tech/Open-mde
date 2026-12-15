@@ -59,7 +59,17 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
             [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid run ID"; exit 1; }
-            run=$(bash scripts/gh.sh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+            if run=$(GH_RATE_LIMIT_MAX_WAIT=0 bash scripts/gh.sh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"); then
+              :
+            else
+              status=$?
+              if [ "$status" = 75 ]; then
+                echo "::warning::Manual CI watch deferred by GitHub rate limit."
+                echo "deferred=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              exit "$status"
+            fi
           else
             run=$(jq -c '.workflow_run' "$GITHUB_EVENT_PATH")
           fi
@@ -84,6 +94,7 @@ jobs:
       # lockfile, and no package's install scripts.
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Flakes and budgets
+        if: steps.watched.outputs.deferred != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run }}

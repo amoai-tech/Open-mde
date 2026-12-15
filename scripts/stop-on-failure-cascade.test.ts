@@ -90,7 +90,10 @@ const STOPPING = new Set(
 );
 
 const isStop = (step?: Step) => step?.uses === STOP;
-const isGate = (step?: Step) => isStop(step) && step?.with?.at === "start";
+const isGate = (step?: Step) =>
+  isStop(step) &&
+  step?.with?.at === "start" &&
+  String(step?.with?.["cancel-older-heads"]) === "true";
 const carriesStop = (file: string) =>
   Object.values(workflow(file).jobs).some((job) =>
     (job.steps ?? []).some(isStop),
@@ -387,12 +390,18 @@ describe("every job a pull request starts stops the head's checks at its own fai
 });
 
 describe("a run that starts after the head failed elsewhere stops before its work", () => {
-  test("each workflow of more than one job checks first", () => {
+  test("CI alone makes the cross-workflow start check before its work", () => {
     const missing: string[] = [];
-    for (const file of PUSHED) {
+    const active = ALL_PUSHED.filter((file) =>
+      Object.values(workflow(file).jobs).some((job) =>
+        (job.steps ?? []).some(isGate),
+      ),
+    );
+    expect(active).toEqual(["ci.yml"]);
+    for (const file of active) {
       const jobs = workflow(file).jobs;
       const ids = Object.keys(jobs);
-      if (ids.length < 2) continue;
+      expect(ids.length).toBeGreaterThan(1);
       // Each job that starts first, with nothing to wait on: cancelling the run in one stops the rest.
       // (A job whose needs do not run on a pull request starts first there too.)
       const runsHere = (job: Job) => starts(job, passing(job, ids));
