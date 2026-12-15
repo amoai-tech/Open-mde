@@ -59,6 +59,40 @@ test("checks both latest deployments, both runtime probes, public health and rec
   expect(reports.at(-1)).toContain("other replicas");
 });
 
+test("passes over a SKIPPED newest deployment only for the revision the operator names", async () => {
+  const older = "c".repeat(40);
+  const named = { ...target, "openbot-sha": older };
+  expect(parseTarget([...args, "--openbot-sha", older])).toEqual(named);
+  expect(() => parseTarget([...args, "--mastra-sha", "main"])).toThrow();
+  const rows = (role: "openbot" | "mastra") => [
+    {
+      id: "d".repeat(8) + ids.openbot.slice(8),
+      status: "SKIPPED",
+      meta: { commitHash: sha },
+    },
+    {
+      id: role === "mastra" ? ids.mastra : ids.openbot,
+      status: "SUCCESS",
+      meta: { commitHash: role === "openbot" ? older : sha },
+    },
+  ];
+  const { io, reports } = fixture();
+  io.deployment = rows;
+  await verifyDeployment(named, expected, io);
+  expect(reports.at(-1)).toContain("PASS");
+  // Without the explicit older SHA the stale OpenBot is a mismatch, not a pass.
+  await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
+    "openbot revision mismatch",
+  );
+  // A skipped row alone is never a running deployment.
+  io.deployment = () => [
+    { id: ids.mastra, status: "SKIPPED", meta: { commitHash: sha } },
+  ];
+  await expect(verifyDeployment(target, expected, io)).rejects.toThrow(
+    "mastra deployment not ready",
+  );
+});
+
 test("does not accept an old successful deployment behind a new building or failed candidate", async () => {
   const { io, calls } = fixture();
   for (const status of ["BUILDING", "FAILED", "REMOVED"]) {
