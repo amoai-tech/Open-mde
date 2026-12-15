@@ -269,9 +269,9 @@ function sourceEvidence() {
 
 test("source policy verifies both scoped main triggers without a source pin", () => {
   const reports: string[] = [];
-  verifySourcePolicy(target, JSON.stringify(sourceEvidence()), (m: string) =>
-    reports.push(m),
-  );
+  verifySourcePolicy(target, JSON.stringify(sourceEvidence()), (m: string) => {
+    reports.push(m);
+  });
   expect(reports).toHaveLength(2);
   expect(reports.every((m) => m.includes("source policy passed"))).toBe(true);
 });
@@ -285,11 +285,11 @@ test("source policy names pins, missing trigger evidence and disabled Wait for C
   evidence.data.mastra.edges = [];
   evidence.data.openbot.edges[0].node.checkSuites = false;
   const reports: string[] = [];
-  expect(() =>
-    verifySourcePolicy(target, JSON.stringify(evidence), (m: string) =>
-      reports.push(m),
-    ),
-  ).toThrow("source policy verification failed");
+  expect(() => {
+    verifySourcePolicy(target, JSON.stringify(evidence), (m: string) => {
+      reports.push(m);
+    });
+  }).toThrow("source policy verification failed");
   const report = reports.join("\n");
   expect(report).toContain("mastra source commit pin");
   expect(report).toContain("mastra source branch");
@@ -305,9 +305,11 @@ test("source policy rejects wrong scope, missing or malformed evidence and ambig
       x.data.environment.projectId = target.mastra;
     },
     (x: ReturnType<typeof sourceEvidence>) => {
-      delete (x.data.environment.config.services as Record<string, unknown>)[
-        target.openbot
-      ];
+      x.data.environment.config.services = Object.fromEntries(
+        Object.entries(x.data.environment.config.services).filter(
+          ([key]) => key !== target.openbot,
+        ),
+      );
     },
     (x: ReturnType<typeof sourceEvidence>) => {
       x.data.openbot.edges.push(x.data.openbot.edges[0]);
@@ -324,9 +326,12 @@ test("source policy rejects wrong scope, missing or malformed evidence and ambig
   ]) {
     const x = sourceEvidence();
     mutate(x);
-    expect(() =>
-      verifySourcePolicy(target, JSON.stringify(x), () => {}),
-    ).toThrow();
+    const { io } = fixture();
+    expect(() => {
+      verifySourcePolicy(target, JSON.stringify(x), (message: string) => {
+        io.report(message);
+      });
+    }).toThrow();
   }
   for (const invalid of [
     "not JSON",
@@ -334,7 +339,12 @@ test("source policy rejects wrong scope, missing or malformed evidence and ambig
     "{}",
     '{"errors":[{"message":"private marker"}]}',
   ]) {
-    expect(() => verifySourcePolicy(target, invalid, () => {})).toThrow();
+    const { io } = fixture();
+    expect(() => {
+      verifySourcePolicy(target, invalid, (message: string) => {
+        io.report(message);
+      });
+    }).toThrow();
   }
 });
 
@@ -354,29 +364,37 @@ test("does not report runtime success if source policy fails its final readback"
         drift.data.environment.config.services[target.openbot].source,
         { commitSha: sha },
       );
-      verifySourcePolicy(target, JSON.stringify(drift), io.report);
+      verifySourcePolicy(target, JSON.stringify(drift), (message: string) => {
+        io.report(message);
+      });
     }),
   ).rejects.toThrow("source policy verification failed");
   expect(reports.some((m) => m.startsWith("PASS:"))).toBe(false);
 });
 
 test("rejects malformed GraphQL error fields even with valid source evidence", () => {
+  const { io, reports } = fixture();
   for (const errors of [{ message: "private marker" }, null, "bad", 0, false]) {
-    expect(() =>
+    expect(() => {
       verifySourcePolicy(
         target,
         JSON.stringify({ ...sourceEvidence(), errors }),
-        () => {},
-      ),
-    ).toThrow("Railway source policy API error");
+        (message: string) => {
+          io.report(message);
+        },
+      );
+    }).toThrow("Railway source policy API error");
   }
-  expect(() =>
+  expect(reports).toHaveLength(0);
+  expect(() => {
     verifySourcePolicy(
       target,
       JSON.stringify({ ...sourceEvidence(), errors: [] }),
-      () => {},
-    ),
-  ).not.toThrow();
+      (message: string) => {
+        io.report(message);
+      },
+    );
+  }).not.toThrow();
 });
 
 test("runtime-only mode is explicit and cannot be combined with source-policy-only", async () => {

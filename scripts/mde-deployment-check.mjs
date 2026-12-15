@@ -13,7 +13,7 @@ function requireCheck(condition, message) {
 }
 
 export function parseTarget(args) {
-  const options = {
+  const options = /** @type {const} */ ({
     project: { type: "string" },
     environment: { type: "string" },
     openbot: { type: "string" },
@@ -22,7 +22,7 @@ export function parseTarget(args) {
     sha: { type: "string" },
     "source-policy-only": { type: "boolean" },
     "runtime-only": { type: "boolean" },
-  };
+  });
   const { values } = parseArgs({
     args,
     options,
@@ -145,11 +145,12 @@ async function checkedDeployment(target, io, role) {
   return id;
 }
 
+/** @param {(() => void | Promise<void>) | undefined} [recheckSource] */
 export async function verifyDeployment(
   target,
   expected,
   io,
-  recheckSource = () => {},
+  recheckSource = undefined,
 ) {
   const mastra = await checkedDeployment(target, io, "mastra");
   const openbot = await checkedDeployment(target, io, "openbot");
@@ -164,7 +165,7 @@ export async function verifyDeployment(
     (await io.publicHealth()) === true,
     "public health check failed",
   );
-  await recheckSource();
+  await recheckSource?.();
   for (const [role, id] of [
     ["mastra", mastra],
     ["openbot", openbot],
@@ -461,37 +462,14 @@ export function verifySourcePolicy(target, output, report) {
       environment?.projectId === target.project,
     "Railway source policy target mismatch or missing evidence",
   );
-  const repo = EXPECTED_REPO;
   let failed = false;
   for (const role of ["mastra", "openbot"]) {
-    const source =
-      environment.config?.services?.[serviceId(target, role)]?.source;
-    const connection = data[role];
-    const errors = [];
-    if (!source || typeof source !== "object" || Array.isArray(source)) {
-      errors.push("source configuration missing");
-    } else {
-      if (source.repo !== repo) errors.push("source repository mismatch");
-      if (source.branch !== "main") errors.push("source branch must be main");
-      if (source.commitSha !== undefined && source.commitSha !== null)
-        errors.push("source commit pin present");
-    }
-    const edges = connection?.edges;
-    if (!Array.isArray(edges) || connection?.pageInfo?.hasNextPage !== false) {
-      errors.push("trigger evidence incomplete or ambiguous");
-    } else if (edges.length === 0) {
-      errors.push("trigger evidence missing (absent or not visible)");
-    } else if (edges.length !== 1) {
-      errors.push("trigger evidence ambiguous");
-    } else {
-      const trigger = edges[0]?.node;
-      if (trigger?.repository !== repo || trigger?.branch !== "main") {
-        errors.push("trigger repository or branch mismatch");
-      }
-      if (trigger?.checkSuites === false) errors.push("Wait for CI disabled");
-      else if (trigger?.checkSuites !== true)
-        errors.push("Wait for CI evidence missing or invalid");
-    }
+    const id = serviceId(target, role);
+    const source = Object.entries(environment.config?.services ?? {}).find(
+      ([key]) => key === id,
+    )?.[1]?.source;
+    const connection = role === "mastra" ? data.mastra : data.openbot;
+    const errors = [...sourceErrors(source), ...triggerErrors(connection)];
     if (errors.length) {
       failed = true;
       for (const error of errors) report(`${role} ${error}`);
@@ -500,6 +478,35 @@ export function verifySourcePolicy(target, output, report) {
     }
   }
   requireCheck(!failed, "Railway source policy verification failed");
+}
+
+function sourceErrors(source) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    return ["source configuration missing"];
+  }
+  const errors = [];
+  if (source.repo !== EXPECTED_REPO) errors.push("source repository mismatch");
+  if (source.branch !== "main") errors.push("source branch must be main");
+  if (source.commitSha !== undefined && source.commitSha !== null)
+    errors.push("source commit pin present");
+  return errors;
+}
+
+function triggerErrors(connection) {
+  const edges = connection?.edges;
+  if (!Array.isArray(edges) || connection?.pageInfo?.hasNextPage !== false)
+    return ["trigger evidence incomplete or ambiguous"];
+  if (edges.length === 0)
+    return ["trigger evidence missing (absent or not visible)"];
+  if (edges.length !== 1) return ["trigger evidence ambiguous"];
+  const trigger = edges[0]?.node;
+  const errors = [];
+  if (trigger?.repository !== EXPECTED_REPO || trigger?.branch !== "main")
+    errors.push("trigger repository or branch mismatch");
+  if (trigger?.checkSuites === false) errors.push("Wait for CI disabled");
+  else if (trigger?.checkSuites !== true)
+    errors.push("Wait for CI evidence missing or invalid");
+  return errors;
 }
 
 function sourcePolicy(target) {

@@ -96,7 +96,7 @@ Railway's Wait for CI uses GitHub Actions conclusions; it is not all external re
 
 Preserve the paired conservative OpenBot/Mastra watch paths in [deployment.md](deployment.md#development-automatic-deployment-and-reliability). Review both Dockerfile COPY inputs, workspace manifests, lockfiles and tenant prompts when paths change. Profile has its own narrower inputs. Do not exclude all Markdown or all tenant files. GitHub CI routing and Railway watch paths are different; test both. A documentation-only revision need not deploy; an independently compatible Profile revision may remain older. The existing strict same-SHA verifier deliberately rejects mixed revisions; diagnose a harmless no-runtime-change difference separately rather than weakening its checks or forcing a restart.
 
-Automatic service deployments are not atomic. Maintain compatible contracts across adjacent releases; pause both relevant autodeploy triggers before merging a controlled release, use a compatible Mastra-then-OpenBot rollout, and restore the triggers after runtime verification. Use the runbook’s explicit runtime-only mode while paused, then verify normal source policy. Do not rely on timing or health alone for incompatible changes.
+Automatic service deployments are not atomic. Maintain compatible contracts across adjacent releases; pause the OpenBot and Mastra autodeploy triggers before merging a controlled release, use a compatible Mastra-then-OpenBot rollout, and restore the triggers after runtime verification. Use the runbook’s explicit runtime-only mode while paused, then verify normal source policy. Do not rely on timing or health alone for incompatible changes.
 
 ## 5. Read-only preflight commands
 
@@ -112,7 +112,6 @@ gh run list -R amoai-tech/Open-mde --branch main --limit 5
 
 # Set these from the intended project dashboard and scoped CLI discovery.
 : "${PROJECT_ID:?Set the authorized project UUID}"
-railway status --project "$PROJECT_ID" --environment development --json
 : "${ENVIRONMENT_ID:?Set the selected environment UUID}"
 : "${OPENBOT_SERVICE_ID:?Set OpenBot service UUID}"
 : "${MASTRA_SERVICE_ID:?Set Mastra service UUID}"
@@ -121,22 +120,16 @@ railway status --project "$PROJECT_ID" --environment development --json
 
 railway --version
 railway whoami --json >/dev/null
-railway status --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID"
-for service in mde-openbot mde-mastra mde-profile; do
+for service in "$OPENBOT_SERVICE_ID" "$MASTRA_SERVICE_ID" "$PROFILE_SERVICE_ID"; do
+  railway service status --project "$PROJECT_ID" \
+    --environment "$ENVIRONMENT_ID" --service "$service" --json
   railway deployment list --project "$PROJECT_ID" \
     --environment "$ENVIRONMENT_ID" --service "$service" --limit 3
 done
 curl -fsS --max-time 15 "$PUBLIC_HTTPS_ORIGIN/health"
 ```
 
-Read back source, Dockerfile, root directory, effective build settings, network, volume mount, health and staged changes in Railway MCP/dashboard. For trigger diagnosis, use the same scoped verifier as the release checklist below with `--source-policy-only` appended. It checks both service sources, trigger pagination and Wait for CI, and reports only named failures. Inspect the CLI schema if the query contract changes:
-
-```bash
-railway api describe deploymentTriggers
-railway api describe DeploymentTrigger
-```
-
-If this interface is unavailable, use the service dashboard and report unknown evidence. Do not attempt undocumented mutations.
+Read back source, Dockerfile, root directory, effective build settings, network, volume mount, health and staged changes in Railway MCP/dashboard. For OpenBot and Mastra trigger diagnosis, use the same scoped verifier as the release checklist below with `--source-policy-only` appended. It checks both runtime service sources, trigger pagination and Wait for CI, and reports only named failures. Profile is outside this verifier: inspect its source and trigger configuration separately in Railway MCP/dashboard and report unknown evidence if unavailable. Do not attempt undocumented mutations.
 
 ## 6. Release checklist — reviewed revision only
 
@@ -151,15 +144,15 @@ If this interface is unavailable, use the service dashboard and report unknown e
 ```bash
 # Set REVIEWED_SHA to the full authorized reviewed release SHA.
 : "${REVIEWED_SHA:?Set the exact reviewed release SHA}"
-test "$(git rev-parse HEAD)" = "$REVIEWED_SHA"
-test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$REVIEWED_SHA" && \
+  test -z "$(git status --porcelain)" && \
 bunx --bun "$(node -p "require('./package.json').packageManager")" scripts/mde-deployment-check.mjs \
   --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" \
   --openbot "$OPENBOT_SERVICE_ID" --mastra "$MASTRA_SERVICE_ID" \
   --url "$PUBLIC_HTTPS_ORIGIN" --sha "$REVIEWED_SHA"
 ```
 
-Default verifier exit 0 is infrastructure and source-policy proof only. For an authorized temporary candidate or paused rollout, append `--runtime-only` to verify runtime without certifying normal source policy; exact SHA and deployment identity checks are unchanged. Restore triggers and verify default mode after rollout. Re-read deployment identity after acceptance; no combining evidence across changing revisions.
+Default verifier exit 0 is infrastructure and source-policy proof for selected service instances only; it does not cover other replicas or customer acceptance. For an authorized temporary candidate or paused rollout, append `--runtime-only` to verify runtime without certifying normal source policy; exact SHA and deployment identity checks are unchanged. Restore triggers and verify default mode after rollout. Re-read deployment identity after acceptance; no combining evidence across changing revisions.
 
 ## 7. Real customer acceptance (reuse existing QA tools)
 
@@ -192,7 +185,7 @@ Use [existing QA browser runner](../../scripts/mde-qa-browser.mjs), current test
 | Profile startup / sync | Effective build, /ready and dedicated DB identity; verify actual same-origin route before enabling browser sync. |
 | Lost chat / history | Native persistence and Intelligence replay; inspect mounted volume and identity; do not replace volumes. |
 
-Read scoped deployment logs using `railway logs --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" --service mde-mastra --lines 100` (repeat with affected service). Sanitize locally before sharing. Check native Observability metrics and alerts; compare actual limits, baseline and peaks before scaling. Startup healthchecks are not continuous uptime monitors. OpenBot has an attached volume: brief replacement downtime is possible; do not add replicas sharing it. Confirm daily backups actually complete and alert delivery works. Preserve the matching encryption key.
+Select the failing deployment ID from the scoped deployment list, then read `railway logs "$DEPLOYMENT_ID" --project "$PROJECT_ID" --environment "$ENVIRONMENT_ID" --lines 100`. Append `--build` for build failures. Do not rely on the default most-recent-successful deployment. Sanitize locally before sharing. Check native Observability metrics and alerts; compare actual limits, baseline and peaks before scaling. Startup healthchecks are not continuous uptime monitors. OpenBot has an attached volume: brief replacement downtime is possible; do not add replicas sharing it. Confirm daily backups actually complete and alert delivery works. Preserve the matching encryption key.
 
 On failure: stop rollout, identify first failing boundary, preserve evidence, have the authorized operator restore compatible previous images and variables (Railway rollback retention applies), verify source/trigger state and re-run health plus relevant customer checks. Image rollback does not restore data. Restore databases only through an explicitly authorized, rehearsed isolated recovery plan. Never use the active or Fintech volume as a restore test.
 
