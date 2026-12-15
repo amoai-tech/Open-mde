@@ -200,6 +200,18 @@ model supplies any arguments, and the gateway writes that run's initiator on eve
 The Activity page's **Export CSV** downloads the current filter as
 `GET /api/v2/organizations/{organizationId}/audit-events/export`: the same filtered query as the table, walked page by
 page up to 5,000 rows and returned as RFC 4180 CSV with the redacted payload as one JSON column.
+What is typed in **Search events** is one of those filters (`search`), asked of the server over the
+whole trail, so the count, "No matches" and the file all answer the same search. It matches an
+event's stored names and ids, the words the page says for its action, every text its payload holds
+(an app, a tool, a page, a file, a command, a rule, a reason), its Bot's name, and the name or
+address of the person it ran for. A server from before `search` (the `deployment` answer has no
+`auditSearch`) is searched as before, in the rows already loaded.
+The personal edition's **Outcome**, **Bot** and **Started by** buttons are filters too, asked of the
+server the same way: `outcome` (how Activity draws the row: allowed, refused or did not happen, the
+rule in `shared/audit-outcome.ts` that the server runs in SQL), `bot` with `noBot` for the Bot
+button's "None", and `startedBy` (what Started by says started it, `startedByKindOf` in the same
+file). Their menus list every value the filter can name, not only those loaded, and carry no counts.
+A server from before them (no `auditFacets`) leaves them to the rows already loaded, as before.
 An export that hits the cap holds the newest 5,000 and answers with `OpenBot-Export-Truncated`
 (the row count), and the screen says so, so a reviewer narrows `from`/`to` or a filter instead of
 citing a partial trail. A cell that starts with `=`, `+`, `-` or `@` is prefixed with `'`, so a
@@ -395,6 +407,8 @@ Whether a person can use an app through a Bot is answered once, on the server, f
 
 ### Writing a skill in a conversation
 
+Any Bot can make a Bot or write a skill for the person asking, whatever skills it holds and wherever it is talked to: OpenBot settings' `create_bot` and `write_skill`, which every Bot holds and loads when the screen guide (`how_do_i`) or its tool search names them, the same for a Bot a person connects over AG-UI. They act as the person through the operations the New Bot sheet and the Skills page use, ask on a card first, and never run in a routine or anything else nobody started by asking. The browser tools below are an interview on top of them, for a Bot holding the creator skills.
+
 A skill can be written from the composer as well as from `/skills`. The deployment ships a skill called `skill-creator` whose instruction is how to interview somebody about the skill they want; a Bot holding it is also offered four tools the app registers — `list_skills`, `read_skill`, `list_skill_tools`, and `save_skill`, which suspends the run on a card showing the command, the title and the whole instruction. Nothing is written until the person presses the button.
 
 The grant is the gate. Those four tools are offered only while the Bot holds `skill-creator`, because four extra tools on every run costs the narrowing above what it exists to buy, and a Bot for looking up transactions has no business drafting skills.
@@ -418,7 +432,7 @@ Offered is not always sent. One app approval can grant a Bot hundreds of tools (
 
 The model searches in a few words, and the tools a search names are sent from its next step on, under their real names, for the next few turns. Which tools those are is read back from the search answers in the conversation itself, so nothing is held between steps or on any one replica. The runtime fixes a run's tools when it starts, so this is done by wrapping the model: every step passes through it, and it decides which tool definitions go up.
 
-Like narrowing, this is not a boundary. Every granted tool stays registered with the runtime and executes through the plugin store's `callTool`, so a waiting tool is checked, evaluated and audited exactly as a shown one is, and a search ranks only what the Bot was granted. The providers' own tool search (`tool_search`, `defer_loading`) is not used: replayed through the runtime it breaks a conversation from its second turn, and it exists only on some models and APIs.
+Like narrowing, this is not a boundary. Every granted tool stays registered with the runtime and executes through the plugin store's `callTool`, so a waiting tool is checked, evaluated and audited exactly as a shown one is, and a search ranks only what the Bot was granted. Where a route's row of the provider table (`shared/model-call-policy.json`, `tools.search_tool`) names the provider's own tool search (Anthropic's on Claude, OpenAI's `tool_search` on GPT from 5.4, on the API and a ChatGPT plan), an engine that loads deferred tools itself sends every waiting tool marked `defer_loading`, the provider's search finds and loads them inside the model's own response, and OpenBot's search is offered only for what the Bot could add. Everywhere else OpenBot's own search answers, as above.
 
 Before the model call, a run is counted, without what waits. A run that would still send more than Chat Completions accepts, or more than search allows, is refused with a sentence, and the audit trail records `agent.tool_limit_refused`.
 
@@ -446,6 +460,17 @@ it, so there memory has no screens, routes, tools or sources. Everything below i
   down with one press. The same holds for a Bot connected over AG-UI that calls OpenBot's memory
   tools. Every change to a person's memory, and every confirm and decline, is on the audit trail
   (`memory.*`), never with the memory's words.
+- **What a memory source can read.** A source reads one of a Bot's apps every 15 minutes. It is
+  picked from the kinds of records a person keeps in that app (emails, a channel's messages, the
+  issues assigned to them, a database's rows), never from the app's raw actions: each is offered
+  under its app with a readable name and a line saying what it brings in, written by hand for the
+  apps people connect most and found by a rule for the rest. An app's settings, accounts, diagnostics and build machinery, and web research
+  apps, offer none. The Memory page's Add source and a Bot's own `get_my_memories` and
+  `manage_memory` offer the same list, so any Bot, a connected AG-UI one included, can explain a
+  source and add one, with the channel, repository or search it needs. A Bot pauses or resumes a
+  source with `manage_memory`'s `pause_source` and `resume_source`, the Memory page's switch: paused,
+  it reads nothing new and what it already read in stays. Each shows its card, and runs from a
+  routine too.
 - **Only the person's own memories.** Every call names the person and asks for `user` scope with no
   project access, and project-scoped results are dropped, so one person's Bot never sees another
   person's memory.

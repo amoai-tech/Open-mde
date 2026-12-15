@@ -326,7 +326,9 @@ function releaseSpec(root: string, tag: string): unknown | undefined {
       "fetch",
       "--no-tags",
       "--depth=1",
-      "origin",
+      process.env.RELEASE_SOURCE === "CopilotKit/OpenBot"
+        ? "https://github.com/CopilotKit/OpenBot.git"
+        : "origin",
       `refs/tags/${tag}:refs/tags/${tag}`,
     );
   }

@@ -186,6 +186,55 @@ test("the answer is a card of its own, which an older reader leaves as a line", 
   ).toBeNull();
 });
 
+test("closing the sign-in without adding an account ends the wait and permits retry", async () => {
+  serving({ accounts: [WORK] });
+  const tabs: { closed: boolean }[] = [];
+  window.open = (() => {
+    const tab = {
+      opener: null,
+      closed: false,
+      location: { replace: () => {} },
+      close: () => {},
+      focus: () => {},
+    };
+    tabs.push(tab);
+    return tab;
+  }) as unknown as typeof window.open;
+  const originalFocus = document.hasFocus;
+  document.hasFocus = () => true;
+  try {
+    const view = mount(
+      <ServerToolLine name={SHOW_APP_ACCESS_TOOL} result={answer} />,
+    );
+    fireEvent.click(
+      await view.findByRole("button", {
+        name: "Connect another Gmail account",
+      }),
+    );
+    await view.findByText("Finish in the tab that opened.");
+    tabs[0]!.closed = true;
+    await waitFor(
+      () =>
+        expect(
+          view.container.querySelector("[data-sign-in-unfinished]"),
+        ).toBeTruthy(),
+      { timeout: 3000 },
+    );
+    fireEvent.click(
+      await view.findByRole("button", {
+        name: "Connect another Gmail account",
+      }),
+    );
+    await view.findByText("Finish in the tab that opened.");
+    expect(tabs).toHaveLength(2);
+    expect(
+      view.container.querySelector("[data-sign-in-unfinished]"),
+    ).toBeNull();
+  } finally {
+    document.hasFocus = originalFocus;
+  }
+}, 5000);
+
 test("one card starts the second account's sign-in, then offers Make default for it", async () => {
   const state = { accounts: [WORK] };
   const writes = serving(state);

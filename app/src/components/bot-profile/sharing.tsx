@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, useId, useState } from "react";
+import { OwnAccountsNotice } from "@/components/bot-profile/own-accounts-notice";
 import {
   IconChevronRight,
   IconShare,
@@ -11,6 +12,7 @@ import {
   PageRows,
   PageSection,
 } from "@/components/layout/page-shell";
+import { copyText } from "@/components/settings/linked-accounts";
 import { SharedAppNotice } from "@/components/plugins/shared-app-notice";
 import { PeopleTypeahead } from "@/components/teams/people-typeahead";
 import { noTeamsAtAll, TeamChecklist } from "@/components/teams/team-checklist";
@@ -54,6 +56,7 @@ import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
 import { failureSaid } from "@/lib/load-failure";
 import { useOrganizationAudience } from "@/lib/organizations/queries";
+import { ONLY_ON_THIS_COMPUTER, useOutsideLink } from "@/lib/public-address";
 import {
   assignTeamBotMutationOptions,
   publishTeamBotMutationOptions,
@@ -87,7 +90,8 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
   const me = useQuery(currentUserQueryOptions()).data;
   const unpublish = useMutation(unpublishTeamBotMutationOptions(queryClient));
   const audience = useOrganizationAudience();
-  const [copied, setCopied] = useState(false);
+  const link = useOutsideLink(teamBotLink(agent.id, null));
+  const [copied, setCopied] = useState<boolean | null>(null);
   const [publishing, setPublishing] = useState(false);
   const published = data.data?.find((bot) => bot.botId === agent.id);
   const named = useTeamsNamed([
@@ -121,6 +125,10 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
 
   return (
     <>
+      {/* Whose account its apps use for the people it reaches: its owner's and admins' to know. */}
+      {agent.mine || isOrganizationAdmin(me?.role) ? (
+        <OwnAccountsNotice botId={agent.id} className="mt-6" />
+      ) : null}
       <PageSection title="Published">
         {unpublish.error ? (
           <p className="mt-4 text-destructive text-sm" role="alert">
@@ -163,15 +171,15 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
               <ItemContent>
                 <ItemTitle>Link</ItemTitle>
                 <ItemDescription>
-                  Opens a private conversation with it.
+                  {link.onlyHere
+                    ? `Opens a private conversation with it. ${ONLY_ON_THIS_COMPUTER}`
+                    : "Opens a private conversation with it."}
                 </ItemDescription>
               </ItemContent>
               <ItemActions>
                 <Button
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(teamBotLink(agent.id))
-                      .then(() => setCopied(true))
+                  onClick={async () =>
+                    setCopied(await copyText(link.href, navigator.clipboard))
                   }
                   size="sm"
                   variant="outline"
@@ -180,6 +188,12 @@ export function SharingSections({ agent }: { agent: AgentProfile }) {
                 </Button>
               </ItemActions>
             </Item>
+            {copied === false ? (
+              <p className="px-3 pb-2.5 text-destructive text-xs" role="alert">
+                Couldn't copy the link. Check your clipboard permissions and try
+                again.
+              </p>
+            ) : null}
           </PageRows>
         ) : agent.visibility === "public" ? (
           // Public: who can use it, said once. Never "not published" beside "public".

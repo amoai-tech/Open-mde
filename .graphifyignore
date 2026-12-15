@@ -25,3 +25,9 @@
 **/backups/
 **/customer-data/
 **/transcripts/
+# Local metadata and generated development artifacts.
+supabase/.temp/
+.obsidian/
+**/.mastra/
+**/coverage/
+**/.ENV*

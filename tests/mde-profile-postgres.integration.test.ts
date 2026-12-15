@@ -236,6 +236,8 @@ test.skipIf(!url)(
       // Occupy the sole pool slot. A queued request must abort before it can write.
       const held = await first.reserve();
       try {
+        const [before] =
+          await admin`select count(*)::int as count from mde_private.profile_provision_audit`;
         const start = performance.now();
         await expect(stores[0]!(person)).rejects.toMatchObject({
           name: "TimeoutError",
@@ -243,6 +245,9 @@ test.skipIf(!url)(
         const elapsed = performance.now() - start;
         expect(elapsed).toBeGreaterThanOrEqual(4500);
         expect(elapsed).toBeLessThan(9000);
+        const [after] =
+          await admin`select count(*)::int as count from mde_private.profile_provision_audit`;
+        expect(after).toEqual(before);
       } finally {
         await held.release();
       }

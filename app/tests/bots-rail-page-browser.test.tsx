@@ -6,10 +6,13 @@ import { compile } from "tailwindcss";
 import { getGetBotResponseMock } from "@/lib/api/generated/bots/bots.msw";
 import { personBody } from "./accounts-api";
 import { answerBotAttention, answerBotsList } from "./bots-api";
+import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { CONVERSATIONS_PATH, conversationPage } from "./conversations-api";
+import { marksPlugin } from "./marks-plugin";
 import { still } from "./page-still";
 import { test } from "./renderer-crash";
 import { pathOf } from "./schedules-api";
+import { expectSettled } from "../../tests/support/settled-read";
 
 /**
  * Bots on the strip opens the Bots page, as every other section on the strip opens its own.
@@ -82,14 +85,60 @@ const SHARED = {
 };
 const BOTS = [MINE, SHARED];
 
+/** The Bots the server has, oldest first, as it lists them. A test that makes one adds it here. */
+let bots: unknown[] = BOTS;
+/**
+ * Whether the server offers the Bots search over conversations' own words (`conversationSearchWords`),
+ * and the conversations it then finds for "invoice" and "finance".
+ */
+let conversationSearchWords = false;
+const FOUND = [
+  {
+    id: "q3",
+    name: "Finance Bot",
+    agentIds: ["finance"],
+    threadId: "q3",
+    active: true,
+    summary: "Q3 hardware refresh",
+    opening: "Compare the three supplier quotes I forwarded",
+    lastMessage:
+      "Northwind is cheapest on paper, but once freight and the card surcharge are added the Acme invoice for the Q3 hardware refresh comes in lower overall, so I'd go with Acme.",
+    lastMessageAt: "2026-12-08T16:20:00.000Z",
+    lastMessageAgentId: "finance",
+    createdAt: "2026-12-08T15:00:00.000Z",
+    pinned: false,
+    lastReadAt: "2026-12-08T16:20:00.000Z",
+  },
+  {
+    id: "vendors",
+    name: "Research Bot, Finance Bot",
+    agentIds: ["research", "finance"],
+    threadId: "vendors",
+    active: true,
+    summary: "Vendor shortlist",
+    opening: "Who should we ask for quotes?",
+    lastMessage: "Northwind sent a corrected invoice this morning.",
+    lastMessageAt: "2026-12-07T09:00:00.000Z",
+    lastMessageAgentId: "research",
+    createdAt: "2026-12-07T08:00:00.000Z",
+    pinned: false,
+    lastReadAt: "2026-12-07T09:00:00.000Z",
+  },
+];
+/** How long the server takes over the Bots list once a Bot is made; nothing until then. */
+let listDelayMs = 0;
+/** The Bots lists the server is still taking its time over, to wait on rather than on the clock. */
+const heldLists: Promise<unknown>[] = [];
+
 /** The API's answer to one request, as the routes of a real server would give it. */
 async function answer(
   url: string,
   method: string,
+  body?: string | null,
 ): Promise<{ status: number; body: string } | undefined> {
   const path = pathOf(url);
-  const json = (value: unknown) => ({
-    status: 200,
+  const json = (value: unknown, status = 200) => ({
+    status,
     body: JSON.stringify(value),
   });
   if (path === `${ORGANIZATION}/deployment`)
@@ -101,7 +150,39 @@ async function answer(
       authProviders: [],
       ssoConfigured: false,
       ssoRequired: false,
+      // Bots run here, so New Bot makes one from its name alone.
+      builtInBots: true,
+      ...(conversationSearchWords ? { conversationSearchWords } : {}),
     });
+  if (method === "GET" && path === CONVERSATIONS_PATH) {
+    const query = new URL(url).searchParams;
+    if (query.has("q"))
+      return json(
+        conversationPage(
+          conversationSearchWords &&
+            query.get("match") === "words" &&
+            ["invoice", "finance"].includes(query.get("q") ?? "")
+            ? FOUND
+            : [],
+        ),
+      );
+  }
+  // createBot: the Bot as the server answers it, made last, so it is on the list from now on.
+  if (method === "POST" && path === `${ORGANIZATION}/bots`) {
+    const { name } = JSON.parse(body ?? "{}") as { name: string };
+    const made = {
+      ...MINE,
+      id: name.toLowerCase().replaceAll(" ", "-"),
+      name,
+    };
+    bots = [...bots, made];
+    return json({ bot: made }, 201);
+  }
+  if (method === "GET" && path === `${ORGANIZATION}/bots` && listDelayMs) {
+    const held = new Promise((resolve) => setTimeout(resolve, listDelayMs));
+    heldLists.push(held);
+    await held;
+  }
   if (path === `${ORGANIZATION}/people/me`)
     return json({
       person: personBody({
@@ -117,7 +198,7 @@ async function answer(
   if (method === "GET" && path === CONVERSATIONS_PATH)
     return json(conversationPage([]));
   const served =
-    answerBotsList(url, { method }, { visible: BOTS }) ??
+    answerBotsList(url, { method }, { visible: bots }) ??
     answerBotAttention(url, { method }, { bots: [] });
   return served
     ? { status: served.status, body: await served.text() }
@@ -128,6 +209,8 @@ async function bundle(): Promise<string> {
   const built = await Bun.build({
     entrypoints: [join(import.meta.dir, "bots-rail-page.fixture.tsx")],
     target: "browser",
+    // New Bot's model list reaches the brand marks, read with Vite's `import.meta.glob`.
+    plugins: [marksPlugin],
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
   });
   if (!built.success) throw new AggregateError(built.logs, "bundle failed");
@@ -199,7 +282,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const browser of browsers.values()) await browser.close();
-});
+}, BROWSER_TEARDOWN_MS);
 
 /** Every class the page draws with, styled by one stylesheet built from them. */
 async function style(page: Page) {
@@ -223,17 +306,21 @@ async function open(path: string, engine: string, width: number) {
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
-  const figtree = join(packageDir("@fontsource-variable/figtree"), "files");
+  const inter = join(packageDir("@fontsource-variable/inter"), "files");
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = route.request().url();
     const path = new URL(url).pathname;
     if (path === "/fixture.js")
       return route.fulfill({ contentType: "text/javascript", body: script });
-    const font = join(figtree, path.split("/").pop() ?? "");
+    const font = join(inter, path.split("/").pop() ?? "");
     if (path.startsWith("/files/") && existsSync(font))
       return route.fulfill({ path: font });
     if (path.startsWith("/api/")) {
-      const served = await answer(url, route.request().method());
+      const served = await answer(
+        url,
+        route.request().method(),
+        route.request().postData(),
+      );
       return served
         ? route.fulfill({
             status: served.status,
@@ -308,21 +395,23 @@ describe.skipIf(!asked)("Bots on the strip", () => {
             engine,
             WIDE,
           );
-          await page.waitForURL(`${ORIGIN}/bots`, { timeout: 3_000 });
+          await page.waitForURL(`${ORIGIN}/bots`);
           // What only the Bots page says: whose each Bot is.
           await botsPageSection(page, "Yours").waitFor();
           await botsPageSection(page, "Shared with you").waitFor();
-          expect(
-            await page.getByText("Finance Bot", { exact: true }).count(),
+          await expectSettled(() =>
+            page.getByText("Finance Bot", { exact: true }).count(),
           ).toBeGreaterThan(0);
           // The quick list beside it.
           await botsPanel(page).waitFor();
-          expect(await botsPanel(page).isVisible()).toBe(true);
+          await expectSettled(() => botsPanel(page).isVisible()).toBe(true);
           // Bots is the open section and the current page, as Routines is on its own page.
           const bots = page
             .getByRole("navigation", { name: "Sections" })
             .getByRole("link", { name: /^Bots/ });
-          expect(await bots.getAttribute("aria-current")).toBe("page");
+          await expectSettled(() => bots.getAttribute("aria-current")).toBe(
+            "page",
+          );
           await shot(
             page,
             `wide-after-${from.replaceAll("/", "_")}`,
@@ -331,10 +420,10 @@ describe.skipIf(!asked)("Bots on the strip", () => {
           );
           // And on to Routines: its page, with the panel folded away, as before.
           await stripSection(page, "Routines").click();
-          await page.waitForURL(`${ORIGIN}/routines`, { timeout: 3_000 });
+          await page.waitForURL(`${ORIGIN}/routines`);
           await botsPanel(page).waitFor({ state: "hidden" });
-          expect(
-            await page
+          await expectSettled(() =>
+            page
               .getByRole("navigation", { name: "Sections" })
               .getByRole("link", { name: "Routines" })
               .getAttribute("aria-current"),
@@ -361,16 +450,180 @@ describe.skipIf(!asked)("Bots on the strip", () => {
       }
     }, 30_000);
 
+    /*
+     * REPORTED FROM DOGFOODING: a Bot just made should be at the top of the Bots list. Read oldest
+     * first, it sat at the foot of Yours, and past the first page once Yours was long. Made from New
+     * Bot, the app goes to the new Bot's page; back on the Bots page it heads Yours at once, while
+     * the list read again is still on its way (held here), with no reload.
+     */
+    test(`a Bot made from New Bot heads Yours on the way back to the Bots page, in ${engine} at ${WIDE}px`, async () => {
+      const older = { ...MINE, id: "notes", name: "Notes Bot" };
+      bots = [older, MINE, SHARED];
+      const page = await open("/bots", engine, WIDE);
+      try {
+        const yours = page
+          .locator("main section")
+          .filter({
+            has: page.getByRole("heading", { name: "Yours", exact: true }),
+          })
+          .locator('[data-slot="item-title"]');
+        await botsPageSection(page, "Yours").waitFor();
+        // Newest first: Research Bot was made after Notes Bot.
+        await expectSettled(() => yours.allTextContents()).toEqual([
+          "Research Bot",
+          "Notes Bot",
+        ]);
+        await shot(page, "newest-before", engine, WIDE);
+
+        await page
+          .locator("main")
+          .getByText("New Bot", { exact: true })
+          .click();
+        const sheet = page.getByRole("dialog");
+        await sheet.getByLabel("Name", { exact: true }).fill("Expense Review");
+        // Styled for the sheet's own classes, which the page had none of before it opened.
+        await style(page);
+        await shot(page, "newest-sheet", engine, WIDE);
+        listDelayMs = 4_000;
+        await sheet.getByRole("button", { name: "Create Bot" }).click();
+        await page.waitForURL(`${ORIGIN}/bots/expense-review`);
+
+        await stripSection(page, "Bots").click();
+        await page.waitForURL(`${ORIGIN}/bots`);
+        // On top at once, well before the list the server is still answering.
+        await page.waitForFunction(
+          () =>
+            [...document.querySelectorAll("main section")]
+              .find((section) =>
+                [...section.querySelectorAll("h2")].some(
+                  (heading) => heading.textContent === "Yours",
+                ),
+              )
+              ?.querySelector('[data-slot="item-title"]')?.textContent ===
+            "Expense Review",
+          undefined,
+        );
+        await shot(page, "newest-after", engine, WIDE);
+        // Only then did the server answer the lists it was holding.
+        expect(heldLists.length).toBeGreaterThan(0);
+        // And still there once the server has answered, once only.
+        listDelayMs = 0;
+        await Promise.all(heldLists);
+        // The answers drawn: a frame for the browser to take them in, then the page still.
+        await page.evaluate(
+          () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        );
+        await still(page);
+        await expectSettled(() => yours.allTextContents()).toEqual([
+          "Expense Review",
+          "Research Bot",
+          "Notes Bot",
+        ]);
+      } finally {
+        listDelayMs = 0;
+        heldLists.length = 0;
+        bots = BOTS;
+        await page.close();
+      }
+    }, 30_000);
+
+    /*
+     * THE BOTS SEARCH FINDS CONVERSATIONS TOO (Atai, in dogfooding): the panel's "Search Bots" box
+     * and the page's list the Bots that match, then a Conversations group, each conversation named
+     * with its Bot and where the search was found in it, opening the conversation. Bots alone where
+     * the server doesn't offer it.
+     */
+    for (const width of [WIDE, NARROW])
+      test(`the Bots search lists the conversations that match under the Bots, on the page and in the panel, in ${engine} at ${width}px`, async () => {
+        conversationSearchWords = true;
+        const page = await open("/bots", engine, width);
+        try {
+          const main = page.locator("main");
+          await botsPageSection(page, "Shared with you").waitFor();
+          await shot(page, `search-before-${width}`, engine, width);
+          await main
+            .getByRole("searchbox", { name: "Search Bots" })
+            .fill("finance");
+          await botsPageSection(page, "Conversations").waitFor();
+          const q3 = main.getByRole("link", { name: /Q3 hardware refresh/ });
+          await expectSettled(() => q3.textContent()).toContain(
+            "Finance Bot · ",
+          );
+          await expectSettled(() => q3.getAttribute("href")).toBe(
+            "/channel/q3",
+          );
+          await expectSettled(() =>
+            main
+              .getByRole("link", { name: /Vendor shortlist/ })
+              .getAttribute("href"),
+          ).toBe("/group/vendors");
+          await style(page);
+          await shot(page, `search-page-${width}`, engine, width);
+          // Nothing scrolls sideways, and every row is whole in the window.
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth > innerWidth,
+            ),
+          ).toBe(false);
+
+          // The panel: beside the page on a desktop, in the sheet on a phone.
+          if (width === NARROW)
+            await page.getByRole("button", { name: "Show sidebar" }).click();
+          const panel = page.locator('[data-slot="section-panel"]').filter({
+            has: page.getByRole("heading", {
+              level: 2,
+              name: "Bots",
+              exact: true,
+            }),
+          });
+          await panel
+            .getByRole("searchbox", { name: "Search Bots" })
+            .fill("invoice");
+          await panel
+            .getByRole("heading", { name: "Conversations", exact: true })
+            .waitFor();
+          // No Bot is called "invoice", and the panel doesn't say so while conversations match.
+          await expectSettled(() =>
+            panel.getByText(/No Bots match/).count(),
+          ).toBe(0);
+          const row = panel.getByRole("link", { name: /Q3 hardware refresh/ });
+          await expectSettled(() => row.textContent()).toContain(
+            "Acme invoice",
+          );
+          await expectSettled(() => row.textContent()).toContain("Finance Bot");
+          await style(page);
+          await shot(page, `search-panel-${width}`, engine, width);
+          const box = await row.boundingBox();
+          const sheetOrPanel = await panel.boundingBox();
+          expect(box && sheetOrPanel).toBeTruthy();
+          if (box && sheetOrPanel)
+            expect(box.x + box.width).toBeLessThanOrEqual(
+              sheetOrPanel.x + sheetOrPanel.width + 0.5,
+            );
+          await row.click();
+          await page.waitForURL(`${ORIGIN}/channel/q3`);
+        } finally {
+          conversationSearchWords = false;
+          await page.close();
+        }
+      }, 30_000);
+
     test(`in a narrow window's sheet, goes to the Bots page and closes the sheet, which opens again on the Bots panel, in ${engine} at ${NARROW}px`, async () => {
       const page = await open("/routines", engine, NARROW);
       try {
         await page.getByRole("button", { name: "Show sidebar" }).click();
         const sheet = page.getByRole("dialog");
         await stripSection(sheet, "Bots").waitFor();
+        /*
+         * Styled again for the sheet, as the search above is: the page's stylesheet holds only the
+         * classes drawn when it opened, so the sheet had no `fixed` and sat in the page's flow, its
+         * Bots wherever the page above left it and, under CI's load, past the window's foot.
+         */
+        await style(page);
         await shot(page, "narrow-before", engine, NARROW);
         await stripSection(sheet, "Bots").click();
         await shot(page, "narrow-pressed", engine, NARROW);
-        await page.waitForURL(`${ORIGIN}/bots`, { timeout: 3_000 });
+        await page.waitForURL(`${ORIGIN}/bots`);
         await sheet.waitFor({ state: "hidden" });
         await botsPageSection(page, "Shared with you").waitFor();
         await shot(page, "narrow-after", engine, NARROW);

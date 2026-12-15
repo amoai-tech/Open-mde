@@ -58,14 +58,21 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check secret configuration
+        uses: $/.github/actions/secrets-preflight
+        timeout-minutes: 1
+        with:
+          required: EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
       - name: Refuse an upload of a build that is not for the stores
         if: inputs.submit && inputs.profile != 'production'
         run: |
           echo "::error::Only a production build is uploaded to the stores. Pick the production profile, or turn submit off."
           exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       # No cache, here or for the EAS CLI below: this job starts a build people install, so it
       # reads nothing another run could have written.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

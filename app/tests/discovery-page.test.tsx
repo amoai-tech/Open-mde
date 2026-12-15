@@ -119,7 +119,8 @@ test("filters, sort and the chosen record round-trip through the address", async
 
   await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-1"));
   // 3.8M is over the limit; an unknown price stays, since it is not known to be over.
-  expect(screen.body.getAllByText("Sample loft in Laureles")).toHaveLength(2); // row + sheet title
+  const selectedRow = document.querySelector('button[aria-current="true"]');
+  expect(selectedRow?.textContent).toContain("Sample loft in Laureles");
   expect(screen.body.getByText("Sample studio in El Poblado")).toBeTruthy();
   expect(screen.body.queryByText(/3,800,000/)).toBeNull();
 
@@ -366,4 +367,21 @@ test("disabled discovery and other tenants redirect without fetching", async () 
     expect(calls).toBe(0);
     cleanup();
   }
+});
+
+test("the max-price filter clears with its clear button and Escape, and Discover has a way back", async () => {
+  const { router } = mount("/rentals?max=3500000");
+  const filter = (await waitFor(() =>
+    screen.body.getByRole("searchbox", { name: "Max price" }),
+  )) as HTMLInputElement;
+  expect(filter.value).toBe("3500000");
+  fireEvent.click(screen.body.getByRole("button", { name: "Clear search" }));
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  await act(() => router.navigate({ to: ".", search: { max: 3500000 } }));
+  await waitFor(() => expect(filter.value).toBe("3500000"));
+  fireEvent.keyDown(filter, { key: "Escape" });
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(
+    screen.body.getByRole("button", { name: "Discover" }).getAttribute("href"),
+  ).toBe("/");
 });
