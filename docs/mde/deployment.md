@@ -83,7 +83,7 @@ Before merging a release requiring controlled ordering, pause the existing autom
 
 1. Deploy `agent-mastra/Dockerfile` from the reviewed revision. Confirm readiness and native agent roster/capability auth before upgrading OpenBot. The old OpenBot must remain compatible; for a fresh environment bootstrap both services before checking gateway connectivity.
 2. Deploy `examples/mde/Dockerfile` from the same revision, preserving operational storage. Check readiness, actual runtime, tenant identity and sanitized logs. Transient readiness retries followed by success are not a persistent failure.
-3. With authenticated Railway CLI and a registered SSH public key (see [Railway SSH setup](https://docs.railway.com/cli/ssh)), run the pinned Bun verifier from the root of a clean checkout of the reviewed revision, including its model/Core pins. Replace every placeholder with the explicit authorized target:
+3. With authenticated Railway CLI (scoped commands tested on 5.89.0; verify options before using other versions) and a registered SSH public key (see [Railway SSH setup](https://docs.railway.com/cli/ssh)), run the pinned Bun verifier from the root of a clean checkout of the reviewed revision, including its model/Core pins. Replace every placeholder with the explicit authorized target:
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" && \

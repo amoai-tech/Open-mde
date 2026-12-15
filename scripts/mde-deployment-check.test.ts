@@ -283,10 +283,23 @@ test("source policy accepts a null pin but rejects malformed or unknown pin evid
       evidence.data.environment.config.services[target.mastra].source,
       { commitSha: pin },
     );
-    const verify = () =>
-      verifySourcePolicy(target, JSON.stringify(evidence), () => {});
-    if (pin === null) expect(verify).not.toThrow();
-    else expect(verify).toThrow("source policy verification failed");
+    const reports: string[] = [];
+    const verify = () => {
+      verifySourcePolicy(
+        target,
+        JSON.stringify(evidence),
+        (message: string) => {
+          reports.push(message);
+        },
+      );
+    };
+    if (pin === null) {
+      expect(verify).not.toThrow();
+      expect(reports).toHaveLength(2);
+    } else {
+      expect(verify).toThrow("source policy verification failed");
+      expect(reports).toContain("mastra source commit pin present");
+    }
   }
 });
 

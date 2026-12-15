@@ -100,7 +100,7 @@ Automatic service deployments are not atomic. Maintain compatible contracts acro
 
 ## 5. Read-only preflight commands
 
-Use GitHub/Linear for scope, Railway MCP for settings and deployment history, scoped Railway CLI for SSH and local probes. Read [collaboration rules](development.md). Run from the correct checkout; do not reset dirty work.
+Use GitHub/Linear for scope, Railway MCP for settings and deployment history, scoped Railway CLI for SSH and local probes. These scoped commands were tested with Railway CLI 5.89.0. Use that version or a newer compatible version; verify the installed `railway deployment list --help` supports `--project`, `--environment`, and `--service` before proceeding. Upgrade the CLI if those options are absent; never fall back to an unrelated linked project. Read [collaboration rules](development.md). Run from the correct checkout; do not reset dirty work.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)"
