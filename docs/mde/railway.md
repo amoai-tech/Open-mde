@@ -49,7 +49,7 @@ The table describes the intended shared development service contract, not a cert
 
 ## 3. Configuration: verify, do not overwrite
 
-Use [tenant README](../../examples/mde/README.md), [.env.example](../../examples/mde/.env.example) and [runbook section 2](deployment.md#2-configure-the-existing-services). Local single-user examples are not hosted multi-user settings. Resolve versions from [model.yaml](../../examples/mde/model.yaml), [Mastra package.json](../../agent-mastra/package.json), Dockerfiles, lockfiles and [release policy](../../release-policy.json); do not freeze a model/version in this guide. Use repository-pinned Bun for local release proof. Pin immutable upstream image digests and verify release signatures; the floating Mastra Bun image needs its own reviewed alignment before claiming identical build/runtime versions.
+Use [tenant README](../../examples/mde/README.md), [.env.example](../../examples/mde/.env.example) and [runbook section 2](deployment.md#2-configure-the-existing-services). Local single-user examples are not hosted multi-user settings. Resolve versions from [model.yaml](../../examples/mde/model.yaml), [Mastra package.json](../../agent-mastra/package.json), Dockerfiles, lockfiles and [release policy](../../release-policy.json); do not freeze a model/version in this guide. Use repository-pinned Bun for local release proof. Preserve immutable OpenBot and Mastra base-image digests and verify upstream release signatures where provided. The reviewed Mastra Dockerfile pins both Bun stages; verify the actual installed runtime rather than inferring it from the build declaration.
 
 | Service | Required configuration to inspect |
 | --- | --- |
@@ -82,7 +82,7 @@ flowchart LR
 4. Enable Wait for CI on the actual trigger. Verify source branch, absent permanent pin, trigger enabled and `checkSuites=true` by read-back. An empty trigger list does not prove enabled or disabled; cross-check the dashboard and real subsequent trigger behavior. Do not create duplicate triggers or assume a missing API row is authoritative.
 5. Verify the next meaningful main release autodeploys successfully and the next documentation-only change does not needlessly restart the runtime. Do not generate commits or deploy solely to test the switch.
 
-Railway's Wait for CI uses GitHub Actions conclusions; it is not all external review checks. See [official autodeploy docs](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) for skip/cancellation/timeout semantics. Never treat the toggle as sufficient proof of release eligibility.
+Railway's Wait for CI uses GitHub Actions conclusions; it is not all external review checks. See [official autodeploy docs](https://docs.railway.com/deployments/github-autodeploys#wait-for-ci) for skip/cancellation/timeout semantics. Never treat the toggle as sufficient proof of release eligibility. When a deployment is skipped, inspect its actual history and exact-commit CI before taking action; watch-path exclusions and CI failures are different causes. Once the current connected revision is reviewed and green, use Deploy Latest Commit if a new deployment is needed; do not redeploy the previous successful image.
 
 ### 4.2 Many agents and future features
 

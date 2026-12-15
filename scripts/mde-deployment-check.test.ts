@@ -277,7 +277,7 @@ test("source policy verifies both scoped main triggers without a source pin", ()
 });
 
 test("source policy accepts a null pin but rejects malformed or unknown pin evidence", () => {
-  for (const pin of [null, "", " ", false, 0, {}]) {
+  for (const pin of [null, "", " ", false, 0, {}, "short-sha", sha]) {
     const evidence = sourceEvidence();
     Object.assign(
       evidence.data.environment.config.services[target.mastra].source,
@@ -298,7 +298,11 @@ test("source policy accepts a null pin but rejects malformed or unknown pin evid
       expect(reports).toHaveLength(2);
     } else {
       expect(verify).toThrow("source policy verification failed");
-      expect(reports).toContain("mastra source commit pin present");
+      expect(reports).toContain(
+        pin === sha
+          ? "mastra source commit pin present"
+          : "mastra source commit pin evidence invalid",
+      );
     }
   }
 });

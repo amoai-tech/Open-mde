@@ -487,8 +487,13 @@ function sourceErrors(source) {
   const errors = [];
   if (source.repo !== EXPECTED_REPO) errors.push("source repository mismatch");
   if (source.branch !== "main") errors.push("source branch must be main");
-  if (source.commitSha !== undefined && source.commitSha !== null)
-    errors.push("source commit pin present");
+  if (source.commitSha !== undefined && source.commitSha !== null) {
+    errors.push(
+      typeof source.commitSha === "string" && fullSha.test(source.commitSha)
+        ? "source commit pin present"
+        : "source commit pin evidence invalid",
+    );
+  }
   return errors;
 }
 
