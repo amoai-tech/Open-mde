@@ -1,0 +1,16 @@
+examples/mde/Dockerfile
+  h_19419f0c5aa8e2 25-29
+tests/mde-package.test.ts
+  h_19419f0c5aa8e2 228-240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b851f24cf5b283e325d44320a14b4021e8ddf556",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
