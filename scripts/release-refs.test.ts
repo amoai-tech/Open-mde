@@ -125,6 +125,13 @@ const BRANCH_READS: Record<
     holds: (job) =>
       /pull_request/.test(job.if ?? "") && !/'push'/.test(job.if ?? ""),
   },
+  // The upstream-only administrative freeze acts on main by design, never on a dispatch branch.
+  "release-freeze.yml freeze": {
+    reason:
+      "trusted upstream main runs the administrative freeze, not the dispatch branch",
+    holds: (job) =>
+      String(job.if).includes("github.repository == 'CopilotKit/OpenBot'"),
+  },
   // Cutting a release checks that the commit it starts from is on main. That is before the cut.
   "release.yml create": {
     reason: "runs before the cut",
@@ -227,7 +234,9 @@ describe("the release's refs are made the moment its PR merges", () => {
     const refs = jobs.refs;
     expect(refs).toBeDefined();
     expect(needsOf(refs as Job)).toEqual(["metadata"]);
-    expect(refs?.if).toBe("needs.metadata.outputs.is_release == 'true'");
+    expect(refs?.if).toBe(
+      "github.repository == 'CopilotKit/OpenBot' && (needs.metadata.outputs.is_release == 'true')",
+    );
     const run = (refs?.steps ?? []).map((step) => step.run ?? "").join("\n");
     expect(run).toContain(
       `bun scripts/release-refs.ts create "$GITHUB_SHA" "$\{refs[@]}"`,

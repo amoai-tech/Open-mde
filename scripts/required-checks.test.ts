@@ -169,3 +169,33 @@ describe("every required check runs on every pull request", () => {
     ).toContain("github.repository == 'CopilotKit/OpenBot'");
   });
 });
+
+describe("MDE consumes official OpenBot releases, not upstream distribution automation", () => {
+  const upstreamOnly = "github.repository == 'CopilotKit/OpenBot'";
+  test("all upstream publishing jobs have an explicit upstream repository boundary", () => {
+    for (const [id, job] of Object.entries(
+      workflow("publish-release.yml").jobs,
+    ))
+      expect(String(job.if), id).toContain(upstreamOnly);
+  });
+  test("release, signing, mobile distribution, and automatic revert entry points stay upstream-only", () => {
+    const jobs: Record<string, string[]> = {
+      "release.yml": ["create"],
+      "release-signing.yml": ["ref", "mac", "windows"],
+      "desktop-signing.yml": ["sign", "sign-update", "publish"],
+      "desktop-macos-signing.yml": ["sign", "publish"],
+      "mobile-build.yml": ["build"],
+      "mobile-update.yml": ["update"],
+      "commit-images.yml": ["images"],
+      "downloads-sync.yml": ["sync"],
+      "security-floor.yml": ["sign", "publish"],
+      "main-red-revert.yml": ["rerun", "revert"],
+      "release-freeze.yml": ["freeze"],
+    };
+    for (const [file, ids] of Object.entries(jobs))
+      for (const id of ids)
+        expect(String(workflow(file).jobs[id]?.if), `${file}:${id}`).toContain(
+          upstreamOnly,
+        );
+  });
+});

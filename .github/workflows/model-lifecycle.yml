@@ -127,8 +127,14 @@ jobs:
     if: ${{ github.repository == 'CopilotKit/OpenBot' && (failure() && (github.event_name == 'schedule' || inputs.alert)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/secrets-preflight
+          sparse-checkout-cone-mode: false
       - name: Secrets this job reads are set
         uses: $/.github/actions/secrets-preflight
         timeout-minutes: 1

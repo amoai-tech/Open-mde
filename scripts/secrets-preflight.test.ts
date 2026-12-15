@@ -46,7 +46,11 @@ const SECRET = /secrets\.([A-Za-z_][A-Za-z0-9_]*)/g;
 
 type Step = {
   uses?: string;
-  with?: { required?: string; optional?: string };
+  with?: {
+    required?: string;
+    optional?: string;
+    "persist-credentials"?: boolean;
+  };
   env?: Record<string, string>;
 };
 type Job = { steps?: Step[]; uses?: string };
@@ -96,7 +100,12 @@ export function problems(directory = WORKFLOWS): string[] {
     if (!on.includes("schedule") && !on.includes("workflow_dispatch")) continue;
     for (const [id, job] of Object.entries(workflow.jobs ?? {})) {
       if (!job.steps) continue;
-      const [first, ...rest] = job.steps;
+      const [initial, ...later] = job.steps;
+      const checkout =
+        /^actions\/checkout@[a-f0-9]{40}$/.test(initial?.uses ?? "") &&
+        initial?.with?.["persist-credentials"] === false &&
+        names(JSON.stringify(initial)).size === 0;
+      const [first, ...rest] = checkout ? later : job.steps;
       const reads = names(JSON.stringify(rest));
       const where = `${file} job ${id}`;
       if (first?.uses !== PREFLIGHT) {

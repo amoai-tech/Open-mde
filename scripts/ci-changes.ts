@@ -554,12 +554,21 @@ export function redOutputs(
 ): { outputs: string[]; unanswered: string[] } {
   const rules = rulesOf(workflow);
   const named = failed.filter((name) => name !== "verify");
+  const shardFamily = (name: string) =>
+    name.replace(/\(shard \d+ of \d+\)$/, "(shard N of N)");
+  const matches = (check: string, name: string) =>
+    check === name || shardFamily(check) === shardFamily(name);
   return {
     outputs: rules
-      .filter((rule) => rule.checks.some((check) => named.includes(check)))
+      .filter((rule) =>
+        rule.checks.some((check) => named.some((name) => matches(check, name))),
+      )
       .map((rule) => rule.output),
     unanswered: named.filter(
-      (name) => !rules.some((rule) => rule.checks.includes(name)),
+      (name) =>
+        !rules.some((rule) =>
+          rule.checks.some((check) => matches(check, name)),
+        ),
     ),
   };
 }

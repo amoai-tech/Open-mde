@@ -52,7 +52,13 @@ const needs = (name: string) => [job(name).needs ?? []].flat();
 /** A workflow expression, as the YAML holds it. */
 const expression = (body: string) => `\${{ ${body} }}`;
 /** A job's condition, with its whitespace collapsed, for comparing conditions. */
-const condition = (name: string) => (job(name).if ?? "").replace(/\s+/g, " ");
+const condition = (name: string) => {
+  const actual = (job(name).if ?? "").replace(/\s+/g, " ");
+  const prefix = "github.repository == 'CopilotKit/OpenBot' && (";
+  expect(actual, name).toStartWith(prefix);
+  expect(actual, name).toEndWith(")");
+  return actual.slice(prefix.length, -1);
+};
 
 const RELEASE_FILE_CHECKS =
   "steps.decide.outputs.mode == 'release-files' || steps.decide.outputs.mode == 'tests'";

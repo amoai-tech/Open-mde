@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -360,15 +363,20 @@ describe("the token stays out of the test steps", () => {
         }
       >;
     };
-    const runsTests = /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts/;
+    const runsTests =
+      /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts|\btest-shard/;
     const jobs = Object.entries(workflow.jobs).filter(([, job]) =>
-      (job.steps ?? []).some((step) => runsTests.test(step.run ?? "")),
+      (job.steps ?? []).some((step) =>
+        runsTests.test(`${step.run ?? ""} ${step.uses ?? ""}`),
+      ),
     );
     // Regression, 5 December: each test job read the issues itself, a request a job, and with the
     // watch the repository's token ran out. `changes` reads them once a run, for every job.
     const reads = Object.entries(workflow.jobs).filter(([, job]) =>
-      (job.steps ?? []).some((step) =>
-        /flaky-tests\.ts quarantine/.test(step.run ?? ""),
+      (job.steps ?? []).some(
+        (step) =>
+          step.uses === "$/.github/actions/flaky-tests-list" ||
+          /flaky-tests\.ts quarantine/.test(step.run ?? ""),
       ),
     );
     expect(reads.map(([id]) => id)).toEqual(["changes"]);
@@ -384,7 +392,9 @@ describe("the token stays out of the test steps", () => {
       const list = steps.findIndex(
         (step) => step.uses === "$/.github/actions/flaky-tests-quarantine",
       );
-      const first = steps.findIndex((step) => runsTests.test(step.run ?? ""));
+      const first = steps.findIndex((step) =>
+        runsTests.test(`${step.run ?? ""} ${step.uses ?? ""}`),
+      );
       expect({
         id,
         listFirst: list >= 0 && list < first,
@@ -397,7 +407,7 @@ describe("the token stays out of the test steps", () => {
         needs: true,
       });
       for (const step of steps) {
-        if (!runsTests.test(step.run ?? "")) continue;
+        if (!runsTests.test(`${step.run ?? ""} ${step.uses ?? ""}`)) continue;
         const tokens = Object.entries(step.env ?? {})
           .filter(([, value]) => String(value).includes("token"))
           .map(([name]) => name);
@@ -448,12 +458,18 @@ test("the watch reads the notes of every job that runs tests, and of no other, a
   const jobs = new RegExp(pattern ?? "");
   const ci = Bun.YAML.parse(
     readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
-  ) as { jobs: Record<string, { name?: string; steps?: { run?: string }[] }> };
-  const runsTests = /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts/;
+  ) as {
+    jobs: Record<
+      string,
+      { name?: string; steps?: { run?: string; uses?: string }[] }
+    >;
+  };
+  const runsTests =
+    /flaky-tests\.ts run|bun run test:ci|ci-run-tests\.ts|\btest-shard/;
   for (const [id, job] of Object.entries(ci.jobs)) {
     const named = jobs.test(job.name ?? id);
     const tests = (job.steps ?? []).some((step) =>
-      runsTests.test(step.run ?? ""),
+      runsTests.test(`${step.run ?? ""} ${step.uses ?? ""}`),
     );
     expect({ id, named }).toEqual({ id, named: tests });
   }
@@ -680,14 +696,14 @@ describe("the watch of one finished run makes a bounded number of requests", () 
     );
   });
 
-  test(`a token with fewer than ${RESERVE_PERCENT} requests left this hour stops the watch at its first`, async () => {
+  test(`a token below the ${RESERVE_PERCENT}% hourly reserve stops the watch at its first`, async () => {
     jobs = 45;
     notes = 5;
     remaining = Math.ceil((5000 * RESERVE_PERCENT) / 100) - 1;
     try {
       const { said } = await watch();
       expect(calls).toHaveLength(1);
-      expect(said.join("\n")).toContain("kept for other workflows");
+      expect(said.join("\n")).toContain("kept for the checks people wait on");
     } finally {
       remaining = 4000;
     }

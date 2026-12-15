@@ -13,7 +13,6 @@ import {
   browserTimingsFile,
   ENGINES,
   engineRecord,
-  JOB_BUDGET_MINUTES,
   LONG_BY_DESIGN,
   longestShardMinutes,
   MAX_FILE_MINUTES,
@@ -164,15 +163,23 @@ describe("ci.yml's cross-browser shards", () => {
     for (const file of list) expect(existsSync(join(ROOT, file))).toBe(true);
   });
 
+  const forkBudgets = JSON.parse(
+    readFileSync(join(ROOT, ".github/ci-budgets.json"), "utf8"),
+  );
   for (const engine of ENGINES)
-    test(`no ${engine} shard runs past the ${JOB_BUDGET_MINUTES}-minute job budget by its record`, () => {
+    test(`no ${engine} shard runs past MDE's recorded workflow budget`, () => {
+      const jobBudget =
+        forkBudgets.CI.jobs[
+          `app (real browser, ${engine === "chromium" ? "Chromium" : "WebKit"}) (shard N of N)`
+        ];
+      expect(jobBudget).toBeGreaterThan(0);
       // With three shards Chromium's took 9 to 10 minutes on CI (merge group run 48569718562).
       const longest = longestShardMinutes(
         list,
         recordMinutes(engine, ROOT),
         WEBKIT_SHARDS,
       );
-      expect(longest).toBeLessThanOrEqual(JOB_BUDGET_MINUTES);
+      expect(longest).toBeLessThanOrEqual(jobBudget);
     });
 
   for (const engine of ENGINES)

@@ -59,10 +59,12 @@ jobs:
           sparse-checkout: |
             scripts/flaky-tests.ts
             scripts/flaky-tests-watch.ts
+            scripts/fetch-retry.ts
+            scripts/ci-tick.ts
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.3
+          bun-version: 1.4.5
           no-cache: true
       - name: Flaky tests
         env:

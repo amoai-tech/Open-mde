@@ -58,6 +58,8 @@ const ALLOWED: Record<string, string> = {
   "scripts/model-lock.test.ts": "the lock keeps a retired model refused",
   "scripts/retired-model-ids.test.ts":
     "this guard, which must name the models it looks for",
+  "shared/model-exclusions.json":
+    "MDE explicitly refuses retired models; the exclusion file cannot select a model",
   "shared/model-providers.test.ts":
     "the Responses-API rule by model name, every OpenAI family it has seen",
 };

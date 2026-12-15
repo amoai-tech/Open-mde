@@ -90,7 +90,7 @@ test("a model a provider released yesterday that the lock doesn't know is new, o
  * run on and on the ChatGPT plan's, and the harness asks the plan's list as a Codex client new
  * enough to be given it.
  */
-test("this commit offers gpt-6.3-astra on every OpenAI engine and the ChatGPT plan", async () => {
+test("verified engines offer gpt-6.3-astra; the pinned MDE Mastra engine needs replay proof", async () => {
   const codexClient = codexClientVersion(ROOT);
   expect(codexClient, CODEX_CLIENT_FILE).toBeDefined();
   const { found, errors } = await check({
@@ -99,8 +99,14 @@ test("this commit offers gpt-6.3-astra on every OpenAI engine and the ChatGPT pl
     codexClient,
   });
   expect(errors).toEqual([]);
-  expect(found.filter((row) => row.id === "gpt-6.3-astra")).toEqual([]);
-  for (const engine of openaiEngines)
+  expect(
+    found
+      .filter((row) => row.id === "gpt-6.3-astra")
+      .flatMap((row) => row.hiddenOn),
+  ).toEqual(["agent-mastra"]);
+  for (const engine of openaiEngines.filter(
+    (engine) => engine !== "agent-mastra",
+  ))
     expect(
       MODEL_LOCK.engines[engine]?.providers.openai?.verified,
       engine,

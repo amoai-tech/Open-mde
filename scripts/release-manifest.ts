@@ -853,9 +853,11 @@ export function readReleaseConfiguration(
     "upstreamCommit" in baseline &&
     typeof baseline.upstreamCommit === "string" &&
     "upstreamRepository" in baseline &&
-    (baseline.upstreamRepository === upstreamRepository ||
-      baseline.upstreamRepository ===
-        `https://github.com/${upstreamRepository}.git`)
+    typeof baseline.upstreamRepository === "string" &&
+    (baseline.upstreamRepository.toLowerCase() ===
+      upstreamRepository.toLowerCase() ||
+      baseline.upstreamRepository.toLowerCase() ===
+        `https://github.com/${upstreamRepository}.git`.toLowerCase())
       ? baseline.upstreamCommit
       : undefined;
   const upstreamCommit =

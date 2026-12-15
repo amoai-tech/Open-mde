@@ -1,6 +1,6 @@
 # Build the native web app with the MDE tenant selected. The released server
 # image contains a prebuilt OpenBot-branded app, so copying YAML alone is not enough.
-FROM oven/bun@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288 AS web-build
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS web-build
 WORKDIR /src
 COPY package.json bun.lock tsconfig.base.json ./
 COPY app/package.json app/package.json

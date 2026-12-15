@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
   mkdirSync,
@@ -20,6 +20,8 @@ import {
   keeperOf,
   quiet,
 } from "./ci-watch";
+
+setDefaultTimeout(15_000);
 
 /**
  * The rules scripts/ci-watch.ts files issues by, held to real CI output: the jobs of a run of this

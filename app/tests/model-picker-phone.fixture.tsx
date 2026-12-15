@@ -195,7 +195,7 @@ const catalogue: ModelCatalogue = every
           { id: "gpt-4.1", label: "GPT-4.1", vendor: "openai" },
           // A longer name, as a gateway's alias or a dated release reads.
           {
-            id: "claude-sonnet-4-5-20250929",
+            id: "claude-sonnet-5-5",
             label: "Claude Sonnet 4.5 (September 2025)",
             vendor: "anthropic",
           },

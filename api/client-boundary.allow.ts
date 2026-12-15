@@ -594,12 +594,6 @@ export const ALLOWED: Allowed[] = [
     why: "image registries, never OpenBot's server",
   },
   {
-    file: "scripts/ci-watch.ts",
-    what: "fetch()",
-    rule: "third-party",
-    why: "GitHub Actions job logs from the fixed api.github.com origin, not the OpenBot server",
-  },
-  {
     file: "scripts/fetch-retry.ts",
     what: "fetch()",
     rule: "third-party",

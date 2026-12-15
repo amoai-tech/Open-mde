@@ -21,6 +21,7 @@ import {
 } from "@/lib/embed/session";
 import { inBackground } from "@/lib/in-background";
 import { forgetPersistedReads } from "@/lib/persisted-reads";
+import { teamBotKeys } from "@/lib/team-bots";
 import { forgetThisBrowser } from "@/lib/web-push/mutations";
 import { clearSkin } from "@/skins/store";
 import { authClient } from "./client";
@@ -221,6 +222,8 @@ export function signOutMutationOptions(queryClient: QueryClient) {
       // And each conversation's agent, kept so it could pick its thread up where it left off.
       forgetAgents();
       queryClient.removeQueries({ queryKey: authKeys.all });
+      // Team Bot answers include caller-specific sharing data even within one organization.
+      queryClient.removeQueries({ queryKey: teamBotKeys.all });
     },
   });
 }

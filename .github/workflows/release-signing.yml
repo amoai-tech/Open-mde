@@ -58,9 +58,7 @@ jobs:
   mac:
     name: mac
     if: >-
-      github.repository == 'CopilotKit/OpenBot' && (
-      github.ref == format('refs/heads/release/publish/{0}', inputs.version) &&
-      !contains(inputs.version, '-'))
+      github.repository == 'CopilotKit/OpenBot' && (github.ref == format('refs/heads/release/publish/{0}', inputs.version) && !contains(inputs.version, '-'))
     uses: $/.github/workflows/desktop-macos-signing.yml
     # What the called workflow's jobs ask for: a called job cannot have more than its caller grants,
     # and one that asked for more would stop the call from starting. The write ones are its attach
@@ -91,9 +89,7 @@ jobs:
   windows:
     name: windows
     if: >-
-      github.repository == 'CopilotKit/OpenBot' && (
-      github.ref == format('refs/heads/release/publish/{0}', inputs.version) &&
-      !contains(inputs.version, '-'))
+      github.repository == 'CopilotKit/OpenBot' && (github.ref == format('refs/heads/release/publish/{0}', inputs.version) && !contains(inputs.version, '-'))
     uses: $/.github/workflows/desktop-signing.yml
     # As for `mac`, and `id-token: write` for the signing job's sign-in to Azure Key Vault.
     permissions:

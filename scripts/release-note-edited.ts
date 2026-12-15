@@ -121,11 +121,11 @@ if (import.meta.main) {
       );
       process.exit(0);
     }
-    if (attempt === 18)
+    if (attempt === 3)
       throw new Error(
         "CI did not finish in time to revalidate the edited release note",
       );
-    await Bun.sleep(10_000);
+    await Bun.sleep(60_000);
     completed =
       (
         JSON.parse(gh([`repos/${repository}/actions/runs/${run.id}`])) as {

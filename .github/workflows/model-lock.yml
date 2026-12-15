@@ -173,8 +173,22 @@ jobs:
     if: github.repository == 'CopilotKit/OpenBot' && failure() && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/secrets-preflight
+          sparse-checkout-cone-mode: false
+      - name: Check secret configuration
+        uses: $/.github/actions/secrets-preflight
+        timeout-minutes: 1
+        with:
+          optional: |
+            STAGING_ALERTS_SLACK_WEBHOOK: the existing alert step reports missing webhook and exits without posting
+        env:
+          STAGING_ALERTS_SLACK_WEBHOOK: ${{ secrets.STAGING_ALERTS_SLACK_WEBHOOK != '' }}
       - name: "Post to #staging-alerts"
         env:
           WEBHOOK: ${{ secrets.STAGING_ALERTS_SLACK_WEBHOOK }}

@@ -1052,7 +1052,7 @@ describe("OpenBot Mastra on OpenBot's model gateway", () => {
     },
     {
       wire: "openai",
-      model: "gemini-4-argon",
+      model: "gemini-4-carbon",
       path: "/api/model-provider/v1/chat/completions",
     },
     {

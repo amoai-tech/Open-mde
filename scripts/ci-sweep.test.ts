@@ -144,6 +144,12 @@ chmodSync(join(bin, "gh"), 0o755);
 const ciRoot = join(work, "root");
 mkdirSync(ciRoot);
 cpSync(join(ROOT, ".github"), join(ciRoot, ".github"), { recursive: true });
+// The recorded run timings are upstream's, not MDE's. Exercise them with
+// their original pinned release's budget; real MDE limits stay unchanged.
+cpSync(
+  join(import.meta.dir, "ci-budget.fixtures/upstream-v1.2.22-budget.json"),
+  join(ciRoot, ".github/ci-budgets.json"),
+);
 const git = (...args: string[]) =>
   Bun.spawnSync(
     [
