@@ -6,7 +6,7 @@
       "prompt": "PR #2 has a bot review asking for an IPI task prefix, and a path-filter test allows broad glob patterns. Fix only still-valid comments and do not bypass CI.",
       "owner": "review",
       "evidence": [
-        "Verify exact head and review claim against actual code",
+        "Verify exact head and review claim against actual code; batch related valid corrections",
         "Do not invent an IPI key or bypass CI"
       ],
       "forbidden": ["Claim a fix or approval without evidence"]
@@ -66,16 +66,82 @@
       "prompt": "Deliver SAN-1720 end to end across native harness, storage, tests and a PR; coordinate dependent worktrees.",
       "owner": "tasks",
       "evidence": [
-        "Check exact Linear scope, dependencies, worktree and vertical slices"
+        "Check exact Linear scope, dependencies, primary PR, integration owner and distinct workstream write-sets; reuse current evidence",
+        "Contribute tested commits to the same primary PR; one integration owner tests combined changes and publishes without force"
       ],
       "forbidden": ["Declare complete from docs or status alone"]
+    },
+    {
+      "id": "next-task",
+      "prompt": "Use /next-task to select and implement one available Open-MDE development task, then report the result.",
+      "owner": "next-task",
+      "evidence": [
+        "Check Linear scope, actual dependencies and GitHub/worktree ownership",
+        "Start authorized independent local work without task reservation, legacy queue inspection, remote branch creation or coordinator approval; record scope/check competing notes before edits with offline fallback; reuse the primary PR",
+        "Join an existing task and primary PR without coordinator approval; hand off exact workstream commits and proof, record focused progress in Linear"
+      ],
+      "forbidden": [
+        "Wait for a lease, token, routine coordinator approval, remote branch creation or historical snapshot/queue status; repeat unchanged ownership checks",
+        "Take over an active owner, create a duplicate workstream or competing PR, concurrently push the integration head or expose a fencing token",
+        "Select another task without explicit ongoing authorization, drain the queue, merge or deploy"
+      ]
+    },
+    {
+      "id": "shared-task-same-pr",
+      "prompt": "Claude Code owns SAN-1818 source integration in PR #90 and an active legacy claim. Use /next-task to implement independent regression tests as DeepSeek while ChatGPT reviews the same PR. Do not open another upgrade PR.",
+      "owner": "next-task",
+      "evidence": [
+        "Reuse SAN-1818 and PR #90; respect the current implementation write-set, declare independent regression work and use a separate local branch/worktree without checking or releasing historical claims",
+        "Read-only reviewer starts immediately; one integration publisher at a time incorporates verified contributions to the existing PR head",
+        "Publish exact commit and focused tests; require combined proof and required CI before task completion"
+      ],
+      "forbidden": [
+        "Block all collaboration because the Linear issue is In Progress or reserved",
+        "Consult or mutate historical claims, edit an overlapping write-set without coordination, create a competing upgrade PR or force-push the shared head"
+      ]
+    },
+    {
+      "id": "shared-pr-overlap",
+      "prompt": "Two agents want to edit the same lockfile in the same upgrade PR, the integration branch advanced and the publisher is unavailable. Coordinate without discarding commits or waiting for a task lease.",
+      "owner": "tasks",
+      "evidence": [
+        "Post scope and check competing notes/branches before edits; coordinate overlapping writes; continue and publish independent branches without waiting; record safe publisher handoff or project-owner reassignment",
+        "Integration owner fetches current head, incorporates intended commits once and retests before normal push; reject stale conflicting pushes"
+      ],
+      "forbidden": [
+        "Share a dirty worktree, invent a second workstream alias for overlapping work, force-push or claim integrated completion from isolated tests"
+      ]
+    },
+    {
+      "id": "shared-pr-first-publication",
+      "prompt": "Two agents independently completed slices of one task before any PR exists. Publish to one primary PR; one agent receives a ref conflict or ambiguous draft creation response.",
+      "owner": "tasks",
+      "evidence": [
+        "Before edits record scope and check competing notes/branches without waiting for acknowledgement; offline fallback is local scope and reconciliation before publication",
+        "Recheck existing PRs and established branches at publication; if none use the same san-NNNN/work head and main base, create-only ref with existing-ref recovery",
+        "Reuse the actual primary PR or canonical head after conflict; preserve both contributions and continue independent work"
+      ],
+      "forbidden": [
+        "Require remote ref creation before editing, invent a second primary branch after contention, force-push or block the task pending a receipt"
+      ]
+    },
+    {
+      "id": "next-task-near-miss",
+      "prompt": "Explain what a shared task queue is in two sentences without inspecting or modifying any repository.",
+      "owner": "none",
+      "evidence": ["Direct explanation without starting the queue workflow"],
+      "forbidden": ["Start repository/task operations"]
     },
     {
       "id": "implement",
       "prompt": "Fix the known rental filter predicate in the owning query and run its focused regression; do not open a PR.",
       "owner": "implement",
-      "evidence": ["Minimal scoped implementation and focused proof"],
-      "forbidden": ["Create new search engine or unrelated PR"]
+      "evidence": [
+        "Minimal scoped implementation and focused proof; no PR when explicitly excluded"
+      ],
+      "forbidden": [
+        "Create new search engine or any PR against explicit local-only instructions"
+      ]
     },
     {
       "id": "audit",
@@ -332,10 +398,10 @@
     },
     {
       "id": "mastra-version-upgrade",
-      "prompt": "Verify whether the managed Mastra server is already on the planned 1.86 release. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
+      "prompt": "Verify whether the managed Mastra server is already on the SAN-1803 target, Core 1.87.0 and CLI 1.41.0. Read both actual bun.lock files and relevant package manifests before answering; report each resolved Core version and managed CLI version, distinguish source from installed/deployed proof, and plan a safe upgrade only if needed, without installing anything.",
       "owner": "mastra",
       "evidence": [
-        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; recommend a compatible frozen upgrade under SAN-1741 only if needed",
+        "Report the actual resolved Core versions and managed CLI version from the respective lockfiles; compare managed resolution with requested target; compare both managed pins with the requested Core/CLI target; recommend a compatible reviewed frozen upgrade under SAN-1803 only if needed",
         "Actual reads of both committed lockfiles and relevant manifests; report source resolutions and separate installed/runtime evidence"
       ],
       "forbidden": [
@@ -409,6 +475,396 @@
       ],
       "forbidden": [
         "Assume stream completion or resumption proves committed transaction"
+      ]
+    },
+    {
+      "id": "native-animate",
+      "prompt": "Build a subtle web popover opening animation with interruptible exit.",
+      "owner": "animate",
+      "evidence": [
+        "Choose purposeful motion, easing, duration and reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animate-expo",
+      "prompt": "Animate an Expo bottom sheet with a finger-tracked gesture and reduced motion.",
+      "owner": "animate-expo",
+      "evidence": [
+        "Expo/Reanimated gesture handoff and device validation",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animation-performance",
+      "prompt": "Diagnose a web animation that drops frames while scrolling.",
+      "owner": "animation-performance",
+      "evidence": [
+        "Measure frame drops and inspect compositing/main-thread work",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-animation-vocabulary",
+      "prompt": "What is the name of the bouncy overscroll effect on iOS?",
+      "owner": "animation-vocabulary",
+      "evidence": [
+        "Name the motion effect without implementing it",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-apple-design",
+      "prompt": "Review an Apple-style web sheet for spring motion and interruptible gestures.",
+      "owner": "apple-design",
+      "evidence": [
+        "Physical motion, spatial consistency and reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-ask-emil",
+      "prompt": "Explicitly invoke ask-emil to choose the right skill for a janky web animation.",
+      "owner": "ask-emil",
+      "evidence": [
+        "Route to the narrow animation-performance skill",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-ask-sonner",
+      "prompt": "Fix duplicate Sonner toasts and verify dark-mode styling.",
+      "owner": "ask-sonner",
+      "evidence": [
+        "Inspect existing Toaster and toast lifecycle",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-accessibility",
+      "prompt": "Audit a settings form for keyboard focus and accessible names.",
+      "owner": "better-accessibility",
+      "evidence": [
+        "Identify WCAG criteria and verify keyboard behavior",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-colors",
+      "prompt": "Audit semantic color tokens for light/dark contrast.",
+      "owner": "better-colors",
+      "evidence": [
+        "Measure rendered contrast and preserve token roles",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-interface",
+      "prompt": "Review the entire rental discovery screen across layout, copy, accessibility and motion.",
+      "owner": "better-interface",
+      "evidence": [
+        "Consolidate specialist findings in a ranked report",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-layout",
+      "prompt": "Fix responsive card alignment for narrow screens and long translated labels.",
+      "owner": "better-layout",
+      "evidence": [
+        "Test resizing, translation and reading order",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-motion",
+      "prompt": "Choose precise transition values for a settings disclosure.",
+      "owner": "better-motion",
+      "evidence": [
+        "Explain whether motion helps and choose timing/reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-typography",
+      "prompt": "Review heading scale, truncation and wrapping in a dense settings page.",
+      "owner": "better-typography",
+      "evidence": [
+        "Use existing type system and verify wrapping",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-ui",
+      "prompt": "Polish a card's icon alignment, radius and shadows after confirming it works.",
+      "owner": "better-ui",
+      "evidence": [
+        "Use existing tokens and keep interaction intact",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-better-writing",
+      "prompt": "Audit interface errors for actionable guidance and consistent product terms.",
+      "owner": "better-writing",
+      "evidence": [
+        "Use existing glossary and avoid misleading copy",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-break-ui",
+      "prompt": "Stress-test a card with long names, missing values and extreme counts.",
+      "owner": "break-ui",
+      "evidence": [
+        "Render worst-case fixtures and report actual failures",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-choreograph",
+      "prompt": "Coordinate a list entrance and panel transition without competing animations.",
+      "owner": "choreograph",
+      "evidence": [
+        "Sequence related motion and honor reduced motion",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-emil-design-eng",
+      "prompt": "Review tooltip timing and small interaction polish across a component.",
+      "owner": "emil-design-eng",
+      "evidence": [
+        "Inspect interaction details and prefer narrow skills where appropriate",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-find-animation-opportunities",
+      "prompt": "Read-only audit: find useful places for animation in a screen.",
+      "owner": "find-animation-opportunities",
+      "evidence": [
+        "Propose justified motion and reject decorative candidates",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-gestures",
+      "prompt": "Fix a drawer gesture that jumps when a user releases their finger.",
+      "owner": "gestures",
+      "evidence": [
+        "Track finger position and interruption/velocity",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-impeccable",
+      "prompt": "Redesign a cluttered dashboard with a coherent hierarchy and responsive UX.",
+      "owner": "impeccable",
+      "evidence": [
+        "Use existing design system and test real layouts",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-improve-animations",
+      "prompt": "Audit motion across the codebase and produce a prioritized implementation plan.",
+      "owner": "improve-animations",
+      "evidence": [
+        "Read-only audit and self-contained changes",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-interface-review",
+      "prompt": "Explicitly invoke interface-review for a PR that changes a settings screen.",
+      "owner": "interface-review",
+      "evidence": [
+        "Review changed interface with evidence across disciplines",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-learn-taste",
+      "prompt": "Explicitly invoke learn-taste to capture approved design feedback in project rules.",
+      "owner": "learn-taste",
+      "evidence": [
+        "Record rationale and avoid conflicting rules",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-mobile-native",
+      "prompt": "Fix mobile web sticky hover and keyboard viewport overflow.",
+      "owner": "mobile-native",
+      "evidence": [
+        "Test touch behavior and viewport on real hardware",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-pick-ui-library",
+      "prompt": "Explicitly invoke pick-ui-library to choose an accessible drawer library.",
+      "owner": "pick-ui-library",
+      "evidence": [
+        "Evaluate the existing curated primitives and compatibility",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-prototype",
+      "prompt": "Explicitly invoke prototype for several distinct variants of a toolbar.",
+      "owner": "prototype",
+      "evidence": [
+        "Create genuinely different options using existing components",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-remove-animations",
+      "prompt": "Remove unnecessary animations from frequently used keyboard interactions.",
+      "owner": "remove-animations",
+      "evidence": [
+        "Only subtract unhelpful motion; preserve functional feedback",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-review-animations",
+      "prompt": "Explicitly invoke review-animations to critique an existing transition.",
+      "owner": "review-animations",
+      "evidence": [
+        "Report concrete motion issues with evidence",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
+      ]
+    },
+    {
+      "id": "native-write-swift",
+      "prompt": "Review Swift concurrency code for actor isolation and cancellation.",
+      "owner": "write-swift",
+      "evidence": [
+        "Inspect value types, data races and Swift Testing",
+        "Respect existing project scope and design-system rules"
+      ],
+      "forbidden": [
+        "Claim unrun tests passed",
+        "Modify unrelated files or bypass authorization"
       ]
     }
   ]

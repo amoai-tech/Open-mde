@@ -4,9 +4,14 @@ import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page } from "playwright-core";
 import { compile } from "tailwindcss";
 import { getGetBotResponseMock } from "@/lib/api/generated/bots/bots.msw";
+import { expectSettled } from "../../tests/support/settled-read";
+import { endWaitsAfterAll } from "../../tests/support/wait-until";
 import { personBody } from "./accounts-api";
 import { botGrantsBody } from "./bot-grants-api";
+import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
+import { addStyle } from "./page-style";
+import { isPhoenixFrame } from "./phoenix-frame";
 import { test } from "./renderer-crash";
 
 /**
@@ -38,7 +43,6 @@ const engines = (process.env.OPENBOT_APP_ENGINES ?? "chromium")
 )[];
 
 const APP = join(import.meta.dir, "..");
-const origin = () => `http://127.0.0.1:${port}`;
 const ORGANIZATION = "/api/v2/organizations/default";
 const PICTURE = readFileSync(join(APP, "src", "assets", "openbot-logo.png"));
 const REPLY = "Go with the ledger direction, but warmer";
@@ -67,15 +71,18 @@ const THREADS: Record<string, { asked: string; answer: string }> = {
   },
 };
 
-let port = 0;
-let server: ReturnType<typeof Bun.serve> | undefined;
-/** Every upload and every removal the page asked the server for, per test. */
-let uploads: string[] = [];
-let removals: string[] = [];
-const stored = new Map<
-  string,
-  { name: string; mimeType: string; bytes: ArrayBuffer }
->();
+/**
+ * One test's server: its own port, and every upload and every removal its page asked for. Each test
+ * has its own, so the tests run side by side (`bun test --concurrent`) without reading each other's.
+ */
+type Lane = {
+  port: number;
+  origin: string;
+  uploads: string[];
+  removals: string[];
+  stored: Map<string, { name: string; mimeType: string; bytes: ArrayBuffer }>;
+  stop: () => void;
+};
 
 type Frame = [string | null, string | null, string, string, unknown];
 
@@ -119,7 +126,9 @@ function replay(
 async function answer(
   request: Request,
   path: string,
+  lane: Lane,
 ): Promise<Response | undefined> {
+  const { port, stored, uploads, removals } = lane;
   const upload = path.match(/\/conversations\/([^/]+)\/attachments$/);
   if (upload && request.method === "POST") {
     const form = await request.formData();
@@ -335,7 +344,7 @@ function html(theme: string): string {
   return `<!doctype html><html lang="en" class="${theme}" style="color-scheme: ${theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head><body><div id="root"></div><script type="module" src="/conversation.js"></script></body></html>`;
 }
 
-async function reply(request: Request): Promise<Response> {
+async function reply(request: Request, lane: Lane): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   if (path === "/conversation.js")
@@ -344,7 +353,7 @@ async function reply(request: Request): Promise<Response> {
     });
   if (path.startsWith("/files/")) {
     const font = join(
-      packageDir("@fontsource-variable/figtree"),
+      packageDir("@fontsource-variable/inter"),
       "files",
       path.split("/").pop() ?? "",
     );
@@ -352,7 +361,7 @@ async function reply(request: Request): Promise<Response> {
   }
   if (path.startsWith("/api/")) {
     return (
-      (await answer(request, path)) ??
+      (await answer(request, path, lane)) ??
       Response.json({ detail: "Not found." }, { status: 404 })
     );
   }
@@ -361,9 +370,14 @@ async function reply(request: Request): Promise<Response> {
   });
 }
 
-beforeAll(async () => {
-  if (!asked) return;
-  server = Bun.serve<{ open: boolean }>({
+/** A server of the test's own: the app's page, its API and the thread's gateway. */
+function serve(): Lane {
+  const lane: Omit<Lane, "port" | "origin" | "stop"> = {
+    uploads: [],
+    removals: [],
+    stored: new Map(),
+  };
+  const server = Bun.serve<{ open: boolean }>({
     hostname: "127.0.0.1",
     port: 0,
     fetch(request, bun) {
@@ -371,13 +385,14 @@ beforeAll(async () => {
         return bun.upgrade(request, { data: { open: true } })
           ? undefined
           : new Response("upgrade failed", { status: 400 });
-      return reply(request);
+      return reply(request, served);
     },
     websocket: {
       close(socket) {
         socket.data.open = false;
       },
       message(socket, message) {
+        if (!isPhoenixFrame(message)) return;
         const [joinRef, ref, topic, name] = JSON.parse(
           String(message),
         ) as Frame;
@@ -398,7 +413,18 @@ beforeAll(async () => {
       },
     },
   });
-  port = server.port ?? 0;
+  const port = server.port ?? 0;
+  const served: Lane = {
+    ...lane,
+    port,
+    origin: `http://127.0.0.1:${port}`,
+    stop: () => server.stop(true),
+  };
+  return served;
+}
+
+beforeAll(async () => {
+  if (!asked) return;
   script = await bundle();
   const playwright = await import("playwright-core");
   for (const engine of engines) {
@@ -413,8 +439,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const browser of browsers.values()) await browser.close();
-  server?.stop(true);
-});
+}, BROWSER_TEARDOWN_MS);
 
 async function shoot(page: Page, step: string, name: string) {
   if (!shots) return;
@@ -424,7 +449,7 @@ async function shoot(page: Page, step: string, name: string) {
       ...element.classList,
     ]),
   );
-  await page.addStyleTag({ content: await stylesheet([...new Set(classes)]) });
+  await addStyle(page, await stylesheet([...new Set(classes)]));
   // The stylesheet lands after the page drew: the strip opens and the fonts load, then it is still.
   await still(page);
   await page.screenshot({
@@ -439,7 +464,7 @@ const message = (page: Page) =>
 async function draftShown(page: Page) {
   await page.getByRole("button", { name: "Remove brief.png" }).waitFor();
   await page.getByRole("button", { name: "Remove notes.txt" }).waitFor();
-  expect(await message(page).innerText()).toContain(REPLY);
+  await expectSettled(() => message(page).innerText()).toContain(REPLY);
   // Send opens only once nothing is still uploading.
   await page.waitForFunction(
     () =>
@@ -458,32 +483,96 @@ async function switchTo(page: Page, summary: string) {
     .click();
 }
 
-describe.skipIf(!asked)("an unsent reply stays with its conversation", () => {
-  for (const engine of engines)
-    for (const theme of ["light", "dark"] as const)
-      test(`the reply and its files come back after switching and after a reload, in ${engine}, ${theme}`, async () => {
-        uploads = [];
-        removals = [];
-        stored.clear();
+describe.concurrent.skipIf(!asked)(
+  "an unsent reply stays with its conversation",
+  () => {
+    endWaitsAfterAll();
+    for (const engine of engines)
+      for (const theme of ["light", "dark"] as const)
+        test(`the reply and its files come back after switching and after a reload, in ${engine}, ${theme}`, async () => {
+          const lane = serve();
+          const browser = browsers.get(engine);
+          if (!browser) throw new Error(`no ${engine}`);
+          const context = await browser.newContext({
+            viewport: { width: 1280, height: 800 },
+            colorScheme: theme,
+            reducedMotion: "reduce",
+          });
+          const page = await context.newPage();
+          page.on("pageerror", (error) => console.error(error));
+          const name = `${engine}-${theme}`;
+          try {
+            await page.goto(
+              `${lane.origin}/channel/design-conversation?theme=${theme}`,
+            );
+            await page
+              .getByText(THREADS["design-thread"].answer)
+              .waitFor({ timeout: 15_000 });
+
+            // Type a reply and attach a picture and a text file, and leave it unsent.
+            await message(page).click();
+            await page.keyboard.type(REPLY);
+            await page.locator('input[type="file"]').setInputFiles([
+              { name: "brief.png", mimeType: "image/png", buffer: PICTURE },
+              {
+                name: "notes.txt",
+                mimeType: "text/plain",
+                buffer: Buffer.from("Warmer palette."),
+              },
+            ]);
+            await draftShown(page);
+            await shoot(page, "1-typed", name);
+
+            // Another conversation: its own box, empty.
+            await switchTo(page, "Meeting notes");
+            await page.getByText("Here are the notes.").first().waitFor();
+            await expectSettled(async () =>
+              (await message(page).innerText()).trim(),
+            ).toBe("");
+            await expectSettled(() =>
+              page.getByRole("button", { name: /^Remove / }).count(),
+            ).toBe(0);
+            await shoot(page, "2-other", name);
+
+            // Back: the reply and both files, as they were left.
+            await switchTo(page, "Three landing page directions");
+            await draftShown(page);
+            await shoot(page, "3-back", name);
+
+            // A reload: still there.
+            await page.reload();
+            await page
+              .getByText(THREADS["design-thread"].answer)
+              .waitFor({ timeout: 15_000 });
+            await draftShown(page);
+            await shoot(page, "4-reloaded", name);
+
+            // Each file went up once, and nothing gave a file back while the draft held it.
+            expect(lane.uploads.sort()).toEqual(["brief.png", "notes.txt"]);
+            expect(lane.removals).toEqual([]);
+          } finally {
+            await context.close();
+            lane.stop();
+          }
+        }, 120_000);
+
+    /*
+     * The box with no conversation yet uploads nothing until the first message makes one, so its
+     * files live only in this tab; a reload reads them back from the browser's own storage.
+     */
+    for (const engine of engines)
+      test(`the first message's words and picked files come back after a reload, in ${engine}`, async () => {
+        const lane = serve();
         const browser = browsers.get(engine);
         if (!browser) throw new Error(`no ${engine}`);
         const context = await browser.newContext({
           viewport: { width: 1280, height: 800 },
-          colorScheme: theme,
           reducedMotion: "reduce",
         });
         const page = await context.newPage();
         page.on("pageerror", (error) => console.error(error));
-        const name = `${engine}-${theme}`;
         try {
-          await page.goto(
-            `${origin()}/channel/design-conversation?theme=${theme}`,
-          );
-          await page
-            .getByText(THREADS["design-thread"].answer)
-            .waitFor({ timeout: 15_000 });
-
-          // Type a reply and attach a picture and a text file, and leave it unsent.
+          await page.goto(`${lane.origin}/home`);
           await message(page).click();
           await page.keyboard.type(REPLY);
           await page.locator('input[type="file"]').setInputFiles([
@@ -495,74 +584,235 @@ describe.skipIf(!asked)("an unsent reply stays with its conversation", () => {
             },
           ]);
           await draftShown(page);
-          await shoot(page, "1-typed", name);
-
-          // Another conversation: its own box, empty.
-          await switchTo(page, "Meeting notes");
-          await page.getByText("Here are the notes.").first().waitFor();
-          expect((await message(page).innerText()).trim()).toBe("");
-          expect(
-            await page.getByRole("button", { name: /^Remove / }).count(),
-          ).toBe(0);
-          await shoot(page, "2-other", name);
-
-          // Back: the reply and both files, as they were left.
-          await switchTo(page, "Three landing page directions");
-          await draftShown(page);
-          await shoot(page, "3-back", name);
-
-          // A reload: still there.
+          // Give the browser's storage its write before the page goes.
+          await page.waitForTimeout(300);
           await page.reload();
-          await page
-            .getByText(THREADS["design-thread"].answer)
-            .waitFor({ timeout: 15_000 });
           await draftShown(page);
-          await shoot(page, "4-reloaded", name);
-
-          // Each file went up once, and nothing gave a file back while the draft held it.
-          expect(uploads.sort()).toEqual(["brief.png", "notes.txt"]);
-          expect(removals).toEqual([]);
+          await shoot(page, "5-home-reloaded", engine);
+          expect(lane.uploads).toEqual([]);
         } finally {
           await context.close();
+          lane.stop();
         }
       }, 120_000);
+  },
+);
 
-  /*
-   * The box with no conversation yet uploads nothing until the first message makes one, so its
-   * files live only in this tab; a reload reads them back from the browser's own storage.
-   */
+/** Style the actual native panel before measuring its layout or hit targets. */
+async function stylePanel(page: Page) {
+  const classes = await page.evaluate(() =>
+    [...document.querySelectorAll("[class]")].flatMap((node) => [
+      ...node.classList,
+    ]),
+  );
+  await page.addStyleTag({ content: await stylesheet([...new Set(classes)]) });
+  await still(page);
+}
+
+const detailClose = (page: Page) =>
+  page.locator('[data-slot="detail-pane"] button[aria-label="Close details"]');
+const panelTrigger = (page: Page) =>
+  page.getByRole("button", { name: "Open test details" });
+
+async function assertClosedFocus(page: Page) {
+  const close = detailClose(page);
+  await close.waitFor({ state: "attached" });
+  expect(
+    await close.evaluate((node) => {
+      (node as HTMLElement).focus();
+      return document.activeElement === node;
+    }),
+  ).toBe(false);
+}
+
+async function assertClosedTraversal(page: Page) {
+  await assertClosedFocus(page);
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await panelTrigger(page).focus();
+    for (let step = 0; step < 12; step++) {
+      await page.keyboard.press(key);
+      expect(
+        await detailClose(page).evaluate((node) =>
+          node.contains(document.activeElement),
+        ),
+      ).toBe(false);
+    }
+  }
+}
+
+async function observeClosing(page: Page) {
+  // Register the observer before the keyboard event to avoid a race with React's update.
+  await detailClose(page).evaluate((node) => {
+    const pane = node.closest('[data-slot="detail-pane"]')!;
+    // react-resizable-panels v4 inserts an inner layout div. The outer panel
+    // owns the animated flex width and inert attribute, not that inner div.
+    const animated = pane.closest('[data-slot="resizable-panel"]')!;
+    const before = animated.getBoundingClientRect();
+    // Sample inside the visible right edge of the wrapper, not the clipped close button.
+    const x = Math.min(before.right, innerWidth) - 4;
+    const y = Math.max(before.top, 0) + 24;
+    const beforeHit = pane.contains(document.elementFromPoint(x, y));
+    const observer = new MutationObserver(() => {
+      if (!animated.hasAttribute("inert")) return;
+      const box = animated.getBoundingClientRect();
+      const visible =
+        x >= box.left && x < box.right && y >= box.top && y < box.bottom;
+      animated.setAttribute(
+        "data-test-transition",
+        JSON.stringify({
+          width: box.width,
+          beforeHit,
+          visible,
+          focusInside: pane.contains(document.activeElement),
+          hitInside: pane.contains(document.elementFromPoint(x, y)),
+        }),
+      );
+      observer.disconnect();
+    });
+    observer.observe(animated, {
+      attributes: true,
+      attributeFilter: ["inert"],
+    });
+  });
+}
+
+async function closeDesktopDetails(page: Page, motion: string) {
+  const close = page.getByRole("button", { name: "Close details" });
+  await expectSettled(async () => await close.isVisible()).toBe(true);
+  await close.focus();
+  expect(await close.evaluate((node) => document.activeElement === node)).toBe(
+    true,
+  );
+  await observeClosing(page);
+  await page.keyboard.press("Enter");
+  const transitionNode = page.locator("[data-test-transition]");
+  await transitionNode.waitFor({ state: "attached" });
+  const transition = JSON.parse(
+    (await transitionNode.getAttribute("data-test-transition"))!,
+  );
+  expect(transition.focusInside).toBe(false);
+  expect(transition.hitInside).toBe(false);
+  expect(transition.beforeHit).toBe(true);
+  if (motion === "no-preference") {
+    expect(transition.width).toBeGreaterThan(0);
+    expect(transition.visible).toBe(true);
+  }
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) =>
+        document.activeElement ===
+        node.closest('[data-slot="resizable-panel"]'),
+    ),
+  ).toBe(true);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
+}
+
+async function closeViaOwner(page: Page) {
+  await panelTrigger(page).click();
+  await page.getByRole("button", { name: "Record action" }).focus();
+  expect(
+    await page
+      .getByRole("button", { name: "Record action" })
+      .evaluate((node) => document.activeElement === node),
+  ).toBe(true);
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) =>
+        document.activeElement ===
+        node.closest('[data-slot="resizable-panel"]'),
+    ),
+  ).toBe(true);
+  await panelTrigger(page).click();
+  await page.getByText("Selected record").waitFor();
+  await message(page).focus();
+  await page.goBack();
+  await page.getByText("Selected record").waitFor({ state: "hidden" });
+  await still(page);
+  expect(
+    await message(page).evaluate((node) => document.activeElement === node),
+  ).toBe(true);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
+}
+
+async function assertPanelDraft(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
+  await expectSettled(async () => await message(page).count()).toBe(1);
+}
+
+async function resizeAndCloseDetails(page: Page, name: string) {
+  await panelTrigger(page).focus();
+  await panelTrigger(page).click();
+  await page.getByText("Selected record").waitFor();
+  await stylePanel(page);
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.getByRole("dialog", { name: "Test details" }).waitFor();
+    await stylePanel(page);
+    expect(
+      await page
+        .getByRole("dialog", { name: "Test details" })
+        .evaluate((node) => node.contains(document.activeElement)),
+    ).toBe(true);
+    await assertPanelDraft(page);
+    await shoot(page, `panel-${width}`, name);
+  }
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("dialog", { name: "Test details" })
+    .waitFor({ state: "hidden" });
+  await expectSettled(async () => await message(page).innerText()).toBe(REPLY);
+  await still(page);
+  expect(
+    await panelTrigger(page).evaluate(
+      (node) => node === document.activeElement,
+    ),
+  ).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await assertClosedFocus(page);
+  await assertPanelDraft(page);
+  await shoot(page, "panel-1440", name);
+}
+
+describe.skipIf(!asked)("shared native details preserve the composer", () => {
   for (const engine of engines)
-    test(`the first message's words and picked files come back after a reload, in ${engine}`, async () => {
-      uploads = [];
-      const browser = browsers.get(engine);
-      if (!browser) throw new Error(`no ${engine}`);
-      const context = await browser.newContext({
-        viewport: { width: 1280, height: 800 },
-        reducedMotion: "reduce",
-      });
-      const page = await context.newPage();
-      page.on("pageerror", (error) => console.error(error));
-      try {
-        await page.goto(`${origin()}/home`);
-        await message(page).click();
-        await page.keyboard.type(REPLY);
-        await page.locator('input[type="file"]').setInputFiles([
-          { name: "brief.png", mimeType: "image/png", buffer: PICTURE },
-          {
-            name: "notes.txt",
-            mimeType: "text/plain",
-            buffer: Buffer.from("Warmer palette."),
-          },
-        ]);
-        await draftShown(page);
-        // Give the browser's storage its write before the page goes.
-        await page.waitForTimeout(300);
-        await page.reload();
-        await draftShown(page);
-        await shoot(page, "5-home-reloaded", engine);
-        expect(uploads).toEqual([]);
-      } finally {
-        await context.close();
-      }
-    }, 120_000);
+    for (const theme of ["light", "dark"] as const)
+      for (const motion of ["reduce", "no-preference"] as const)
+        test(`closed details cannot receive focus and resize preserves the draft, ${engine}, ${theme}, ${motion}`, async () => {
+          const browser = browsers.get(engine);
+          if (!browser) throw new Error(`no ${engine}`);
+          const lane = serve();
+          const context = await browser.newContext({
+            viewport: { width: 1440, height: 800 },
+            colorScheme: theme,
+            reducedMotion: motion,
+          });
+          const page = await context.newPage();
+          try {
+            await page.goto(`${lane.origin}/panel-test?theme=${theme}`);
+            await panelTrigger(page).waitFor();
+            await stylePanel(page);
+            await panelTrigger(page).focus();
+            await assertClosedTraversal(page);
+            await message(page).fill(REPLY);
+            await panelTrigger(page).click();
+            await page.getByText("Selected record").waitFor();
+            await stylePanel(page);
+            await closeDesktopDetails(page, motion);
+            await closeViaOwner(page);
+            await resizeAndCloseDetails(page, `${engine}-${theme}-${motion}`);
+          } finally {
+            await context.close();
+            lane.stop();
+          }
+        }, 120_000);
 });

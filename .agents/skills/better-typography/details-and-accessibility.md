@@ -1,0 +1,1 @@
+../../../.claude/skills/better-typography/details-and-accessibility.md

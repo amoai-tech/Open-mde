@@ -10,8 +10,15 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Responder, fakeProvider } from "./fake-provider.ts";
-import { conversation, run, WEATHER_TOOL, withEngine } from "./helpers.ts";
+import { fakeProvider, type Responder } from "./fake-provider.ts";
+import {
+  conversation,
+  run,
+  threadAfter,
+  WEATHER_TOOL,
+  withEngine,
+} from "./helpers.ts";
+import { assertKeepsAllThinking } from "./kept-thinking.ts";
 
 const BETA = "thinking-display-updates-2026-08-18";
 const CONTEXT_EDITING_BETA = "context-management-2025-06-27";
@@ -37,7 +44,12 @@ const reasoned = {
   ],
 };
 
-test("Claude that writes progress updates is asked for their text, beside its effort and context editing; every other model as before", async () => {
+/*
+ * Every Claude route keeps Claude Code's rule (`room_rules.claude_code`): nothing cleared mid-run, so
+ * Anthropic is never asked to clear, on any Claude model; a Claude that thinks carries Claude Code's
+ * one edit, every earlier thought kept, and one that doesn't think carries none.
+ */
+test("Claude that writes progress updates is asked for their text, beside its effort and only the kept-thinking edit; every other model as before", async () => {
   const provider = await fakeProvider(() => ({ text: "ok" }));
   const writes = [
     "claude-opus-5-5",
@@ -73,15 +85,19 @@ test("Claude that writes progress updates is asked for their text, beside its ef
       assert.deepEqual(body.output_config, { effort: "xhigh" }, model);
       const betas = String(headers["anthropic-beta"] ?? "").split(",");
       assert.ok(betas.includes(BETA), `${model}: ${betas}`);
-      assert.ok(betas.includes(CONTEXT_EDITING_BETA), `${model}: ${betas}`);
-      assert.ok(body.context_management, model);
+      assertKeepsAllThinking(sent[index]!, model);
     }
     for (const [index, [model, type]] of before.entries()) {
-      const { body, headers } = sent[writes.length + index]!;
+      const request = sent[writes.length + index]!;
+      const { body, headers } = request;
       assert.deepEqual(body.thinking, type ? { type } : undefined, model);
       const betas = String(headers["anthropic-beta"] ?? "").split(",");
       assert.ok(!betas.includes(BETA), `${model}: ${betas}`);
-      assert.ok(betas.includes(CONTEXT_EDITING_BETA), `${model}: ${betas}`);
+      if (type) assertKeepsAllThinking(request, model);
+      else {
+        assert.ok(!betas.includes(CONTEXT_EDITING_BETA), `${model}: ${betas}`);
+        assert.equal(body.context_management, undefined, model);
+      }
     }
   } finally {
     await provider.close();
@@ -122,11 +138,13 @@ test("A progress update is one line of the step's words before its call; an empt
       starts[0]!.messageId,
       events[at("TOOL_CALL_START")]!.parentMessageId,
     );
-    // The run's snapshot keeps the line, so it is still there once the run ends.
-    const snapshot = events.findLast(
-      (event) => event.type === "MESSAGES_SNAPSHOT",
-    )?.messages as { role: string; content?: string; toolCalls?: unknown[] }[];
-    const step = snapshot.at(-1)!;
+    // The caller's thread keeps the line, so it is still there once the run ends.
+    const thread = (await threadAfter(ask("claude-opus-5-5"), events)) as {
+      role: string;
+      content?: string;
+      toolCalls?: unknown[];
+    }[];
+    const step = thread.at(-1)!;
     assert.equal(step.role, "assistant");
     assert.equal(step.content, LINE);
     assert.equal(step.toolCalls?.length, 1);
@@ -149,10 +167,15 @@ test("A model not asked for progress updates shows no thinking, as before", asyn
     assert.ok(
       !result.events.some((event) => event.type.startsWith("TEXT_MESSAGE")),
     );
-    const snapshot = result.events.findLast(
-      (event) => event.type === "MESSAGES_SNAPSHOT",
-    )?.messages as { content?: string }[];
-    assert.equal(snapshot.at(-1)!.content, "");
+    // The step is its call alone, with no words.
+    const thread = (await threadAfter(ask("claude-opus-5"), result.events)) as {
+      role: string;
+      content?: string;
+      toolCalls?: unknown[];
+    }[];
+    assert.equal(thread.at(-1)!.role, "assistant");
+    assert.ok(!thread.at(-1)!.content);
+    assert.equal(thread.at(-1)!.toolCalls?.length, 1);
   } finally {
     await provider.close();
   }
@@ -227,11 +250,13 @@ test("Claude behind a proxy that refuses the progress updates' beta: asked as be
       }
     });
     assert.equal(provider.requests.length, 3, "refused once, not every run");
-    for (const { body, headers } of provider.requests.slice(1)) {
+    for (const request of provider.requests.slice(1)) {
+      const { body, headers } = request;
       assert.deepEqual(body.thinking, { type: "adaptive" });
       const betas = String(headers["anthropic-beta"] ?? "");
       assert.ok(!betas.includes(BETA));
-      assert.ok(betas.includes(CONTEXT_EDITING_BETA), "context editing stays");
+      // Nothing else changes: still only Claude Code's kept-thinking edit, by its rule.
+      assertKeepsAllThinking(request);
     }
   } finally {
     await provider.close();

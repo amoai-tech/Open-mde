@@ -5,6 +5,14 @@ import { parse } from "yaml";
 
 const directory = join(import.meta.dir, "..", "examples", "mde");
 const read = (file: string) => readFileSync(join(directory, file), "utf8");
+// Mirror the documented native package interpolation for these settings.
+const agentsFor = (env: Record<string, string> = {}) =>
+  parse(
+    read("agents.yaml").replace(
+      /\$\{([A-Z_]+):-([^}]*)\}/g,
+      (_match, name: string, fallback: string) => env[name] || fallback,
+    ),
+  ).agents;
 const slugs = [
   "rentals",
   "compare",
@@ -23,18 +31,43 @@ test("MDE seeds exactly one branded Bot and ten linked unique skills", () => {
     id: "mde",
     product_name: "MDE AI",
   });
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   expect(agents).toHaveLength(1);
   expect(agents[0]).toMatchObject({
     id: "ask-mde",
     name: "Ask MDE",
     type: "built-in",
+    role_description:
+      "Discover and manage apartments, events, restaurants, local experiences and bookings.",
   });
+  expect(agents[0].system_prompt).not.toBe(agents[0].role_description);
   expect([...agents[0].skills].sort()).toEqual([...slugs].sort());
   expect(skills.map((skill: { slug: string }) => skill.slug).sort()).toEqual(
     [...slugs].sort(),
   );
+});
+
+test("native Mastra opt-in retains the same Ask MDE identity, guidance and skills", () => {
+  const [baseline] = agentsFor();
+  const endpoint = "http://mde-mastra.railway.internal:4213";
+  const remote = agentsFor({
+    MDE_ASK_MDE_AGENT_TYPE: "remote-mastra",
+    PICKED_HARNESS_URL: endpoint,
+  });
+  expect(remote).toHaveLength(1);
+  expect(remote[0]).toMatchObject({
+    id: baseline.id,
+    name: baseline.name,
+    type: "remote-mastra",
+    endpoint,
+    remote_agent_id: "ask-mde",
+    skills: baseline.skills,
+    role_description: baseline.role_description,
+    system_prompt: baseline.system_prompt,
+  });
+  expect(remote[0].system_prompt).toContain("Use native render_ui by default");
+  expect(remote[0].system_prompt).toContain("Never invent listings");
 });
 
 test("MDE package does not declare unconnected business tools or knowledge", () => {
@@ -44,9 +77,7 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
       expect(skill.tools).toEqual([]);
     } else {
       for (const tool of skill.tools) {
-        expect(["exa/web_search_exa", "firecrawl/firecrawl_scrape"]).toContain(
-          tool,
-        );
+        expect(["@research/search", "@research/fetch"]).toContain(tool);
       }
     }
   }
@@ -58,8 +89,65 @@ test("MDE package does not declare unconnected business tools or knowledge", () 
   });
 });
 
+test("MDE selects GPT-6 Luna consistently through native deployment settings", () => {
+  const model = parse(read("model.yaml")).model;
+  expect(model).toMatchObject({
+    provider: "openai",
+    default_model: "gpt-6-luna",
+  });
+  expect(read("Dockerfile")).toContain(
+    `ENV BOT_PROVIDER=${model.provider} BOT_MODEL=${model.default_model}`,
+  );
+  expect(read(".env.example")).toContain(
+    `BOT_PROVIDER=${model.provider}\nBOT_MODEL=${model.default_model}\n`,
+  );
+});
+
+test("Railway gateway guidance stays consistent without activating remote tools in local QA", () => {
+  const env = read(".env.example");
+  const model = parse(read("model.yaml")).model;
+  const active = env.split("\n").filter((line) => /^[A-Z_]+=/.test(line));
+  expect(active.filter((line) => line.startsWith("BOT_PROVIDER="))).toEqual([
+    `BOT_PROVIDER=${model.provider}`,
+  ]);
+  expect(active.filter((line) => line.startsWith("BOT_MODEL="))).toEqual([
+    `BOT_MODEL=${model.default_model}`,
+  ]);
+  expect(active.filter((line) => line.startsWith("OPENAI_API_KEY="))).toEqual([
+    "OPENAI_API_KEY=",
+  ]);
+  expect(active).toContain("OPENBOT_SINGLE_USER=true");
+  expect(
+    active.some((line) =>
+      /^(OPENAI_BASE_URL|MODEL_GATEWAY_TOKEN|MANAGED_AGENT_TOKEN|PICKED_HARNESS_URL|MDE_ASK_MDE_ENABLED)=/.test(
+        line,
+      ),
+    ),
+  ).toBe(false);
+  expect(env).toContain(
+    "# PICKED_HARNESS_IMAGE=ghcr.io/copilotkit/openbot-agent-mastra",
+  );
+  expect(env).toContain(
+    "# AGENT_ENDPOINT_ALLOWED_HOSTS=mde-mastra.railway.internal:4213",
+  );
+  expect(env).toContain(
+    `# MANAGED_AGENT_TOKEN=\${{mde-openbot.MANAGED_AGENT_TOKEN}}`,
+  );
+  expect(env).toContain(
+    "# PICKED_HARNESS_URL=http://mde-mastra.railway.internal:4213",
+  );
+  expect(env).toContain(
+    "# OPENAI_BASE_URL=http://mde-openbot.railway.internal:3001/api/model-provider/v1",
+  );
+  expect(env).toContain(
+    `# OPENAI_API_KEY=\${{mde-openbot.MODEL_GATEWAY_TOKEN}}`,
+  );
+  expect(env).toContain(
+    `# MODEL_GATEWAY_TOKEN=\${{mde-openbot.MODEL_GATEWAY_TOKEN}}`,
+  );
+});
 test("Ask MDE prefers native visual replies with a text fallback and all ten skill compositions", () => {
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
   expect(prompt).toContain("Use native render_ui by default");
@@ -93,7 +181,7 @@ test("Ask MDE prefers native visual replies with a text fallback and all ten ski
 });
 
 test("Ask MDE avoids nonfunctional filters and untrusted inline media", () => {
-  const { agents } = parse(read("agents.yaml"));
+  const agents = agentsFor();
   const { skills } = parse(read("skills.yaml"));
   const prompt: string = agents[0].system_prompt;
   expect(prompt).toContain("Never embed arbitrary external image URLs");
@@ -135,4 +223,30 @@ test("MDE image pins upstream and explicitly selects its own tenant", () => {
   expect(dockerfile).toContain(
     "COPY --from=web-build /src/app/dist/ /app/app/dist/",
   );
+});
+
+test("MDE requests complete native card operations and checks rejection receipts", () => {
+  const [agent] = agentsFor();
+  const { skills } = parse(read("skills.yaml"));
+  const rentals = skills.find(
+    (skill: { slug: string }) => skill.slug === "rentals",
+  );
+  for (const instruction of [
+    "nonempty operations JSON array",
+    "Create a populated surface only once",
+    "updateComponents or updateDataModel",
+    "EntityCard.description must be a string, not an array",
+    "never claim cards are visible",
+    "Do not retry or",
+    "delete surfaces just to hide a warning",
+    "explicitly requests retirement",
+    "Never reuse a deleted ID or remove interactive forms or receipts",
+    "Never retry a viewing, payment, booking, or other transaction merely to repair its visual receipt.",
+    "Retrieve the existing transaction result through an authorized read",
+  ])
+    expect(agent.system_prompt).toContain(instruction);
+  expect(rentals.instructions).toContain(
+    "EntityCard.description is a single string",
+  );
+  expect(rentals.instructions).toContain("check rejected operations");
 });

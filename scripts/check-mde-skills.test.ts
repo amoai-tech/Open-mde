@@ -1,10 +1,13 @@
 import { afterEach, expect, test } from "bun:test";
+import { setDefaultTimeout } from "bun:test";
+setDefaultTimeout(15_000);
+
 import {
   mkdirSync,
   mkdtempSync,
-  rmSync,
-  renameSync,
   readFileSync,
+  renameSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -63,6 +66,65 @@ afterEach(() => {
 
 test("current repository has one canonical skill library with valid mirrors and cases", () => {
   expect(checkMdeSkills(join(import.meta.dir, ".."))).toEqual([]);
+});
+
+test("retired task queue cannot gate normal multi-agent development", async () => {
+  const root = join(import.meta.dir, "..");
+  for (const file of [
+    ".tasksmd.json",
+    ".github/workflows/tasks-claim-check.yml",
+    ".github/workflows/tasks-snapshot.yml",
+    "lefthook.yml",
+  ]) {
+    expect(await Bun.file(join(root, file)).exists()).toBe(false);
+  }
+  expect(await Bun.file(join(root, "TASKS.md")).exists()).toBe(false);
+  expect(await Bun.file(join(root, "docs/mde/tasks-md.md")).exists()).toBe(
+    false,
+  );
+  for (const file of [
+    "AGENTS.md",
+    "docs/mde/development.md",
+    "docs/mde/agent-rules.md",
+    ".claude/skills/next-task/SKILL.md",
+    ".claude/skills/tasks/SKILL.md",
+  ]) {
+    const content = await Bun.file(join(root, file)).text();
+    expect(content).not.toContain("@tasks-md/");
+    expect(content).not.toContain("git fetch origin refs/heads/tasks-claims");
+    expect(content).not.toContain("temporary legacy check");
+    expect(content).not.toContain("temporary affected-claim check");
+  }
+  const guide = await Bun.file(join(root, "docs/mde/development.md")).text();
+  expect(guide).toContain("No remote branch is required before edits or tests");
+  expect(guide).toContain("contributors continue independent work");
+  expect(guide).toContain("never force-push");
+  expect(guide).toContain("Before writing, post a short scope note");
+  expect(guide).toContain(
+    "check competing scope notes, branches and changed paths before edits",
+  );
+  expect(guide).toContain("do not wait for acknowledgement");
+  expect(guide).toContain("At publication (not before coding)");
+  expect(guide).toContain("san-NNNN/work");
+  expect(guide).toContain("create only, never overwrite an existing ref");
+  expect(guide).toContain("do not use a different primary name");
+});
+
+test("accepts only known upstream attribution files beside canonical skills", () => {
+  const { root } = fixture();
+  const canonical = join(root, ".claude/skills");
+  for (const file of [
+    "EMIL-SKILLS-LICENSE",
+    "EMIL-SKILLS-README.md",
+    "JAKUB-SKILLS-LICENSE",
+    "JAKUB-SKILLS-README.md",
+  ])
+    writeFileSync(join(canonical, file), "upstream attribution");
+  expect(checkMdeSkills(root)).toEqual([]);
+  writeFileSync(join(canonical, "unexpected.txt"), "not a skill");
+  expect(checkMdeSkills(root).join("\n")).toContain(
+    "unexpected.txt: invalid canonical skill directory",
+  );
 });
 
 test("accepts a valid miniature library", () => {

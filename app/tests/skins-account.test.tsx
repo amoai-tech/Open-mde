@@ -24,6 +24,7 @@ import { authKeys } from "@/lib/auth/queries";
 import { appConfig } from "@/lib/generated/application-config";
 import { userPreferencesQueryOptions } from "@/lib/settings/message-list";
 import { queryClient } from "@/query-client";
+import { type TeamBot, teamBotKeys } from "@/lib/team-bots";
 import { Route as AppRoute } from "@/routes/_authed/_app";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
 import { Route as ScreenRoute } from "@/routes/_authed/_app/s/$screen";
@@ -292,6 +293,24 @@ test("signing out forgets the cached skin, so the next person starts from the de
   signedIn();
   setSkin("openduet");
   expect(cachedSkin()).toBe("openduet");
+  const privateRoster: TeamBot[] = [
+    {
+      botId: "alice-only",
+      name: "Private Team Bot",
+      title: "Private Team Bot",
+      roleDescription: "Private test roster",
+      mine: true,
+      audience: "people",
+      publishedAt: "2026-12-15T00:00:00Z",
+      assigned: false,
+      visibleToTeam: true,
+      people: ["alice@example.com"],
+    },
+  ];
+  queryClient.setQueryData<TeamBot[]>(teamBotKeys.all, privateRoster);
+  expect(queryClient.getQueryData<TeamBot[]>(teamBotKeys.all)).toEqual(
+    privateRoster,
+  );
   serve("POST /api/auth/sign-out", { success: true });
 
   // The one sign-out every menu uses: OpenBot's sidebar and each skin's own.
@@ -304,6 +323,7 @@ test("signing out forgets the cached skin, so the next person starts from the de
   expect(document.documentElement.dataset.skin).toBeUndefined();
   expect(getSkinId()).toBe("openbot");
   expect(queryClient.getQueryData(authKeys.currentUser())).toBeUndefined();
+  expect(queryClient.getQueryData(teamBotKeys.all)).toBeUndefined();
 });
 
 test("a sign-out the server refused keeps the skin", async () => {

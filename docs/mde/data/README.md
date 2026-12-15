@@ -9,8 +9,11 @@ Start with the authoritative [business database workflow](../../../supabase/READ
 | [Evidence snapshots](./san-1759/) | Original migration coverage, keys, policies, grants, routines and aggregate evidence |
 | [Desired business schema](../../../supabase/schemas/) | Declarative source of truth |
 | [Business database probes](../../../supabase/probes/) | Existing isolated verification and drift checks |
+| [Supabase implementation plan](supabase-implementation-plan.md) | December 4 live new/legacy audit, Core/MVP/Advanced execution, task ownership, nine diagrams and acceptance tests |
 | [Database architecture and diagrams](database-architecture.md) | Native PostgreSQL and independent MDE business Supabase; dated architecture evidence |
 | [Legacy Supabase audit and migration design](supabase-migration.md) | Historical catalog, migration candidates, risks and dependencies |
+
+For feature-specific data requirements, use the [feature index](../plan/README.md), [Rentals schema phase](../plan/rental/02-supabase-schema-and-storage.md) and [Events schema phase](../plan/events/02-supabase-schema-and-storage.md). The feature guides describe proposed changes; the schema source and reviewed migration workflow remain authoritative.
 
 The original JSON evidence is stored alongside these guides. Automated tests use the canonical paths. The previous folder contains only Markdown compatibility pointers; historical evidence versions remain accessible in Git history. The evidence itself is unchanged.
 

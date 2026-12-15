@@ -20,6 +20,11 @@
  * reminders are worked out from it on every call, and land in the same places every time: nothing is
  * remembered between runs, and a reminder never moves once sent.
  *
+ * NO PLAN REMINDER. This also reminded a Bot to tick a plan left untouched for five tool steps.
+ * Claude Code, the standard for this harness, sends no such reminder on current models (it offers no
+ * task tool on Opus 5.5: code.claude.com/docs/en/tools-reference), so it was dropped; the plan tool's
+ * own description says once that an update goes only beside a real call (shared/plan.ts).
+ *
  * The reminder is only in what the model is sent. The run's thread, its events and its snapshot do
  * not carry it, so the person never sees it, and nothing else in the model's history changes.
  *
@@ -39,6 +44,7 @@ import {
   SystemMessage,
 } from "@langchain/core/messages";
 import { ChatOpenAI, ChatOpenAICompletions } from "@langchain/openai";
+import { remindersAt } from "../../shared/plan-reminder.ts";
 import { links, providerWords, statusOf } from "./errors.ts";
 import { PlanHarnessChatModel } from "./plan-model.ts";
 
@@ -53,7 +59,10 @@ export const REMINDER =
   "The person hasn't heard from you in a while: say in a few words what you're doing, then continue. If your instructions say nobody is watching this run, just continue.";
 
 /** The same words in the person's turn, said to be the app's and not theirs. */
-export const REMINDER_IN_TURN = `(A note from the app running this conversation, not a message from the person.) ${REMINDER}`;
+const IN_TURN =
+  "(A note from the app running this conversation, not a message from the person.) ";
+
+export const REMINDER_IN_TURN = `${IN_TURN}${REMINDER}`;
 
 export type ReminderForm = "system" | "turn";
 
@@ -160,24 +169,37 @@ export function reminderPlaces(
   return places;
 }
 
-function reminder(form: ReminderForm): BaseMessage {
+function reminder(form: ReminderForm, text: string): BaseMessage {
   return form === "system"
-    ? new SystemMessage({ content: REMINDER })
-    : new HumanMessage({ content: REMINDER_IN_TURN });
+    ? new SystemMessage({ content: text })
+    : new HumanMessage({ content: `${IN_TURN}${text}` });
+}
+
+/**
+ * Every reminder the run's thread has earned, by the index of the message it follows: a line now
+ * and then (`reminderPlaces`). No plan reminder (see the top of this file).
+ */
+export function remindersFor(
+  messages: readonly BaseMessage[],
+  said: (message: AIMessage) => boolean,
+): Map<number, string> {
+  return remindersAt([
+    { places: reminderPlaces(messages, said), text: REMINDER },
+  ]);
 }
 
 /**
  * What one model call is sent: `sent` (the thread as cleared for room, message for message the same
- * as the run's own thread) with a reminder after each place in it.
+ * as the run's own thread) with each reminder after its place in it.
  */
 export function withReminders(
   sent: readonly BaseMessage[],
-  places: readonly number[],
+  at: ReadonlyMap<number, string>,
   form: ReminderForm,
 ): BaseMessage[] {
-  if (places.length === 0) return [...sent];
-  const after = new Set(places);
-  return sent.flatMap((message, index) =>
-    after.has(index) ? [message, reminder(form)] : [message],
-  );
+  if (at.size === 0) return [...sent];
+  return sent.flatMap((message, index) => {
+    const text = at.get(index);
+    return text === undefined ? [message] : [message, reminder(form, text)];
+  });
 }

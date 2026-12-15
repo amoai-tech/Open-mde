@@ -34,6 +34,7 @@ const contextFiles = new Set([
   "docs/app-guidelines.md",
   "docs/design-system.md",
   "examples/mde/README.md",
+  "docs/mde/agent-rules.md",
   "agent-mastra/package.json",
   "agent-mastra/src/mastra/index.ts",
   "agent-mastra/bun.lock",
@@ -268,7 +269,7 @@ export function summarizeSourceEvidence(
               content
                 .split("\n")
                 .some(
-                  (line) =>
+                  (line: string) =>
                     line.trim() &&
                     !/^\s*(?:\d+:)?\[Omitted long matching line\]\s*$/i.test(
                       line,

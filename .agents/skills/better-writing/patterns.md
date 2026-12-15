@@ -1,0 +1,1 @@
+../../../.claude/skills/better-writing/patterns.md

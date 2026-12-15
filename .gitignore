@@ -66,3 +66,10 @@ extension/**/*.pem
 # Developer-only Graphify environment and generated local graph
 .mde-dev-tools/
 graphify-out/
+
+# Local Mastra CLI build and Studio output; never commit generated bundles.
+agent-mastra/.mastra/
+
+# The config `bun scripts/ci-of-ci.ts run` writes beside a project for its type check, and removes
+# after it; one is left behind only when a run is stopped part way.
+tsconfig.ci-of-ci.json

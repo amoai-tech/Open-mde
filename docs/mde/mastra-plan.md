@@ -1,7 +1,7 @@
 # MDE — Native Mastra agents, workflows and AI execution plan
 
-> Status: proposed implementation architecture · 2026-12-01 · prelaunch development.
-> Owner: [SAN-1720 — New Mastra backend for Ask MDE](https://linear.app/amo100/issue/SAN-1720).
+> Status: proposed implementation architecture · original baseline 2026-12-01; version and delivery alignment 2026-12-04 · prelaunch development.
+> Owner: [SAN-1720 — Mastra 01 — Deploy the official Mastra 1.86.0 supervisor on Railway](https://linear.app/amo100/issue/SAN-1720).
 > This is the shared technical design and capability map, not a second execution backlog. Existing Linear issues own implementation, acceptance evidence and sequencing.
 
 ## 1. Product goal and decisions
@@ -13,7 +13,7 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Decision | Recommended approach |
 | --- | --- |
 | Customer experience | One stable Ask MDE and ten native customer skills; native OpenBot UI and CopilotKit/AG-UI |
-| AI execution | One private maintained Mastra server; one initial concierge agent; domain tools and deterministic workflows |
+| AI execution | One private maintained Mastra server; one supervisor with an initial internal Rentals specialist; direct domain tools and deterministic workflows |
 | Model routing | OpenBot model gateway and documented per-run routing; choose supported model/provider; no competing gateway |
 | Authentication | Agreed target per merged PR #7 and current main AGENTS.md; SAN-1760/1719 runtime proof pending: native Google/Better Auth, trusted server session, verified issuer + subject mapped to one stable business profile UUID; no second customer login |
 | Business data | Agreed target per merged PR #7 / SAN-1757; SAN-1760/1761 integration pending: fresh MDE business Supabase, SQL/RPC/RLS, pgvector where appropriate; one canonical query and transaction owner |
@@ -21,7 +21,7 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Reports | Native OpenBot Artifacts, not a custom document/dashboard/editor engine |
 | Deployment | Railway isolated services, private networking, pinned builds, backups and verified recovery |
 
-[PR #7](https://github.com/amoai-tech/Open-mde/pull/7) is merged. [Current main AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) now establishes the target native Google/Better Auth and fresh business Supabase architecture; this PR branch incorporates that policy. Check current main before implementation and follow the existing Mastra skill's verified-actor requirement. The table and diagrams describe the agreed target, not a second active identity authority or proven deployment. SAN-1760/1719 must prove trusted identity mapping, membership and two-user isolation before private business data is activated; SAN-1761 owns the business schema. Preserve legacy MDE independently until authorized cutover, reconcile existing profile IDs and memberships through authorized selective import, and never link by email alone. SAN-1741 still owns the version experiment. Do not merge the superseded combined-database PR #3 architecture.
+[PR #7](https://github.com/amoai-tech/Open-mde/pull/7) is merged. [Current main AGENTS.md](https://github.com/amoai-tech/Open-mde/blob/main/AGENTS.md) now establishes the target native Google/Better Auth and fresh business Supabase architecture; main incorporates that policy. Check current main before implementation and follow the existing Mastra skill's verified-actor requirement. The table and diagrams describe the agreed target, not a second active identity authority or proven deployment. SAN-1760/1719 must prove trusted identity mapping, membership and two-user isolation before private business data is activated; SAN-1761 owns the business schema. Preserve legacy MDE independently until authorized cutover, reconcile existing profile IDs and memberships through authorized selective import, and never link by email alone. SAN-1741 completed the selected Core 1.86.0 / CLI 1.40.2 package milestone; SAN-1803 (PR #57) subsequently pinned Core 1.87.0 / CLI 1.41.0; SAN-1720 owns actual installed/deployed runtime, native fixture and provider regression proof; SAN-1780/1719 own trusted actor and login, and SAN-1742 owns specialist integration. Do not merge the superseded combined-database PR #3 architecture.
 
 **Development rule:** no commercial eligibility, ownership-paperwork, moderation, freshness, approval, publication or booking gates during development. Retain lawful media, truthful provenance, authenticated actor/record ownership, membership, RLS, explicit consent for consequential actions, audit, constraints and idempotent atomic transactions. Public-launch certification is separate and requires explicit owner authorization.
 
@@ -32,16 +32,16 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | MDE main | Merged PR #18 pins OpenBot v1.2.7 on main; tenant declares Ask MDE as built-in | Complete native integration, do not claim connected business tools |
 | Target | OpenBot v1.2.7; PR #18 merged, deployment and authenticated target proof separate | Verify exact hosted revision and remaining SAN-1716 acceptance |
 | Harness | Upstream agent-mastra is native Mastra HTTP; default port 4213, health and capability discovery; no AG-UI route | Reuse maintained harness |
-| Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Frozen upstream baseline first |
+| Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Historical comparison and rollback only |
 | Run guidance | Framework guide describes @ag-ui/mastra 2.1.0+ receiver support; actual bridge version/runtime must be verified | Use native managed bridge, not second runtime |
-| Target candidate | Core 1.86.0 release family has recovery, cancellation, eval and storage corrections | SAN-1741 isolated evaluation; adopt only with evidence |
+| Selected runtime | Main manifest and lockfile: Core 1.87.0 / CLI 1.41.0 (SAN-1803); SAN-1741 package milestone Done | Verify actual hosted managed runtime in SAN-1720; SAN-1742 follows SAN-1720/1780/1719. Source pin is not runtime evidence |
 | Legacy main | mdeai package declares Core 1.84.0, CLI 1.40.0, @ag-ui/mastra 2.0.2 | Reference only, no in-place upgrade |
 
 Upstream v1.2.3–1.2.7 adds progress reminders after five silent tool steps, compatible streamed tool-call index repair, Gemini thought-signature handling on supported compatible routes, native Artifacts and platform recovery fixes. Reuse those exact implementations and regression tests. The harness loads OpenAI and Anthropic SDKs, not a native Gemini SDK. Test Gemini only when configured through a supported compatible route; retain embeddings as an independent choice. A ChatGPT-connected account is not a public commercial API entitlement; validate supported per-person connection, provider policy and isolation before offering it.
 
-**Version test:** Mastra Core 1.82.0 is the frozen upstream baseline for OpenBot v1.2.7; 1.86 is the target, subject to [SAN-1741](https://linear.app/amo100/issue/SAN-1741)'s separate evaluation. Build v1.2.7 with its own frozen lockfile; record actual package and bridge versions. Run the same fixture and real authorized journeys against an isolated 1.86 candidate. Resolve compatible companion package versions individually (server, pg, memory, evals, observability, client, MCP); never force all packages to 1.86. Adopt only if no compatibility/security regressions and measurable recovery/capability benefit. Keep a known-good baseline and reversible storage changes. No candidate deployment without proof.
+**Runtime verification:** Current main pins Core 1.87.0 and CLI 1.41.0 (SAN-1803); SAN-1741 package work is Done. Core 1.82.0 / CLI 1.38.0 are historical comparison references only; do not repeat the version experiment. Use the [official Core 1.87.0 tag](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.87.0) as the source/docs/test reference; a matching read-only local snapshot is optional. SAN-1720 verifies the actual managed image, native bridge and fixture stream on the selected package family; SAN-1780/1719 prove the actor, and SAN-1742 integrates the specialist. Resolve companion packages independently. Install frozen root and harness dependencies; run `bun test agent-mastra/src/mastra/index.test.ts` **from repository root**, because child probes resolve paths from that directory and root preloads need root dependencies. No fallback deployment without an explicit decision. Optional local Studio must preserve the managed API boundary; do not expose the managed token or introduce a second backend.
 
-References: [upstream harness](https://github.com/CopilotKit/OpenBot/tree/v1.2.7/agent-mastra), [lockfile](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/agent-mastra/bun.lock), [release comparison](https://github.com/CopilotKit/OpenBot/compare/v1.2.2...v1.2.7), [framework integration](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/agent-frameworks.md#mastra), [Mastra 1.86 release](https://github.com/mastra-ai/mastra/releases/tag/%40mastra/core%401.86.0).
+References: [upstream harness](https://github.com/CopilotKit/OpenBot/tree/v1.2.7/agent-mastra), [lockfile](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/agent-mastra/bun.lock), [release comparison](https://github.com/CopilotKit/OpenBot/compare/v1.2.2...v1.2.7), [framework integration](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/docs/agent-frameworks.md#mastra), [Mastra 1.87.0 release](https://github.com/mastra-ai/mastra/releases/tag/%40mastra/core%401.87.0).
 
 ## 3. Target architecture and ownership
 
@@ -51,7 +51,7 @@ flowchart TD
  O --> A["Verified native session and current scope"]
  A --> B["Native OpenBot AG-UI Mastra bridge"]
  B --> M["Private Mastra HTTP server"]
- M --> C["One concierge agent and typed domain tools"]
+ M --> C["One supervisor and typed domain tools"]
  C --> R["Read services and scoped metrics"]
  C --> W["Deterministic workflows and consent"]
  R --> S["Canonical Supabase SQL and RPCs"]
@@ -72,7 +72,7 @@ Only a narrow supported server adapter is acceptable if the published OpenBot se
 
 ## 4. Agents and ten skills
 
-Start with one actual Mastra concierge registration wired to the stable Ask MDE identity; use native tenant instructions and skills for routing, bounded tools for execution, and code for deterministic decisions. Proposed internal specialist names below are capability boundaries, not ten mandatory agents or new customer bots. Extract a specialist only when tool-selection evaluations, context/cost or latency show a concrete improvement.
+Start with the stable Ask MDE supervisor and one internal Rentals specialist in SAN-1742. Use native `Agent.agents` where compatible, direct tools for simple requests, bounded delegation for complex work, and explicit child actor/grant verification. Add further specialists only when their domain tools and measured benefit justify them; no additional customer-facing bots.
 
 | Existing skill | Capability and suggested tools (proposed names) | Real-world prompt | Output |
 | --- | --- | --- | --- |
@@ -161,7 +161,7 @@ Core = required for safe real development journeys. Advanced = selective follow-
 | Parallel independent reads | Advanced | Retrieve multiple neighborhoods/venue comparisons concurrently with limits; serialize dependent writes |
 | Native Artifacts | Advanced shared feature | Apartment comparison PDF, broker dashboard, trip guide, spreadsheet and sandboxed calculator |
 | Native routines | Advanced | Weekly scoped broker report, opt-in property watch, organizer goal/check-in |
-| Internal specialist agents | Advanced | Delegate focused complex tasks if evaluations beat one concierge; no duplicate customer bots |
+| Internal specialist agents | Core first Rentals; later domains as needed | Bounded delegation and direct tools; no duplicate customer bots |
 | Durable eval experiments | Advanced | Resume a large model comparison; compatible eval/experiment storage required |
 | Custom metrics and Studio | Core diagnostics / advanced dashboards | Restricted developer trace and experiment view, native metrics API if compatible |
 | Built-in MCP server | Advanced dev/admin only | Expose selected synthetic QA tools to authorized developer clients; no generic private data access |
@@ -242,29 +242,32 @@ No new tasks are needed for this plan. Existing task status/dependency edges rem
 | Phase | Existing owner | Deliverable and proof |
 | --- | --- | --- |
 | 1 | [SAN-1716](https://linear.app/amo100/issue/SAN-1716), [SAN-1758](https://linear.app/amo100/issue/SAN-1758), [SAN-1764](https://linear.app/amo100/issue/SAN-1764) | Reconciled v1.2.7, native DB backup/restore, isolated Railway runtime |
-| 2 | [SAN-1741](https://linear.app/amo100/issue/SAN-1741) | Native 1.82 baseline; isolated 1.86 compatibility candidate; exact build and real tool proof |
-| 3 | [SAN-1740](https://linear.app/amo100/issue/SAN-1740) | Native history owner and only required private checkpoint persistence |
-| 4 | [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1719](https://linear.app/amo100/issue/SAN-1719), [SAN-1761](https://linear.app/amo100/issue/SAN-1761) | One verified actor, role isolation and clean canonical business schema |
-| 5 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742), [SAN-1720](https://linear.app/amo100/issue/SAN-1720) | Native managed bridge, synthetic walking skeleton, stable Ask MDE with ten skills, typed native UI |
-| 6 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Actual Rentals tools and one atomic viewing, real browser/API/DB journey |
-| 7 | [SAN-1727](https://linear.app/amo100/issue/SAN-1727), [SAN-1728](https://linear.app/amo100/issue/SAN-1728), SAN-1729/1730/1731/1732/1745/1739 | Extend business domains using same verified contracts |
-| 8 | [SAN-1766](https://linear.app/amo100/issue/SAN-1766), [SAN-1767](https://linear.app/amo100/issue/SAN-1767) | Shared QA/evals and observability throughout development, not after every feature |
-| 9 | [SAN-1774](https://linear.app/amo100/issue/SAN-1774), [SAN-1772](https://linear.app/amo100/issue/SAN-1772), SAN-1723/1743 | Native artifacts, optional personalized dashboards and reports; independent storage preparation |
-| 10 | [SAN-1735](https://linear.app/amo100/issue/SAN-1735), [SAN-1737](https://linear.app/amo100/issue/SAN-1737), [SAN-1736](https://linear.app/amo100/issue/SAN-1736) | Selective specialist collaboration, scoped connections and scheduled reports |
+| 2 — Done (package milestone) | [SAN-1741](https://linear.app/amo100/issue/SAN-1741) | Reuse completed Core 1.86.0 / CLI 1.40.2 package evidence from SAN-1741; use the current SAN-1803 pins for runtime work. No repeated comparison. Actual runtime verification belongs to SAN-1720. |
+| Parallel | [SAN-1740](https://linear.app/amo100/issue/SAN-1740) | Native history owner; optional private checkpoints only when required, not a deployment prerequisite |
+| Parallel | [SAN-1760](https://linear.app/amo100/issue/SAN-1760), [SAN-1719](https://linear.app/amo100/issue/SAN-1719), [SAN-1761](https://linear.app/amo100/issue/SAN-1761), [SAN-1780](https://linear.app/amo100/issue/SAN-1780) | One verified actor, role isolation and clean canonical business schema before private business access |
+| 3 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) | Verify actual private managed image, native transport, authenticated fixture tools and stream using the pinned packages; exact revision and failure evidence |
+| 4 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) | Supervisor, Rentals specialist and typed native UI after SAN-1720, SAN-1780 and SAN-1719; independent fixtures can start early |
+| 5 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762), [SAN-1721](https://linear.app/amo100/issue/SAN-1721) | Actual Rentals tools and one atomic viewing, real browser/API/DB journey |
+| 6 | [SAN-1727](https://linear.app/amo100/issue/SAN-1727), [SAN-1728](https://linear.app/amo100/issue/SAN-1728), SAN-1729/1730/1731/1732/1745/1739 | Extend business domains using same verified contracts |
+| Throughout | [SAN-1766](https://linear.app/amo100/issue/SAN-1766), [SAN-1767](https://linear.app/amo100/issue/SAN-1767) | Shared QA/evals and observability throughout development, not after every feature |
+| Later | [SAN-1774](https://linear.app/amo100/issue/SAN-1774), [SAN-1772](https://linear.app/amo100/issue/SAN-1772), SAN-1723/1743 | Native artifacts, optional personalized dashboards and reports; independent storage preparation |
+| Later | [SAN-1735](https://linear.app/amo100/issue/SAN-1735), [SAN-1737](https://linear.app/amo100/issue/SAN-1737), [SAN-1736](https://linear.app/amo100/issue/SAN-1736) | Selective specialist collaboration, scoped connections and scheduled reports |
 
 ```mermaid
 flowchart TD
- A["1. Accepted OpenBot release"] --> B["2. Baseline Mastra and candidate comparison"]
- B --> C["3. Minimal private storage decision"]
- D["4. Trusted identity and business schema"] --> E["5. Native adapter and one Ask MDE"]
- C --> E
- E --> F["6. Real Rentals and atomic viewing"]
- F --> G["7. Events, restaurants, trips and investment"]
- F --> H["9. Native artifacts and metrics reports"]
- F --> I["8. Real QA and monitoring throughout"]
+ A["1. Accepted OpenBot release"] --> B["2. Core 1.86.0 milestone - SAN-1741 Done"]
+ B --> C["3. Private native deployment: SAN-1720"]
+ C --> E["4. Supervisor and Rentals specialist: SAN-1742"]
+ D["Parallel: trusted identity and business schema"] --> E
+ E --> F["5. Real Rentals and atomic viewing: SAN-1762"]
+ F --> G["6. Events, restaurants, trips and investment"]
+ F --> H["Later: native artifacts and metrics reports"]
+ B -.-> I["QA and monitoring throughout"]
+ F --> I
  G --> I
  H --> I
- I --> J["10. Selective advanced features"]
+ A -.-> J["Optional: required private recovery checkpoints"]
+ I --> K["Selective advanced features"]
 ```
 
 ## 10. Acceptance and real-world test matrix
@@ -273,8 +276,8 @@ All criteria are expected outcomes, **pending implementation proof**. Test exact
 
 | Requirement | Named test / realistic prompt | Required proof |
 | --- | --- | --- |
-| RUN-01 | native-harness-baseline | Frozen baseline builds; health, authenticated capabilities and real model stream; unauthenticated call denied |
-| RUN-02 | candidate-version-parity | Same suite against 1.86 candidate; package/peer compatibility, no regression, documented adopt/defer |
+| RUN-01 | native-harness-baseline | SAN-1720: exact pinned build, health, authenticated capabilities and real model stream; unauthenticated call denied |
+| RUN-02 | candidate-version-parity | SAN-1741 package milestone Done; retain historical comparison evidence. SAN-1720 verifies selected deployed image and regression behavior or records blocker; no repeated upgrade experiment. |
 | AUTH-01 | two-actor-scope | Two unrelated users and two businesses, forged/expired context, foreign thread/tool, revocation and resumed denial |
 | TOOL-01 | laureles-grounded-search | “Furnished 2-bedroom under COP 3M”; actual IDs, prices, pins, known/unknown amenities; fewer results honestly |
 | TOOL-02 | semantic-fallback | Embedding provider failure uses structured query, preserves filters; explicit auth denial never falls back |
@@ -292,11 +295,11 @@ All criteria are expected outcomes, **pending implementation proof**. Test exact
 Use existing [testing skill](../../.claude/skills/testing/SKILL.md), [task-verifier skill](../../.claude/skills/task-verifier/SKILL.md), [1Password skill](../../.claude/skills/1password/SKILL.md) and actual normal QA login; never expose secrets or bypass sign-in. Run upstream focused regression tests, frozen install, lint/types, Docker build and authenticated smoke. Example commands from reconciled repository root (not executed by writing this plan):
 
 ```sh
+bun install --frozen-lockfile &&
 (
   cd agent-mastra &&
-  bun install --frozen-lockfile &&
-  bun test src/mastra/index.test.ts
-) && docker build -f agent-mastra/Dockerfile -t mde-mastra:v1.2.7 .
+  bun install --frozen-lockfile
+) && bun test agent-mastra/src/mastra/index.test.ts && docker build -f agent-mastra/Dockerfile -t mde-mastra:v1.2.7 .
 ```
 
 Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
@@ -320,4 +323,4 @@ Then use owning task's actual test commands and real journey, record exact revis
 
 This plan replaces legacy planning assumptions for the **new** architecture, not the existing mdeai application or Linear task acceptance criteria. Historical May roadmap described Next.js, Vercel, older CopilotKit and earlier MVP sequencing; use its domain scenarios as reference, not its technology/version or completion claims.
 
-**Known blockers and next action:** PR #18 is merged and main pins v1.2.7; actual isolated hosted revision, tested 1.86 compatibility, fully verified actor bridge and real new business-tool journey are not established by this document. Reuse the merged upgrade and verify the native runtime, prepare independent fixture/contracts in parallel, and implement one end-to-end Rentals slice. Native artifact infrastructure is optional; no invented availability, launch approval or completed transactions. Keep existing MDE, Fintech and hosted data intact.
+**Known blockers and next action:** PR #18 is merged and main pins v1.2.7; SAN-1741 completed package compatibility for Core 1.86.0 / CLI 1.40.2. SAN-1803 (PR #57) subsequently pinned Core 1.87.0 / CLI 1.41.0 on main. Remaining evidence is the actual isolated hosted revision and native transport/provider regression (SAN-1720), verified actor bridge (SAN-1780/1719), specialist integration (SAN-1742) and real business-tool journey (SAN-1762). Reuse the merged upgrade and verify the native runtime, prepare independent fixture/contracts in parallel, and implement one end-to-end Rentals slice. Native artifact infrastructure is optional; no invented availability, launch approval or completed transactions. Keep existing MDE, Fintech and hosted data intact.

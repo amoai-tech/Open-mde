@@ -1,3 +1,4 @@
+import exclusions from "./model-exclusions.json";
 import manifest from "./model-lock.json";
 
 /**
@@ -97,13 +98,55 @@ export function lockVerdict(
     : { status: "refused", said };
 }
 
-/** Whether a model may be offered: proven on the pair, or the pair is not locked. */
+/**
+ * The model a provider names to replace a retired one, read from a refused reason in the lock.
+ *
+ * Two forms carry it: the lifecycle check's `replacement: \`gpt-6.1-terra\`` (from OpenAI's,
+ * Anthropic's and Google's deprecations pages, scripts/model-lifecycle.ts), and Google's own 404,
+ * "Please update your code to use models/gemini-3.5-flash-lite". Undefined when the provider names
+ * none ("No one-to-one replacement"). The first ID named wins: "`gpt-6.2-sol` (`reasoning.mode:
+ * pro`)" is gpt-6.2-sol, and of "`a` or `b`" the provider's first choice is `a`.
+ */
+export function replacementOf(reason: string): string | undefined {
+  const named = /replacement:\s*`([^`\s]+)`/i.exec(reason)?.[1];
+  if (named) return named.replace(/^models\//, "");
+  return /update your code to use (?:models\/)?([a-z0-9][\w.:-]*\w)/i.exec(
+    reason,
+  )?.[1];
+}
+
+/** Selection policy is separate from compatibility evidence and never rewrites it. */
+export type ModelSelectionVerdict =
+  | LockVerdict
+  | { status: "excluded"; said: string };
+
+const MODEL_EXCLUSIONS: Record<
+  string,
+  Partial<Record<LockProvider, Record<string, string>>>
+> = exclusions;
+
+export function modelSelectionVerdict(
+  lock: ModelLock,
+  engine: string | undefined,
+  provider: LockProvider | undefined,
+  model: string,
+): ModelSelectionVerdict {
+  const choices =
+    engine && provider ? MODEL_EXCLUSIONS[engine]?.[provider] : undefined;
+  const said =
+    choices && Object.hasOwn(choices, model) ? choices[model] : undefined;
+  return said
+    ? { status: "excluded", said }
+    : lockVerdict(lock, engine, provider, model);
+}
+
+/** Whether a model may be offered: not excluded, and proven or on an open pair. */
 export function lockAllows(
   lock: ModelLock,
   engine: string | undefined,
   provider: LockProvider | undefined,
   model: string,
 ): boolean {
-  const { status } = lockVerdict(lock, engine, provider, model);
+  const { status } = modelSelectionVerdict(lock, engine, provider, model);
   return status === "verified" || status === "open";
 }

@@ -1,3 +1,4 @@
+import { BOT_GRANTS_READ_PATH } from "./bot-grants-api";
 import { CONVERSATIONS_PATH, problem, ROUTE_PATH } from "./conversations-api";
 import "./home-fallback-routing.fixture";
 
@@ -15,9 +16,10 @@ import {
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type AgentProfile, agentKeys } from "@/lib/agents/queries";
+import { authKeys } from "@/lib/auth/queries";
 import { takeFailedStart } from "@/lib/channels/pending-start";
-import { appConfig } from "@/lib/generated/application-config";
 import { deploymentKeys } from "@/lib/deployment/queries";
+import { appConfig } from "@/lib/generated/application-config";
 import { pluginKeys } from "@/lib/plugins/queries";
 import { Route as HomeRoute } from "@/routes/_authed/_app/index";
 
@@ -74,6 +76,12 @@ function queryClientWithAgents(agents: AgentProfile[]) {
         staleTime: Number.POSITIVE_INFINITY,
       },
     },
+  });
+  queryClient.setQueryData(authKeys.currentUser(), {
+    id: "fixture-person",
+    email: "fixture@example.invalid",
+    role: "member",
+    onboarding: null,
   });
   queryClient.setQueryData(agentKeys.list(false), agents);
   return queryClient;
@@ -254,10 +262,19 @@ for (const refusal of [
         agent({ id: "default", name: "Default", visibility: "public" }),
       ]),
     );
+    const hint = await view.findByText(
+      "OpenBot picks the right Bot. Type @ to choose.",
+    );
+    expect(hint.classList.contains("invisible")).toBe(false);
     await submitHomeMessage(view, "ask analyst");
     await waitFor(() =>
       expect(view.getByRole("alert").textContent).toContain(refusal.message),
     );
+    expect(
+      view
+        .getByText("OpenBot picks the right Bot. Type @ to choose.")
+        .classList.contains("invisible"),
+    ).toBe(true);
     expect(starts).toEqual([]);
     expect(view.getByRole("textbox", { name: "Message" }).textContent).toBe(
       "ask analyst",
@@ -269,11 +286,15 @@ test("send opens the placeholder at once, before a Bot is picked or a channel ma
   const asked: string[] = [];
   global.fetch = Object.assign(
     async (input: RequestInfo | URL, init?: RequestInit) => {
-      // Only the writes: the page's own reads (who is signed in, the roster) are not the start.
-      if (init?.method === "POST")
-        asked.push(typeof input === "string" ? input : input.toString());
+      const url = typeof input === "string" ? input : input.toString();
+      // Only the writes: the page's own reads (who is signed in, the roster, every Bot's skills,
+      // which is a POST with the Bots in its body) are not the start.
+      if (init?.method === "POST" && url !== BOT_GRANTS_READ_PATH)
+        asked.push(url);
       // Routing never answers: whatever is on screen got there without it.
-      return new Promise<Response>(() => {});
+      if (url === ROUTE_PATH) return new Promise<Response>(() => {});
+      // The page's reads answer, as a server's do, so they never hold the page's places in flight.
+      return Response.json({ error: "Not found" }, { status: 404 });
     },
     { preconnect: originalFetch.preconnect },
   );
@@ -387,9 +408,18 @@ for (const status of [409, 500]) {
     const client = queryClientWithAgents([
       agent({ id: "default", name: "Default", visibility: "public" }),
     ]);
-    client.setQueryData(pluginKeys.skillsForAgent("default"), [
-      { slug: "first", title: "First skill", summary: "" },
-    ]);
+    // Every Bot's skills, as the one read of them all answers (`botsSkillsQueryOptions`).
+    client.setQueryData(pluginKeys.skillsForAgents(["default"]), {
+      default: [
+        {
+          slug: "first",
+          title: "First skill",
+          summary: "",
+          instructions: "",
+          tools: [],
+        },
+      ],
+    });
     const view = renderHome(client);
     const user = userEvent.setup({ document: view.container.ownerDocument });
     await user.click(await view.findByRole("textbox", { name: "Message" }));

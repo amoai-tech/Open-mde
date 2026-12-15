@@ -1,20 +1,29 @@
+import { useQuery } from "@tanstack/react-query";
+import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import {
   type Icon,
   IconBolt,
+  IconBuilding,
+  IconCalendarTime,
+  IconCompass,
+  IconLayoutCollage,
   IconPlug,
   IconSettings,
   IconShieldLock,
-  IconUsersGroup,
 } from "@/components/icons";
-import { useQuery } from "@tanstack/react-query";
-import { OpenBotLogo } from "@/components/edition/openbot-logo";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
 import { isOrganizationAdmin } from "@/lib/auth/roles";
-import { appConfig } from "@/lib/generated/application-config";
 import {
   deploymentCapabilitiesQueryOptions,
   offersMemory,
 } from "@/lib/deployment/queries";
+import { appConfig } from "@/lib/generated/application-config";
+import {
+  DISCOVERY_DOMAINS,
+  type DiscoveryDomain,
+  isDiscoveryEnabled,
+  MDE_TENANT_ID,
+} from "@/lib/mde/discovery-domains";
 import { primitive } from "@/lib/primitives";
 
 /**
@@ -25,42 +34,53 @@ import { primitive } from "@/lib/primitives";
  * missing from that skin, with nothing failing to say so.
  *
  * `section` says where OpenBot's sidebar puts each entry: `primary` destinations sit in its footer,
- * `account` ones in the menu under the person's name. A skin may group them its own way.
+ * `account` ones in the menu under the person's name, except Admin, which that menu reaches through
+ * Settings' Personal and Admin switch (`StripAccount`). A skin may group them its own way.
+ *
+ * The Chief of Staff comes first, above Bots: the person's front door to what needs them, one click
+ * from anywhere, as the leaders put proactive work on a page of its own in the sidebar (Claude
+ * Duet's Chat, Tasks and Make; Grok Bot's primary Bot). It used to be four clicks deep under
+ * Settings, Notifications, and people who looked for it didn't find it.
  *
  * The primary entries are what a person makes and comes back to: their Bots, then the every-Bot
- * pages of Routines, Memory, Skills and Apps (at /connections: the apps a Bot reaches as you), in the
- * order of `lib/primitives.ts`. Each is somebody's own, so none is inside Admin. What is set once
- * for every Bot (the computer, approvals, activity) is in Settings, and a Bot's own is on its page
+ * pages of Routines, Memory and Skills in the order of `lib/primitives.ts`, then what their Bots
+ * made in conversations (Artifacts), and last Apps (at /connections: the apps a Bot reaches as
+ * you). Each is somebody's own, so none is inside Admin. What is set once for every Bot (the
+ * computer, approvals, activity) is in Settings, and a Bot's own is on its page
  * (`docs/how-openbot-works.md`).
  */
 export type NavigationItem =
   | {
       kind?: undefined;
       id:
+        | "rentals"
+        | "events"
+        | "chief-of-staff"
+        | "artifacts"
         | "bots"
         | "routines"
         | "memory"
         | "skills"
         | "connections"
-        | "teams"
         | "admin"
         | "settings";
       label: string;
       to:
+        | "/rentals"
+        | "/events"
+        | "/chief-of-staff"
+        | "/artifacts"
         | "/bots"
         | "/routines"
         | "/memory"
         | "/skills"
         | "/connections"
-        | "/teams"
         | "/admin"
         | "/settings";
       icon: Icon;
       section: "primary" | "account";
       /** Admin routes are guarded on the server; the entry is hidden from people who cannot open them. */
       adminOnly?: boolean;
-      /** Shown only in the team edition: the personal edition has one person and no teams. */
-      teamOnly?: boolean;
       /** Shown only where OpenBot offers memory (see `offersMemory`). */
       memoryOnly?: boolean;
     }
@@ -94,6 +114,13 @@ const TEAM_FEATURES_ITEM: NavigationItem = {
 
 export const NAVIGATION: readonly NavigationItem[] = [
   {
+    id: "chief-of-staff",
+    label: "Chief of Staff",
+    to: "/chief-of-staff",
+    icon: IconCompass,
+    section: "primary",
+  },
+  {
     id: "bots",
     label: "Bots",
     to: "/bots",
@@ -123,26 +150,18 @@ export const NAVIGATION: readonly NavigationItem[] = [
     section: "primary",
   },
   {
+    id: "artifacts",
+    label: "Artifacts",
+    to: "/artifacts",
+    icon: IconLayoutCollage,
+    section: "primary",
+  },
+  {
     id: "connections",
     label: primitive("apps").label,
     to: "/connections",
     icon: IconPlug,
     section: "primary",
-  },
-  {
-    /*
-     * The organization's teams, for everybody in it: which there are, which the person is in, and
-     * a team's own page, where its maintainers keep its people. Under the person's name with their
-     * organizations, because a team is the organization's and not something a Bot has. Not inside
-     * Admin: a team's members and maintainers are mostly not admins. Admin draws the same pages in
-     * its own frame at /admin/teams, for an admin who opens them from there.
-     */
-    id: "teams",
-    label: "Teams",
-    to: "/teams",
-    icon: IconUsersGroup,
-    section: "account",
-    teamOnly: true,
   },
   {
     id: "admin",
@@ -161,11 +180,16 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
 ];
 
+const DISCOVERY_ICONS: Record<DiscoveryDomain["id"], Icon> = {
+  rentals: IconBuilding,
+  events: IconCalendarTime,
+};
+
 /**
  * The destinations this person may open, in order. Admin is in every edition, for an admin: in the
  * personal edition that is the one person, whom single-user mode makes the admin. The personal
  * edition also lists what the team edition adds, right after Admin, and has no Memory (see
- * `offersMemory`) and no Teams.
+ * `offersMemory`).
  *
  * `cloud` is OpenBot Cloud (`hostedSignIn`): the team edition, run by OpenBot by CopilotKit, which
  * offers OpenBot for Business in the same place. An OpenBot a company runs itself already is
@@ -176,23 +200,32 @@ export function navigationFor(
   edition: "team" | "personal" = "team",
   cloud = false,
   tenantId = appConfig.brand.tenantId,
+  domains: Record<DiscoveryDomain["id"], DiscoveryDomain> = DISCOVERY_DOMAINS,
 ): readonly NavigationItem[] {
-  const allowed = NAVIGATION.filter(
-    (item) =>
-      item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
-  )
+  // MDE's discovery pages lead, and only those enabled: a hidden domain has no entry.
+  const discovery: NavigationItem[] = Object.values(domains)
+    .filter((domain) => isDiscoveryEnabled(tenantId, domain))
+    .map((domain) => ({
+      id: domain.id,
+      label: domain.label,
+      to: `/${domain.id}`,
+      icon: DISCOVERY_ICONS[domain.id],
+      section: "primary",
+    }));
+  const allowed = [...discovery, ...NAVIGATION]
+    .filter(
+      (item) =>
+        item.kind === "dialog" || !item.memoryOnly || offersMemory({ edition }),
+    )
     .filter(
       (item) =>
         item.kind === "dialog" || !item.adminOnly || isOrganizationAdmin(role),
-    )
-    .filter(
-      (item) => item.kind === "dialog" || !item.teamOnly || edition === "team",
     );
   // This is presentation only: native route and server authorization are unchanged.
   // Keep the assistant panel, chat and memory accessible; place advanced setup
   // alongside the account for MDE team members, not for organization admins.
   const offered =
-    tenantId === "mde" &&
+    tenantId === MDE_TENANT_ID &&
     edition === "team" &&
     role !== undefined &&
     !isOrganizationAdmin(role)
@@ -214,8 +247,8 @@ export function navigationFor(
 }
 
 /**
- * `navigationFor` the signed-in person, on this deployment's edition. Memory and Teams wait for the
- * edition, so the personal edition never shows either for a moment.
+ * `navigationFor` the signed-in person, on this deployment's edition. Memory waits for the
+ * edition, so the personal edition never shows it for a moment.
  */
 export function useNavigationItems(): readonly NavigationItem[] {
   const { data: user } = useQuery(currentUserQueryOptions());
@@ -230,13 +263,11 @@ export function useNavigationItems(): readonly NavigationItem[] {
 
 /**
  * What the main menu lists before the edition is known: without the destinations that wait for it
- * (Memory, Teams). The frame drawn during the sign-in checks lists the same, so its strip has the
+ * (Memory). The frame drawn during the sign-in checks lists the same, so its strip has the
  * rows the real one starts with.
  */
 export function beforeCapabilities(
   items: readonly NavigationItem[],
 ): readonly NavigationItem[] {
-  return items.filter(
-    (item) => item.kind === "dialog" || !(item.memoryOnly || item.teamOnly),
-  );
+  return items.filter((item) => item.kind === "dialog" || !item.memoryOnly);
 }

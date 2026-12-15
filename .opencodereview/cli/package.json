@@ -1,0 +1,8 @@
+{
+  "name": "mde-ocr-coverage",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@alibaba-group/open-code-review": "1.14.7"
+  }
+}

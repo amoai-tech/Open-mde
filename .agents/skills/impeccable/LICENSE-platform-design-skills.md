@@ -1,0 +1,1 @@
+../../../.claude/skills/impeccable/LICENSE-platform-design-skills.md

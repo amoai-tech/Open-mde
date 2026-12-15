@@ -83,6 +83,19 @@ test.skipIf(!url)(
       await expect(checkProfileReadiness(admin)).rejects.toThrow(
         "Dedicated identity database login required",
       );
+      // Reproduce the historical resolver grant that broke profile readiness.
+      await admin`grant execute on function mde_private.resolve_profile_actor(text) to mde_profile_runtime`;
+      try {
+        await expect(checkProfileReadiness(first)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+        await expect(profileStore(first)(person)).rejects.toThrow(
+          "Dedicated identity database login required",
+        );
+      } finally {
+        await admin`revoke execute on function mde_private.resolve_profile_actor(text) from mde_profile_runtime`;
+      }
+      await checkProfileReadiness(first);
       // A direct column grant is independent of role membership.
       await admin`grant select (id) on public.profiles to mde_profile_qa_login`;
       try {
@@ -222,6 +235,8 @@ test.skipIf(!url)(
       // Occupy the sole pool slot. A queued request must abort before it can write.
       const held = await first.reserve();
       try {
+        const [before] =
+          await admin`select count(*)::int as count from mde_private.profile_provision_audit`;
         const start = performance.now();
         await expect(stores[0]!(person)).rejects.toMatchObject({
           name: "TimeoutError",
@@ -229,6 +244,9 @@ test.skipIf(!url)(
         const elapsed = performance.now() - start;
         expect(elapsed).toBeGreaterThanOrEqual(4500);
         expect(elapsed).toBeLessThan(9000);
+        const [after] =
+          await admin`select count(*)::int as count from mde_private.profile_provision_audit`;
+        expect(after).toEqual(before);
       } finally {
         await held.release();
       }

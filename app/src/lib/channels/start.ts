@@ -6,10 +6,15 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { uploadHeldFiles } from "@/components/channels/composer/attachments";
-import { forgetSavedDraft } from "@/components/channels/composer/saved-draft";
+import {
+  followUpDraftKey,
+  forgetSavedDraft,
+  handDraftOn,
+} from "@/components/channels/composer/saved-draft";
 import { stashFirstMessage } from "@/components/channels/transcript-messages";
-import { defaultAgentProfile } from "@/lib/agents/default-agent";
+import { newConversationBot } from "@/lib/agents/default-agent";
 import type { AgentProfile } from "@/lib/agents/queries";
+import { factsFor } from "@/lib/copilot/bot-offer";
 import {
   createGroupMutationOptions,
   groupQueryOptions,
@@ -19,12 +24,24 @@ import { saveConversationModel } from "@/lib/models/mutations";
 import type { ConversationModelInput } from "@/lib/models/queries";
 import { newId } from "@/lib/new-id";
 import {
+  assertRecoveryIdle,
+  createRecoveryScope,
+  finishCreateRecovery,
+  resolveCreateRecovery,
+  runRecoverableStart,
+} from "./create-recovery";
+import {
   createChannelMutationOptions,
   deleteChannelMutationOptions,
 } from "./mutations";
-import { pendingStartPath, settlePendingStart } from "./pending-start";
+import {
+  pendingStartPath,
+  settlePendingStart,
+  startDraftKey,
+} from "./pending-start";
 import { channelKeys } from "./queries";
 import { CoworkerRoutingRefusedError, routeMessage } from "./route";
+import { noteStartedOpening } from "./started-openings";
 
 /**
  * Start a channel with a coworker the person chose themselves, and say so first.
@@ -53,17 +70,15 @@ export async function startWithChosen(input: {
 }
 
 /**
- * The Bot a message goes to when OpenBot picks: the default Bot, which a public one stands in for, or
- * the first on the roster. Undefined only when the person has no Bot at all. Shared by every
- * composer that lets OpenBot pick (home, and a new conversation with nobody in To:).
+ * The Bot a message goes to when OpenBot picks and the server could not: the Bot the person last
+ * talked to, else one of their own, and only then the organization's (`newConversationBot`).
+ * Undefined only when the person has no Bot at all. Shared by every composer that lets OpenBot pick
+ * (home, and a new conversation with nobody in To:).
  */
 export function fallbackBot(
   roster: readonly AgentProfile[] | undefined,
 ): AgentProfile | undefined {
-  return defaultAgentProfile(
-    roster,
-    roster?.find((agent) => agent.visibility === "public"),
-  );
+  return newConversationBot(roster);
 }
 
 /**
@@ -159,6 +174,22 @@ export async function startWithModel(input: {
 }
 
 /**
+ * What the person typed or attached while their first message was making this conversation, handed
+ * on to the conversation's box (`handDraftOn`): typed after Send in the box it was sent from, and
+ * typed in the placeholder's box while the Bot was being picked. The conversation's box takes it as
+ * it opens, now or whenever they open it, and nothing of it is sent until they press Send there.
+ */
+function handOnWhatWasTyped(
+  channelId: string,
+  sentFrom?: string,
+  pendingId?: string,
+) {
+  const to = `conversation:${channelId}`;
+  if (sentFrom) handDraftOn(followUpDraftKey(sentFrom), to);
+  if (pendingId !== undefined) handDraftOn(startDraftKey(pendingId), to);
+}
+
+/**
  * Start a channel from a just-submitted first message, then navigate there.
  *
  * Ordering matters: create, seed the channel cache, stash the first message, then navigate. That
@@ -176,11 +207,27 @@ export function useStartChannel(
    * the message while the conversation is being made, and lets it go once the conversation has it.
    */
   sentFrom?: string,
+  recoverCreate = false,
 ) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
-  const createChannel = useMutation(createChannelMutationOptions(queryClient));
+  const recoveryDraft = recoverCreate ? sentFrom : undefined;
+  const scope = recoveryDraft
+    ? createRecoveryScope(queryClient, recoveryDraft)
+    : undefined;
+  const isCurrent = () =>
+    !recoveryDraft ||
+    (!!scope && scope === createRecoveryScope(queryClient, recoveryDraft));
+  const assertCurrent = () => {
+    if (!isCurrent())
+      throw new Error(
+        "Your workspace changed. Return to the original workspace to recover the conversation.",
+      );
+  };
+  const createChannel = useMutation(
+    createChannelMutationOptions(queryClient, recoveryDraft),
+  );
   const createGroup = useMutation(createGroupMutationOptions(queryClient));
   const deleteChannel = useMutation(deleteChannelMutationOptions(queryClient));
   const discardFailedStart = useMutation(
@@ -198,42 +245,64 @@ export function useStartChannel(
     files: readonly Attachment[] = [],
   ) => {
     let attachments: readonly Attachment[] = [];
-    return startWithModel({
-      pick: pick ?? null,
-      create: async () => {
-        const channel = await createChannel.mutateAsync([agentId]);
-        queryClient.setQueryData(channelKeys.detail(channel.id), channel);
-        return channel;
-      },
-      save: saveConversationModel,
-      ...(files.length > 0
-        ? {
-            upload: async (channelId: string) => {
-              attachments = await uploadHeldFiles(channelId, files);
-            },
+    assertCurrent();
+    /*
+     * What the first run is offered is read about its Bot while the conversation is made, not after:
+     * the run waits for whatever of it was never read, and on a new conversation that was a round trip
+     * or more between the conversation opening and its run leaving (`factsFor`).
+     */
+    void factsFor(queryClient, agentId);
+    const work = () =>
+      startWithModel({
+        pick: pick ?? null,
+        create: async () => {
+          assertCurrent();
+          const channel = await createChannel.mutateAsync([agentId]);
+          assertCurrent();
+          queryClient.setQueryData(channelKeys.detail(channel.id), channel);
+          return channel;
+        },
+        save: (channelId, model) => {
+          assertCurrent();
+          return saveConversationModel(channelId, model);
+        },
+        ...(files.length > 0
+          ? {
+              upload: async (channelId: string) => {
+                assertCurrent();
+                attachments = await uploadHeldFiles(channelId, files);
+              },
+            }
+          : {}),
+        discard: async (channelId) => {
+          assertCurrent();
+          await discardFailedStart.mutateAsync(channelId);
+          if (scope) finishCreateRecovery(scope);
+        },
+        open: async (channelId) => {
+          // Kept with its conversation from here until the server has it (`kept-first-message.ts`),
+          // so the box it was typed in lets it go.
+          assertCurrent();
+          stashFirstMessage(channelId, text, attachments);
+          // Keep the native sidebar opening line until the persisted message arrives.
+          noteStartedOpening(channelId, text);
+          if (sentFrom) forgetSavedDraft(sentFrom);
+          if (scope) finishCreateRecovery(scope);
+          handOnWhatWasTyped(channelId, sentFrom, pendingId);
+          if (pendingId !== undefined) {
+            // Remembered whether or not they are looking, so coming back to the placeholder opens it.
+            settlePendingStart(pendingId, channelId);
+            if (router.state.location.pathname !== pendingStartPath(pendingId))
+              return;
           }
-        : {}),
-      discard: async (channelId) => {
-        await discardFailedStart.mutateAsync(channelId);
-      },
-      open: async (channelId) => {
-        // Kept with its conversation from here until the server has it (`kept-first-message.ts`),
-        // so the box it was typed in lets it go.
-        stashFirstMessage(channelId, text, attachments);
-        if (sentFrom) forgetSavedDraft(sentFrom);
-        if (pendingId !== undefined) {
-          // Remembered whether or not they are looking, so coming back to the placeholder opens it.
-          settlePendingStart(pendingId, channelId);
-          if (router.state.location.pathname !== pendingStartPath(pendingId))
-            return;
-        }
-        await navigate({
-          params: { channelId },
-          replace: true,
-          to: "/channel/$channelId",
-        });
-      },
-    });
+          await navigate({
+            params: { channelId },
+            replace: true,
+            to: "/channel/$channelId",
+          });
+        },
+      });
+    return scope ? runRecoverableStart(scope, work) : work();
   };
 
   const startGroup = (
@@ -263,6 +332,7 @@ export function useStartChannel(
       open: async (channelId) => {
         // The server has the group's first message: the box it was typed in lets it go.
         if (sentFrom) forgetSavedDraft(sentFrom);
+        handOnWhatWasTyped(channelId, sentFrom);
         /*
          * Read before it opens, so the group opens on its transcript with the message in it and
          * "Thinking" under it, as the new conversation showed them until now, and not on the
@@ -278,6 +348,12 @@ export function useStartChannel(
     });
 
   return {
+    isCurrent,
+    assertReady: () => {
+      assertCurrent();
+      if (scope) assertRecoveryIdle(scope);
+    },
+    resolveRecovery: () => resolveCreateRecovery(scope, isCurrent),
     pending: createChannel.isPending || createGroup.isPending,
     /** Two or more Bots: a group, answering in the order given. */
     startGroup,
@@ -289,13 +365,15 @@ export function useStartChannel(
       pick?: ConversationModelInput | null,
       pendingId?: string,
       files?: readonly Attachment[],
-    ) =>
-      startWithChosen({
+    ) => {
+      assertCurrent();
+      return startWithChosen({
         agentId,
         text,
         record: routeMessage,
         start: (id, message) => start(id, message, pick, pendingId, files),
-      }),
+      });
+    },
     /**
      * `start`, for a message nobody was named for: OpenBot picks the Bot (`pickBotFor`), then the
      * model pick for that Bot is settled (`pickFor`, when the composer offered one), then it starts.
@@ -313,12 +391,14 @@ export function useStartChannel(
         notUsed?: () => void;
       }>;
     }) => {
+      assertCurrent();
       const agentId = await pickBotFor({
         text: input.text,
         skills: input.skills,
         roster: input.roster,
         route: (text, skills) => routeMessage(text, undefined, skills),
       });
+      assertCurrent();
       const { pick, notUsed } = input.pickFor
         ? await input.pickFor(agentId)
         : { pick: null, notUsed: undefined };

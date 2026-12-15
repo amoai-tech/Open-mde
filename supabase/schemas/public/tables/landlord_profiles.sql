@@ -17,6 +17,13 @@ CREATE TABLE "public"."landlord_profiles" (
 ALTER TABLE "public"."landlord_profiles"
   ENABLE ROW LEVEL SECURITY;
 
+CREATE POLICY "landlord_profiles_listing_resolver" ON "public"."landlord_profiles"
+  FOR SELECT
+  TO "mde_listing_resolver"
+  USING (true);
+
+GRANT SELECT ("id", "user_id") ON TABLE "public"."landlord_profiles" TO "mde_listing_resolver";
+
 CREATE TRIGGER landlord_profiles_updated_at
   BEFORE UPDATE ON public.landlord_profiles
   FOR EACH ROW

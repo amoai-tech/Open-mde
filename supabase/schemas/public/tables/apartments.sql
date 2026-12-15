@@ -61,6 +61,13 @@ CREATE POLICY "apartments_rental_reader" ON "public"."apartments"
   TO "mde_rental_reader"
   USING (true);
 
+CREATE POLICY "apartments_listing_resolver" ON "public"."apartments"
+  FOR SELECT
+  TO "mde_listing_resolver"
+  USING (true);
+
+GRANT SELECT ("id", "landlord_id") ON TABLE "public"."apartments" TO "mde_listing_resolver";
+
 GRANT SELECT ("amenities") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
 GRANT SELECT ("bathrooms") ON TABLE "public"."apartments" TO "mde_rental_reader";
@@ -90,6 +97,8 @@ GRANT SELECT ("size_sqm") ON TABLE "public"."apartments" TO "mde_rental_reader";
 GRANT SELECT ("source_url") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
 GRANT SELECT ("title") ON TABLE "public"."apartments" TO "mde_rental_reader";
+
+GRANT SELECT ("updated_at") ON TABLE "public"."apartments" TO "mde_rental_reader";
 
 COMMENT ON TABLE "public"."apartments" IS 'Canonical rental inventory with factual listing details.';
 

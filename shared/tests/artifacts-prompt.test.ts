@@ -1,12 +1,18 @@
 import { describe, expect, test } from "bun:test";
+import { z } from "zod";
 import { PAGE_API_GUIDE } from "../artifacts/page-api-guide";
-import { ARTIFACT_TOOLS } from "../artifacts/tools";
+import {
+  ARTIFACT_TOOL_DESCRIPTIONS,
+  ARTIFACT_TOOL_PARAMETERS,
+  ARTIFACT_TOOLS,
+} from "../artifacts/tools";
 import {
   artifactsGuidance,
   COMPONENT_GUIDANCE,
   computerGuidance,
   workingGuidance,
 } from "../bot-prompt";
+import { readGuide } from "../bot-guides";
 
 /** One sentence can span a source line break, which is not a fact about what the Bot is told. */
 const flat = (text: string) => text.toLowerCase().replace(/\s+/g, " ");
@@ -18,15 +24,79 @@ const COMPUTER_RUN = [
 ];
 const COMPUTER_SEND_ONLY = [{ name: "computer_send_file" }];
 
+/**
+ * What a run that holds the artifact tools is told: its section in every call, and the artifacts
+ * guide it reads with `read_guide` before it makes or changes one (bot-guides.ts), which carries
+ * word for word what used to ride in every call.
+ */
+function told(tools: readonly { name: string }[]): string {
+  const section = artifactsGuidance(tools).join(" ");
+  if (!tools.some((tool) => tool.name === "artifact_create")) return section;
+  const computer = tools.some((tool) => tool.name === "computer_run_command");
+  return `${section} ${readGuide("artifacts", { computer }).text}`;
+}
+
 describe("artifacts first", () => {
-  test("a run that holds the artifact tools is told to deliver substantial work as an artifact", () => {
-    const said = flat(artifactsGuidance(ARTIFACT_RUN).join(" "));
+  test("where an answer goes rides in every call; how to make one is read when it is made", () => {
+    const section = flat(artifactsGuidance(ARTIFACT_RUN).join(" "));
+    expect(section).toContain("decide where an answer goes");
+    expect(section).toContain("read_guide('artifacts')");
+    expect(section).not.toContain("prefer a typed kind");
+    expect(section).not.toContain("window.openbot");
+    expect(flat(readGuide("artifacts", { computer: false }).text)).toContain(
+      "prefer a typed kind",
+    );
+  });
+
+  test("a run that holds the artifact tools is told where an answer goes", () => {
+    const said = flat(told(ARTIFACT_RUN));
     expect(said).toStartWith("<artifacts>");
-    expect(said).toContain("deliver substantial work as an artifact");
+    expect(said).toContain("decide where an answer goes");
     expect(said).toContain("artifact_create");
-    // Short answers stay in the reply, with the tie-breaker.
-    expect(said).toContain("short answers stay in your reply");
-    expect(said).toContain("want to keep it or pass it on");
+    /*
+     * Claude's rule (David, 12 Dec 2026, decision D-3): what the person wanted found out or worked
+     * out, research and analysis included, is answered here, once, however long; "keep this" makes
+     * it an artifact (support.claude.com/en/articles/9487310: significant and self-contained, likely
+     * to be edited, reused or referred back to).
+     */
+    expect(said).toContain(
+      "answer here in the conversation, once: a question, and what you found out or worked out for them, such as research, an analysis or a summary across many sources, however long it is",
+    );
+    expect(said).toContain(
+      "draw it whenever a component or interface from your tools fits it",
+    );
+    expect(said).toContain(
+      "ask you to keep, save or share something you answered here, make it an artifact",
+    );
+    // An artifact only when asked to keep, save or share, for an asked-for document or website, or
+    // for something significant and self-contained they ask for.
+    expect(said).toContain(
+      "make an artifact with artifact_create only when they ask to keep, save or share something, ask for a document or a website, or ask you to write or make something significant and self-contained",
+    );
+    expect(said).toContain("never give the same answer twice");
+    // Sam's larger-work default is gone.
+    expect(said).not.toContain("larger or more complex");
+    expect(said).not.toContain("analysis across many figures");
+    // Writing they ask for is a document, however detailed the ask: a launch plan with three
+    // launches, owners and goals fits one table, and went into the chat.
+    expect(said).toContain(
+      "writing they ask for, to keep, use or pass on, is a document, however short or detailed the ask, even when it fits in one table",
+    );
+    // Unclear where something to make or build goes: ask, with the two choices. Never for writing
+    // they asked for: told only "make or build something they could keep", GPT-5.5 asked "here or
+    // as a document?" of a launch plan it was asked to write (13 Dec 2026).
+    expect(said).toContain(
+      "ask only when neither rule above settles it: you are asked to make or build something they could use here or keep, it is not writing they asked for, and their words do not say where",
+    );
+    expect(said).toContain(
+      "never ask where writing they asked for goes: make the document",
+    );
+    expect(said).not.toContain(
+      "when you are asked to make or build something they could use here or keep, and their words do not say where, ask them",
+    );
+    expect(said).toContain(
+      "two choices: here in the conversation, or as an artifact",
+    );
     // Typed kinds first, one artifact per piece of work, changed in place, small changes by edit.
     expect(said).toContain("prefer a typed kind");
     expect(said).toContain("one artifact per piece of work");
@@ -52,22 +122,18 @@ describe("artifacts first", () => {
   });
 
   test("a run that holds the artifact tools is told what a page can ask its viewer for, word for word", () => {
-    const said = artifactsGuidance(ARTIFACT_RUN).join(" ");
+    const said = told(ARTIFACT_RUN);
     expect(said).toContain(PAGE_API_GUIDE);
     expect(said).toContain("window.openbot.use(name)");
     // A run that only sends files makes no pages, and is told none of it.
-    expect(artifactsGuidance(COMPUTER_SEND_ONLY).join(" ")).not.toContain(
-      "window.openbot",
-    );
+    expect(told(COMPUTER_SEND_ONLY)).not.toContain("window.openbot");
   });
 
   test("a run with no computer is never told to build a file on one", () => {
-    const said = flat(artifactsGuidance(ARTIFACT_RUN).join(" "));
+    const said = flat(told(ARTIFACT_RUN));
     expect(said).not.toContain("on your computer");
     expect(said).not.toContain("computer_send_file");
-    const withComputer = flat(
-      artifactsGuidance([...ARTIFACT_RUN, ...COMPUTER_RUN]).join(" "),
-    );
+    const withComputer = flat(told([...ARTIFACT_RUN, ...COMPUTER_RUN]));
     expect(withComputer).toContain(
       "build what an export can't make on your computer",
     );
@@ -95,19 +161,43 @@ describe("artifacts first", () => {
       );
   });
 
+  /*
+   * A customer's connected Bot works on its own machine, with no OpenBot computer. It made a report
+   * there and told the person to pick it up from a path. Every Bot holds `send_file`, and every Bot
+   * that holds it is told to send a file it made with its contents, never to point at a path.
+   */
+  test("a Bot with no OpenBot computer is told to send what it made with send_file, never to point at a path", () => {
+    const said = flat(artifactsGuidance([{ name: "send_file" }]).join(" "));
+    expect(said).toStartWith("<artifacts>");
+    expect(said).toContain("call send_file with its name and contents");
+    expect(said).toContain("never tell them to pick a file up from a path");
+    expect(said).not.toContain("computer_send_file");
+    // With the computer too, both are said: the path for its workspace, the contents for the rest.
+    const both = flat(
+      artifactsGuidance([
+        { name: "computer_send_file" },
+        { name: "send_file" },
+      ]).join(" "),
+    );
+    expect(both).toContain("call computer_send_file with its path");
+    expect(both).toContain("call send_file with its name and contents");
+  });
+
   test("the working rules carry the section after how to answer, for the run's tools", () => {
     for (const brought of [false, true]) {
       const sections = workingGuidance({
         brought,
         untrusted: "Untrusted.",
-        tools: ARTIFACT_RUN,
+        tools: [...ARTIFACT_RUN, { name: "run_subagent" }],
       });
       expect(sections.map((section) => /^<(\w+)>/.exec(section)?.[1])).toEqual([
         "how_to_work",
         "asking",
+        "grounding",
         "sources",
         "answer_format",
         "artifacts",
+        "dates_and_state",
         "replies",
         "documents",
         "subagents",
@@ -115,22 +205,61 @@ describe("artifacts first", () => {
       ]);
       // Said once.
       expect(
-        flat(sections.join(" ")).split(
-          "deliver substantial work as an artifact",
-        ).length - 1,
+        flat(sections.join(" ")).split("decide where an answer goes").length -
+          1,
       ).toBe(1);
     }
   });
 
   /*
+   * MARK'S OMAKASE PLANNER. Asked to "plan an omakase dinner for eight ... Make me an interactive
+   * dinner planner", a Bot made a page artifact on three models, four runs of four, because these
+   * rules named a plan as an artifact, said "when unsure, make an artifact", and said a page was for
+   * "something interactive", while the native generative UI guidance said an interactive answer is
+   * drawn. Every place a Bot reads about artifacts now draws one line, and none of them names a kind
+   * of work as a trigger.
+   */
+  test("no rule about artifacts reads a word in the request as an order for one", () => {
+    const rules = flat(told(ARTIFACT_RUN)).replace(flat(PAGE_API_GUIDE), "");
+    const create = flat(ARTIFACT_TOOL_DESCRIPTIONS.artifact_create);
+    const kind = flat(
+      String(
+        (
+          z.toJSONSchema(ARTIFACT_TOOL_PARAMETERS.artifact_create) as {
+            properties: { kind: { description: string } };
+          }
+        ).properties.kind.description,
+      ),
+    );
+    for (const said of [rules, create, kind]) {
+      expect(said).not.toContain("interactive");
+      expect(said).not.toContain("plan,");
+      expect(said).not.toContain("when unsure");
+      expect(said).not.toContain("twenty lines");
+    }
+    // A page is for what the typed kinds can't hold, wherever it is said.
+    expect(rules).toContain("make a page only for what none of them can hold");
+    expect(kind).toContain("use page only for what the typed kinds can't");
+    // The tool itself says when not to use it.
+    expect(create).toContain(
+      "not for an answer to what they wanted found out or worked out, research and analysis included, however long",
+    );
+    expect(create).toContain("asks to keep, save or share something");
+    expect(create).not.toContain("larger or more complex");
+    // The native guidance's half of this, deferring to these rules, is app/tests/native-ui-guidance.
+  });
+
+  /*
    * THE MARKDOWN LINE. "When in doubt, answer in Markdown" sat beside the artifact rule and read as
-   * the opposite of it. It is about components, and says so.
+   * the opposite of it. It is about components, and says so: it now says only when a component
+   * helps, and nothing about Markdown at all.
    */
   test("the rule about components no longer reads as a rule against artifacts", () => {
     const said = flat(COMPONENT_GUIDANCE);
-    expect(said).not.toContain("when in doubt, answer in markdown.");
-    expect(said).toContain(
-      "when in doubt between a component and markdown, answer in markdown.",
+    expect(said).not.toContain("markdown");
+    expect(said).not.toContain("artifact");
+    expect(said).toStartWith(
+      "when a component or an interface from your tools",
     );
   });
 });

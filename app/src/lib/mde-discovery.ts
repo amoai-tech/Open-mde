@@ -68,7 +68,7 @@ export function mdeDiscoveryLocale(language: string | undefined): "en" | "es" {
 export const MDE_DISCOVERY_COPY = {
   en: {
     title: "Discover Medellín",
-    description: "Find your next apartment, experience or adventure.",
+    description: "Your AI concierge for everything Medellín.",
     placeholder: "What would you like to discover?",
     region: "Discovery topics",
     heading: "Choose a topic to add a question to your draft.",
@@ -76,23 +76,93 @@ export const MDE_DISCOVERY_COPY = {
   },
   es: {
     title: "Descubre Medellín",
-    description: "Encuentra tu próximo apartamento, experiencia o aventura.",
+    description: "Tu concierge con IA para descubrir Medellín.",
     placeholder: "¿Qué te gustaría descubrir?",
     region: "Temas para descubrir",
-    heading: "Elige un tema para añadir una pregunta a tu borrador.",
-    promptLabel: (label: string) => `Añadir pregunta de ${label}`,
+    heading: "Elige un tema para agregar una pregunta a tu borrador.",
+    promptLabel: (label: string) => `Agregar pregunta de ${label}`,
   },
 } as const;
 
+type PackageBot = {
+  packageBotId?: string | null;
+  hidden?: boolean;
+  withheld?: boolean;
+};
+
+function askMdeCandidates<T extends PackageBot>(
+  tenantId: string,
+  agents: readonly T[] | undefined,
+): T[] {
+  if (tenantId !== "mde") return [];
+  return (agents ?? []).filter(
+    (agent) =>
+      agent.packageBotId === "ask-mde" && !agent.hidden && !agent.withheld,
+  );
+}
+
+/** Resolve the caller's actual package bot, including organization-specific copies.
+ * A missing or ambiguous package identity must not silently pick a different Bot.
+ */
+export function mdeAskBot<T extends PackageBot>(
+  tenantId: string,
+  agents: readonly T[] | undefined,
+): T | undefined {
+  const matches = askMdeCandidates(tenantId, agents);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function mdeDiscoveryPrompts(
   tenantId: string,
-  agents: readonly { packageBotId?: string | null }[] | undefined,
+  agents: readonly PackageBot[] | undefined,
   locale: "en" | "es" = "en",
 ) {
-  return tenantId === "mde" &&
-    agents?.some((agent) => agent.packageBotId === "ask-mde")
-    ? locale === "es"
-      ? MDE_DISCOVERY_PROMPTS_ES
-      : MDE_DISCOVERY_PROMPTS
-    : undefined;
+  if (askMdeCandidates(tenantId, agents).length === 0) return undefined;
+  return locale === "es" ? MDE_DISCOVERY_PROMPTS_ES : MDE_DISCOVERY_PROMPTS;
+}
+
+/** A leading, complete visible Bot name is an explicit textual address. Handles in ordinary questions are not. */
+function namesBot(
+  text: string,
+  agents: readonly (PackageBot & { name: string })[] | undefined,
+): boolean {
+  const address = text.trimStart().toLowerCase();
+  if (!address.startsWith("@")) return false;
+  return (
+    agents?.some((agent) => {
+      if (agent.hidden || agent.withheld) return false;
+      const name = `@${agent.name.toLowerCase()}`;
+      return (
+        agent.name.length > 0 &&
+        address.startsWith(name) &&
+        /^(?:$|\s|:|[,!?;.](?:\s|$))/.test(address.slice(name.length))
+      );
+    }) ?? false
+  );
+}
+
+/** Only a granted leading skill slug is a textual skill; file paths and ordinary slash text are not. */
+export function mdeTextSkill(
+  text: string,
+  skills: readonly string[],
+): string | undefined {
+  const match = /^\s*\/([^\s]+)(?:\s|$)/.exec(text);
+  return match?.[1] && skills.includes(match[1]) ? match[1] : undefined;
+}
+
+export function usesMdeHomeDefault(
+  draft: {
+    agentId: string | null;
+    commandIds: readonly string[];
+    text: string;
+  },
+  agents: readonly (PackageBot & { name: string })[] | undefined,
+  skills: readonly string[] = [],
+) {
+  return (
+    !draft.agentId &&
+    draft.commandIds.length === 0 &&
+    !mdeTextSkill(draft.text, skills) &&
+    !namesBot(draft.text, agents)
+  );
 }

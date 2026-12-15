@@ -19,9 +19,11 @@ on:
     # Catch findings introduced by newly-published advisories even in a week when no workflow changed.
     - cron: "0 9 * * 1"
 
+# A pull request's newer push cancels the run before it. Every commit on main keeps its own run, and
+# a scheduled run is never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && github.run_id || github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -39,11 +41,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install zizmor
+        run: |
+          set -euo pipefail
+          read -r requirement _ < <(grep -m1 '^zizmor==' .github/zizmor-requirements.txt)
+          version="${requirement#zizmor==}"
+          dir="$RUNNER_TEMP/zizmor"
+          python3 -m pip download --quiet --no-input --disable-pip-version-check --only-binary=:all: \
+            --no-deps --require-hashes --dest "$dir" --requirement .github/zizmor-requirements.txt
+          python3 -m zipfile --extract "$dir/zizmor-$version-"*.whl "$dir/unpacked"
+          executable="$dir/unpacked/zizmor-$version.data/scripts/zizmor"
+          chmod +x "$executable"
+          echo "ZIZMOR=$executable" >> "$GITHUB_ENV"
       - name: Run zizmor
-        # `min-severity: low` blocks on the broadest set of findings without flagging
-        # hypothetical-only informational notes.
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
-        with:
-          min-severity: low
-          advanced-security: false
-          config: .github/zizmor.yml
+        # MDE's required check must complete online and offline audits, at the same severity.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIZMOR_REQUIRE_ONLINE: "1"
+        run: bash scripts/zizmor.sh --min-severity low --config .github/zizmor.yml --no-progress .

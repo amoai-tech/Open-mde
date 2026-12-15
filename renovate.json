@@ -1,5 +1,46 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["local>CopilotKit/renovate"],
-  "dependencyDashboard": false
+  "dependencyDashboard": {
+    "enabled": false
+  },
+  "enabledManagers": ["github-actions", "bun"],
+  "packageRules": [
+    {
+      "description": "Keep Bun dependency automation restricted to the managed Mastra upgrade group.",
+      "matchManagers": ["bun"],
+      "enabled": false
+    },
+    {
+      "description": "Upgrade compatible stable managed Mastra Core, CLI and PostgreSQL adapter together; review before merge.",
+      "matchManagers": ["bun"],
+      "matchFileNames": ["agent-mastra/package.json", "agent-mastra/bun.lock"],
+      "matchPackageNames": ["@mastra/core", "@mastra/pg", "mastra"],
+      "enabled": true,
+      "groupName": "Managed Mastra runtime",
+      "rangeStrategy": "pin",
+      "ignoreUnstable": true,
+      "separateMajorMinor": false,
+      "automerge": false,
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "Review all GitHub Actions updates before merging.",
+      "matchManagers": ["github-actions"],
+      "automerge": false,
+      "separateMajorMinor": true,
+      "rebaseWhen": "conflicted",
+      "updateNotScheduled": false
+    },
+    {
+      "description": "Keep GitHub-hosted runner image migrations out of routine dependency updates; review separately.",
+      "matchManagers": ["github-actions"],
+      "matchDepTypes": ["github-runner"],
+      "enabled": false
+    }
+  ],
+  "constraints": {
+    "bun": "1.4.5"
+  },
+  "prBodyTemplate": "{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}\n\n## Changelog\n\nnone\n\n## Upstream release notes\n\n{{{changelogs}}}{{{configDescription}}}{{{controls}}}{{{footer}}}"
 }

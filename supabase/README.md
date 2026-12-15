@@ -19,6 +19,75 @@ inspection instead.
 
 Next: tenant identity, membership and per-table RLS under SAN-1760/SAN-1761. Zero advisor findings on an empty database does not establish tenant isolation.
 
+## SAN-1763: fourteen-receipt reconciliation
+
+The five versions dated 20261207160000 through 20261207164000 were already
+applied on hosted development; their exact SQL is preserved in Git. The
+new forward migration `20261208051203_restrict_profile_runtime_resolver.sql`
+revokes the obsolete resolver EXECUTE from mde_profile_runtime, replaces
+the resolver body so it sets and clears transaction-local actor issuer/subject
+around the lookup, and restores the actor-scoped SELECT predicate while keeping
+the scalar current_setting wrappers. The broad native-issuer disjunct is
+removed. Separating the shared owner remains a subsequent slice. The
+explicit SET LOCAL ROLE / RESET ROLE around the generated revoke is a
+reviewed owner-order exception for the managed migration operator (SET,
+not INHERIT). Do not edit the historical files or weaken profile readiness.
+
+Historical role prerequisites (never rewrite the applied SQL): M02 establishes
+the operator's SET membership in mde_profile_writer; M10 transfers the resolver
+to that owner after temporary schema CREATE; M14 assumes the owner to grant
+EXECUTE, then grants the resolver capability using the operator's ADMIN
+authority on the resolver role (normally its creator). The managed predecessor
+upgrade and the fresh replay exercise these dependencies. A different operator
+must prove the same privileges before any release. See PostgreSQL 17
+[ALTER FUNCTION](https://www.postgresql.org/docs/17/sql-alterfunction.html)
+and [role membership](https://www.postgresql.org/docs/17/role-membership.html).
+The temporary broader M11–M13 predicates and M10 grant are historical defects;
+they are never replayed on a live target. The remaining shared-owner separation
+is intentionally addressed in the subsequent security slice, not by editing
+the historical files or adding a second role to the provisioner. The broad
+native-issuer read is removed by this correction.
+
+The runner rehearses the exact fourteen-version predecessor, asserts only
+the correction is pending, applies it in disposable managed PostgreSQL
+and checks the separated capabilities and repeat dry run. The existing
+Bun integration test reintroduces the erroneous grant, proves both
+readiness and provisioning fail closed, removes it and proves readiness
+recovers. Follow [the activation runbook](activation.md) for hosted release.
+No new runtime credentials, profile route, actor transport or launch
+certification are included in this slice.
+
+## SAN-1763: resolver owner isolation (second slice)
+
+After the fifteen-receipt ACL repair, apply the reviewed role prerequisite
+`20261208073613_actor_resolver_owner_role.sql` and generated delta
+`20261208073713_isolate_actor_resolver_owner.sql` in order. pg-delta must see
+the restricted owner and operator SET membership in the source history;
+the first file is the exact canonical cluster-role declaration, not a second
+deployment mechanism. The second moves the existing resolver function to
+the dedicated NOLOGIN/NOBYPASSRLS owner. It grants SELECT only on id, issuer
+and subject, limits that owner to the native issuer and the transaction-local
+subject, and restores the
+provisioner's actor-specific SELECT policy (already actor-scoped at the
+fifteen-receipt predecessor; this migration recreates it). The resolver's caller and
+signature are unchanged. No runtime login is created, enabled or rotated.
+
+The managed operator has SET rather than inherited ownership of the old
+writer. The delta first asserts the expected existing function owner and
+operator SET privilege, then transfers ownership using explicit
+temporary SET membership and schema CREATE within the transaction; both
+are removed before commit. Never grant that owner to either runtime login.
+The fifteen-to-seventeen rehearsal checks the actor-scoped predecessor and
+runs `profile_resolver_acl.sql` after the upgrade. It verifies two same-issuer
+profiles and a wrong-issuer profile, denied direct access, no unscoped
+resolver-owner reads and no actor scope left after resolution. The ACL probe
+checks provisioning permissions but does not call `ensure_profile`. The
+separate `business_identity.sql` provisioning probe runs after the full
+migration chain in the clean reset, not before and after this upgrade.
+Both migrations belong to the same reviewed slice. Do not use a hosted
+reset, replay previous history or activate profile sync as part of this
+release. See [activation](activation.md) for the ordered release checks.
+
 ## Declarative schema workflow (mandatory)
 
 `schemas/` is the desired state of the fresh MDE business schema. It follows the

@@ -1,0 +1,398 @@
+import { z } from "zod";
+
+/**
+ * The one shape a discovery result has, wherever it came from.
+ *
+ * A tool result is untrusted input. Nothing here trusts a payload: the schemas are parsed at the
+ * boundary, and the parsed value — not the raw object — is what a card, a pin or a compare table
+ * receives. `null` means unknown and stays unknown; it is never coerced to 0, "" or a guess.
+ *
+ * The rental row schema is the **actual** return type of `mde_private.search_rentals(...)`, read from
+ * the live project. It is not the `public.apartments` table, and the difference matters: the function
+ * returns `neighborhood`/`city` as text, `image_paths` as storage references, and **no** `updated_at`.
+ */
+
+/** A record's identity is provider + kind + id: two providers may both call a record "123". */
+export const RECORD_PROVIDERS = [
+  "mde",
+  "exa",
+  "firecrawl",
+  "google_places",
+  "manual",
+] as const;
+export type RecordProvider = (typeof RECORD_PROVIDERS)[number];
+
+export const RECORD_KINDS = [
+  "rental",
+  "restaurant",
+  "event",
+  "attraction",
+  "venue",
+  "trip",
+] as const;
+export type RecordKind = (typeof RECORD_KINDS)[number];
+
+const nonEmpty = z.string().trim().min(1, "must not be empty");
+
+/** An https URL with no embedded credentials, which is the only shape we will render or fetch. */
+const httpsUrl = z.string().refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}, "must be an https URL with no embedded credentials");
+
+/**
+ * One canonical form for a version, whichever access path produced it.
+ *
+ * PostgREST returns `2026-12-02T17:00:00.123456+00:00`, node-postgres returns a `Date`, and the same
+ * moment can arrive with either offset. All three become the same UTC ISO string, so two versions
+ * can be compared. A value that is not a timestamp (an ETag, `v1`) is kept verbatim.
+ */
+const ISO_WITH_PARTS =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+export function normalizeRecordVersion(value: string | Date): string {
+  // A Date carries milliseconds only; it is the caller's own value, kept as it is.
+  if (value instanceof Date) return value.toISOString().replace(/\.000Z$/, "Z");
+  const parts = ISO_WITH_PARTS.exec(value);
+  if (parts === null) return value;
+  const [, base, fraction = "", offset] = parts;
+  if (offset === "Z") return value;
+  // Convert the offset to UTC, then re-attach the original fractional seconds so a microsecond
+  // timestamp is not silently truncated to milliseconds.
+  const utc = new Date(`${base}${fraction}${offset}`);
+  if (Number.isNaN(utc.getTime())) return value;
+  const iso = utc.toISOString();
+  return `${iso.slice(0, 19)}${fraction}Z`;
+}
+
+const recordVersion = z
+  .union([z.string(), z.date()])
+  .transform(normalizeRecordVersion)
+  .refine((value) => value.trim().length > 0, "must not be empty");
+
+const HTTPS_ONLY = httpsUrl;
+
+export const RecordRefSchema = z
+  .object({
+    provider: z.enum(RECORD_PROVIDERS),
+    kind: z.enum(RECORD_KINDS),
+    /** Stable within provider + kind. Never an array index and never a display position. */
+    recordId: nonEmpty,
+    /**
+     * The record's own version, when the source can supply one. Optional, because inventing one is
+     * worse than having none: a fetch time makes the same listing a new record on every search,
+     * and a constant hides real changes. `search_rentals` does not return `updated_at` today.
+     *
+     * Absent means "this source cannot tell you whether the record changed". Identity is still
+     * provider + kind + id; only change detection and "changed while open" warnings are unavailable.
+     */
+    recordVersion: recordVersion.optional(),
+  })
+  .strict();
+export type RecordRef = z.infer<typeof RecordRefSchema>;
+
+/** A value that may be unknown, with where and when it came from. */
+export const factSchema = <T extends z.ZodType>(value: T) =>
+  z
+    .object({
+      value: value.nullable(),
+      asOf: z.string().datetime({ offset: true }).optional(),
+      source: z.string().optional(),
+    })
+    .strict();
+
+export const MONEY_CURRENCIES = z
+  .string()
+  .regex(/^[A-Z]{3}$/, "ISO 4217, three uppercase letters");
+
+export const PRICE_PERIODS = ["month", "night", "ticket", "event"] as const;
+
+export const PriceSchema = z
+  .object({
+    amount: z.number().finite().nonnegative(),
+    currency: MONEY_CURRENCIES,
+    period: z.enum(PRICE_PERIODS),
+  })
+  .strict();
+export type Price = z.infer<typeof PriceSchema>;
+
+export const COORDINATE_PRECISIONS = [
+  "exact",
+  "street",
+  "neighborhood",
+  /** The source carries no accuracy metadata, so the pin must not claim to be exact. */
+  "unknown",
+] as const;
+
+export const GeoPointSchema = z
+  .object({
+    lat: z.number().finite().min(-90).max(90),
+    lng: z.number().finite().min(-180).max(180),
+    /** `neighborhood` must never be drawn as an exact property pin. */
+    precision: z.enum(COORDINATE_PRECISIONS),
+  })
+  .strict();
+export type GeoPoint = z.infer<typeof GeoPointSchema>;
+
+export const MEDIA_PROVENANCE = ["owner", "imported", "none"] as const;
+
+export const MediaSchema = z
+  .object({
+    url: httpsUrl,
+    provenance: z.enum(MEDIA_PROVENANCE),
+    /** Present for imported media, so a card can say where the picture came from. */
+    provider: z.enum(RECORD_PROVIDERS).optional(),
+    attribution: z.string().optional(),
+  })
+  .strict()
+  .superRefine((media, ctx) => {
+    // An imported picture without its provider cannot be attributed, so it is not acceptable.
+    if (media.provenance === "imported" && media.provider === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "imported media must name its provider",
+        path: ["provider"],
+      });
+    }
+  });
+export type Media = z.infer<typeof MediaSchema>;
+
+export const RESULT_ACTIONS = ["details", "compare", "save", "source"] as const;
+
+export const DiscoveryResultSchema = z
+  .object({
+    ref: RecordRefSchema,
+    title: nonEmpty.max(300),
+    media: z.array(MediaSchema).max(20),
+    /**
+     * Storage references from a **private** bucket (`listing-photos`). They are not URLs and must
+     * never be rendered directly; a resolver turns them into signed URLs (SAN-1768).
+     */
+    imagePaths: z.array(nonEmpty).max(50).optional(),
+    /** Where an external listing lives, so the `source` action has a destination. */
+    sourceUrl: httpsUrl.optional(),
+    /** Amenities stay a list; a joined string loses which comma separated which item. */
+    amenities: z.array(nonEmpty).max(50).optional(),
+    price: factSchema(PriceSchema).optional(),
+    location: factSchema(GeoPointSchema).optional(),
+    facts: z.record(
+      z.string(),
+      factSchema(
+        z.union([z.string().max(500), z.number().finite(), z.boolean()]),
+      ),
+    ),
+    actions: z.array(z.enum(RESULT_ACTIONS)),
+  })
+  .strict();
+export type DiscoveryResult = z.infer<typeof DiscoveryResultSchema>;
+
+export const DiscoveryPageSchema = z
+  .object({
+    /**
+     * Which search this page belongs to. A new search gets a higher generation, so its first
+     * request is newer than every request from the previous search, even though it restarts at 1.
+     */
+    searchGeneration: z.number().int().nonnegative(),
+    /** Request order within the generation. An older reply is discarded, never merged. */
+    requestSeq: z.number().int().nonnegative(),
+    /** Identifies the accepted result set; bumped only when a page is accepted. */
+    resultRevision: nonEmpty,
+    results: z.array(DiscoveryResultSchema).max(100),
+    total: z.number().int().nonnegative(),
+    appliedFilters: z.record(z.string(), z.unknown()),
+    /** A newer request is in flight; the results on screen are the last safe ones. */
+    stale: z.boolean(),
+    asOf: z.string().datetime({ offset: true }),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    // A page cannot report fewer totals than the results it actually carries.
+    if (value.total < value.results.length) {
+      ctx.addIssue({
+        code: "custom",
+        message: "total must be at least the number of results on the page",
+        path: ["total"],
+      });
+    }
+  });
+export type DiscoveryPage = z.infer<typeof DiscoveryPageSchema>;
+
+/** A cheap ceiling before Zod walks the whole tree. */
+export const MAX_PAGE_BYTES = 1_000_000;
+
+export function parseDiscoveryPage(input: unknown): DiscoveryPage {
+  let size = 0;
+  try {
+    // Bytes, not characters: one emoji is four UTF-8 bytes and one JS code unit pair.
+    size = new TextEncoder().encode(JSON.stringify(input) ?? "").length;
+  } catch {
+    throw new Error("discovery page is not serialisable");
+  }
+  if (size > MAX_PAGE_BYTES) {
+    throw new Error(`discovery page is too large: ${size} bytes`);
+  }
+  return DiscoveryPageSchema.parse(input);
+}
+
+export function parseDiscoveryResult(input: unknown): DiscoveryResult {
+  return DiscoveryResultSchema.parse(input);
+}
+
+/**
+ * Accept a page only when it is newer than the one on screen.
+ *
+ * Without this, two requests that finish out of order replace good results with older ones. The
+ * sequence is compared, not the timestamp, because two replies can share a millisecond.
+ */
+export function acceptPage(
+  accepted: DiscoveryPage | undefined,
+  next: DiscoveryPage,
+): DiscoveryPage {
+  if (!accepted) return next;
+  // A new search always wins: its sequence restarts, so the generation is compared first.
+  if (next.searchGeneration !== accepted.searchGeneration) {
+    return next.searchGeneration > accepted.searchGeneration ? next : accepted;
+  }
+  return next.requestSeq > accepted.requestSeq ? next : accepted;
+}
+
+/**
+ * One row of `mde_private.search_rentals(...)`, exactly as Postgres returns it: numerics arrive as
+ * strings, and `image_paths` is a text array of storage paths.
+ */
+const numeric = z.union([z.number(), z.string()]);
+
+export const SearchRentalRowSchema = z.object({
+  id: z.string().uuid(),
+  title: nonEmpty,
+  description: z.string().nullable(),
+  neighborhood: z.string().nullable(),
+  city: z.string().nullable(),
+  bedrooms: z.number().int().nullable(),
+  bathrooms: numeric.nullable(),
+  size_sqm: numeric.nullable(),
+  furnished: z.boolean().nullable(),
+  price_monthly: numeric.nullable(),
+  currency: z.string().nullable(),
+  amenities: z.array(z.string()).nullable(),
+  pet_friendly: z.boolean().nullable(),
+  latitude: numeric.nullable(),
+  longitude: numeric.nullable(),
+  source_url: z.string().nullable(),
+  image_paths: z.array(z.string()),
+  /**
+   * Maintained by the `apartments_updated_at` trigger. Optional so a row from the previous
+   * function (which did not return it) still maps while the migration rolls out.
+   */
+  updated_at: z.string().optional(),
+});
+export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
+
+/** A placeholder the importer writes when it does not know the area. It is not a neighborhood. */
+const UNKNOWN_NEIGHBORHOOD = /^location pending/i;
+
+const toNumber = (value: number | string | null): number | undefined => {
+  if (value === null) return undefined;
+  // Number("") is 0, which would turn an unknown price into a free one.
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/** The facts a rental row contributes, each present only when the row actually has it. */
+function rentalFacts(row: SearchRentalRow): DiscoveryResult["facts"] {
+  const facts: DiscoveryResult["facts"] = {};
+  if (
+    row.neighborhood !== null &&
+    !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood)
+  ) {
+    facts.neighborhood = { value: row.neighborhood };
+  }
+  if (row.city !== null) facts.city = { value: row.city };
+
+  const numbers: [string, number | undefined][] = [
+    ["bedrooms", toNumber(row.bedrooms)],
+    ["bathrooms", toNumber(row.bathrooms)],
+    ["sizeSqm", toNumber(row.size_sqm)],
+  ];
+  for (const [key, value] of numbers) {
+    if (value !== undefined) facts[key] = { value };
+  }
+
+  if (row.furnished !== null) facts.furnished = { value: row.furnished };
+  if (row.pet_friendly !== null)
+    facts.petFriendly = { value: row.pet_friendly };
+  if (row.description !== null) {
+    // A long description must not reject the listing; keep a summary.
+    facts.description = { value: row.description.slice(0, 500) };
+  }
+  return facts;
+}
+
+/** The row's link, only when it is an https destination worth opening. */
+function rentalSourceUrl(row: SearchRentalRow): string | undefined {
+  if (row.source_url === null) return undefined;
+  return HTTPS_ONLY.safeParse(row.source_url).success
+    ? row.source_url
+    : undefined;
+}
+
+/** Price and currency arrive together; a half price is not representable. */
+function rentalPrice(row: SearchRentalRow): Price | undefined {
+  const amount = toNumber(row.price_monthly);
+  if (amount === undefined || row.currency === null) return undefined;
+  return { amount, currency: row.currency, period: "month" };
+}
+
+/** Both coordinates or neither; the row carries no accuracy, so the pin is never `exact`. */
+function rentalLocation(row: SearchRentalRow): GeoPoint | undefined {
+  const lat = toNumber(row.latitude);
+  const lng = toNumber(row.longitude);
+  if (lat === undefined || lng === undefined) return undefined;
+  return { lat, lng, precision: "unknown" };
+}
+
+/**
+ * One canonical search row to one discovery result.
+ *
+ * Unknown stays unknown: a row without a price has no `price`, and a row without both coordinates
+ * has no `location` — it still appears in the list, it just cannot be a pin. Storage paths are kept
+ * as paths; turning them into URLs is a resolver's job, not this mapper's.
+ */
+export function searchRentalToResult(
+  row: SearchRentalRow,
+  options: { recordVersion?: string | Date; media?: Media[] },
+): DiscoveryResult {
+  const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
+  // Only a version the caller or the row actually has; never a fetch time or a constant.
+  const version = options.recordVersion ?? row.updated_at;
+  if (version !== undefined)
+    ref.recordVersion = normalizeRecordVersion(version);
+
+  const sourceUrl = rentalSourceUrl(row);
+  const price = rentalPrice(row);
+  const location = rentalLocation(row);
+  const result: DiscoveryResult = {
+    ref,
+    title: row.title,
+    media: options.media ?? [],
+    facts: rentalFacts(row),
+    actions:
+      sourceUrl !== undefined
+        ? ["details", "compare", "save", "source"]
+        : ["details", "compare", "save"],
+  };
+
+  if (price !== undefined) result.price = { value: price };
+  if (location !== undefined) result.location = { value: location };
+  if (row.image_paths.length > 0) result.imagePaths = row.image_paths;
+  if (sourceUrl !== undefined) result.sourceUrl = sourceUrl;
+  if (row.amenities !== null && row.amenities.length > 0) {
+    result.amenities = row.amenities;
+  }
+  return DiscoveryResultSchema.parse(result);
+}
