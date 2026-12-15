@@ -12,7 +12,10 @@ import {
 const listing = z.object({
   listingId: z.guid(),
   ref: RecordRefSchema,
-  title: z.string().trim().min(1).max(1000),
+  title: z
+    .string()
+    .max(1000)
+    .transform((value) => value.trim() || "Untitled listing"),
   location: z.unknown().optional(),
   neighborhood: z.string().max(200).nullable().optional(),
   city: z.string().max(200).nullable().optional(),
@@ -20,7 +23,7 @@ const listing = z.object({
   currency: z.unknown().optional(),
 });
 const searchResult = z.object({
-  listings: z.array(listing).max(50),
+  listings: z.array(z.unknown()).max(50),
   returned: z.number().int().min(0).max(50),
   truncated: z.boolean(),
   mayHaveMore: z.boolean(),
@@ -48,17 +51,22 @@ export function rentalMapResults(
   if (!parsed.success || parsed.data.returned !== parsed.data.listings.length)
     return;
   const results: DiscoveryResult[] = [];
-  const ids = new Set<string>();
-  for (const row of parsed.data.listings) {
+  const rows = parsed.data.listings.flatMap((raw) => {
+    const row = listing.safeParse(raw);
+    return row.success ? [row.data] : [];
+  });
+  const counts = new Map<string, number>();
+  for (const row of rows)
+    counts.set(row.listingId, (counts.get(row.listingId) ?? 0) + 1);
+  for (const row of rows) {
     if (
       row.ref.provider !== "mde" ||
       row.ref.kind !== "rental" ||
       row.ref.recordId !== row.listingId
     )
-      return;
-    // A duplicate stable ID is ambiguous: do not silently choose its location.
-    if (ids.has(row.listingId)) return;
-    ids.add(row.listingId);
+      continue;
+    // Drop every ambiguous duplicate, but retain unrelated valid rows.
+    if (counts.get(row.listingId) !== 1) continue;
     const point = location.safeParse(row.location);
     const geo = point.success
       ? GeoPointSchema.safeParse({
@@ -89,8 +97,9 @@ export function rentalMapResults(
       ...(geo?.success ? { location: { value: geo.data } } : {}),
       ...(price.success ? { price: { value: price.data } } : {}),
     });
-    if (!result.success) return;
+    if (!result.success) continue;
     results.push(result.data);
   }
-  return results;
+  // A malformed non-empty page is not an empty successful search.
+  return results.length === 0 && parsed.data.returned > 0 ? undefined : results;
 }

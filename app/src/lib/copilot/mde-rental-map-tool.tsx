@@ -5,6 +5,7 @@ import { InlineApproval } from "@/components/approvals/inline-approval";
 import { ToolLine } from "@/components/channels/tool-line";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
 import { rentalMapResults } from "@/lib/mde/rental-map-results";
+import { toolResultFailed } from "@/lib/plugins/tool-result";
 
 function RentalSearchMap({
   answer,
@@ -16,15 +17,26 @@ function RentalSearchMap({
   const results = useMemo(() => rentalMapResults(answer), [answer]);
   if (results === undefined) {
     return (
-      <ToolLine
-        label="Search MDE rentals"
-        running={!complete}
-        failed={complete}
-      >
-        {complete ? <p>Map results unavailable for this search.</p> : null}
-      </ToolLine>
+      <div className="space-y-1">
+        <ToolLine
+          label="Search MDE rentals"
+          running={!complete}
+          failed={toolResultFailed(answer)}
+        />
+        {complete ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Map results unavailable for this search.
+          </p>
+        ) : null}
+      </div>
     );
   }
+  if (results.length === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No rentals matched this search.
+      </p>
+    );
   return <DiscoveryMap results={results} />;
 }
 

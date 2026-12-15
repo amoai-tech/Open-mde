@@ -61,3 +61,31 @@ test("rejects duplicate or mismatched IDs, incomplete answers and non-search pay
   expect(rentalMapResults({ coordinates: [6.245, -75.59] })).toBeUndefined();
   expect(rentalMapResults(response())).toEqual([]);
 });
+
+test("blank title, malformed rows and bad identities do not hide valid rentals", () => {
+  const blank = { ...row(1, point), title: " \t " };
+  const wrongProvider = row(2, point);
+  wrongProvider.ref.provider = "google";
+  const mismatch = row(3, point);
+  mismatch.ref.recordId = row(4, point).listingId;
+  const good = row(5, point);
+  const input = response(
+    blank,
+    wrongProvider,
+    mismatch,
+    good,
+    row(6, point),
+    row(6, null),
+  );
+  const results = rentalMapResults({
+    ...input,
+    listings: [...input.listings, null],
+    returned: input.returned + 1,
+  });
+  expect(results?.map((item) => item.ref.recordId)).toEqual([
+    blank.listingId,
+    good.listingId,
+  ]);
+  expect(results?.[0].title).toBe("Untitled listing");
+  expect(results?.[0].location?.value?.lat).toBe(6.245);
+});

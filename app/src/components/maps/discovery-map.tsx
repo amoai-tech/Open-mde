@@ -8,6 +8,7 @@ import {
 } from "@vis.gl/react-google-maps";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type { DiscoveryResult, GeoPoint } from "@/lib/mde/discovery-contract";
 import { formatSelected } from "@/lib/mde/discovery-domains";
 
@@ -58,18 +59,18 @@ function fitPins(
 
 function Camera({
   pins,
-  selected,
+  intent,
 }: {
   pins: readonly MapRecord[];
-  selected?: string;
+  intent: { selected?: string; fitRequest: number };
 }) {
   const map = useMap();
   useEffect(() => {
     if (!map) return;
-    const pin = pins.find((item) => item.key === selected);
+    const pin = pins.find((item) => item.key === intent.selected);
     if (pin) map.panTo({ lat: pin.point.lat, lng: pin.point.lng });
     else fitPins(map, pins);
-  }, [map, pins, selected]);
+  }, [map, pins, intent]);
   return null;
 }
 
@@ -87,14 +88,17 @@ function MapCanvas({
   const status = useApiLoadingStatus();
   const [tilesLoaded, setTilesLoaded] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const map = useMap();
+  const [fitRequest, setFitRequest] = useState(0);
+  const intent = useMemo(
+    () => ({ selected, fitRequest }),
+    [selected, fitRequest],
+  );
   useEffect(() => {
     if (tilesLoaded) return;
     const timer = window.setTimeout(() => setTimedOut(true), 15_000);
     return () => window.clearTimeout(timer);
   }, [tilesLoaded]);
   if (
-    timedOut ||
     status === APILoadingStatus.AUTH_FAILURE ||
     status === APILoadingStatus.FAILED
   )
@@ -103,26 +107,31 @@ function MapCanvas({
         Map unavailable. Use the location list below.
       </p>
     );
-  const first = pins[0].point;
+  const first = pins[0]?.point;
+  if (!first) return null;
+  let message = "Loading Google Maps…";
+  if (tilesLoaded) message = "Google Maps";
+  else if (timedOut)
+    message = "Map unavailable for now. Use the location list below.";
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span role="status" className="text-xs text-muted-foreground">
-          {tilesLoaded ? "Google Maps" : "Loading Google Maps…"}
+          {message}
         </span>
         <Button
           size="sm"
           variant="outline"
           onClick={() => {
             onSelect(undefined);
-            if (map) fitPins(map, pins);
+            setFitRequest((value) => value + 1);
           }}
         >
           Fit all pins
         </Button>
       </div>
       <section
-        className="h-[320px] w-full overflow-hidden rounded-md border"
+        className="h-80 w-full overflow-hidden rounded-md border"
         aria-label="Interactive Google map"
       >
         <GoogleMap
@@ -130,10 +139,13 @@ function MapCanvas({
           defaultCenter={{ lat: first.lat, lng: first.lng }}
           defaultZoom={14}
           gestureHandling="cooperative"
-          onTilesLoaded={() => setTilesLoaded(true)}
+          onTilesLoaded={() => {
+            setTilesLoaded(true);
+            setTimedOut(false);
+          }}
           className="h-full w-full"
         >
-          <Camera pins={pins} selected={selected} />
+          <Camera pins={pins} intent={intent} />
           {pins.map(({ result, point, key }) => (
             <AdvancedMarker
               key={key}
@@ -186,6 +198,9 @@ function LocationList({
               onClick={() => onSelect(key)}
             >
               <span className="block font-medium">{result.title}</span>
+              {selected === key ? (
+                <span className="block text-xs font-medium">Selected</span>
+              ) : null}
               {area ? (
                 <span className="block text-xs text-muted-foreground">
                   {area}
@@ -218,13 +233,22 @@ export function DiscoveryMap({
   mapId?: string;
 }) {
   const pins = useMemo(() => mapRecords(results), [results]);
-  const [selected, setSelected] = useState<string>();
+  const [selection, setSelection] = useState<{
+    results: readonly DiscoveryResult[];
+    key: string;
+  }>();
+  const selected = selection?.results === results ? selection.key : undefined;
+  const setSelected = (key: string | undefined) =>
+    setSelection(key === undefined ? undefined : { results, key });
   const [expanded, setExpanded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const available = Boolean(apiKey?.trim() && mapId?.trim());
+  const hasPins = pins.length > 0;
+  const unavailable = !available || loadFailed;
   return (
-    <section
-      className="space-y-3 rounded-lg border bg-card p-3"
+    <Card
+      role="region"
+      className="space-y-3 p-3"
       aria-label="Rental search map"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -248,15 +272,17 @@ export function DiscoveryMap({
           </Button>
         ) : null}
       </div>
-      {pins.length === 0 ? (
+      {!hasPins && (
         <p role="status" className="text-sm text-muted-foreground">
           No listings have usable coordinates.
         </p>
-      ) : !available || loadFailed ? (
+      )}
+      {hasPins && unavailable && (
         <p role="status" className="text-sm text-muted-foreground">
           Map unavailable. Use the location list below.
         </p>
-      ) : expanded && apiKey && mapId ? (
+      )}
+      {hasPins && !unavailable && expanded && apiKey && mapId && (
         <APIProvider apiKey={apiKey} onError={() => setLoadFailed(true)}>
           <MapCanvas
             pins={pins}
@@ -265,19 +291,17 @@ export function DiscoveryMap({
             onSelect={setSelected}
           />
         </APIProvider>
-      ) : null}
+      )}
       {pins.length > 0 ? (
         <p className="text-xs text-muted-foreground">
           Reported locations may be approximate; accuracy is not verified.
         </p>
       ) : null}
-      {expanded || !available || loadFailed || pins.length === 0 ? (
-        <LocationList
-          results={results}
-          selected={selected}
-          onSelect={setSelected}
-        />
-      ) : null}
-    </section>
+      <LocationList
+        results={results}
+        selected={selected}
+        onSelect={setSelected}
+      />
+    </Card>
   );
 }

@@ -235,7 +235,9 @@ test("MDE exposes only browser map configuration to the Vite build", () => {
     expect(frontend).toContain(`ENV ${name}=$${name}\n`);
     expect(runtime).not.toContain(name);
   }
-  expect(build).not.toContain("GOOGLE_MAPS_SERVER_API_KEY");
+  expect(new Set(build.match(/\w*GOOGLE_MAPS\w*/g))).toEqual(
+    new Set(["VITE_GOOGLE_MAPS_API_KEY", "VITE_GOOGLE_MAPS_MAP_ID"]),
+  );
 });
 
 test("MDE requests complete native card operations and checks rejection receipts", () => {

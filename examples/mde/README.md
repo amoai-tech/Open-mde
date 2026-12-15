@@ -18,6 +18,21 @@ No package channels are seeded: use supported per-user conversation creation and
 
 Do not apply this package blindly to the existing Fintech volume: the current manually created MDE Bot and private /rentals skill could collide or survive package seeding. Verify supported migration/retirement and preserve existing records. Shared browser/computer is not a tenant boundary. Keep the current reference deployment unchanged until boot, reseed, two-user isolation, grants and actual MDE journeys pass. See SAN-1719 for identity integration.
 
+## Native rental maps (SAN-1785)
+
+In a signed-in Ask MDE conversation, search rentals and choose **Show map** on
+the native search result when available. Only returned MDE listing IDs and
+valid source coordinates become pins. Select a pin or location row, or choose
+**Fit all pins**. Missing coordinates and provider failures retain a usable
+location list; a slow map can recover when tiles arrive.
+
+Set the HTTP-referrer/API-restricted **browser** key as
+`VITE_GOOGLE_MAPS_API_KEY` and the Map ID as `VITE_GOOGLE_MAPS_MAP_ID` on the
+MDE OpenBot build. These are public browser configuration, compiled into Vite
+assets; never pass the separate server API key through a Vite variable.
+Missing configuration does not block rental search. No new API, database
+migration or Google geocoding request is introduced by this renderer.
+
 ## Native Mastra development activation (SAN-1720)
 
 For upgrades of existing services, follow the [MDE Railway deployment and recovery runbook](../../docs/mde/deployment.md).
