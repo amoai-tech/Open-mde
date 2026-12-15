@@ -1,0 +1,19 @@
+app/tests/long-turn-reopen.test.tsx
+  s_e3cdb9f2a7ebd8::t_cd866d8239af79 1546,1594-1597
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63085b2922c8d082773ef96c0c6efb078a6f52ff",
+  "prompts": {},
+  "sessions": {
+    "s_e3cdb9f2a7ebd8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2fc854ca-0fc4-41b8-97bf-d22211c285d2",
+        "model": "unknown"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
