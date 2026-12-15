@@ -1,0 +1,39 @@
+agent-mastra/scripts/private-receipt-prune-probe.ts
+  s_5fb176309928ca::t_c01544a457f0b1 1-30
+agent-mastra/src/mastra/actor.test.ts
+  s_5fb176309928ca::t_2437a688eaa9be 88-91
+agent-mastra/src/mastra/actor.ts
+  s_5fb176309928ca::t_b8ac571af2ad2c 68-81,94,96,116,134,136-138
+agent-mastra/src/mastra/index.ts
+  s_5fb176309928ca::t_cd1ca000a0ff3c 41,495-497
+agent-mastra/src/mastra/native-authority.test.ts
+  s_5fb176309928ca::t_c125cc1631dbe6 1,89,115,130,135,182,193,197-255,269,275,314-321,329,338-350,354,372,445
+agent-mastra/src/mastra/native-authority.ts
+  s_5fb176309928ca::t_6edffff86e8eac 8-10,26,28,157-175,180-183,185,189,196-208,210,212-231,233-234,236-241,246-251,254,256-268,299
+agent-mastra/src/mastra/private-run-authority.ts
+  s_5fb176309928ca::t_7ed0bdbb449b90 34-39,61-62,118-160
+agent-mastra/src/mastra/prune-receipts.ts
+  s_5fb176309928ca::t_34b12db87d277b 1-48
+docs/mde/mastra-storage.md
+  s_5fb176309928ca::t_64b19f0c14f587 118-142,145
+examples/mde/rentals/token.ts
+  s_5fb176309928ca::t_b4a344b7460ff0 55-56
+scripts/mde-mastra-storage-smoke.sh
+  s_5fb176309928ca::t_f589d0f5de7ae7 91-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13d157a530c01a8476e5f0e94493f86a53ead838",
+  "prompts": {},
+  "sessions": {
+    "s_5fb176309928ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc15d2b4-1821-48d7-8dea-551741d9a692",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
