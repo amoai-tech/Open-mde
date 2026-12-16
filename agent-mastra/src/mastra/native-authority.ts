@@ -15,17 +15,14 @@ import {
   type ActorAuthority,
   actorTokenKey,
 } from "../../../examples/mde/rentals/token";
-import {
-  connectActorResolver,
-  resolvePrivateRunProfile,
-  tokenForPrivateRun,
-} from "./actor";
+import { connectActorResolver, tokenForPrivateRun } from "./actor";
 import {
   type AuthorizedPrivateRun,
   authorizeInitialPrivateRun,
   PrivateRunAuthorityError,
   type PrivateRunConfig,
-  recordPrivateRunRefusal,
+  schedulePrivateRunRefusal,
+  waitForPrivateRunRefusalAudits,
 } from "./private-run-authority";
 import { decodeRunAssertionKey, verifyPrivateRun } from "./verify-run";
 
@@ -36,6 +33,7 @@ export type NativeAuthority = Readonly<{
   store: ClaimStore;
   resolver: SQL;
   tokenKey: string;
+  close?: () => Promise<void>;
   clock?: () => number;
 }>;
 
@@ -110,6 +108,8 @@ export function createNativeAuthority(
   )
     return disabled();
   try {
+    const resolver = connectActorResolver(env);
+    let closing: Promise<void> | undefined;
     return {
       run: {
         scopedKey,
@@ -119,12 +119,45 @@ export function createNativeAuthority(
           : {}),
       },
       store,
-      resolver: connectActorResolver(env),
+      resolver,
       tokenKey,
+      close: () => {
+        if (!closing) {
+          closing = Promise.resolve(resolver.close({ timeout: 5 }))
+            .then(() => undefined)
+            .catch(() => {
+              console.warn("Private customer authority shutdown incomplete");
+            });
+        }
+        return closing;
+      },
     };
   } catch {
     return disabled();
   }
+}
+
+/**
+ * Release the resolver pool through the runtime that owns it, after giving queued best-effort
+ * refusal audits a bounded chance to use the still-open storage pool.
+ */
+export async function closeNativeAuthority(
+  authority: NativeAuthority | null | undefined,
+): Promise<void> {
+  if (!authority?.close) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      waitForPrivateRunRefusalAudits(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, 2_000);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  await authority.close();
 }
 
 /** Subset of the request that carries identity; copied so later mutation cannot change it. */
@@ -154,7 +187,7 @@ function identityBody(body: unknown) {
   }
 }
 
-/** Worst case a slow store adds to one Ask MDE request: this claim, plus this for a refusal row. */
+/** Worst case a slow store adds to one Ask MDE request: this claim. */
 const CLAIM_TIMEOUT_MS = 3_000;
 
 /** Fixed-category line: never a run id, subject, profile, token or error text. */
@@ -166,12 +199,45 @@ function errorCategory(error: unknown): string {
   return error instanceof RentalError ? error.code : "error";
 }
 
+class ClaimDeadlineExceeded extends Error {
+  constructor() {
+    super("Private run claim deadline exceeded");
+    this.name = "ClaimDeadlineExceeded";
+  }
+}
+
 function within<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("timeout")), ms);
+    timer = setTimeout(() => reject(new ClaimDeadlineExceeded()), ms);
   });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+  return Promise.race([work, late]).finally(() => {
+    clearTimeout(timer);
+    // A late rejection after the deadline must not become an unhandled rejection.
+    work.catch(() => {});
+  });
+}
+
+/** Whether the request actually presented a signed-run assertion entry (including a malformed one). */
+function presentsSignedAssertion(identity: unknown): boolean {
+  const context = (
+    identity as {
+      requestContext?: { "ag-ui"?: { context?: unknown } };
+    } | null
+  )?.requestContext?.["ag-ui"]?.context;
+  if (!Array.isArray(context)) return false;
+  return context.some((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const { description, value } = entry as {
+      description?: unknown;
+      value?: unknown;
+    };
+    return (
+      description === "OpenBot signed run assertion" ||
+      (typeof value === "string" &&
+        value.includes("OpenBot signed run assertion"))
+    );
+  });
 }
 
 /**
@@ -187,6 +253,7 @@ export async function bindNativeAuthority(
   requestContext: unknown,
   body: unknown,
   authority: NativeAuthority | null,
+  claimTimeoutMs: number = CLAIM_TIMEOUT_MS,
 ): Promise<void> {
   if (!authority || !requestContext || typeof requestContext !== "object")
     return;
@@ -205,15 +272,14 @@ export async function bindNativeAuthority(
     : null;
   if (!identity || !verified) {
     // A request with no assertion is a normal public one; one that carried a bad one is worth a line.
-    if (JSON.stringify(identity ?? "").includes("OpenBot signed run assertion"))
-      refused("assertion rejected");
+    if (presentsSignedAssertion(identity)) refused("assertion rejected");
     return;
   }
 
   let run: AuthorizedPrivateRun | null;
   try {
     run = await within(
-      CLAIM_TIMEOUT_MS,
+      claimTimeoutMs,
       authorizeInitialPrivateRun(
         authority.store,
         identity,
@@ -222,48 +288,37 @@ export async function bindNativeAuthority(
       ),
     );
   } catch (error) {
-    refused(
-      `claim unavailable (${error instanceof PrivateRunAuthorityError ? error.code : "error"})`,
-    );
+    // A deadline does not prove the transaction failed: the receipt may still commit after the
+    // response. Never grant authority, delete the receipt, or retry this signed run; a fresh
+    // native signed run is required.
+    if (error instanceof ClaimDeadlineExceeded)
+      refused("claim timeout (outcome uncertain)");
+    else
+      refused(
+        `claim unavailable (${error instanceof PrivateRunAuthorityError ? error.code : "error"})`,
+      );
     return;
   }
   if (!run) {
     refused("claim denied");
-    // Best-effort and bounded: the audit row must never hold the request.
-    await within(
-      CLAIM_TIMEOUT_MS,
-      recordPrivateRunRefusal(authority.store, verified, "claim_denied", clock),
-    ).catch(() => false);
+    // Best-effort and off the request path; the bounded queue drops audits rather than grow.
+    schedulePrivateRunRefusal(authority.store, verified, "claim_denied", clock);
     return;
   }
 
   const claimed = run;
-  let profile: Promise<string | null> | undefined;
   authorities.set(requestContext, {
     // Any failure is "no authority" (null), never an exception a tool could mistake for success.
     async tokenForRun() {
       try {
-        profile ??= resolvePrivateRunProfile(
-          authority.resolver,
-          claimed,
-          clock,
-        );
-        const profileId = await profile.catch((error) => {
-          // A failed lookup is not remembered as "unknown customer"; the next call may retry.
-          profile = undefined;
-          throw error;
-        });
-        if (!profileId) {
-          refused("unknown customer");
-          return null;
-        }
-        return await tokenForPrivateRun(
+        const token = await tokenForPrivateRun(
           authority.resolver,
           claimed,
           authority.tokenKey,
-          profileId,
           clock,
         );
+        if (!token) refused("unknown customer");
+        return token;
       } catch (error) {
         refused(`resolver unavailable (${errorCategory(error)})`);
         return null;

@@ -11,11 +11,15 @@ import {
   actorAuthorityFor,
   bindNativeAuthority,
   bindRequestAuthority,
+  closeNativeAuthority,
   createNativeAuthority,
   type NativeAuthority,
   requireActorToken,
 } from "./native-authority";
-import { authorizeInitialPrivateRun } from "./private-run-authority";
+import {
+  authorizeInitialPrivateRun,
+  waitForPrivateRunRefusalAudits,
+} from "./private-run-authority";
 import {
   createFixtureWorkflowStore,
   fixtureRunConfig,
@@ -196,6 +200,7 @@ describe("native request authority", () => {
     const replay = new RequestContext();
     await bindNativeAuthority(replay, structuredClone(body), value);
     expect(actorAuthorityFor(replay)).toBeNull();
+    await waitForPrivateRunRefusalAudits();
     // One claim, one refused claim, one audit row for the refusal; nothing else.
     expect(writes).toHaveLength(3);
   });
@@ -244,6 +249,7 @@ describe("native request authority", () => {
         broken.value,
       );
       await actorAuthorityFor(down)?.tokenForRun();
+      await waitForPrivateRunRefusalAudits();
     } finally {
       warn.mockRestore();
     }
@@ -377,6 +383,7 @@ describe("native request authority", () => {
     await expect(
       requireActorToken({ requestContext: replay }),
     ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await waitForPrivateRunRefusalAudits();
   });
 
   test("incomplete trusted configuration leaves private authority off", async () => {
@@ -416,7 +423,12 @@ describe("native request authority", () => {
       MDE_BUSINESS_CA_PEM:
         "-----BEGIN CERTIFICATE-----\nx\n-----END CERTIFICATE-----",
     };
-    expect(createNativeAuthority(complete, store)).not.toBeNull();
+    const created = createNativeAuthority(complete, store);
+    expect(created).not.toBeNull();
+    // Resolver shutdown is idempotent; a lazy pool closes without a connection.
+    await created?.close?.();
+    await created?.close?.();
+    await closeNativeAuthority(created);
     for (const bad of [
       { MDE_NATIVE_RUN_KEY: "not-a-key" },
       { MDE_NATIVE_BOT_ID: "" },
@@ -444,6 +456,195 @@ describe("native request authority", () => {
     const none = new RequestContext();
     await bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
     expect(actorAuthorityFor(none)).toBeNull();
+  });
+
+  test("two concurrent binds of the same signed run grant authority to only one", async () => {
+    const { value, now } = await authority();
+    const body = fixtureSignedRun("run-race", "ana", "t-race", now + 30_000);
+    const a = new RequestContext();
+    const b = new RequestContext();
+    await Promise.all([
+      bindNativeAuthority(a, structuredClone(body), value),
+      bindNativeAuthority(b, structuredClone(body), value),
+    ]);
+    expect(
+      [actorAuthorityFor(a), actorAuthorityFor(b)].filter(Boolean),
+    ).toHaveLength(1);
+    await waitForPrivateRunRefusalAudits();
+  });
+
+  test("a claim deadline grants nothing; the late commit spends the run and a fresh run succeeds", async () => {
+    const now = 1_800_000_000_000;
+    const base = await createFixtureWorkflowStore();
+    let release!: () => void;
+    let persisted!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const firstPersist = new Promise<void>((resolve) => {
+      persisted = resolve;
+    });
+    let calls = 0;
+    const store = {
+      supportsGuardedSnapshotWrites: () => base.supportsGuardedSnapshotWrites(),
+      persistWorkflowSnapshot: async (
+        ...args: Parameters<typeof base.persistWorkflowSnapshot>
+      ) => {
+        calls += 1;
+        if (calls === 1) {
+          await gate;
+          const result = await base.persistWorkflowSnapshot(...args);
+          persisted();
+          return result;
+        }
+        return base.persistWorkflowSnapshot(...args);
+      },
+    };
+    const { value } = await authority({ store }, now);
+    const body = fixtureSignedRun(
+      "run-claim-late",
+      "ana",
+      "t-late",
+      now + 30_000,
+    );
+    const lines: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    try {
+      const timedOut = new RequestContext();
+      await bindNativeAuthority(timedOut, body, value, 20);
+      expect(actorAuthorityFor(timedOut)).toBeNull();
+      release();
+      await firstPersist;
+      // The receipt committed after the deadline, so the same signed run is spent.
+      const replay = new RequestContext();
+      await bindNativeAuthority(replay, structuredClone(body), value, 20);
+      expect(actorAuthorityFor(replay)).toBeNull();
+      await waitForPrivateRunRefusalAudits();
+      // Only a fresh native signed run may authorize another private action.
+      const fresh = new RequestContext();
+      await bindNativeAuthority(
+        fresh,
+        fixtureSignedRun("run-claim-fresh", "ana", "t-late", now + 30_000),
+        value,
+        20,
+      );
+      expect(actorAuthorityFor(fresh)).not.toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
+    expect(lines).toEqual([
+      "Private customer authority refused: claim timeout (outcome uncertain)",
+      "Private customer authority refused: claim denied",
+    ]);
+  });
+
+  test("a claim deadline followed by a storage failure grants nothing and a fresh run succeeds", async () => {
+    const now = 1_800_000_000_000;
+    const base = await createFixtureWorkflowStore();
+    let release!: () => void;
+    let failed!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const firstFailure = new Promise<void>((resolve) => {
+      failed = resolve;
+    });
+    let calls = 0;
+    const store = {
+      supportsGuardedSnapshotWrites: () => base.supportsGuardedSnapshotWrites(),
+      persistWorkflowSnapshot: async (
+        ...args: Parameters<typeof base.persistWorkflowSnapshot>
+      ) => {
+        calls += 1;
+        if (calls === 1) {
+          await gate;
+          failed();
+          throw new Error("sensitive-fixture-detail");
+        }
+        return base.persistWorkflowSnapshot(...args);
+      },
+    };
+    const { value } = await authority({ store }, now);
+    const lines: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    try {
+      const timedOut = new RequestContext();
+      await bindNativeAuthority(
+        timedOut,
+        fixtureSignedRun("run-claim-fail", "ana", "t-fail", now + 30_000),
+        value,
+        20,
+      );
+      expect(actorAuthorityFor(timedOut)).toBeNull();
+      release();
+      await firstFailure;
+      // Give the late rejection a chance to settle through the attached handler.
+      await Bun.sleep(0);
+      const fresh = new RequestContext();
+      await bindNativeAuthority(
+        fresh,
+        fixtureSignedRun("run-claim-fail-fresh", "ana", "t-fail", now + 30_000),
+        value,
+        20,
+      );
+      expect(actorAuthorityFor(fresh)).not.toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
+    expect(lines).toEqual([
+      "Private customer authority refused: claim timeout (outcome uncertain)",
+    ]);
+  });
+
+  test("a malformed signed assertion is logged; an unsigned public request is not", async () => {
+    const { value, now } = await authority();
+    const lines: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    try {
+      const unsigned = new RequestContext();
+      await bindNativeAuthority(
+        unsigned,
+        {
+          runId: "run-public",
+          memory: { thread: "t-public" },
+          requestContext: {
+            "ag-ui": {
+              context: [
+                {
+                  description: "OpenBot Bot id",
+                  value: fixtureRunConfig.botId,
+                },
+              ],
+            },
+          },
+        },
+        value,
+      );
+      expect(actorAuthorityFor(unsigned)).toBeNull();
+      const malformed = fixtureSignedRun(
+        "run-malformed",
+        "ana",
+        "t-malformed",
+        now + 30_000,
+      );
+      const context = malformed.requestContext["ag-ui"].context as Array<{
+        description?: unknown;
+        value?: unknown;
+      }>;
+      context[1]!.value = 42;
+      await bindNativeAuthority(new RequestContext(), malformed, value);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(lines).toEqual([
+      "Private customer authority refused: assertion rejected",
+    ]);
   });
 });
 

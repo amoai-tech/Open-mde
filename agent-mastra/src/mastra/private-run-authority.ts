@@ -119,7 +119,8 @@ export async function authorizeInitialPrivateRun(
 /**
  * Best-effort audit row for a signed request that was refused (replay or already spent). Insert-only
  * and keyed by (bot, run, category), so a flood of copies of one request writes one row. It never
- * changes the refusal and never throws; the row holds unsalted pseudonymous hashes and a fixed category, not plain identifiers.
+ * changes the refusal and never throws; the row holds a fixed category and unsalted hashes of the
+ * actor and thread, not plain identifiers. A failed write logs one fixed line.
  */
 export async function recordPrivateRunRefusal(
   store: Store,
@@ -155,6 +156,69 @@ export async function recordPrivateRunRefusal(
       })) === true
     );
   } catch {
+    console.warn("Private run refusal audit unavailable");
     return false;
   }
+}
+
+const REFUSAL_AUDIT_CONCURRENCY = 2;
+const REFUSAL_AUDIT_QUEUE_LIMIT = 32;
+let refusalAuditsActive = 0;
+const refusalAuditQueue: Array<() => Promise<boolean>> = [];
+const refusalAuditWaiters: Array<() => void> = [];
+
+function resolveRefusalAuditWaiters(): void {
+  if (refusalAuditsActive > 0 || refusalAuditQueue.length > 0) return;
+  for (const resolve of refusalAuditWaiters.splice(0)) resolve();
+}
+
+function drainRefusalAudits(): void {
+  while (
+    refusalAuditsActive < REFUSAL_AUDIT_CONCURRENCY &&
+    refusalAuditQueue.length > 0
+  ) {
+    const task = refusalAuditQueue.shift();
+    if (!task) break;
+    refusalAuditsActive += 1;
+    void task()
+      .catch(() => {
+        console.warn("Private run refusal audit unavailable");
+        return false;
+      })
+      .finally(() => {
+        refusalAuditsActive -= 1;
+        drainRefusalAudits();
+        resolveRefusalAuditWaiters();
+      });
+  }
+  resolveRefusalAuditWaiters();
+}
+
+/**
+ * Queue a best-effort refusal audit without awaiting it. At most two writes run at once and the
+ * queue is bounded; later audits are dropped with one fixed warning rather than growing without
+ * limit. The durable authorization claim, not this audit, enforces safety.
+ */
+export function schedulePrivateRunRefusal(
+  store: Store,
+  run: VerifiedPrivateRun,
+  category: "claim_denied",
+  clock: () => number = Date.now,
+): boolean {
+  if (refusalAuditQueue.length >= REFUSAL_AUDIT_QUEUE_LIMIT) {
+    console.warn("Private run refusal audit queue full");
+    return false;
+  }
+  refusalAuditQueue.push(() =>
+    recordPrivateRunRefusal(store, run, category, clock),
+  );
+  drainRefusalAudits();
+  return true;
+}
+
+/** Resolves when all queued and in-flight refusal audits have settled. */
+export function waitForPrivateRunRefusalAudits(): Promise<void> {
+  if (refusalAuditsActive === 0 && refusalAuditQueue.length === 0)
+    return Promise.resolve();
+  return new Promise((resolve) => refusalAuditWaiters.push(resolve));
 }
