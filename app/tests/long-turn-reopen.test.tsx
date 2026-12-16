@@ -1,4 +1,10 @@
-import { afterAll, beforeAll, describe, expect } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setDefaultTimeout,
+} from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
@@ -19,6 +25,9 @@ import { still } from "./page-still";
 import { isPhoenixFrame } from "./phoenix-frame";
 import { test } from "./renderer-crash";
 import { type MeasuredPage, measuredPage } from "./renderer-memory";
+
+// This file launches browsers; the five unit tests below would otherwise run on Bun's 5s default.
+setDefaultTimeout(30_000);
 
 /**
  * A CONVERSATION WITH ONE VERY LONG TURN OPENS AGAIN, IN A REAL BROWSER, WITHOUT THE TAB RUNNING OUT
