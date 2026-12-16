@@ -1,0 +1,20 @@
+agent-mastra/src/mastra/rental-contract.ts
+  h_19419f0c5aa8e2 657,661,676,688-690
+examples/mde/rentals/db.ts
+  h_19419f0c5aa8e2 128,140-141,477-478,493,561-614,619,631-633,638,644-655,663-664
+tests/mde-viewings-postgres.integration.test.ts
+  h_19419f0c5aa8e2 188-226
+tests/mde-viewings-tools.test.ts
+  h_19419f0c5aa8e2 17,174-176,178-181,223-225,260-263,332,378-380,403,411-414,416,426-453
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "04312942aefee8a2cb78b2e710bb21835ba22b9f",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
