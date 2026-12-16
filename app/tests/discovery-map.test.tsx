@@ -68,8 +68,13 @@ function mapsFixture() {
   }
   spyOn(Maps, "useMap").mockImplementation(useFixtureMap);
   spyOn(Maps, "Map").mockImplementation(({ children, onTilesLoaded }) => {
-    tiles = () =>
-      onTilesLoaded?.({} as Parameters<NonNullable<typeof onTilesLoaded>>[0]);
+    useEffect(() => {
+      tiles = () =>
+        onTilesLoaded?.({} as Parameters<NonNullable<typeof onTilesLoaded>>[0]);
+      return () => {
+        tiles = undefined;
+      };
+    }, [onTilesLoaded]);
     return <MapContext.Provider value={true}>{children}</MapContext.Provider>;
   });
   spyOn(Maps, "AdvancedMarker").mockImplementation((({
@@ -96,7 +101,10 @@ function mapsFixture() {
     setCenter: map.setCenter,
     setZoom: map.setZoom,
     markers,
-    tiles: () => tiles?.(),
+    tiles: () => {
+      if (!tiles) throw new Error("Map not mounted");
+      tiles();
+    },
     fail: () => failure?.(),
   };
 }
@@ -428,4 +436,54 @@ test("location list displays the actual price period", () => {
     />,
   );
   expect(tree.getByText(/USD 150 \/ night/)).toBeTruthy();
+});
+
+test("neighborhood coordinates stay in the list without property pins", () => {
+  const fixture = mapsFixture();
+  const area = record("Area", 6.2);
+  if (!area.location?.value) throw new Error("Missing fixture coordinates");
+  area.location.value.precision = "neighborhood";
+  const tree = render(
+    <DiscoveryMap
+      results={[area, record("A", 6.3)]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  expect(fixture.markers.has("Apartment Area")).toBe(false);
+  expect(
+    tree
+      .getByRole("button", { name: /Apartment Area Location/ })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(fixture.markers.has("Apartment A")).toBe(true);
+});
+
+test("changed price period resets selection", () => {
+  const fixture = mapsFixture();
+  const listing: DiscoveryResult = {
+    ...record("A", 6.2),
+    price: { value: { amount: 150, currency: "USD", period: "night" } },
+  };
+  const tree = render(
+    <DiscoveryMap results={[listing]} apiKey="synthetic" mapId="synthetic" />,
+  );
+  fireEvent.click(tree.getByRole("button", { name: "Show map" }));
+  fireEvent.click(tree.getByRole("button", { name: "Pin Apartment A" }));
+  fixture.setCenter.mockClear();
+  tree.rerender(
+    <DiscoveryMap
+      results={[
+        {
+          ...listing,
+          price: { value: { amount: 150, currency: "USD", period: "month" } },
+        },
+      ]}
+      apiKey="synthetic"
+      mapId="synthetic"
+    />,
+  );
+  expect(tree.queryByText("Selected")).toBeNull();
+  expect(fixture.setCenter).toHaveBeenCalled();
 });

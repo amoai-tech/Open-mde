@@ -155,6 +155,15 @@ test("integration: native CopilotKit renders grounded rental results and truthfu
     expect(tree.getByText("No rentals matched this search.")).toBeTruthy(),
   );
   expect(tree.queryByLabelText("Rental search map")).toBeNull();
+  for (const malformed of ["null", "42", "[]", "{}", "{"]) {
+    show(malformed);
+    await waitFor(() =>
+      expect(
+        tree.getByText("Map results unavailable for this search."),
+      ).toBeTruthy(),
+    );
+    expect(tree.queryByLabelText("Rental search map")).toBeNull();
+  }
   show("Malformed map payload");
   await waitFor(() =>
     expect(

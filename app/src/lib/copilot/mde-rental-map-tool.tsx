@@ -6,6 +6,7 @@ import { InlineApproval } from "@/components/approvals/inline-approval";
 import { ToolLine } from "@/components/channels/tool-line";
 import { TurnInFlightContext } from "@/components/gallery/streaming";
 import { DiscoveryMap } from "@/components/maps/discovery-map";
+import { SEARCH_RENTALS_TOOL } from "@/lib/mde/discovery-domains";
 import { rentalMapResults } from "@/lib/mde/rental-map-results";
 import { asText, refusalOf, toolResultFailed } from "@/lib/plugins/tool-result";
 
@@ -75,7 +76,7 @@ function RentalSearchMap({
 /** Render only the actual server-owned rental search tool; no model-authored pin arguments. */
 export function MdeRentalMapTool() {
   useRenderTool({
-    name: "searchRentals",
+    name: SEARCH_RENTALS_TOOL,
     // The server owns search arguments and authorization. Accept its actual
     // argument shape for rendering, but derive every pin from its result only.
     parameters: z.object({}).passthrough(),

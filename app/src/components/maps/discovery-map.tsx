@@ -42,6 +42,7 @@ function mapPageKey(results: readonly DiscoveryResult[]): string {
       location?.value?.precision,
       price?.value?.amount,
       price?.value?.currency,
+      price?.value?.period,
       facts.neighborhood?.value,
       facts.city?.value,
     ]),
@@ -77,7 +78,7 @@ function longitudeBounds(pins: readonly MapRecord[]) {
 
 function mapRecords(results: readonly DiscoveryResult[]): MapRecord[] {
   return results.flatMap((result) =>
-    result.location?.value
+    result.location?.value && result.location.value.precision !== "neighborhood"
       ? [
           {
             result,
@@ -279,7 +280,7 @@ function LocationList({
           <li key={key}>
             <button
               type="button"
-              disabled={!point}
+              disabled={!point || point.precision === "neighborhood"}
               aria-pressed={selected === key}
               className="w-full rounded-md border px-3 py-2 text-left text-sm aria-pressed:border-ring disabled:cursor-default"
               onClick={() => {
@@ -333,11 +334,13 @@ function useMapView(): MapViewState {
 function MapHeading({
   pins,
   total,
+  coordinateCount,
   available,
   view,
 }: {
   pins: number;
   total: number;
+  coordinateCount: number;
   available: boolean;
   view: MapViewState;
 }) {
@@ -347,7 +350,7 @@ function MapHeading({
       <div>
         <p className="text-sm font-medium">Rental locations</p>
         <p className="text-xs text-muted-foreground">
-          {pins} of {total} listings have coordinates.
+          {coordinateCount} of {total} listings have coordinates.
         </p>
       </div>
       {available && pins > 0 && !view.loadFailed ? (
@@ -390,6 +393,7 @@ function MapUnavailable({ loadFailed }: { loadFailed: boolean }) {
 function useMapSelection(results: readonly DiscoveryResult[]) {
   const pageKey = mapPageKey(results);
   const [selection, setSelection] = useState<Selection>();
+  // React permits guarded adjustment of this component’s own state during render.
   // Reset once when a page changes, including A -> B -> A. Equivalent arrays
   // are not a new page; every actual click still creates a fresh camera intent.
   if (selection && selection.pageKey !== pageKey) setSelection(undefined);
@@ -419,6 +423,9 @@ export function DiscoveryMap({
   const view = useMapView();
   const available = Boolean(apiKey.trim() && mapId.trim());
   const hasPins = pins.length > 0;
+  const coordinateCount = results.filter(
+    (result) => result.location?.value,
+  ).length;
   const unavailable = !available || view.loadFailed;
   return (
     <Card
@@ -429,12 +436,15 @@ export function DiscoveryMap({
       <MapHeading
         pins={pins.length}
         total={results.length}
+        coordinateCount={coordinateCount}
         available={available}
         view={view}
       />
       {!hasPins && (
         <p role="status" className="text-sm text-muted-foreground">
-          No listings have usable coordinates.
+          {coordinateCount > 0
+            ? "Only neighborhood locations are available; see the list below."
+            : "No listings have usable coordinates."}
         </p>
       )}
       {hasPins && unavailable && (
