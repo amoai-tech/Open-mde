@@ -32,14 +32,14 @@ owner authorization.
    authorized real profile request.
 2. Configure its server environment:
 
-   | Variable | Value |
-   | -- | -- |
-   | MDE_OPENBOT_ORIGIN | https://mde-openbot-development.up.railway.app |
-   | MDE_IDENTITY_ISSUER | mde-native-development (stable deployment identifier, confirmed once before creating bindings) |
-   | MDE_OPENBOT_ORGANIZATION_ID | default, only after proving intended ordinary customers are members of this native scope |
-   | MDE_PROFILE_DATABASE_URL | postgresql://mde_profile_login.gczueoawsjyockieqqqg:[URL-encoded password]@aws-2-us-east-1.pooler.supabase.com:5432/postgres |
-   | MDE_PROFILE_CA_PEM | Official Supabase root CA PEM from the verified connection settings |
-   | PORT | 3002 (or the selected private service port) |
+   | Variable                    | Value                                                                                                                        |
+   | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+   | MDE_OPENBOT_ORIGIN          | https://mde-openbot-development.up.railway.app                                                                               |
+   | MDE_IDENTITY_ISSUER         | mde-native-development (stable deployment identifier, confirmed once before creating bindings)                               |
+   | MDE_OPENBOT_ORGANIZATION_ID | default, only after proving intended ordinary customers are members of this native scope                                     |
+   | MDE_PROFILE_DATABASE_URL    | postgresql://mde_profile_login.gczueoawsjyockieqqqg:[URL-encoded password]@aws-2-us-east-1.pooler.supabase.com:5432/postgres |
+   | MDE_PROFILE_CA_PEM          | Official Supabase root CA PEM from the verified connection settings                                                          |
+   | PORT                        | 3002 (or the selected private service port)                                                                                  |
 
    Supply secrets only through the approved secret store/Railway variables on
    the private service. The runtime forces verify-full, validates the exact
@@ -60,6 +60,7 @@ owner authorization.
    resets them. Run exactly one profile-service replica until a shared
    cross-replica limiter is implemented and verified. This is not an edge
    DDoS defense; a saturated global budget can temporarily affect other users.
+
 3. Credential provisioning is a separate reviewed operator action, not a
    rewrite of applied schema migrations. Reconfirm the exact target project,
    all three migration versions, backup/recovery evidence and absent/conflict
@@ -149,14 +150,158 @@ owner authorization.
    No public launch, business approval gates, automatic legacy identity import
    or Mastra authority grant is included.
 
+## SAN-1816 — Same-origin routing release
+
+Read-only audit on December 8, 2026: the existing Railway development domain
+points to mde-openbot on port 3001, not an ingress. MDE Profile has no public
+domain and runs one replica. Anonymous valid-shape POST /mde/business/profile
+returned 404; private /health returned 200 and /ready returned 503.
+December 9 release evidence in PR #86 records 17 applied migrations, private
+/ready 200 and preserved checked records after PRs #85 and #86. The public
+profile POST still returned 404 on December 9; database repair alone does
+not activate ingress or browser synchronization. Recheck readiness before
+cutover; do not widen grants or bypass readiness.
+**First failing boundary (December 15, 2026, pinned v1.2.22 image b2bc2d56…):**
+the public hostname is a Railway service domain that targets mde-openbot:3001
+directly, and OpenBot cannot serve a tenant path. Evidence: all 532 paths in
+`api/openapi.yaml` are under `/api/v2`; the server binary's tenant-package
+loader reads only brand, agents, channels, model, knowledge, skills and
+directives YAML, with no route, upstream or proxy setting
+(`INTELLIGENCE_GATEWAY_PROXY` carries only the Intelligence gateway socket);
+`docs/architecture.md` itself splits paths with an Ingress or HTTPRoute in front
+of OpenBot. Railway edge rules support allow/block/challenge/redirect/cache,
+not forwarding one path to another private service, and a redirect would break
+the same-origin session boundary. So an ingress in front is the supported
+path. Reuse the existing Caddy candidate rather than create a second auth
+system or patch the released server.
+
+**Edge peer measured (read-only, Railway network flow and HTTP logs, iad):**
+public requests reach a service over Railway's private IPv6 network from
+`fd12:0:8:0:a000:<n>:8000:1`, with n seen as a, b, c, 4f, 50, 9e, 9f, a1, a4,
+a5. The project's own services live in `fd12:986d:88b1:1::/64`. Public POST
+request SLe6ETWuR0aadoAjAax-fw (22:58:28.992 UTC) matches a flow from n=c
+within 1 ms. The candidate range is `fd12:0:8:0:a000::/80`: an observed edge-peer range; the different project subnet does not prove that
+other workloads cannot originate from this range. Railway publishes
+no ranges and says its specifications may change, so this is an observation,
+not a guarantee. Not measured: the health-probe source (flow logs did not record
+it) and whether the edge overwrites a client-supplied X-Real-IP. Leave the
+ingress service's healthcheck path empty. If the range ever drifts, every
+request returns 403 and the rollback below restores service.
+
+**Prepare the existing ingress candidate (local proof first):** use the
+pinned Ingress.Dockerfile, same repository root, one stateless replica,
+and the existing profile and OpenBot services. Do not attach a database volume.
+If a separate ingress service is needed, provision it only for reviewed
+development cutover; do not move the existing hostname first. The candidate
+forwards only POST /mde/business/profile to the profile service. It rejects
+other methods with 405/Allow: POST even when Profile is unavailable, reserves
+/mde/business and its descendants, and passes native paths through unchanged.
+An unavailable profile upstream returns 502 (never a fabricated success);
+the existing browser retry handles non-2xx responses.
+
+**Railway configuration — verify against service settings before staging:**
+
+- Ingress: `RAILWAY_DOCKERFILE_PATH=examples/mde/data/Ingress.Dockerfile`;
+  `PORT=8080` (selected ingress port); `MDE_PUBLIC_HOST` is the exact
+  verified external hostname; `OPENBOT_UPSTREAM` and
+  `MDE_PROFILE_UPSTREAM` are the existing private service DNS names plus
+  actual listening ports (OpenBot port 3001 confirmed; verify Profile's
+  port from the running service). Use Railway private DNS/reference variables,
+  not publicly accessible profile endpoints or client-supplied targets.
+- `MDE_TRUSTED_EDGE_CIDRS=fd12:0:8:0:a000::/80` (measured above). Do not
+  widen it, whitelist all private networks, or remove the peer rejection.
+  Prove it on the canary hostname before cutover: a request through the real
+  edge must be accepted, and a request with forged `X-Real-IP` and
+  `X-Forwarded-For` must reach OpenBot with the address in Railway's HTTP log
+  `src_ip` for the same request id (read the address OpenBot records for the
+  session). If the edge does not overwrite the header, keep the native hostname.
+- `MDE_PROFILE_UPSTREAM=mde-profile.railway.internal:3002` (the service's
+  `PORT`, default 3002) and `OPENBOT_UPSTREAM=mde-openbot.railway.internal:3001`;
+  `PORT=8080`; `MDE_INGRESS_BIND` stays at its IPv6 default.
+- Hostname: a Railway service domain is created per service and is not
+  documented as movable, so the ingress gets a new hostname (expected
+  `mde-ingress-development.up.railway.app`). Cutover therefore changes
+  `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+  including the exact new HTTPS origin as a comma-separated member of
+  `TRUSTED_ORIGINS` (preserve other authorized origins; no wildcard or path),
+  `MDE_OPENBOT_ORIGIN` on Profile, and `MDE_PUBLIC_HOST` on ingress,
+  and adds the new Google OAuth redirect URI (owner action;
+  keep the old URI). Sessions on the old host end. Existing sign-ins on
+  mde-openbot-development.up.railway.app keep working until cutover.
+- OpenBot: preserve its public OAuth origin, native volume, API/socket paths
+  and pinned image. Keep `VITE_MDE_PROFILE_SYNC=0` until live route and
+  database readiness are verified; then set it to 1 at Docker build time,
+  not only in runtime environment. Verify the resulting browser requests
+  the exact POST after native sign-in.
+- Profile: preserve the private-only service, dedicated database URL, CA,
+  issuer, organization and single replica. Confirm /ready after the reviewed
+  ACL migration, and test authorized scope before any real customer write.
+
+**Cutover acceptance:** separate origin-independent ingress checks from
+authentication checks. Before cutover, verify untrusted peer rejection (403),
+unsupported method (405 with Allow), unknown business paths (404), native
+passthrough including /ready, health, SSE and WebSocket, and forwarding-header
+overwrite against Railway logs for two genuine client addresses. The canonical
+profile path has no trailing slash; the slash variant returns 404.
+Do not expect login or a valid-origin POST to succeed on the canary while
+OpenBot and Profile still use the old origin.
+
+After the coordinated origin change, verify a valid-origin unauthenticated
+POST returns 401 using the following probe (no session cookie):
+
+```bash
+origin=https://mde-ingress-development.up.railway.app
+curl -i -X POST "$origin/mde/business/profile" \
+  -H "Origin: $origin" \
+  -H "Sec-Fetch-Site: same-origin" \
+  -H "X-MDE-Profile-Request: 1"
+```
+
+Also verify wrong origin 403, malformed authenticated body/query 400,
+native Google login and OAuth redirects, cookie attribution, and authorized
+profile POST 200. Use two genuine authorized QA customer contexts to prove one
+stable UUID per customer, no duplicate profiles, logout denial and persisted
+audit evidence. Only then enable the opt-in build flag.
+
+**Owner-approved order and rollback (Railway development only):**
+
+1. Create service `mde-ingress` from this repo, `RAILWAY_DOCKERFILE_PATH=examples/mde/data/Ingress.Dockerfile`,
+   the ingress variables above, one replica, no volume, no healthcheck path,
+   then generate its domain targeting port 8080. Rollback: delete the candidate.
+2. Canary on the new hostname: run only the origin-independent ingress checks
+   above. OpenBot and Profile origins remain untouched. Stop if edge trust or
+   header overwrite cannot be established.
+3. Record previous settings securely. Register the new Google callback while
+   retaining the old one. In a coordinated development cutover, set
+   `BETTER_AUTH_URL`, `OPENBOT_PUBLIC_URL` and `TRUSTED_ORIGINS` on OpenBot,
+   ensuring the exact new HTTPS origin is a comma-separated trusted member; set
+   `MDE_OPENBOT_ORIGIN` to the exact new HTTPS origin on Profile, and confirm
+   `MDE_PUBLIC_HOST` on ingress. Redeploy affected services and verify readiness,
+   then run the post-cutover authentication checks above. Rollback: restore
+   previous OpenBot and Profile origin settings and images, redeploy, and
+   verify login on the original hostname; retain the old OAuth callback.
+4. Only after step 3 passes, build OpenBot with `VITE_MDE_PROFILE_SYNC=1`
+   and verify browser-triggered profile synchronization. Rollback: build with 0.
+
+**Local testing only:** Do not enable profile sync, alter Railway routing, apply
+migrations, or use real credentials merely to run the local test.
+
+Official routing references: [Railway edge rules](https://docs.railway.com/networking/edge-rules),
+[private networking](https://docs.railway.com/networking/private-networking/how-it-works),
+[Dockerfile selection](https://docs.railway.com/builds/dockerfiles),
+[Caddy matchers](https://caddyserver.com/docs/caddyfile/matchers) and
+[reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy).
+The provider's edge-rule action list does not establish an alternate native
+path router or trusted TCP peer ranges.
+
 ## Verification
 
 The existing tests cover exact target configuration, malicious client input,
 no fake HTTP success, restricted login, extra-role refusal, wrong issuer,
 concurrent provisioning, two synthetic identities with the same email, timeout
 and revocation/foreign scope denial. The existing identity PostgreSQL runner
-also starts the pinned Caddy image on loopback, checks native passthrough,
-and sends the real profile HTTP calls through the configured ingress into
+also starts the pinned Caddy image on loopback, checks native passthrough including synthetic SSE and WebSocket echo,
+rejects unsupported methods even after Profile stops, and sends the real profile HTTP calls through the configured ingress into
 the disposable database. Native responses in that test are synthetic.
 The local runner builds the actual ingress image and exercises its startup
 guard, including missing/invalid configuration and direct column-grant drift
