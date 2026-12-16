@@ -1044,3 +1044,25 @@ test("newer replies cannot reuse a result revision or supersede a newer pending 
     }).resultRevision,
   ).toBe("r3");
 });
+
+test("same revision refreshes page metadata without replacing results", () => {
+  const old = { ...pageWith(1, "r1", "old"), stale: true };
+  const next = parseDiscoveryPage(
+    page({
+      requestSeq: 3,
+      resultRevision: "r1",
+      results: [result({ title: "reused" })],
+      total: 4,
+      pagination: { returned: 1, limit: 2, truncated: true, mayHaveMore: true },
+      appliedFilters: { budget: 3000000 },
+      asOf: "2026-12-02T19:00:00Z",
+    }),
+  );
+  expect(acceptPage(old, next)).toEqual({ ...next, results: old.results });
+});
+
+test("same revision cannot combine inconsistent counts with retained results", () => {
+  const old = pageWith(1, "r1", "old");
+  const next = page({ requestSeq: 3, resultRevision: "r1" });
+  expect(() => acceptPage(old, next)).toThrow();
+});

@@ -431,9 +431,9 @@ export function acceptPage(
     return next.searchGeneration > accepted.searchGeneration ? next : accepted;
   }
   if (next.requestSeq <= accepted.requestSeq) return accepted;
-  // Identical revisions keep their content, but must advance the request watermark.
+  // Identical revisions retain results but refresh metadata and the request watermark.
   if (next.resultRevision === accepted.resultRevision) {
-    return { ...accepted, requestSeq: next.requestSeq };
+    return parseDiscoveryPage({ ...next, results: accepted.results });
   }
   return next;
 }
