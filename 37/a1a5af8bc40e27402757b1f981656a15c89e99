@@ -1,0 +1,14 @@
+app/tests/long-turn-reopen.test.tsx
+  h_19419f0c5aa8e2 19,25,777-780,836,843,845-854,856,908,912,925,1194-1197,1225,1255-1266,1268-1269,1272,1281-1309,1319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37a1a5af8bc40e27402757b1f981656a15c89e99",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
