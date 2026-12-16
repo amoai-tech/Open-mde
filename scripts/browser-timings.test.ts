@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -10,15 +10,20 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  browserFilesAt,
+  discoveryLine,
+  ISOLATED_BY_LOAD_SELECTOR,
+} from "./browser-files";
+import {
   browserTimingsFile,
   ENGINES,
   engineRecord,
+  ISOLATED_BY_LOAD,
   LONG_BY_DESIGN,
   longestShardMinutes,
   MAX_FILE_MINUTES,
   recordMinutes,
 } from "./browser-timings";
-import { browserFilesAt, discoveryLine } from "./browser-files";
 import { browserEngines, WEBKIT_SHARDS } from "./ci-changes";
 
 // It starts real processes (scripts/test-timeouts.ts): 5x its slowest test (2 ms on a laptop), at least 15 s, not bun's default 5 s.
@@ -203,7 +208,7 @@ describe("ci.yml's cross-browser shards", () => {
       ) as { jobs: Record<string, { steps?: Step[] }> }
     ).jobs["app-browser-soak"];
     expect(
-      soakJob?.steps?.some((step) =>
+      soakJob.steps?.some((step) =>
         step.run?.includes(discoveryLine("app-browser-soak")),
       ),
     ).toBe(true);
@@ -217,6 +222,37 @@ describe("ci.yml's cross-browser shards", () => {
       );
       expect(longest).toBeGreaterThan(MAX_FILE_MINUTES);
     }
+  });
+
+  test("every file isolated for load runs on the soak runner, not in a shard", () => {
+    const soak = browserFilesAt("app-browser-soak", ROOT);
+    for (const file of Object.keys(ISOLATED_BY_LOAD)) {
+      expect(list).not.toContain(file);
+      expect(soak).toContain(file);
+    }
+    const soakJob = (
+      Bun.YAML.parse(
+        readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+      ) as { jobs: Record<string, { steps?: { run?: string }[] }> }
+    ).jobs["app-browser-soak"];
+    const webkitRun =
+      (soakJob.steps ?? []).find((step) =>
+        step.run?.includes(
+          `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
+        ),
+      )?.run ?? "";
+    expect(webkitRun).toContain(
+      `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
+    );
+    expect(webkitRun).toContain("--env OPENBOT_APP_ENGINES=webkit");
+    expect(webkitRun).toContain("--max-concurrency=1");
+    expect(webkitRun).not.toContain("--parallel=1");
+    const chromiumRun =
+      (soakJob.steps ?? []).find((step) =>
+        step.run?.includes(discoveryLine("app-browser-soak")),
+      )?.run ?? "";
+    expect(chromiumRun).toContain("--max-concurrency=1");
+    expect(chromiumRun).not.toContain("--parallel=1");
   });
 
   for (const engine of ENGINES)

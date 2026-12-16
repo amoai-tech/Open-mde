@@ -15,7 +15,7 @@ import {
   CHROMIUM_ONLY,
   IN_NO_JOB,
 } from "./browser-files";
-import { LONG_BY_DESIGN } from "./browser-timings";
+import { ISOLATED_BY_LOAD, LONG_BY_DESIGN } from "./browser-timings";
 import { resolver } from "./ci-affected";
 import { isBunTest } from "./ci-changes";
 
@@ -47,7 +47,7 @@ describe("each real-browser job's files, found in this tree", () => {
     expect(lists["app-browser"].length).toBeGreaterThanOrEqual(49);
     expect(lists["app-browser-webkit"].length).toBeGreaterThanOrEqual(250);
     expect(lists["app-browser-soak"]).toEqual(
-      Object.keys(LONG_BY_DESIGN).sort(),
+      [...Object.keys(LONG_BY_DESIGN), ...Object.keys(ISOLATED_BY_LOAD)].sort(),
     );
     expect(lists["app-browser-desktop"].length).toBeGreaterThanOrEqual(3);
     const all = BROWSER_JOBS.flatMap(fromRoot);

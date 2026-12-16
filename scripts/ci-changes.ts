@@ -57,26 +57,27 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  BROWSER_JOBS as BROWSER_JOB_IDS,
+  type BrowserJob,
+  browserJobOf,
+  discoveryLine,
+  isolatedByLoadFiles,
+} from "./browser-files";
+import {
   buildTestGraph,
   entryModules,
   type TestGraph,
   testHarness,
 } from "./ci-affected";
-import {
-  type BrowserJob,
-  BROWSER_JOBS as BROWSER_JOB_IDS,
-  browserJobOf,
-  discoveryLine,
-} from "./browser-files";
-import { changedFiles } from "./release-candidate-check";
 import { GH } from "./gh";
 import {
   FIX_LABEL,
-  RED,
   type Run as MainRun,
+  RED,
   verdicts,
   WATCHED,
 } from "./main-is-green";
+import { changedFiles } from "./release-candidate-check";
 import { type CiRun, releaseFileViolations } from "./release-ci-gate";
 
 /** How far back along the first parents a commit where a job passed is looked for. */
@@ -1364,9 +1365,17 @@ function decideSuite(
   // request without a WebKit label (browserEngines), where it runs in `tests (changed files)`.
   const asksForWebKit = (file: string) =>
     deps.read(file)?.includes("OPENBOT_APP_ENGINES") ?? false;
+  // A load-isolated file runs in WebKit in the soak job's own step, whether or not the matrix
+  // runs WebKit (ci.yml, ISOLATED_BY_LOAD).
+  const isolatedByLoad = new Set(isolatedByLoadFiles());
+  const isolatedCoveredInWebKit = (file: string) =>
+    run.app_browser_webkit && isolatedByLoad.has(file);
   const inEveryEngine = (covered: { has: (file: string) => boolean }) => ({
     has: (file: string) =>
-      covered.has(file) && (webkitRuns || !asksForWebKit(file)),
+      covered.has(file) &&
+      (isolatedByLoad.has(file)
+        ? isolatedCoveredInWebKit(file)
+        : webkitRuns || !asksForWebKit(file)),
   });
   const coveredByRunning = inEveryEngine(
     runningJobs.length > 0
@@ -1413,7 +1422,9 @@ function decideSuite(
           file.startsWith("desktop/") ||
           !coveredByCrossBrowser.has(file) ||
           !isBrowserTest(file, deps) ||
-          (!webkitRuns && asksForWebKit(file)),
+          (!webkitRuns &&
+            asksForWebKit(file) &&
+            !isolatedCoveredInWebKit(file)),
       ),
       deps.read,
       webkit,
