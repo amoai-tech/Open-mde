@@ -67,10 +67,12 @@ export function actorAuthorityFor(
  * for the verified customer of this request, or a thrown `UNAUTHENTICATED`. Consent for a specific
  * action is separate and belongs to the caller (SAN-1782); this proves only who is signed in.
  */
-export async function requireActorToken(context: {
-  requestContext?: unknown;
-}): Promise<string> {
-  const token = await actorAuthorityFor(context.requestContext)?.tokenForRun();
+export async function requireActorToken(
+  context?: {
+    requestContext?: unknown;
+  } | null,
+): Promise<string> {
+  const token = await actorAuthorityFor(context?.requestContext)?.tokenForRun();
   if (!token) throw new RentalError("UNAUTHENTICATED");
   return token;
 }

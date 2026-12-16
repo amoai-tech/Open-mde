@@ -231,15 +231,20 @@ export function schedulePrivateRunRefusal(
   category: PrivateRunRefusalCategory,
   clock: () => number = Date.now,
 ): boolean {
-  if (refusalAuditQueue.length >= REFUSAL_AUDIT_QUEUE_LIMIT) {
-    console.warn("Private run refusal audit queue full");
+  try {
+    if (refusalAuditQueue.length >= REFUSAL_AUDIT_QUEUE_LIMIT) {
+      console.warn("Private run refusal audit queue full");
+      return false;
+    }
+    refusalAuditQueue.push(() =>
+      recordPrivateRunRefusal(store, run, category, clock),
+    );
+    drainRefusalAudits();
+    return true;
+  } catch {
+    console.warn("Private run refusal audit unavailable");
     return false;
   }
-  refusalAuditQueue.push(() =>
-    recordPrivateRunRefusal(store, run, category, clock),
-  );
-  drainRefusalAudits();
-  return true;
 }
 
 /** Resolves when the refusal audit queue and in-flight audits are both idle, including audits queued while waiting. */

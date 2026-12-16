@@ -417,6 +417,8 @@ describe("native request authority", () => {
       { requestContext: new RequestContext() },
       { requestContext: undefined },
       {},
+      undefined,
+      null,
     ])
       await expect(requireActorToken(context)).rejects.toMatchObject({
         code: "UNAUTHENTICATED",
