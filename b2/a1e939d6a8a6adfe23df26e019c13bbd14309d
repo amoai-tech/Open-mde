@@ -1,0 +1,16 @@
+app/tests/long-turn-reopen.test.tsx
+  h_19419f0c5aa8e2 1,854-869,871-880,883-885,888,891-894,897-915,1272,1301
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 554-555,557-558
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2a1e939d6a8a6adfe23df26e019c13bbd14309d",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
