@@ -515,8 +515,8 @@ async function createRuntimeMastra(config: Config): Promise<Mastra> {
     return new Mastra(config);
   } catch (error) {
     // A partial startup must not leave the workflow or resolver pools open.
-    await closeNativeAuthority(nativeAuthority).catch(() => {});
-    await privateWorkflowStorage?.storage.close().catch(() => {});
+    await closeNativeAuthority(nativeAuthority).catch(() => undefined);
+    await privateWorkflowStorage?.storage.close().catch(() => undefined);
     throw error;
   }
 }

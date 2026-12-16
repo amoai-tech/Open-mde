@@ -477,6 +477,14 @@ describe("native request authority", () => {
         MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
         MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "soon",
       },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "",
+      },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "0",
+      },
     ])
       expect(createNativeAuthority({ ...complete, ...bad }, store)).toBeNull();
     expect(

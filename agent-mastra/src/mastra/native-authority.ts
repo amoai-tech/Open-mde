@@ -74,6 +74,11 @@ export async function requireActorToken(context: {
   return token;
 }
 
+function configurationRejected(): null {
+  console.warn("Private customer authority disabled: configuration rejected");
+  return null;
+}
+
 /**
  * Build from trusted deployment environment only. Anything missing or malformed leaves private
  * authority off (null) with a fixed log line, and public discovery untouched; it never throws.
@@ -98,10 +103,6 @@ export function createNativeAuthority(
     env.MDE_ACTOR_TOKEN_KEY,
   ].some((value) => (value ?? "").trim() !== "");
   if (!configured) return null;
-  const disabled = (): null => {
-    console.warn("Private customer authority disabled: configuration rejected");
-    return null;
-  };
   if (
     !store ||
     !tokenKey ||
@@ -109,9 +110,10 @@ export function createNativeAuthority(
     !decodeRunAssertionKey(scopedKey) ||
     (previousKey &&
       (!decodeRunAssertionKey(previousKey) ||
-        !Number.isSafeInteger(previousUntil)))
+        !Number.isSafeInteger(previousUntil) ||
+        previousUntil <= 0))
   )
-    return disabled();
+    return configurationRejected();
   try {
     const resolver = connectActorResolver(env);
     let closing: Promise<void> | undefined;
@@ -138,7 +140,7 @@ export function createNativeAuthority(
       },
     };
   } catch {
-    return disabled();
+    return configurationRejected();
   }
 }
 
