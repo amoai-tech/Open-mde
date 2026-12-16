@@ -653,7 +653,8 @@ const replayingThreads = new Map<string, number>();
 /**
  * Pages whose long-thread opening has asked for a connect but whose replay may not have started
  * yet. The first connect can be answered before a slow page reaches its join, so it is live from
- * that ask until the replay ends. The late-join test is deliberately not marked.
+ * that ask until the replay ends. The memory tests also seed the roster as busy; the late-join test
+ * deliberately has neither live state.
  */
 const longOpenings = new Set<string>();
 const replayKey = (page: string, threadId: string) =>
@@ -686,6 +687,13 @@ let port = 0;
 let server: ReturnType<typeof Bun.serve> | undefined;
 let script = "";
 const origin = () => `http://127.0.0.1:${port}`;
+/**
+ * The memory tests open the long thread with the roster seeded as busy, matching the live run the
+ * connect and liveness endpoints report. The late-join test opens without it, so only the real
+ * deadline behavior applies.
+ */
+const longTurnUrl = (busy = false) =>
+  `${origin()}/channel/long-turn${busy ? "?busy=1" : ""}`;
 
 /**
  * EACH PAGE'S JOINS, AS THE GATEWAY SEES THEM: a socket a page opens to join a thread (its address
@@ -1149,8 +1157,13 @@ const GATHER_CLASSES = () => {
 /** The app's stylesheet for every class the conversations draw, served from the first frame. */
 let css = "";
 
-function html(): string {
-  return `<!doctype html><html lang="en" class="light" style="color-scheme: light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>${css}</style></head><body class="bg-background text-foreground"><div id="root"></div><script>window.conversations = ${JSON.stringify(CONVERSATIONS)};</script><script type="module" src="/conversation.js"></script></body></html>`;
+function html(busyLongTurn = false): string {
+  const conversations = busyLongTurn
+    ? CONVERSATIONS.map((channel) =>
+        channel.id === "long-turn" ? { ...channel, busy: true } : channel,
+      )
+    : CONVERSATIONS;
+  return `<!doctype html><html lang="en" class="light" style="color-scheme: light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>${css}</style></head><body class="bg-background text-foreground"><div id="root"></div><script>window.conversations = ${JSON.stringify(conversations)};</script><script type="module" src="/conversation.js"></script></body></html>`;
 }
 
 /** A thread's stored messages as a read answers them: whole, or after a message. */
@@ -1213,7 +1226,9 @@ async function reply(request: Request, url: URL): Promise<Response> {
       ? new Response(null, { status: said.status ?? 200 })
       : Response.json(said.json, { status: said.status ?? 200 });
   }
-  return new Response(html(), { headers: { "content-type": "text/html" } });
+  return new Response(html(url.searchParams.get("busy") === "1"), {
+    headers: { "content-type": "text/html" },
+  });
 }
 
 /**
@@ -1742,7 +1757,7 @@ async function isolatedOpening<T>(
 // Finish the initial opening before measuring a reload.
 async function prepareReload(page: Page) {
   const started = Date.now();
-  await page.goto(`${origin()}/channel/long-turn`);
+  await page.goto(longTurnUrl(true));
   await answerShown(page, LONG_NEWEST, 120_000);
   await openingOver(pageTag(page), started);
 }
@@ -1796,7 +1811,7 @@ describe.skipIf(!asked)(
           measuredOpening(
             engine,
             measured,
-            () => measured.page.goto(`${origin()}/channel/long-turn`),
+            () => measured.page.goto(longTurnUrl(true)),
             "new-tab",
           ),
         );
@@ -1862,9 +1877,7 @@ describe.skipIf(!asked)(
               const devtools = await page.context().newCDPSession(page);
               try {
                 return await allocatedOpening(page, devtools, () =>
-                  how === "cold"
-                    ? page.goto(`${origin()}/channel/long-turn`)
-                    : page.reload(),
+                  how === "cold" ? page.goto(longTurnUrl(true)) : page.reload(),
                 );
               } finally {
                 await devtools.detach();
