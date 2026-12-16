@@ -643,11 +643,29 @@ const threadOfConversation = (conversationId: string) =>
     : conversationId === "running-turn"
       ? RUNNING_THREAD
       : SHORT_THREAD;
+/**
+ * How many joins each page has replaying each thread right now. The long-turn memory tests measure
+ * the replay path, so while a page's very long replay is still coming down the socket the gateway
+ * answers that page's liveness as a live run; otherwise a busy runner can hit the page's 1.5 s join
+ * deadline first and cut the replay in half. The ended-join path is covered by the late-join test.
+ */
+const replayingThreads = new Map<string, number>();
+const replayKey = (page: string, threadId: string) =>
+  `${page}\u0000${threadId}`;
+
 /** The run going in a thread, as the server names it on a join: the followed turn's, until it ends. */
-const runOf = (threadId: string) =>
-  threadId === RUNNING_THREAD && !running.finished
-    ? `${RUNNING_THREAD}-run-0`
-    : null;
+const runOf = (threadId: string, page: string) => {
+  if (threadId === RUNNING_THREAD && !running.finished)
+    return `${RUNNING_THREAD}-run-0`;
+  if (
+    threadId === LONG_THREAD &&
+    (replayingThreads.get(replayKey(page, threadId)) ?? 0) > 0
+  ) {
+    const thread = threads.get(threadId);
+    return `${threadId}-run-${Math.max(0, (thread?.runs.length ?? 1) - 1)}`;
+  }
+  return null;
+};
 
 let port = 0;
 let server: ReturnType<typeof Bun.serve> | undefined;
@@ -936,6 +954,7 @@ function realtime(threadId: string) {
 function answer(
   path: string,
   method: string,
+  page: string,
 ): { status?: number; json?: unknown } | undefined {
   if (path === "/api/copilotkit/info")
     return {
@@ -958,7 +977,7 @@ function answer(
     return {
       json: {
         threadId,
-        runId: runOf(threadId),
+        runId: runOf(threadId, page),
         joinToken: "join-token",
         realtime: realtime(threadId),
       },
@@ -973,7 +992,7 @@ function answer(
         joinToken: "join-token",
         expiresAt: new Date(Date.now() + 30_000).toISOString(),
         threadId,
-        runId: runOf(threadId),
+        runId: runOf(threadId, page),
         realtime: realtime(threadId),
       },
     };
@@ -1167,11 +1186,11 @@ async function reply(request: Request, url: URL): Promise<Response> {
       if (lateJoins.has(asked.page))
         // Timed on purpose: a join the runtime answers after the page's join deadline (`LATE_JOIN_MS`).
         await Bun.sleep(LATE_JOIN_MS);
-      const said = answer(path, request.method);
+      const said = answer(path, request.method, asked.page);
       asked.settled ??= Date.now();
       return Response.json(said?.json ?? {});
     }
-    const said = answer(path, request.method);
+    const said = answer(path, request.method, tagOf(request));
     if (!said) return Response.json({ detail: "Not found." }, { status: 404 });
     return said.json === undefined
       ? new Response(null, { status: said.status ?? 200 })
@@ -1197,6 +1216,8 @@ async function replay(
   }
   join.replaying = true;
   join.completed = false;
+  const key = replayKey(join.page, threadId);
+  replayingThreads.set(key, (replayingThreads.get(key) ?? 0) + 1);
   try {
     // What is stored when the join comes: a turn still running stores more while it is replayed.
     const stored = thread.events.slice();
@@ -1222,6 +1243,9 @@ async function replay(
     }
     await send("stream_idle", { latestEventId: last });
   } finally {
+    const left = (replayingThreads.get(key) ?? 1) - 1;
+    if (left <= 0) replayingThreads.delete(key);
+    else replayingThreads.set(key, left);
     if (!join.completed) join.closed = true;
     join.replaying = false;
     join.heldSince = null;
