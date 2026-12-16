@@ -99,9 +99,11 @@ The existing viewing SQL probe independently tests the canonical transaction and
 Private authority is off unless `MDE_ASK_MDE_ENABLED=true`, **all** of these are set on the Ask MDE Mastra
 service, and the private workflow storage above is enabled (it is the durable replay store). With none of
 the authority settings present it stays off silently for public-only operation. If any authority setting
-is present but the set is incomplete or malformed (including the rotation pair), it is turned off with one
-fixed log line and leaves only public rental search and details; a bad authority setting never stops
-startup. Storage itself is separate: with `MDE_MASTRA_STORAGE_ENABLED=true`, unavailable or unsafe storage
+is present but the set is incomplete or malformed (including a rotation pair missing its key or deadline,
+or with a deadline more than 10 minutes ahead), it is turned off with one fixed log line and leaves only
+public rental search and details; a bad authority setting never stops startup. An expired rotation pair
+is ignored and the current key remains active; remove the pair when the overlap ends. Storage itself is
+separate: with `MDE_MASTRA_STORAGE_ENABLED=true`, unavailable or unsafe storage
 still fails startup.
 
 **Status:** this PR provides the boundary and `requireActorToken(context)`. No registered tool calls it yet:
@@ -113,7 +115,7 @@ the viewing tools (SAN-1782, PR #108) are switched off and will wire it after th
 | `MDE_NATIVE_BOT_ID` | The server-selected Ask MDE bot id the assertion must name. |
 | `MDE_ACTOR_RESOLVER_DATABASE_URL` | Session-pooler URL for `mde_actor_resolver_login` only (never the business or profile login). Uses `MDE_BUSINESS_CA_PEM`. |
 | `MDE_ACTOR_TOKEN_KEY` | Signs the 55 s actor token; must equal `mde_private.actor_token_keys.primary`. |
-| `MDE_NATIVE_RUN_KEY_PREVIOUS`, `MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL` | Optional rotation overlap (epoch ms, at most 10 minutes ahead). |
+| `MDE_NATIVE_RUN_KEY_PREVIOUS`, `MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL` | Optional rotation overlap (epoch ms, at most 10 minutes ahead). An expired pair is ignored; remove it when the overlap ends. |
 
 How a request is trusted: the service token middleware runs first; then the signed assertion (bot, run,
 thread, person, expiry) is verified and held in a private `WeakMap` keyed by Mastra's per-request

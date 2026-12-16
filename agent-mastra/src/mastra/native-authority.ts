@@ -90,7 +90,7 @@ function validRotation(
   return (
     decodeRunAssertionKey(previousKey) !== null &&
     Number.isSafeInteger(until) &&
-    until > now &&
+    until > 0 &&
     until - now <= MAX_RUN_TTL_MS
   );
 }
@@ -136,7 +136,7 @@ export function createNativeAuthority(
       run: {
         scopedKey,
         botId,
-        ...(previousKey
+        ...(previousKey && previousUntil > now
           ? { rotation: { previousKey, previousValidUntil: previousUntil } }
           : {}),
       },

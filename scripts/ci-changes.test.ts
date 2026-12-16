@@ -3445,6 +3445,7 @@ test("the Mastra Docker rule watches every shared file the image copies", () => 
     "utf8",
   );
   const sharedCopyLines = dockerfile
+    .replace(/\\\r?\n/g, " ")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.startsWith("COPY ") && line.includes("shared/"));

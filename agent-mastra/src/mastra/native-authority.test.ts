@@ -503,10 +503,6 @@ describe("native request authority", () => {
         MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() + 700_000),
       },
       {
-        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
-        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() - 1),
-      },
-      {
         MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() + 60_000),
       },
     ])
@@ -521,6 +517,17 @@ describe("native request authority", () => {
         store,
       ),
     ).not.toBeNull();
+    const expired = createNativeAuthority(
+      {
+        ...complete,
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() - 1),
+      },
+      store,
+    );
+    expect(expired).not.toBeNull();
+    expect(expired?.run.rotation).toBeUndefined();
+    await closeNativeAuthority(expired);
     const none = new RequestContext();
     await bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
     expect(actorAuthorityFor(none)).toBeNull();
