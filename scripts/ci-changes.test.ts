@@ -3402,7 +3402,23 @@ describe("the rules name the jobs the workflows run", () => {
   });
 });
 
-test("the Mastra Docker rule watches the shared authority kernel", () => {
+test("the Mastra Docker rule watches every shared file the image copies", () => {
   const rule = CI_RULES.find((rule) => rule.output === "mde_mastra_docker");
-  expect(rule?.reads("shared/authority-kernel.ts")).toBe(true);
+  const dockerfile = readFileSync(
+    join(ROOT, "agent-mastra/Dockerfile"),
+    "utf8",
+  );
+  const sharedCopies = [
+    ...dockerfile.matchAll(/^COPY shared\/(\S+) \/shared\//gm),
+  ].map((match) => `shared/${match[1]}`);
+  expect(sharedCopies).toEqual(
+    expect.arrayContaining([
+      "shared/authority-kernel.ts",
+      "shared/model-call-policy.json",
+      "shared/model-call-policy.ts",
+      "shared/reasoning-tags.json",
+      "shared/reasoning-tags.ts",
+    ]),
+  );
+  for (const file of sharedCopies) expect(rule?.reads(file)).toBe(true);
 });
