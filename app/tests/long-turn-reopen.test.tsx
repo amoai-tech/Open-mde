@@ -650,19 +650,30 @@ const threadOfConversation = (conversationId: string) =>
  * deadline first and cut the replay in half. The ended-join path is covered by the late-join test.
  */
 const replayingThreads = new Map<string, number>();
+/**
+ * Pages whose long-thread opening has asked for a connect but whose replay may not have started
+ * yet. The first connect can be answered before a slow page reaches its join, so it is live from
+ * that ask until the replay ends. The late-join test is deliberately not marked.
+ */
+const longOpenings = new Set<string>();
 const replayKey = (page: string, threadId: string) =>
   `${page}\u0000${threadId}`;
+const markLongOpening = (threadId: string, page: string) => {
+  if (threadId === LONG_THREAD && page && !lateJoins.has(page))
+    longOpenings.add(page);
+};
 
 /**
  * The run going in a thread, as the server names it on a join: the followed turn's until it ends,
- * or the long thread's while its own replay is in flight.
+ * or the long thread's from its first connect until its own replay is over.
  */
 const runOf = (threadId: string, page: string) => {
   if (threadId === RUNNING_THREAD && !running.finished)
     return `${RUNNING_THREAD}-run-0`;
   if (
     threadId === LONG_THREAD &&
-    (replayingThreads.get(replayKey(page, threadId)) ?? 0) > 0
+    (longOpenings.has(page) ||
+      (replayingThreads.get(replayKey(page, threadId)) ?? 0) > 0)
   ) {
     const thread = threads.get(threadId);
     if (!thread) return null;
@@ -978,6 +989,7 @@ function answer(
   const connect = path.match(/\/agent\/([^/]+)\/connect$/);
   if (connect) {
     const threadId = threadOfBot(connect[1] ?? "");
+    markLongOpening(threadId, page);
     return {
       json: {
         threadId,
@@ -990,6 +1002,7 @@ function answer(
   const joinToken = path.match(/\/conversations\/([^/]+)\/join-tokens$/);
   if (joinToken) {
     const threadId = threadOfConversation(joinToken[1] ?? "");
+    markLongOpening(threadId, page);
     return {
       status: 201,
       json: {
@@ -1250,6 +1263,7 @@ async function replay(
     const left = (replayingThreads.get(key) ?? 1) - 1;
     if (left <= 0) replayingThreads.delete(key);
     else replayingThreads.set(key, left);
+    if (threadId === LONG_THREAD) longOpenings.delete(join.page);
     if (!join.completed) join.closed = true;
     join.replaying = false;
     join.heldSince = null;
@@ -1720,6 +1734,7 @@ async function isolatedOpening<T>(
       for (const join of joins) if (join.page === tag) joins.delete(join);
       for (const ask of connects) if (ask.page === tag) connects.delete(ask);
       lateJoins.delete(tag);
+      longOpenings.delete(tag);
     }
   });
 }
