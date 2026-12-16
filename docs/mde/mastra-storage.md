@@ -122,7 +122,8 @@ on as public discovery. A claim that passes the 3 s deadline is logged as `claim
 uncertain)`: the database transaction may still commit. The boundary does not retry that claim, grant
 authority, or delete a receipt; the next attempt uses a fresh native signed run from OpenBot. If the
 timed-out transaction later commits, its receipt blocks reuse of the same run. If that transaction
-failed, the signed run was never spent and stays valid only until its own expiry. The first private
+failed, the signed run was never spent and stays valid only until its own expiry. A claim that rejects
+after the deadline logs one fixed late-failure line. The first private
 tool call then resolves the profile with the restricted resolver and mints a token valid
 for at most 55 s and never past the run's expiry. Each lookup is bounded by the run's remaining lifetime
 and the 5 s reservation timeout; a lookup that times out closes its reserved connection instead of
@@ -133,7 +134,8 @@ Refusals write fixed-category log lines only (`assertion rejected`, `claim denie
 never a run id, subject, profile or token). A verified request refused as already spent attempts one
 best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes only, one per run) in the same
 private storage. That audit runs off the request path with at most two writes at once and a bounded
-queue; a full queue or failed write logs one fixed line and changes nothing. Rejected signed assertions
+process-wide queue shared across bots; a full queue or failed write logs one fixed line and changes
+nothing. Rejected signed assertions
 are logged; normal unsigned public requests are neither logged here nor stored. Safety comes from the
 awaited insert-only claim and the verified token, never from this best-effort row.
 

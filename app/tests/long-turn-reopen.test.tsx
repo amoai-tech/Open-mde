@@ -653,7 +653,10 @@ const replayingThreads = new Map<string, number>();
 const replayKey = (page: string, threadId: string) =>
   `${page}\u0000${threadId}`;
 
-/** The run going in a thread, as the server names it on a join: the followed turn's, until it ends. */
+/**
+ * The run going in a thread, as the server names it on a join: the followed turn's until it ends,
+ * or the long thread's while its own replay is in flight.
+ */
 const runOf = (threadId: string, page: string) => {
   if (threadId === RUNNING_THREAD && !running.finished)
     return `${RUNNING_THREAD}-run-0`;
@@ -662,7 +665,8 @@ const runOf = (threadId: string, page: string) => {
     (replayingThreads.get(replayKey(page, threadId)) ?? 0) > 0
   ) {
     const thread = threads.get(threadId);
-    return `${threadId}-run-${Math.max(0, (thread?.runs.length ?? 1) - 1)}`;
+    if (!thread) return null;
+    return `${threadId}-run-${Math.max(0, thread.runs.length - 1)}`;
   }
   return null;
 };

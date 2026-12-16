@@ -209,13 +209,24 @@ class ClaimDeadlineExceeded extends Error {
 
 function within<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
+  let timedOut = false;
   const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new ClaimDeadlineExceeded()), ms);
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new ClaimDeadlineExceeded());
+    }, ms);
   });
   return Promise.race([work, late]).finally(() => {
     clearTimeout(timer);
     // A late rejection after the deadline must not become an unhandled rejection.
-    work.catch(() => {});
+    work.catch(() => {
+      // The deadline already decided this request; a fixed line still helps on-call tell a late
+      // failure from a slow commit. Never log the raw error.
+      if (timedOut)
+        console.warn(
+          "Private customer authority claim failed after the deadline",
+        );
+    });
   });
 }
 

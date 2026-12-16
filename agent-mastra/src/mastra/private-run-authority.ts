@@ -39,6 +39,11 @@ export const PRIVATE_RUN_RECEIPT_WORKFLOWS: readonly string[] = [
 ];
 const authorized = new WeakSet<object>();
 declare const granted: unique symbol;
+/**
+ * Minted only by authorizeInitialPrivateRun. isCurrentAuthorizedRun checks it by object identity
+ * in a WeakSet, so callers must pass the same object they were given; spreading, cloning or
+ * serializing it is intentionally rejected as unverified, even when the fields match.
+ */
 export type AuthorizedPrivateRun = VerifiedPrivateRun & {
   readonly [granted]: true;
 };
@@ -108,7 +113,13 @@ export async function authorizeInitialPrivateRun(
         snapshot,
         expectedStatus: [],
       })) === true;
-  } catch {
+  } catch (error) {
+    // Invalid snapshot shapes and similar programming errors are not storage outages. Surface
+    // them with a fixed diagnostic; the native boundary still turns every failure into no authority.
+    if (error instanceof TypeError || error instanceof RangeError) {
+      console.warn("Private run claim failed unexpectedly");
+      throw error;
+    }
     throw new PrivateRunAuthorityError("UNAVAILABLE");
   }
   if (claimed !== true || !isCurrentPrivateRun(run, clock())) return null;
@@ -197,7 +208,9 @@ function drainRefusalAudits(): void {
 /**
  * Queue a best-effort refusal audit without awaiting it. At most two writes run at once and the
  * queue is bounded; later audits are dropped with one fixed warning rather than growing without
- * limit. The durable authorization claim, not this audit, enforces safety.
+ * limit. The queue is process-wide and shared across bots, so a flood from one bot can delay or
+ * drop another's audit. That is acceptable because this row is only a breadcrumb; the durable
+ * authorization claim, not this audit, enforces safety.
  */
 export function schedulePrivateRunRefusal(
   store: Store,
@@ -216,7 +229,7 @@ export function schedulePrivateRunRefusal(
   return true;
 }
 
-/** Resolves when all queued and in-flight refusal audits have settled. */
+/** Resolves when all refusal audits queued before the call have settled. */
 export function waitForPrivateRunRefusalAudits(): Promise<void> {
   if (refusalAuditsActive === 0 && refusalAuditQueue.length === 0)
     return Promise.resolve();

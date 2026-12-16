@@ -124,3 +124,36 @@ test("unsafe and unavailable storage fail closed with redacted errors", async ()
     ),
   ).toBeNull();
 });
+
+test("a programming error surfaces instead of being reported as storage unavailability", async () => {
+  const body = fixtureSignedRun(
+    "type-error",
+    undefined,
+    undefined,
+    now + 60_000,
+  );
+  const warnings: unknown[][] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  try {
+    await expect(
+      authorizeInitialPrivateRun(
+        {
+          supportsGuardedSnapshotWrites: () => true,
+          persistWorkflowSnapshot: async () => {
+            throw new TypeError("sensitive-fixture-detail");
+          },
+        },
+        body,
+        fixtureRunConfig,
+        clock,
+      ),
+    ).rejects.toBeInstanceOf(TypeError);
+  } finally {
+    console.warn = originalWarn;
+  }
+  expect(warnings).toEqual([["Private run claim failed unexpectedly"]]);
+  expect(JSON.stringify(warnings)).not.toContain("sensitive-fixture-detail");
+});

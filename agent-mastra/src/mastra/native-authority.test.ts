@@ -605,6 +605,7 @@ describe("native request authority", () => {
     }
     expect(lines).toEqual([
       "Private customer authority refused: claim timeout (outcome uncertain)",
+      "Private customer authority claim failed after the deadline",
     ]);
   });
 
