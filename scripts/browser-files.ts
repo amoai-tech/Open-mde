@@ -13,8 +13,9 @@
  * - `app-browser-webkit`: the cross-browser matrix, once per engine. An app test that chooses its
  *   engines (reads OPENBOT_APP_ENGINES, or launches through app/tests/browser-engines.ts) runs here,
  *   so a new one runs in WebKit as well as Chromium by default.
- * - `app-browser-soak`: a file long by design (scripts/browser-timings.ts, LONG_BY_DESIGN), on a
- *   runner of its own in Chromium, so it never sets a shard's length.
+ * - `app-browser-soak`: a file long by design (LONG_BY_DESIGN) or isolated for load
+ *   (ISOLATED_BY_LOAD) in scripts/browser-timings.ts, on a runner of its own, so it never sets a
+ *   shard's length.
  * - `app-browser`: every other browser test, in Chromium.
  *
  * Usage, from the root of a checkout: `bun scripts/browser-files.ts <job id>` prints the job's
@@ -25,7 +26,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LONG_BY_DESIGN } from "./browser-timings";
+import { ISOLATED_BY_LOAD, LONG_BY_DESIGN } from "./browser-timings";
 import { isBrowserTest, isBunTest } from "./ci-changes";
 
 export const BROWSER_JOBS = [
@@ -95,7 +96,8 @@ export function browserJobOf(
   if (!isBunTest(file) || !isBrowserTest(file, { read }) || file in IN_NO_JOB)
     return undefined;
   if (file.startsWith("desktop/")) return "app-browser-desktop";
-  if (file in LONG_BY_DESIGN) return "app-browser-soak";
+  if (file in LONG_BY_DESIGN || file in ISOLATED_BY_LOAD)
+    return "app-browser-soak";
   if (
     file.startsWith("app/tests/") &&
     !CHROMIUM_ONLY.has(file) &&

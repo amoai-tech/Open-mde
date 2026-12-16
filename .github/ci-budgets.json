@@ -58,7 +58,7 @@
       "release note": 1,
       "verify": 1,
       "app (*)": 4,
-      "app (real browser, memory soak)": 6,
+      "app (real browser, memory soak)": 9,
       "server serves this commit": 8,
       "budget (cost of a push)": 2
     },

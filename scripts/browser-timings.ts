@@ -90,6 +90,18 @@ export const LONG_BY_DESIGN: Record<string, string> = {
     "one soak test: a 31-run turn followed live, 3.9 minutes (run 48866454335); smaller with OPENBOT_LIVE_TURN_MEETINGS",
 };
 
+/**
+ * Files that run in the memory-soak job for a reason other than length: their correctness depends
+ * on a runner's full CPU. The long-turn memory test replays a 40 MB turn inside the app's 1.5 s
+ * join deadline; beside seven other browser files on CI the deadline ended the replay before its
+ * memory could be measured (run 49750448472, 16 Dec 2026). The soak job runs these in Chromium and
+ * its WebKit step runs `long-turn-reopen` in WebKit, each on a runner of its own.
+ */
+export const ISOLATED_BY_LOAD: Record<string, string> = {
+  "app/tests/long-turn-reopen.test.tsx":
+    "40 MB replay inside the 1.5 s join deadline; needs the runner alone (run 49750448472)",
+};
+
 /** An engine's record as minutes per file. */
 export function recordMinutes(engine: Engine, root = "."): Map<string, number> {
   const { files } = JSON.parse(

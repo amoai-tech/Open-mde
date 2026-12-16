@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, setDefaultTimeout } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
@@ -9,16 +9,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { browserFilesAt, discoveryLine } from "./browser-files";
 import {
   browserTimingsFile,
   ENGINES,
   engineRecord,
+  ISOLATED_BY_LOAD,
   LONG_BY_DESIGN,
   longestShardMinutes,
   MAX_FILE_MINUTES,
   recordMinutes,
 } from "./browser-timings";
-import { browserFilesAt, discoveryLine } from "./browser-files";
 import { browserEngines, WEBKIT_SHARDS } from "./ci-changes";
 
 // It starts real processes (scripts/test-timeouts.ts): 5x its slowest test (2 ms on a laptop), at least 15 s, not bun's default 5 s.
@@ -216,6 +217,14 @@ describe("ci.yml's cross-browser shards", () => {
         ...ENGINES.map((engine) => recordMinutes(engine, ROOT).get(file) ?? 0),
       );
       expect(longest).toBeGreaterThan(MAX_FILE_MINUTES);
+    }
+  });
+
+  test("every file isolated for load runs on the soak runner, not in a shard", () => {
+    const soak = browserFilesAt("app-browser-soak", ROOT);
+    for (const file of Object.keys(ISOLATED_BY_LOAD)) {
+      expect(list).not.toContain(file);
+      expect(soak).toContain(file);
     }
   });
 

@@ -954,21 +954,14 @@ jobs:
             "$PLAYWRIGHT_IMAGE" \
             bun test --timeout="$TEST_TIMEOUT_MS" --retry=1 app/tests/connect-your-ai.test.tsx -t "copies with one press"
       # The WebKit smoke, on a pull request whose list runs in Chromium alone: what only WebKit shows.
-      # Its renderer's memory opening a very long turn (long-turn-reopen; #3756 found it over 2 GiB
-      # in WebKit alone), and the sign-in code's copy read back from WebKit's clipboard, as above.
+      # The sign-in code's copy is read back from WebKit's clipboard, as above. The long-turn memory
+      # test has its own WebKit step in app-browser-soak, on a runner alone.
       # Once, on the first Chromium shard, which ends well before the memory soak, the run's
       # longest job, so the run takes no longer.
       - if: matrix.engine == 'Chromium' && matrix.shard == 1 && !contains(needs.changes.outputs.browser_engines, 'WebKit')
         name: WebKit smoke
         run: |
           bash scripts/pull-image.sh "$PLAYWRIGHT_IMAGE"
-          bun scripts/flaky-tests.ts run -- \
-          docker run --rm --pull=never --ipc=host \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
-            --volume "$(command -v bun):/usr/local/bin/bun:ro" \
-            --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=webkit \
-            "$PLAYWRIGHT_IMAGE" \
-            bun test --timeout="$TEST_TIMEOUT_MS" --retry=1 app/tests/long-turn-reopen.test.tsx
           bun scripts/flaky-tests.ts run -- \
           docker run --rm --pull=never --ipc=host \
             --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
@@ -1091,7 +1084,8 @@ jobs:
       - uses: $/.github/actions/flaky-tests-quarantine
         with:
           list: ${{ needs.changes.outputs.flaky_tests }}
-      # Under scripts/flaky-tests.ts, as the lists above.
+      # Under scripts/flaky-tests.ts, as the lists above. One file at a time, so a load-sensitive
+      # file has the runner to itself (ISOLATED_BY_LOAD in scripts/browser-timings.ts).
       - run: |
           mapfile -t files < <(bun scripts/browser-files.ts app-browser-soak)
           [ "${#files[@]}" -gt 0 ] || { echo "::error::scripts/browser-files.ts found no files for app-browser-soak"; exit 1; }
@@ -1102,7 +1096,20 @@ jobs:
             --volume "$(command -v bun):/usr/local/bin/bun:ro" \
             --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=chromium \
             "$PLAYWRIGHT_IMAGE" \
-            bun test --timeout="$TEST_TIMEOUT_MS" --retry=1 "${files[@]}"
+            bun test --parallel=1 --timeout="$TEST_TIMEOUT_MS" --retry=1 "${files[@]}"
+      # The long-turn memory test in WebKit too, on this runner alone: its 40 MB replay must finish
+      # inside the app's 1.5 s join deadline, which a shared shard's CPU load can prevent
+      # (run 49750448472, 16 Dec 2026).
+      - name: Long-turn memory (WebKit)
+        run: |
+          bash scripts/pull-image.sh "$PLAYWRIGHT_IMAGE"
+          bun scripts/flaky-tests.ts run -- \
+          docker run --rm --pull=never --ipc=host \
+            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
+            --volume "$(command -v bun):/usr/local/bin/bun:ro" \
+            --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=webkit \
+            "$PLAYWRIGHT_IMAGE" \
+            bun test --timeout="$TEST_TIMEOUT_MS" --retry=1 app/tests/long-turn-reopen.test.tsx
       # On a failure, cancels the run at once (.github/actions/stop-on-failure).
       - if: failure()
         uses: $/.github/actions/stop-on-failure
