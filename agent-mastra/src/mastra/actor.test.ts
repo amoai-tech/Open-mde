@@ -122,6 +122,7 @@ describe("private run profile lookup", () => {
     );
     expect(run).not.toBeNull();
     let reserves = 0;
+    let begins = 0;
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -139,6 +140,7 @@ describe("private run profile lookup", () => {
         reserves += 1;
         return {
           begin: async (work: (t: typeof tx) => unknown) => {
+            begins += 1;
             await gate;
             return work(tx);
           },
@@ -149,12 +151,17 @@ describe("private run profile lookup", () => {
     } as unknown as SQL;
     const first = resolvePrivateRunProfile(sql, run!, () => now);
     const second = resolvePrivateRunProfile(sql, run!, () => now);
+    await Bun.sleep(0);
+    // Both callers share the one in-flight lookup; neither starts a second transaction.
+    expect(reserves).toBe(1);
+    expect(begins).toBe(1);
     release();
     await expect(Promise.all([first, second])).resolves.toEqual([
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     ]);
     expect(reserves).toBe(1);
+    expect(begins).toBe(1);
   });
 
   test("a lookup that outlives the run closes its reserved connection and fails closed", async () => {
