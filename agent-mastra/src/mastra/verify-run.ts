@@ -12,7 +12,7 @@ const MAX_RUN_TTL_MS = 600_000;
 /** Signer clock may run ahead of this host by at most this much; receipts must outlive exp + this. */
 export const RUN_CLOCK_SKEW_MS = 30_000;
 const verifiedRuns = new WeakSet<object>();
-declare const verified: unique symbol;
+const verified: unique symbol = Symbol("mde.verifiedPrivateRun");
 export type VerifiedPrivateRun = Readonly<{
   [verified]: true;
   actorId: string;
@@ -137,6 +137,7 @@ function verifySignedPrivateRun(
   )
     return null;
   const run = Object.freeze({
+    [verified]: true,
     actorId: claims.actorId,
     botId,
     runId: claims.runId,

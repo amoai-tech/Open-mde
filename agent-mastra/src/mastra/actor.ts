@@ -64,19 +64,42 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
         where n.nspname = 'mde_private' and p.oid <> f.oid
         and (has_function_privilege(l.oid,p.oid,'EXECUTE')
           or has_function_privilege(r.oid,p.oid,'EXECUTE')))
+      -- An explicit grant anywhere else is not hidden by an extension's default PUBLIC access.
+      and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+          and p.oid <> f.oid
+          and exists (select 1 from aclexplode(coalesce(p.proacl,
+              acldefault('f'::"char", p.proowner))) a
+            where a.grantee in (l.oid, r.oid)))
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
         where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
-        -- Extension scripts grant PUBLIC objects on purpose (pg_stat_statements); skip only members.
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass
-          and d.objid = c.oid and d.deptype = 'e')
-        and ((c.relkind in ('r','p','v','m','f')
-          and (has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-            or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
-            or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
-            or has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
-          or (c.relkind = 'S'
-          and (has_sequence_privilege(l.oid,c.oid,'USAGE,SELECT,UPDATE')
-            or has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE')))))
+        and case when exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass
+            and d.objid = c.oid and d.deptype = 'e')
+          -- Extension scripts grant PUBLIC objects on purpose (pg_stat_statements). Extension
+          -- membership alone is not safe: reject explicit grants to either resolver role.
+          then (
+            (c.relkind in ('r','p','v','m','f') and (
+              exists (select 1 from aclexplode(coalesce(c.relacl,
+                  acldefault('r'::"char", c.relowner))) a
+                where a.grantee in (l.oid, r.oid))
+              or exists (select 1 from pg_attribute a
+                where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                and a.attacl is not null
+                and exists (select 1 from aclexplode(a.attacl) g
+                  where g.grantee in (l.oid, r.oid)))))
+            or (c.relkind = 'S' and exists (select 1 from aclexplode(coalesce(c.relacl,
+                  acldefault('s'::"char", c.relowner))) a
+                where a.grantee in (l.oid, r.oid))))
+          else (
+            (c.relkind in ('r','p','v','m','f') and (
+              has_any_column_privilege(l.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+              or has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES')
+              or has_table_privilege(l.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+              or has_table_privilege(r.oid,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')))
+            or (c.relkind = 'S' and (
+              has_sequence_privilege(l.oid,c.oid,'USAGE,SELECT,UPDATE')
+              or has_sequence_privilege(r.oid,c.oid,'USAGE,SELECT,UPDATE'))))
+        end)
       and not exists (select 1 from pg_namespace n
         where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
         and (has_schema_privilege(l.oid,n.oid,'CREATE') or has_schema_privilege(r.oid,n.oid,'CREATE')))
@@ -87,6 +110,30 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
   if (!check?.allowed) throw new RentalError("CONFIGURATION");
 }
 
+const PROFILE_LOOKUP_TIMEOUT_MS = 5_000;
+/** One resolved profile per authorized run; re-resolving per tool call is not needed. */
+const resolvedProfiles = new WeakMap<AuthorizedPrivateRun, string | null>();
+
+/** Bound one lookup. A timed-out transaction still owns its connection, so discard it. */
+function withinLookup<T>(
+  ms: number,
+  work: Promise<T>,
+  onTimeout: () => void,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      onTimeout();
+      reject(new RentalError("UNAVAILABLE"));
+    }, ms);
+  });
+  return Promise.race([work, deadline]).finally(() => {
+    clearTimeout(timer);
+    // The losing promise can settle after the connection has been closed.
+    work.catch(() => {});
+  });
+}
+
 /** Profile UUID for an authorized run's native subject, or null when unknown or expired. */
 export async function resolvePrivateRunProfile(
   sql: SQL,
@@ -94,31 +141,54 @@ export async function resolvePrivateRunProfile(
   clock: () => number = Date.now,
 ): Promise<string | null> {
   if (!isCurrentAuthorizedRun(run, clock())) return null;
+  if (resolvedProfiles.has(run)) return resolvedProfiles.get(run) ?? null;
   let connection: Awaited<ReturnType<SQL["reserve"]>>;
   try {
-    connection = await sql.reserve({ signal: AbortSignal.timeout(5_000) });
+    connection = await sql.reserve({
+      signal: AbortSignal.timeout(PROFILE_LOOKUP_TIMEOUT_MS),
+    });
   } catch (error) {
     throw toRentalError(error);
   }
+  let closing: Promise<void> | undefined;
   try {
-    const id = await connection.begin(async (tx) => {
-      await tx`set transaction read only`;
-      await tx`set local statement_timeout = '5s'`;
-      await tx`set local lock_timeout = '2s'`;
-      await tx`set local transaction_timeout = '10s'`;
-      await assertResolverLogin(tx);
-      await tx`set local role mde_actor_resolver`;
-      const [row] = await tx<{ id: string | null }[]>`
-        select mde_private.resolve_profile_actor(${run.actorId}::text) as id
-      `;
-      return row?.id ?? null;
-    });
-    return isCurrentAuthorizedRun(run, clock()) ? id : null;
+    if (!isCurrentAuthorizedRun(run, clock())) return null;
+    const remainingMs = Math.min(PROFILE_LOOKUP_TIMEOUT_MS, run.exp - clock());
+    if (remainingMs <= 0) return null;
+    const id = await withinLookup(
+      remainingMs,
+      connection.begin(async (tx) => {
+        await tx`set transaction read only`;
+        await tx`set local statement_timeout = '5s'`;
+        await tx`set local lock_timeout = '2s'`;
+        await tx`set local transaction_timeout = '10s'`;
+        await assertResolverLogin(tx);
+        await tx`set local role mde_actor_resolver`;
+        const [row] = await tx<{ id: string | null }[]>`
+          select mde_private.resolve_profile_actor(${run.actorId}::text) as id
+        `;
+        return row?.id ?? null;
+      }),
+      () => {
+        // Closing a reserved client discards its connection instead of returning a busy
+        // connection (and any open transaction) to the pool.
+        try {
+          closing ??= connection.close({ timeout: 0 }).catch(() => {});
+        } catch {
+          closing ??= Promise.resolve();
+        }
+      },
+    );
+    const current = isCurrentAuthorizedRun(run, clock()) ? id : null;
+    if (isCurrentAuthorizedRun(run, clock()))
+      resolvedProfiles.set(run, current);
+    return current;
   } catch (error) {
     // Fixed category only; never raw SQL, credentials, the subject or a token.
     throw toRentalError(error);
   } finally {
-    connection.release();
+    if (closing) await closing;
+    else connection.release();
   }
 }
 
@@ -130,11 +200,9 @@ export async function tokenForPrivateRun(
   sql: SQL,
   run: AuthorizedPrivateRun,
   tokenKey: string,
-  profileId?: string | null,
   clock: () => number = Date.now,
 ): Promise<string | null> {
-  const profile =
-    profileId ?? (await resolvePrivateRunProfile(sql, run, clock));
+  const profile = await resolvePrivateRunProfile(sql, run, clock);
   const now = clock();
   // Database tokens carry whole seconds: no positive lifetime left in the final second.
   if (

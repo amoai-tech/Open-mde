@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { SQL } from "bun";
 import {
   actorResolverDatabaseConfig,
   businessDatabaseOptions,
@@ -8,6 +9,13 @@ import {
   actorTokenKey,
   mintActorToken,
 } from "../../../examples/mde/rentals/token";
+import { resolvePrivateRunProfile } from "./actor";
+import { authorizeInitialPrivateRun } from "./private-run-authority";
+import {
+  createFixtureWorkflowStore,
+  fixtureRunConfig,
+  fixtureSignedRun,
+} from "./private-run-fixture";
 
 const ref = "gczueoawsjyockieqqqg";
 const ca = "-----BEGIN CERTIFICATE-----\nsynthetic\n-----END CERTIFICATE-----";
@@ -99,5 +107,39 @@ describe("actor token contract", () => {
     expect(actorTokenKey({ MDE_ACTOR_TOKEN_KEY: key })).toBe(key);
     expect(actorTokenKey({ MDE_ACTOR_TOKEN_KEY: "short" })).toBeNull();
     expect(actorTokenKey({})).toBeNull();
+  });
+});
+
+describe("private run profile lookup", () => {
+  test("a lookup that outlives the run closes its reserved connection and fails closed", async () => {
+    const now = 1_800_000_000_000;
+    const store = await createFixtureWorkflowStore();
+    const run = await authorizeInitialPrivateRun(
+      store,
+      fixtureSignedRun("lookup-stall", "ana", "t-stall", now + 200),
+      fixtureRunConfig,
+      () => now,
+    );
+    expect(run).not.toBeNull();
+    let closed = 0;
+    let released = 0;
+    const never = new Promise<never>(() => {});
+    const sql = {
+      reserve: async () => ({
+        begin: () => never,
+        close: async () => {
+          closed += 1;
+        },
+        release: () => {
+          released += 1;
+        },
+      }),
+    } as unknown as SQL;
+    await expect(
+      resolvePrivateRunProfile(sql, run!, () => now),
+    ).rejects.toMatchObject({ code: "UNAVAILABLE" });
+    // The dropped connection is not returned to the pool while the transaction may still run.
+    expect(closed).toBe(1);
+    expect(released).toBe(0);
   });
 });

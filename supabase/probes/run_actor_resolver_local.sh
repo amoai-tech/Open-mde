@@ -31,6 +31,8 @@ create extension if not exists pgcrypto schema extensions;
 SQL
 sql -1 < supabase/probes/local_rls_bootstrap.sql
 for migration in supabase/migrations/*.sql; do sql -1 < "$migration" >/dev/null; done
+# Disposable PostgreSQL's extension-owned view has the same PUBLIC grant as the hosted catalog.
+sql -c 'create extension if not exists pg_stat_statements with schema extensions;' >/dev/null
 # Two customers under the native issuer, plus the same subject under a foreign issuer.
 sql >/dev/null <<SQL
 insert into public.profiles(id, identity_issuer, identity_subject, email) values
@@ -51,9 +53,24 @@ MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
   bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
 # Grant drift must be refused by the resolver's own catalog audit, not trusted.
 sql -c 'grant select on public.profiles to mde_actor_resolver;' >/dev/null
-PG_DATABASE=wrong_database PGDATABASE=wrong_database MDE_ACTOR_RESOLVER_QA_DRIFT=1 \
-MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
-MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
-MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
-  bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+run_actor_drift() {
+  PG_DATABASE=wrong_database PGDATABASE=wrong_database MDE_ACTOR_RESOLVER_QA_DRIFT=1 \
+  MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
+  MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
+  MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
+    bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+}
+run_actor_drift
+sql -c 'revoke select on public.profiles from mde_actor_resolver;' >/dev/null
+# An explicit grant on an extension-owned relation is not legitimized by the PUBLIC default.
+sql -c 'grant select on extensions.pg_stat_statements to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'revoke select on extensions.pg_stat_statements from mde_actor_resolver;' >/dev/null
+# Column-level and function-level explicit grants to the login are also refused.
+sql -c 'grant select (query) on extensions.pg_stat_statements to mde_actor_resolver_login;' >/dev/null
+run_actor_drift
+sql -c 'revoke select (query) on extensions.pg_stat_statements from mde_actor_resolver_login;' >/dev/null
+sql -c 'grant execute on function extensions.digest(bytea, text) to mde_actor_resolver_login;' >/dev/null
+run_actor_drift
+sql -c 'revoke execute on function extensions.digest(bytea, text) from mde_actor_resolver_login;' >/dev/null
 echo 'Restricted actor resolver, actor token contract and grant drift: PASS'
