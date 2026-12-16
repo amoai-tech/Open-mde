@@ -294,7 +294,10 @@ test.skipIf(!url)(
         releaseNativeStream = resolve;
       });
       const silentSockets = new Set<object>();
-      let silentClosed = false;
+      let observeSilentClose: () => void = () => {};
+      const silentClosed = new Promise<void>((resolve) => {
+        observeSilentClose = resolve;
+      });
       const nativeUpstream = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
@@ -335,7 +338,7 @@ test.skipIf(!url)(
             else socket.send(message);
           },
           close(socket) {
-            if (silentSockets.delete(socket)) silentClosed = true;
+            if (silentSockets.delete(socket)) observeSilentClose();
           },
         },
       });
@@ -553,15 +556,15 @@ test.skipIf(!url)(
         }
         const socketUrl = new URL("/qa-native-socket", proxy);
         socketUrl.protocol = "ws:";
-        async function echo(payload: string, deadline: AbortSignal) {
+        async function echo(payload: string, timeoutMs: number) {
           const socket = new WebSocket(socketUrl);
+          const deadline = AbortSignal.timeout(timeoutMs);
           let onTimeout: (() => void) | undefined;
           try {
             return await new Promise<string>((resolve, reject) => {
               onTimeout = () =>
                 reject(new Error("Native socket proxy timed out"));
               deadline.addEventListener("abort", onTimeout, { once: true });
-              if (deadline.aborted) onTimeout();
               socket.onopen = () => socket.send(payload);
               socket.onmessage = (event) => resolve(String(event.data));
               socket.onerror = () =>
@@ -574,16 +577,27 @@ test.skipIf(!url)(
             socket.close();
           }
         }
-        expect(await echo("native-stream-ok", AbortSignal.timeout(5000))).toBe(
-          "native-stream-ok",
+        expect(await echo("native-stream-ok", 5000)).toBe("native-stream-ok");
+        await expect(echo("qa-no-echo", 1000)).rejects.toThrow(
+          "Native socket proxy timed out",
         );
-        await expect(
-          echo("qa-no-echo", AbortSignal.timeout(1000)),
-        ).rejects.toThrow("Native socket proxy timed out");
-        expect(await echo("native-stream-ok", AbortSignal.timeout(5000))).toBe(
-          "native-stream-ok",
-        );
-        expect(silentClosed).toBe(true);
+        expect(await echo("native-stream-ok", 5000)).toBe("native-stream-ok");
+        const closeDeadline = AbortSignal.timeout(5000);
+        let rejectClose: () => void = () => {};
+        try {
+          await Promise.race([
+            silentClosed,
+            new Promise<never>((_, reject) => {
+              rejectClose = () =>
+                reject(new Error("Upstream did not close silent socket"));
+              closeDeadline.addEventListener("abort", rejectClose, {
+                once: true,
+              });
+            }),
+          ]);
+        } finally {
+          closeDeadline.removeEventListener("abort", rejectClose);
+        }
         expect(silentSockets.size).toBe(0);
         // Trusted edge supplies the client IP. Forged chain entries must not
         // reach native auth; an untrusted peer cannot set either IP header.
