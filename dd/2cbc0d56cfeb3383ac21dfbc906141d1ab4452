@@ -1,0 +1,26 @@
+agent-mastra/scripts/private-workflow-recovery.ts
+  h_19419f0c5aa8e2 32,37,40-42
+agent-mastra/src/mastra/private-workflow-storage.test.ts
+  h_19419f0c5aa8e2 8,177-185
+agent-mastra/src/mastra/private-workflow-storage.ts
+  h_19419f0c5aa8e2 15-23,344,477,479
+docs/mde/README.md
+  h_19419f0c5aa8e2 40
+docs/mde/mastra-plan.md
+  h_19419f0c5aa8e2 37,42,44
+docs/mde/mastra-storage.md
+  h_19419f0c5aa8e2 99
+scripts/mde-mastra-storage-smoke.sh
+  h_19419f0c5aa8e2 96-98,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd2cbc0d56cfeb3383ac21dfbc906141d1ab4452",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
