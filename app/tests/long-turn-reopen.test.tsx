@@ -1,10 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  describe,
-  expect,
-  test as unitTest,
-} from "bun:test";
+import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type {
@@ -857,71 +851,68 @@ async function sampleOpening<T>(
 }
 
 describe("heap sampling lifecycle", () => {
-  unitTest(
-    "stops before retrying and returns only the successful profile",
-    async () => {
-      const calls: string[] = [];
-      let attempt = 0;
-      const result = await withReplayRetry(() =>
-        sampleOpening(
-          async () => {
-            calls.push("start");
-          },
-          async () => {
-            calls.push("measure");
-            if (++attempt === 1) throw new NoReplayMeasured("partial replay");
-          },
-          async () => {
-            calls.push("stop");
-            return attempt;
-          },
-        ),
-      );
-      expect(result).toBe(2);
-      expect(calls).toEqual([
-        "start",
-        "measure",
-        "stop",
-        "start",
-        "measure",
-        "stop",
-      ]);
-    },
-  );
-
-  unitTest("does not retry if cleanup fails", async () => {
-    let starts = 0;
-    await expect(
-      withReplayRetry(() =>
-        sampleOpening(
-          async () => {
-            starts++;
-          },
-          async () => {
-            throw new NoReplayMeasured("partial replay");
-          },
-          async () => {
-            throw new Error("stop failed");
-          },
-        ),
+  test("stops before retrying and returns only the successful profile", async () => {
+    const calls: string[] = [];
+    let attempt = 0;
+    const result = await withReplayRetry(() =>
+      sampleOpening(
+        async () => {
+          calls.push("start");
+        },
+        async () => {
+          calls.push("measure");
+          if (++attempt === 1) throw new NoReplayMeasured("partial replay");
+        },
+        async () => {
+          calls.push("stop");
+          return attempt;
+        },
       ),
-    ).rejects.toThrow("sampling cleanup failed");
+    );
+    expect(result).toBe(2);
+    expect(calls).toEqual([
+      "start",
+      "measure",
+      "stop",
+      "start",
+      "measure",
+      "stop",
+    ]);
+  });
+
+  test("does not retry if cleanup fails", async () => {
+    let starts = 0;
+    const error = await withReplayRetry(() =>
+      sampleOpening(
+        async () => {
+          starts++;
+        },
+        async () => {
+          throw new NoReplayMeasured("partial replay");
+        },
+        async () => {
+          throw new Error("stop failed");
+        },
+      ),
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).message).toBe("sampling cleanup failed");
     expect(starts).toBe(1);
   });
 
-  unitTest("attempts cleanup if sampling startup fails", async () => {
+  test("attempts cleanup if sampling startup fails", async () => {
     let stops = 0;
-    await expect(
-      sampleOpening(
-        async () => {
-          throw new Error("start failed");
-        },
-        async () => {},
-        async () => {
-          stops++;
-        },
-      ),
-    ).rejects.toThrow("start failed");
+    const error = await sampleOpening(
+      async () => {
+        throw new Error("start failed");
+      },
+      async () => {},
+      async () => {
+        stops++;
+      },
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("start failed");
     expect(stops).toBe(1);
   });
 });
@@ -1278,7 +1269,7 @@ function beginJoin(socket: object, ref: string): Join {
   return join;
 }
 
-unitTest("reused join resets all replay state", () => {
+test("reused join resets all replay state", () => {
   const socket = {};
   const first = beginJoin(socket, "1");
   Object.assign(first, {
@@ -1307,7 +1298,7 @@ unitTest("reused join resets all replay state", () => {
   }
 });
 
-unitTest("rejoining isolates old replay state", () => {
+test("rejoining isolates old replay state", () => {
   const socket = {};
   const first = beginJoin(socket, "1");
   first.joined = true;
