@@ -550,19 +550,12 @@ test.skipIf(!url)(
         const socket = new WebSocket(socketUrl);
         try {
           const message = await new Promise<string>((resolve, reject) => {
-            const timeout = setTimeout(
-              () => reject(new Error("Native socket proxy timed out")),
-              3000,
-            );
             socket.onopen = () => socket.send("native-stream-ok");
-            socket.onmessage = (event) => {
-              clearTimeout(timeout);
-              resolve(String(event.data));
-            };
-            socket.onerror = () => {
-              clearTimeout(timeout);
+            socket.onmessage = (event) => resolve(String(event.data));
+            socket.onerror = () =>
               reject(new Error("Native socket proxy failed"));
-            };
+            socket.onclose = () =>
+              reject(new Error("Native socket proxy closed before echo"));
           });
           expect(message).toBe("native-stream-ok");
         } finally {
