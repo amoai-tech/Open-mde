@@ -229,7 +229,7 @@ export function schedulePrivateRunRefusal(
   return true;
 }
 
-/** Resolves when all refusal audits queued before the call have settled. */
+/** Resolves when the refusal audit queue and in-flight audits are both idle, including audits queued while waiting. */
 export function waitForPrivateRunRefusalAudits(): Promise<void> {
   if (refusalAuditsActive === 0 && refusalAuditQueue.length === 0)
     return Promise.resolve();

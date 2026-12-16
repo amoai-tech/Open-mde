@@ -123,7 +123,7 @@ uncertain)`: the database transaction may still commit. The boundary does not re
 authority, or delete a receipt; the next attempt uses a fresh native signed run from OpenBot. If the
 timed-out transaction later commits, its receipt blocks reuse of the same run. If that transaction
 failed, the signed run was never spent and stays valid only until its own expiry. A claim that rejects
-after the deadline logs one fixed late-failure line. The first private
+after the deadline logs `Private customer authority claim failed after the deadline`. The first private
 tool call then resolves the profile with the restricted resolver and mints a token valid
 for at most 55 s and never past the run's expiry. Each lookup is bounded by the run's remaining lifetime
 and the 5 s reservation timeout; a lookup that times out closes its reserved connection instead of
@@ -131,7 +131,9 @@ returning a busy connection to the pool.
 
 Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`,
 `claim timeout (outcome uncertain)`, `claim unavailable`, `unknown customer`, `resolver unavailable`;
-never a run id, subject, profile or token). A verified request refused as already spent attempts one
+never a run id, subject, profile or token). A late claim failure logs the fixed line `Private customer
+authority claim failed after the deadline`; it too contains no identifiers or raw error text. A verified
+request refused as already spent attempts one
 best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes only, one per run) in the same
 private storage. That audit runs off the request path with at most two writes at once and a bounded
 process-wide queue shared across bots; a full queue or failed write logs one fixed line and changes

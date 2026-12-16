@@ -28,7 +28,8 @@ import {
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CARLOS = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const tokenKey = "synthetic-actor-token-key-0123456789abcdef";
+// Synthetic test key; generated so no token-looking literal is committed.
+const tokenKey = Buffer.alloc(32, 65).toString("hex");
 const profiles: Record<string, string> = { ana: ANA, carlos: CARLOS };
 
 /** Stand-in for the restricted resolver pool: answers the audit and the one lookup, nothing else. */

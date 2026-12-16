@@ -123,6 +123,7 @@ describe("private run profile lookup", () => {
     expect(run).not.toBeNull();
     let reserves = 0;
     let begins = 0;
+    let releases = 0;
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -145,7 +146,9 @@ describe("private run profile lookup", () => {
             return work(tx);
           },
           close: async () => {},
-          release: () => {},
+          release: () => {
+            releases += 1;
+          },
         };
       },
     } as unknown as SQL;
@@ -162,6 +165,7 @@ describe("private run profile lookup", () => {
     ]);
     expect(reserves).toBe(1);
     expect(begins).toBe(1);
+    expect(releases).toBe(1);
   });
 
   test("a lookup that outlives the run closes its reserved connection and fails closed", async () => {

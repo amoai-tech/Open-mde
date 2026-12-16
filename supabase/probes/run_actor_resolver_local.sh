@@ -46,11 +46,14 @@ SQL
 port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 [[ "$port" =~ ^[0-9]+$ ]]
 # A wrong inherited database must not redirect the adapter, which pins its own.
-PG_DATABASE=wrong_database PGDATABASE=wrong_database \
-MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
-MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
-MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
-  bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+run_actor_clean() {
+  PG_DATABASE=wrong_database PGDATABASE=wrong_database \
+  MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
+  MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
+  MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
+    bun test agent-mastra/src/mastra/actor-postgres.integration.test.ts
+}
+run_actor_clean
 # Grant drift must be refused by the resolver's own catalog audit, not trusted.
 sql -c 'grant select on public.profiles to mde_actor_resolver;' >/dev/null
 run_actor_drift() {
@@ -91,4 +94,6 @@ sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resol
 sql -c 'grant usage on sequence extensions.qa_ext_sequence to mde_actor_resolver_login;' >/dev/null
 run_actor_drift
 sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resolver_login;' >/dev/null
+# Re-run the reviewed-grant contract after the final revoke: PASS now proves the clean state.
+run_actor_clean
 echo 'Restricted actor resolver, actor token contract and grant drift: PASS'
