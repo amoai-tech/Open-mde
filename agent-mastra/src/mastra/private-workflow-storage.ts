@@ -323,6 +323,17 @@ export async function verifyPrivateWorkflowRuntime(
     await verifyDedicatedBoundary(pool);
   }
   await verifyWorkflowTables(pool, target);
+  // The pinned PostgreSQL adapter requires this additive upgrade column.
+  // Runtime must never repair the schema using owner privileges.
+  const {
+    rows: [schema],
+  } = await pool.query(`
+    select exists (select 1 from information_schema.columns
+      where table_schema='mastra_private' and table_name='mastra_workflow_runs'
+        and column_name='step_graph' and data_type='jsonb') as compatible
+  `);
+  if (!schema?.compatible)
+    throw new Error("Private Mastra storage requires owner initialization");
 }
 
 // Called only by the explicit owner initializer after the pinned domain creates

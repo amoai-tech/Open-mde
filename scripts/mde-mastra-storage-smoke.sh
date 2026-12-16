@@ -87,6 +87,26 @@ run scripts/private-workflow-recovery.ts crash
 crash_status=$?
 set -e
 test "$crash_status" = 137
+# Reproduce the older column shape on disposable storage only.
+workflow_rows() {
+  for table in $expected; do
+    sql -Atc "select (to_jsonb(t)-'step_graph')::text from mastra_private.$table t order by 1"
+  done
+}
+workflow_rows > "$scratch/upgrade-before.rows"
+test -s "$scratch/upgrade-before.rows"
+sql -c 'alter table mastra_private.mastra_workflow_runs drop column step_graph' >/dev/null
+run scripts/private-workflow-recovery.ts reject-boundary
+run scripts/private-workflow-init.ts
+workflow_rows > "$scratch/upgrade-after.rows"
+diff -u "$scratch/upgrade-before.rows" "$scratch/upgrade-after.rows"
+schema_dump > "$scratch/upgrade-schema.sql"
+run scripts/private-workflow-init.ts
+schema_dump > "$scratch/upgrade-repeat.sql"
+diff -u "$scratch/upgrade-schema.sql" "$scratch/upgrade-repeat.sql"
+workflow_rows > "$scratch/upgrade-repeat.rows"
+diff -u "$scratch/upgrade-before.rows" "$scratch/upgrade-repeat.rows"
+echo 'Upgrade fixture: records preserved and repeated initialization stable'
 run scripts/private-workflow-recovery.ts deny
 run scripts/private-workflow-recovery.ts revoked
 run scripts/private-workflow-recovery.ts missing
