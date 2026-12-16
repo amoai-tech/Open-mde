@@ -3,7 +3,8 @@ import { NativeIdentityError, type verifyOpenBotPerson } from "./identity";
 import { createProfileLimits, ProfileRateLimit } from "./profile-limits";
 import { type ProfileStore, provisionOpenBotProfile } from "./provision";
 
-export const PROFILE_PATH = "/mde/business/profile";
+export const BUSINESS_NAMESPACE = "/mde/business";
+export const PROFILE_PATH = `${BUSINESS_NAMESPACE}/profile`;
 type Authority = Parameters<typeof verifyOpenBotPerson>[0];
 
 type FailureCode =
