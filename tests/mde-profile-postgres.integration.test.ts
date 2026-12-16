@@ -548,8 +548,13 @@ test.skipIf(!url)(
         const socketUrl = new URL("/qa-native-socket", proxy);
         socketUrl.protocol = "ws:";
         const socket = new WebSocket(socketUrl);
+        const deadline = AbortSignal.timeout(5000);
+        let onTimeout: (() => void) | undefined;
         try {
           const message = await new Promise<string>((resolve, reject) => {
+            onTimeout = () =>
+              reject(new Error("Native socket proxy timed out"));
+            deadline.addEventListener("abort", onTimeout, { once: true });
             socket.onopen = () => socket.send("native-stream-ok");
             socket.onmessage = (event) => resolve(String(event.data));
             socket.onerror = () =>
@@ -559,6 +564,7 @@ test.skipIf(!url)(
           });
           expect(message).toBe("native-stream-ok");
         } finally {
+          if (onTimeout) deadline.removeEventListener("abort", onTimeout);
           socket.close();
         }
         // Trusted edge supplies the client IP. Forged chain entries must not
