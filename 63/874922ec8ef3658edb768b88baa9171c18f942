@@ -1,0 +1,18 @@
+agent-mastra/src/mastra/private-workflow-storage.ts
+  h_19419f0c5aa8e2 326-336
+docs/mde/mastra-storage.md
+  h_19419f0c5aa8e2 26,104-107
+scripts/mde-mastra-storage-smoke.sh
+  h_19419f0c5aa8e2 90-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63874922ec8ef3658edb768b88baa9171c18f942",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
