@@ -25,6 +25,16 @@ describe("receipt cleanup", () => {
         throw new Error("sensitive-fixture-detail");
       },
     };
-    expect(await pruneExpiredReceipts(pool)).toBe(0);
+    const warnings: unknown[][] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    try {
+      expect(await pruneExpiredReceipts(pool)).toBe(0);
+    } finally {
+      console.warn = originalWarn;
+    }
+    expect(warnings).toEqual([["Private run receipt cleanup unavailable"]]);
   });
 });

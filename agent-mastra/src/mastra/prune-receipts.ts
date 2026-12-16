@@ -5,7 +5,7 @@
  * MAX_RUN_TTL_MS + RUN_CLOCK_SKEW_MS (630 s) after it is claimed, plus RUN_CLOCK_SKEW_MS of grace
  * (660 s). Rows older than RECEIPT_RETENTION_MS (900 s) are therefore past any possible replay.
  * Assumption: the claiming replica, the database and a replaying replica agree on the time within
- * 900 - 630 = 270 s (NTP keeps them within milliseconds); a replica more than 270 s behind could
+ * 900 - 660 = 240 s (NTP keeps them within milliseconds); a replica more than 240 s behind could
  * still see a deleted receipt's assertion as unexpired.
  * Only the receipt and refusal workflows are touched, never another Mastra checkpoint. Each statement
  * deletes at most PRUNE_BATCH rows; a pass repeats while batches come back full, for at most

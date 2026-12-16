@@ -123,13 +123,13 @@ resolver and mints a token valid for at most 55 s and never past the run's expir
 
 Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`, `claim unavailable`,
 `unknown customer`, `resolver unavailable`; never a run id, subject, profile or token). A verified request
-refused as already spent also writes one insert-only audit row (`mde-native-private-refusal-v1`, hashes
-only, one per run) in the same private storage. Forged or unsigned requests are logged, not stored.
+refused as already spent attempts one best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes
+only, one per run) in the same private storage. Audit writes can fail. Rejected signed assertions are logged; normal unsigned public requests are neither logged here nor stored.
 
 Receipts and refusal rows are kept for 15 minutes (`prune-receipts.ts`): a claimed assertion cannot be
-replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. That leaves 270 s of margin, so
+replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. That leaves 240 s of margin, so
 the rule assumes the claiming replica, the database and any replaying replica agree on the time within
-270 s (NTP keeps them within milliseconds). Every 5 minutes the process deletes older rows of those two
+240 s (NTP keeps them within milliseconds). Every 5 minutes the process deletes older rows of those two
 workflows only, in batches of 500 (at most 20 batches or 30 s per pass, about 33 signed requests per
 second sustained), as the restricted runtime role (it already has DELETE on the private schema); a
 failure logs one fixed line and changes nothing. No new service and no migration. The refusal rows are a

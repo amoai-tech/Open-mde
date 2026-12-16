@@ -119,7 +119,7 @@ export async function authorizeInitialPrivateRun(
 /**
  * Best-effort audit row for a signed request that was refused (replay or already spent). Insert-only
  * and keyed by (bot, run, category), so a flood of copies of one request writes one row. It never
- * changes the refusal and never throws; the row holds hashes and a fixed category, no identity.
+ * changes the refusal and never throws; the row holds unsalted pseudonymous hashes and a fixed category, not plain identifiers.
  */
 export async function recordPrivateRunRefusal(
   store: Store,
