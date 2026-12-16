@@ -906,7 +906,7 @@ test("preview preserves order and incomplete amenities without forwarding privat
     returned: 2,
     listings: [first, second],
   };
-  const results = rentalSearchResults(input);
+  const { results } = rentalSearchResults(input);
   expect(results.map((item) => item.ref.recordId)).toEqual([
     first.listingId,
     id,
@@ -933,7 +933,7 @@ test("rental previews report one value-free diagnostic per page and ignore missi
     returned: 2,
     listings: [invalid, { ...invalid, priceMonthly: -1 }],
   };
-  expect(rentalSearchResults(page, { onDiagnostic })).toHaveLength(1);
+  expect(rentalSearchResults(page, { onDiagnostic }).results).toHaveLength(1);
   expect(diagnostics).toEqual([{ invalidSourceUrl: 2, invalidPrice: 1 }]);
   rentalSearchResults(
     {
@@ -945,4 +945,23 @@ test("rental previews report one value-free diagnostic per page and ignore missi
     { onDiagnostic },
   );
   expect(diagnostics).toHaveLength(1);
+});
+
+test("partial search keeps source page counts separate from unique results", () => {
+  const first = RENTAL_TOOL_SEARCH_OUTPUT.listings[0];
+  const page = rentalSearchResults({
+    ...RENTAL_TOOL_SEARCH_OUTPUT,
+    listings: [first, first],
+    returned: 2,
+    truncated: true,
+    mayHaveMore: true,
+  });
+  expect(page).toMatchObject({
+    returned: 2,
+    limit: 20,
+    truncated: true,
+    mayHaveMore: true,
+  });
+  expect(page.results).toHaveLength(1);
+  expect(page).not.toHaveProperty("listings");
 });

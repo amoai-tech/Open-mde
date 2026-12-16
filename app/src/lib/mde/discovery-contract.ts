@@ -642,11 +642,11 @@ const rentalPreviewPage = z.object({
   mayHaveMore: z.boolean(),
 });
 
-/** The caller retains pagination flags and filters. Never infer a global total. */
+/** Keep source pagination separate from deduplicated results. The caller owns filters. */
 export function rentalSearchResults(
   input: unknown,
   options: { onDiagnostic?: (counts: RentalMappingDiagnostics) => void } = {},
-): DiscoveryResult[] {
+) {
   const output = rentalPreviewPage.parse(input);
   if (
     output.returned !== output.listings.length ||
@@ -693,5 +693,6 @@ export function rentalSearchResults(
   });
   const unique = deduplicateDiscoveryResults(results);
   emitDiagnostics(counts, options.onDiagnostic);
-  return unique;
+  const { returned, limit, truncated, mayHaveMore } = output;
+  return { results: unique, returned, limit, truncated, mayHaveMore };
 }

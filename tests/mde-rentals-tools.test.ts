@@ -46,7 +46,7 @@ test("real rental search output matches discovery without private storage keys",
         ? Array.from({ length: count }, (_, i) => `private/${i}.jpg`)
         : null,
     });
-    const [item] = rentalSearchResults(response);
+    const [item] = rentalSearchResults(response).results;
     expect(item.ref).toEqual({ ...listing.ref, recordVersion: updated_at });
     expect(item.photoCount).toBe(count);
     expect(item.imagePaths).toBeUndefined();
