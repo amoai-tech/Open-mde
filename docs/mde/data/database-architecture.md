@@ -1,5 +1,7 @@
 # MDE Open — PostgreSQL and Supabase data architecture
 
+**Migration repair companion (December 7 audit; December 9 release update):** [Forensic ledger review, corrective plan and integration workflows](migrations/README.md). The dated evidence below remains historical; the companion records the historical 14-receipt audit, the completed 17-migration release and remaining application integration.
+
 **Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-02. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
 **Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — reported historical catalog observations, 144 listed public table candidates, dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to merged PR #17. Historical observations are not current deployment claims.
