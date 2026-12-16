@@ -1,4 +1,6 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
@@ -31,6 +33,22 @@ const CARLOS = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 // Synthetic test key; generated so no token-looking literal is committed.
 const tokenKey = Buffer.alloc(32, 65).toString("hex");
 const profiles: Record<string, string> = { ana: ANA, carlos: CARLOS };
+
+function refusalAuditId(runId: string, category: string): string {
+  return createHash("sha256")
+    .update(JSON.stringify([fixtureRunConfig.botId, runId, category]))
+    .digest("hex");
+}
+
+test("shared authority files do not import the MDE examples", () => {
+  for (const file of [
+    "./native-authority.ts",
+    "../../../shared/authority-kernel.ts",
+  ]) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    expect(source).not.toMatch(/from\s+["'][^"']*examples\//);
+  }
+});
 
 /** Stand-in for the restricted resolver pool: answers the audit and the one lookup, nothing else. */
 function fakeResolver(options: { audit?: boolean; fail?: boolean } = {}) {
@@ -561,6 +579,13 @@ describe("native request authority", () => {
       await bindNativeAuthority(replay, structuredClone(body), value);
       expect(actorAuthorityFor(replay)).toBeNull();
       await waitForPrivateRunRefusalAudits();
+      const timeoutAudit = await base.loadWorkflowSnapshot({
+        workflowName: "mde-native-private-refusal-v1",
+        runId: refusalAuditId("run-claim-late", "claim_timeout"),
+      });
+      expect(timeoutAudit?.value).toMatchObject({
+        category: "claim_timeout",
+      });
       // Only a fresh native signed run may authorize another private action.
       const fresh = new RequestContext();
       await bindNativeAuthority(
@@ -622,6 +647,14 @@ describe("native request authority", () => {
       await firstFailure;
       // Give the late rejection a chance to settle through the attached handler.
       await Bun.sleep(0);
+      await waitForPrivateRunRefusalAudits();
+      const timeoutAudit = await base.loadWorkflowSnapshot({
+        workflowName: "mde-native-private-refusal-v1",
+        runId: refusalAuditId("run-claim-fail", "claim_timeout"),
+      });
+      expect(timeoutAudit?.value).toMatchObject({
+        category: "claim_timeout",
+      });
       const fresh = new RequestContext();
       await bindNativeAuthority(
         fresh,

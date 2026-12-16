@@ -10,11 +10,11 @@
  * Public rental discovery never depends on any of this: every failure attaches nothing and moves on.
  */
 import type { SQL } from "bun";
-import { RentalError } from "../../../examples/mde/rentals/db";
 import {
   type ActorAuthority,
   actorTokenKey,
-} from "../../../examples/mde/rentals/token";
+  RentalError,
+} from "../../../shared/authority-kernel";
 import { connectActorResolver, tokenForPrivateRun } from "./actor";
 import {
   type AuthorizedPrivateRun,
@@ -308,9 +308,16 @@ export async function bindNativeAuthority(
     // A deadline does not prove the transaction failed: the receipt may still commit after the
     // response. Never grant authority, delete the receipt, or retry this signed run; a fresh
     // native signed run is required.
-    if (error instanceof ClaimDeadlineExceeded)
+    if (error instanceof ClaimDeadlineExceeded) {
       refused("claim timeout (outcome uncertain)");
-    else
+      // A timeout can hide a late receipt; keep a best-effort breadcrumb without changing authority.
+      schedulePrivateRunRefusal(
+        authority.store,
+        verified,
+        "claim_timeout",
+        clock,
+      );
+    } else
       refused(
         `claim unavailable (${error instanceof PrivateRunAuthorityError ? error.code : "error"})`,
       );

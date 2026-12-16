@@ -8,10 +8,9 @@ import { SQL } from "bun";
 import {
   actorResolverDatabaseConfig,
   businessDatabaseOptions,
-  RentalError,
   toRentalError,
 } from "../../../examples/mde/rentals/db";
-import { mintActorToken } from "../../../examples/mde/rentals/token";
+import { mintActorToken, RentalError } from "../../../shared/authority-kernel";
 import {
   type AuthorizedPrivateRun,
   isCurrentAuthorizedRun,

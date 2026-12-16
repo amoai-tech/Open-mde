@@ -32,6 +32,7 @@ export class PrivateRunAuthorityError extends Error {
 
 const RUN_WORKFLOW = "mde-native-private-run-v1";
 const REFUSAL_WORKFLOW = "mde-native-private-refusal-v1";
+export type PrivateRunRefusalCategory = "claim_denied" | "claim_timeout";
 /** The only workflows the receipt cleanup may delete from; never another checkpoint. */
 export const PRIVATE_RUN_RECEIPT_WORKFLOWS: readonly string[] = [
   RUN_WORKFLOW,
@@ -128,15 +129,16 @@ export async function authorizeInitialPrivateRun(
 }
 
 /**
- * Best-effort audit row for a signed request that was refused (replay or already spent). Insert-only
- * and keyed by (bot, run, category), so a flood of copies of one request writes one row. It never
- * changes the refusal and never throws; the row holds a fixed category and unsalted hashes of the
- * actor and thread, not plain identifiers. A failed write logs one fixed line.
+ * Best-effort audit row for a signed request refused at the claim stage (already spent or timed
+ * out). Insert-only and keyed by (bot, run, category), so a flood of copies of one request writes
+ * one row per category. It never changes the refusal and never throws; the row holds a fixed
+ * category and unsalted hashes of the actor and thread, not plain identifiers. A failed write logs
+ * one fixed line.
  */
 export async function recordPrivateRunRefusal(
   store: Store,
   run: VerifiedPrivateRun,
-  category: "claim_denied",
+  category: PrivateRunRefusalCategory,
   clock: () => number = Date.now,
 ): Promise<boolean> {
   try {
@@ -215,7 +217,7 @@ function drainRefusalAudits(): void {
 export function schedulePrivateRunRefusal(
   store: Store,
   run: VerifiedPrivateRun,
-  category: "claim_denied",
+  category: PrivateRunRefusalCategory,
   clock: () => number = Date.now,
 ): boolean {
   if (refusalAuditQueue.length >= REFUSAL_AUDIT_QUEUE_LIMIT) {

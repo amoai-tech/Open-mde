@@ -137,9 +137,9 @@ Refusals write fixed-category log lines only (`assertion rejected`, `claim denie
 `claim timeout (outcome uncertain)`, `claim unavailable`, `unknown customer`, `resolver unavailable`;
 never a run id, subject, profile or token). A late claim failure logs the fixed line `Private customer
 authority claim failed after the deadline`; it too contains no identifiers or raw error text. A verified
-request refused as already spent attempts one
-best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes only, one per run) in the same
-private storage. That audit runs off the request path with at most two writes at once and a bounded
+request refused at the claim stage (already spent or timed out) attempts one best-effort insert-only
+audit row (`mde-native-private-refusal-v1`, categories `claim_denied` and `claim_timeout`, hashes
+only, one per run and category) in the same private storage. That audit runs off the request path with at most two writes at once and a bounded
 process-wide queue shared across bots; a full queue or failed write logs one fixed line and changes
 nothing. Rejected signed assertions
 are logged; normal unsigned public requests are neither logged here nor stored. Safety comes from the
