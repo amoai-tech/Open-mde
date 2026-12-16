@@ -1,4 +1,3 @@
-import { isPhoenixFrame } from "./phoenix-frame";
 import { afterAll, beforeAll, describe, expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -11,14 +10,15 @@ import type {
 } from "playwright-core";
 import { compile } from "tailwindcss";
 import { getGetBotResponseMock } from "@/lib/api/generated/bots/bots.msw";
+import { expectSettled } from "../../tests/support/settled-read";
 import { endWaitsAfterAll, waitUntil } from "../../tests/support/wait-until";
 import { personBody } from "./accounts-api";
 import { botGrantsBody } from "./bot-grants-api";
 import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
+import { isPhoenixFrame } from "./phoenix-frame";
 import { test } from "./renderer-crash";
 import { type MeasuredPage, measuredPage } from "./renderer-memory";
-import { expectSettled } from "../../tests/support/settled-read";
 
 /**
  * A CONVERSATION WITH ONE VERY LONG TURN OPENS AGAIN, IN A REAL BROWSER, WITHOUT THE TAB RUNNING OUT
@@ -668,6 +668,8 @@ type Join = {
   closed: boolean;
   /** Its replay: events sent, of how many, and since when it is held on the page reading. */
   replaying: boolean;
+  /** All stored events of the replay reached the socket. */
+  completed: boolean;
   sent: number;
   of: number;
   heldSince: number | null;
@@ -735,7 +737,7 @@ function joinsSaid(tag: string, since: number): string {
   return `${asked}; ${mine
     .map((join) =>
       join.closed
-        ? "one closed"
+        ? `closed after ${join.sent} of ${join.of} events, completed=${join.completed}`
         : !join.joined
           ? `one open ${Date.now() - join.opened} ms and never joined`
           : join.replaying
@@ -766,7 +768,10 @@ async function openingOver(
       if (asks.length === 0 || Number.isNaN(lastSettled)) return false;
       const mine = joinsOf(tag, since);
       if (
-        !mine.every((join) => join.closed || (join.joined && !join.replaying))
+        !mine.every(
+          (join) =>
+            join.closed || (join.joined && join.completed && !join.replaying),
+        )
       )
         return false;
       // None opened: the page ended its join before it had a socket, once it has had time to.
@@ -776,6 +781,141 @@ async function openingOver(
     { every: 100 },
   );
 }
+
+/** An opening whose page ended its join before a complete replay: discard and try again. */
+class NoReplayMeasured extends Error {}
+
+/**
+ * The memory and allocation measurements must not pass without a joined replay: a slow runner can
+ * end the page's join at its deadline before a socket opens, and a socket without the join token
+ * never replays. The late-join regression exercises that ended join separately.
+ */
+function expectReplayMeasured(tag: string, since: number): void {
+  if (
+    !joinsOf(tag, since).some(
+      (join) =>
+        join.joined &&
+        join.completed &&
+        join.of > 0 &&
+        join.sent >= join.of &&
+        !join.replaying,
+    )
+  )
+    throw new NoReplayMeasured(
+      `No joined replay was measured for the opening (${joinsSaid(tag, since)})`,
+    );
+}
+
+/**
+ * Measure an opening again when the page ended its join at the deadline before a complete replay.
+ * The retry starts a fresh opening; the reported peak belongs only to the attempt that replayed all
+ * of its stored events.
+ */
+async function withReplayRetry<T>(
+  measure: () => Promise<T>,
+  attempts = 3,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      return await measure();
+    } catch (error) {
+      if (!(error instanceof NoReplayMeasured)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+/** Attempt cleanup even if startup fails; never retry after failed cleanup. */
+async function sampleOpening<T>(
+  start: () => Promise<unknown>,
+  measure: () => Promise<unknown>,
+  stop: () => Promise<T>,
+): Promise<T> {
+  try {
+    await start();
+    await measure();
+  } catch (error) {
+    try {
+      await stop();
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "sampling cleanup failed",
+      );
+    }
+    throw error;
+  }
+  return await stop();
+}
+
+describe("heap sampling lifecycle", () => {
+  test("stops before retrying and returns only the successful profile", async () => {
+    const calls: string[] = [];
+    let attempt = 0;
+    const result = await withReplayRetry(() =>
+      sampleOpening(
+        async () => {
+          calls.push("start");
+        },
+        async () => {
+          calls.push("measure");
+          if (++attempt === 1) throw new NoReplayMeasured("partial replay");
+        },
+        async () => {
+          calls.push("stop");
+          return attempt;
+        },
+      ),
+    );
+    expect(result).toBe(2);
+    expect(calls).toEqual([
+      "start",
+      "measure",
+      "stop",
+      "start",
+      "measure",
+      "stop",
+    ]);
+  });
+
+  test("does not retry if cleanup fails", async () => {
+    let starts = 0;
+    const error = await withReplayRetry(() =>
+      sampleOpening(
+        async () => {
+          starts++;
+        },
+        async () => {
+          throw new NoReplayMeasured("partial replay");
+        },
+        async () => {
+          throw new Error("stop failed");
+        },
+      ),
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(AggregateError);
+    expect((error as AggregateError).message).toBe("sampling cleanup failed");
+    expect(starts).toBe(1);
+  });
+
+  test("attempts cleanup if sampling startup fails", async () => {
+    let stops = 0;
+    const error = await sampleOpening(
+      async () => {
+        throw new Error("start failed");
+      },
+      async () => {},
+      async () => {
+        stops++;
+      },
+    ).catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe("start failed");
+    expect(stops).toBe(1);
+  });
+});
 
 function realtime(threadId: string) {
   return {
@@ -1042,8 +1182,12 @@ async function replay(
   send: (name: string, payload: unknown) => Promise<boolean>,
 ) {
   const thread = threads.get(threadId);
-  if (!thread) return;
+  if (!thread) {
+    join.closed = true;
+    return;
+  }
   join.replaying = true;
+  join.completed = false;
   try {
     // What is stored when the join comes: a turn still running stores more while it is replayed.
     const stored = thread.events.slice();
@@ -1053,7 +1197,8 @@ async function replay(
       join.sent += 1;
     }
     const last = `${threadId}-${stored.length}`;
-    await send("replay_complete", { latestEventId: last });
+    if (!(await send("replay_complete", { latestEventId: last }))) return;
+    join.completed = true;
     // A run still going: the join hears the rest of it as it comes (`runTheRest`).
     if (threadId === RUNNING_THREAD) {
       let sent = stored.length;
@@ -1068,6 +1213,7 @@ async function replay(
     }
     await send("stream_idle", { latestEventId: last });
   } finally {
+    if (!join.completed) join.closed = true;
     join.replaying = false;
     join.heldSince = null;
   }
@@ -1093,6 +1239,81 @@ const leftOn = (socket: object) => {
   }
   return refs;
 };
+
+const currentRef = new WeakMap<object, string>();
+function beginJoin(socket: object, ref: string): Join {
+  const previous = joinOn.get(socket);
+  const fresh: Join = {
+    page: previous?.page ?? "",
+    opened: Date.now(),
+    joined: false,
+    closed: false,
+    replaying: false,
+    completed: false,
+    sent: 0,
+    of: 0,
+    heldSince: null,
+  };
+  const join =
+    previous && !previous.joined && !previous.closed
+      ? Object.assign(previous, fresh)
+      : fresh;
+  if (previous && previous !== join) {
+    previous.closed = true;
+    joins.delete(previous);
+    drained(socket);
+  }
+  joinOn.set(socket, join);
+  joins.add(join);
+  currentRef.set(socket, ref);
+  return join;
+}
+
+test("reused join resets all replay state", () => {
+  const socket = {};
+  const first = beginJoin(socket, "1");
+  Object.assign(first, {
+    opened: 0,
+    replaying: true,
+    completed: true,
+    sent: 3,
+    of: 3,
+    heldSince: 1,
+  });
+  try {
+    const second = beginJoin(socket, "2");
+    expect(second).toBe(first);
+    expect(second).toMatchObject({
+      joined: false,
+      closed: false,
+      replaying: false,
+      completed: false,
+      sent: 0,
+      of: 0,
+      heldSince: null,
+    });
+    expect(second.opened).toBeGreaterThan(0);
+  } finally {
+    joins.delete(first);
+  }
+});
+
+test("rejoining isolates old replay state", () => {
+  const socket = {};
+  const first = beginJoin(socket, "1");
+  first.joined = true;
+  first.replaying = true;
+  const second = beginJoin(socket, "2");
+  first.completed = true;
+  first.replaying = false;
+  expect(first.closed).toBe(true);
+  expect(joins.has(first)).toBe(false);
+  expect(second.completed).toBe(false);
+  expect(second.closed).toBe(false);
+  expect(joinOn.get(socket)).toBe(second);
+  joins.delete(first);
+  joins.delete(second);
+});
 
 const servers = new Map<string, BrowserServer>();
 const browsers = new Map<string, Browser>();
@@ -1124,12 +1345,12 @@ beforeAll(async () => {
               joined: false,
               closed: false,
               replaying: false,
+              completed: false,
               sent: 0,
               of: 0,
               heldSince: null,
             }
           : null;
-        if (join) joins.add(join);
         return bun.upgrade(request, { data: { join } })
           ? undefined
           : new Response("upgrade failed", { status: 400 });
@@ -1138,11 +1359,16 @@ beforeAll(async () => {
     },
     websocket: {
       // A socket a page is slow to read holds what was sent, as Intelligence's does: never dropped.
+      // Compress large fixture frames without changing the decoded replay events.
+      perMessageDeflate: true,
       backpressureLimit: 1024 ** 3,
       closeOnBackpressureLimit: false,
       open(socket) {
         const { join } = socket.data as { join: Join | null };
-        if (join) joinOn.set(socket, join);
+        if (join) {
+          joinOn.set(socket, join);
+          joins.add(join);
+        }
       },
       drain(socket) {
         drained(socket);
@@ -1173,37 +1399,35 @@ beforeAll(async () => {
         // A join the page ends leaves its channel: the gateway pushes nothing more down it.
         if (name === "phx_leave") {
           leftOn(socket).add(`${joinRef}`);
+          const join = joinOn.get(socket);
+          if (join && currentRef.get(socket) === String(joinRef))
+            join.closed = true;
           drained(socket);
           return;
         }
         if (name !== "phx_join") return;
         // A join on a socket opened without a token (none the app makes) is counted on its own.
-        let join = joinOn.get(socket);
-        if (!join) {
-          join = {
-            page: "",
-            opened: Date.now(),
-            joined: false,
-            closed: false,
-            replaying: false,
-            sent: 0,
-            of: 0,
-            heldSince: null,
-          };
-          joinOn.set(socket, join);
-          joins.add(join);
-        }
+        const join = beginJoin(socket, String(joinRef));
         join.joined = true;
         const carried = join;
         void replay(
           topic.replace(/^thread:/, ""),
           carried,
           async (event, payload) => {
-            if (socket.readyState !== 1 || leftOn(socket).has(`${joinRef}`))
+            if (
+              socket.readyState !== 1 ||
+              joinOn.get(socket) !== carried ||
+              leftOn(socket).has(`${joinRef}`)
+            )
               return false;
-            const sent = socket.send(
-              JSON.stringify([joinRef, null, topic, event, payload]),
-            );
+            const frame = JSON.stringify([
+              joinRef,
+              null,
+              topic,
+              event,
+              payload,
+            ]);
+            const sent = socket.send(frame, frame.length > 1024);
             if (sent === 0) throw new Error("The gateway dropped an event.");
             // Held while the page reads what it has: the replay goes on once the socket drains.
             if (sent === -1) {
@@ -1327,7 +1551,7 @@ const FIND_MS = 15_000;
  * renderer's peak memory until the page's joins are over (`openingOver`) and the page has had two
  * seconds to settle, when how much the page holds is read too. Before the fix the page went on
  * applying the replay for minutes; fixed, the join is over a couple of seconds in. A join that never
- * ends fails the wait at its deadline, saying where it stood.
+ * ends meets the test's own limit, and the wait says where it stood.
  */
 async function measuredOpening(
   engine: string,
@@ -1339,12 +1563,15 @@ async function measuredOpening(
   const { page } = measured;
   /** Set when the page crashes, so a plain pause can be followed by a look at whether it did. */
   let crash: Error | null = null;
-  const crashed = new Promise<never>((_, reject) =>
-    page.once("crash", () => {
-      crash = new Error("The page crashed opening the conversation.");
-      reject(crash);
-    }),
-  );
+  let rejectCrash: (error: Error) => void;
+  const crashed = new Promise<never>((_, reject) => {
+    rejectCrash = reject;
+  });
+  const onCrash = () => {
+    crash = new Error("The page crashed opening the conversation.");
+    rejectCrash(crash);
+  };
+  page.once("crash", onCrash);
   /** A crash during a pause, said once the pause is over (no timer is raced against it). */
   const unlessCrashed = () => {
     if (crash) throw crash;
@@ -1359,6 +1586,7 @@ async function measuredOpening(
     // never throws: in a concurrent test the wait cannot tell when the test has ended.
     await openingOver(pageTag(page), started, () => crash !== null);
     unlessCrashed();
+    expectReplayMeasured(pageTag(page), started);
     await Bun.sleep(2_000);
     unlessCrashed();
     // The answer still there once the replay is over.
@@ -1390,6 +1618,7 @@ async function measuredOpening(
       ...size,
     };
   } finally {
+    page.off("crash", onCrash);
     memory.stop();
   }
 }
@@ -1440,6 +1669,32 @@ async function newMeasuredPage(
   return measured;
 }
 
+async function isolatedOpening<T>(
+  engine: "chromium" | "webkit",
+  measure: (measured: MeasuredPage) => Promise<T>,
+): Promise<T> {
+  return withReplayRetry(async () => {
+    const measured = await newMeasuredPage(engine);
+    const tag = pageTag(measured.page);
+    try {
+      return await measure(measured);
+    } finally {
+      await measured.close();
+      for (const join of joins) if (join.page === tag) joins.delete(join);
+      for (const ask of connects) if (ask.page === tag) connects.delete(ask);
+      lateJoins.delete(tag);
+    }
+  });
+}
+
+// Finish the initial opening before measuring a reload.
+async function prepareReload(page: Page) {
+  const started = Date.now();
+  await page.goto(`${origin()}/channel/long-turn`);
+  await answerShown(page, LONG_NEWEST, 120_000);
+  await openingOver(pageTag(page), started);
+}
+
 const tags = new WeakMap<Page, string>();
 /** The tag `newMeasuredPage` gave `page`. */
 function pageTag(page: Page): string {
@@ -1455,46 +1710,61 @@ function logged(engine: string, page: Page): Page {
   return page;
 }
 
-describe.concurrent.skipIf(!asked)(
+describe.skipIf(!asked)(
   "a conversation with one very long turn, opened again",
   () => {
     endWaitsAfterAll();
+    test.skipIf(!engines.includes("chromium"))(
+      "retry closes failed browser before opening another",
+      async () => {
+        let previous: Page | undefined;
+        let attempts = 0;
+        await isolatedOpening("chromium", async ({ page }) => {
+          if (++attempts === 1) {
+            previous = page;
+            lateJoins.add(pageTag(page));
+          } else {
+            expect(previous?.isClosed()).toBe(true);
+            expect(joinsOf(pageTag(previous!), 0)).toEqual([]);
+            expect(connectsOf(pageTag(previous!), 0)).toEqual([]);
+          }
+          const started = Date.now();
+          await page.goto(`${origin()}/channel/short-turn`);
+          await answerShown(page, SHORT_NEWEST, ANSWER_MS);
+          await openingOver(pageTag(page), started);
+          expectReplayMeasured(pageTag(page), started);
+        });
+        expect(attempts).toBe(2);
+      },
+      120_000,
+    );
     for (const engine of engines) {
       test(`opened cold in a new tab, it shows its answer soon with its renderer's memory bounded, in ${engine}`, async () => {
-        const measured = await newMeasuredPage(engine);
-        const { page } = measured;
-        try {
-          const opening = await measuredOpening(
+        const opening = await isolatedOpening(engine, (measured) =>
+          measuredOpening(
             engine,
             measured,
-            () => page.goto(`${origin()}/channel/long-turn`),
+            () => measured.page.goto(`${origin()}/channel/long-turn`),
             "new-tab",
-          );
-          report(engine, "new tab", opening);
-          expectBounded(opening);
-        } finally {
-          // A page that crashed is closed all the same, with its browser.
-          await measured.close();
-        }
+          ),
+        );
+        report(engine, "new tab", opening);
+        expectBounded(opening);
       }, 300_000);
 
       test(`reloaded, it shows its answer soon with its renderer's memory bounded, in ${engine}`, async () => {
-        const measured = await newMeasuredPage(engine);
-        const { page } = measured;
-        try {
-          await page.goto(`${origin()}/channel/long-turn`);
-          await answerShown(page, LONG_NEWEST, 120_000);
-          const opening = await measuredOpening(
+        const opening = await isolatedOpening(engine, async (measured) => {
+          const { page } = measured;
+          await prepareReload(page);
+          return measuredOpening(
             engine,
             measured,
             () => page.reload(),
             "reloaded",
           );
-          report(engine, "reloaded", opening);
-          expectBounded(opening);
-        } finally {
-          await measured.close();
-        }
+        });
+        report(engine, "reloaded", opening);
+        expectBounded(opening);
       }, 300_000);
 
       /*
@@ -1530,24 +1800,29 @@ describe.concurrent.skipIf(!asked)(
     test.skipIf(!engines.includes("chromium"))(
       "opened cold and reloaded, it reads each step's result once, not at every draw, in chromium",
       async () => {
-        const measured = await newMeasuredPage("chromium");
-        const { page } = measured;
-        try {
-          const devtools = await page.context().newCDPSession(page);
-          for (const how of ["cold", "reloaded"] as const) {
-            const allocated = await allocatedOpening(page, devtools, () =>
-              how === "cold"
-                ? page.goto(`${origin()}/channel/long-turn`)
-                : page.reload(),
-            );
-            console.log(
-              `chromium, ${how}: ${Math.round(allocated.bytes / 1024 ** 2)} MiB of JavaScript allocated opening it; the most:\n${allocated.most}`,
-            );
-            expect(allocated.bytes).toBeLessThan(OPEN_MOST_ALLOCATED);
-          }
-          await devtools.detach();
-        } finally {
-          await measured.close();
+        for (const how of ["cold", "reloaded"] as const) {
+          const allocated = await isolatedOpening(
+            "chromium",
+            async ({ page }) => {
+              if (how === "reloaded") {
+                await prepareReload(page);
+              }
+              const devtools = await page.context().newCDPSession(page);
+              try {
+                return await allocatedOpening(page, devtools, () =>
+                  how === "cold"
+                    ? page.goto(`${origin()}/channel/long-turn`)
+                    : page.reload(),
+                );
+              } finally {
+                await devtools.detach();
+              }
+            },
+          );
+          console.log(
+            `chromium, ${how}: ${Math.round(allocated.bytes / 1024 ** 2)} MiB of JavaScript allocated opening it; the most:\n${allocated.most}`,
+          );
+          expect(allocated.bytes).toBeLessThan(OPEN_MOST_ALLOCATED);
         }
       },
       300_000,
@@ -1572,18 +1847,25 @@ async function allocatedOpening(
   devtools: CDPSession,
   open: () => Promise<unknown>,
 ): Promise<{ bytes: number; most: string }> {
-  await devtools.send("HeapProfiler.startSampling", {
-    samplingInterval: 64 * 1024,
-    includeObjectsCollectedByMajorGC: true,
-    includeObjectsCollectedByMinorGC: true,
-  });
-  const started = Date.now();
-  await open();
-  await answerShown(page, LONG_NEWEST, 60_000);
-  await openingOver(pageTag(page), started);
-  const { profile } = (await devtools.send(
-    "HeapProfiler.stopSampling",
-  )) as unknown as { profile: { head: AllocationNode } };
+  const { profile } = await sampleOpening(
+    () =>
+      devtools.send("HeapProfiler.startSampling", {
+        samplingInterval: 64 * 1024,
+        includeObjectsCollectedByMajorGC: true,
+        includeObjectsCollectedByMinorGC: true,
+      }),
+    async () => {
+      const started = Date.now();
+      await open();
+      await answerShown(page, LONG_NEWEST, 60_000);
+      await openingOver(pageTag(page), started);
+      expectReplayMeasured(pageTag(page), started);
+    },
+    () =>
+      devtools.send("HeapProfiler.stopSampling") as unknown as Promise<{
+        profile: { head: AllocationNode };
+      }>,
+  );
   const byFunction = new Map<string, number>();
   let bytes = 0;
   const walk = (node: AllocationNode) => {
