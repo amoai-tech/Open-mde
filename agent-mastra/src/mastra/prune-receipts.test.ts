@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { PRUNE_BATCH, pruneExpiredReceipts } from "./prune-receipts";
+import {
+  PRUNE_BATCH,
+  pruneExpiredReceipts,
+  startReceiptCleanup,
+} from "./prune-receipts";
 
 describe("receipt cleanup", () => {
   test("repeats while batches are full, stops on a short one, only for receipt workflows", async () => {
@@ -36,5 +40,44 @@ describe("receipt cleanup", () => {
       console.warn = originalWarn;
     }
     expect(warnings).toEqual([["Private run receipt cleanup unavailable"]]);
+  });
+
+  test("cleanup passes never overlap and stop waits for the in-flight pass", async () => {
+    let calls = 0;
+    let active = 0;
+    let mostActive = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pool = {
+      query: async () => {
+        calls += 1;
+        active += 1;
+        mostActive = Math.max(mostActive, active);
+        await gate;
+        active -= 1;
+        return { rowCount: 0 };
+      },
+    };
+    const stop = startReceiptCleanup(pool, 1);
+    try {
+      while (calls === 0) await Bun.sleep(1);
+      // Many intervals fire while the first pass is still in flight.
+      await Bun.sleep(10);
+      expect(calls).toBe(1);
+      expect(mostActive).toBe(1);
+      const stopping = stop();
+      release();
+      await stopping;
+      expect(calls).toBe(1);
+      // No new pass starts after stop, even if the interval would have fired.
+      await Bun.sleep(10);
+      expect(calls).toBe(1);
+      expect(mostActive).toBe(1);
+    } finally {
+      release();
+      await stop();
+    }
   });
 });

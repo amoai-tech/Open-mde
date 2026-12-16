@@ -16,7 +16,7 @@ import "./provider-env";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { Agent } from "@mastra/core/agent";
-import { Mastra } from "@mastra/core/mastra";
+import { Mastra, type Config } from "@mastra/core/mastra";
 import { registerApiRoute } from "@mastra/core/server";
 import { listenPort } from "../../../shared/listen-port";
 import { passFetch, RunPass } from "../../../shared/model-pass";
@@ -30,7 +30,9 @@ import { reasoningTagsFetch } from "../../../shared/reasoning-tags";
 import { signingFetch } from "./gemini-signatures";
 import {
   bindRequestAuthority,
+  closeNativeAuthority,
   createNativeAuthority,
+  type NativeAuthority,
 } from "./native-authority";
 import {
   isPrivateWorkflowRoute,
@@ -484,18 +486,40 @@ function carriesTheServerToken(request: Request): boolean {
 const privateWorkflowStorage = await openPrivateWorkflowStorage();
 // Private customer authority needs the durable replay store; without it, or without complete trusted
 // configuration, this stays null and every request is public discovery only.
-const nativeAuthority =
-  process.env.MDE_ASK_MDE_ENABLED === "true"
-    ? createNativeAuthority(
-        process.env,
-        await privateWorkflowStorage?.storage.getStore("workflows"),
-      )
-    : null;
+let nativeAuthority: NativeAuthority | null = null;
+try {
+  nativeAuthority =
+    process.env.MDE_ASK_MDE_ENABLED === "true"
+      ? createNativeAuthority(
+          process.env,
+          await privateWorkflowStorage?.storage.getStore("workflows"),
+        )
+      : null;
+  if (nativeAuthority && privateWorkflowStorage) {
+    // Mastra's shutdown closes this store; stop the timer first and release the resolver pool
+    // through the same owning runtime, before the workflow pool ends.
+    const stopReceiptCleanup = startReceiptCleanup(privateWorkflowStorage.pool);
+    privateWorkflowStorage.storage.onClose(stopReceiptCleanup);
+    privateWorkflowStorage.storage.onClose(() =>
+      closeNativeAuthority(nativeAuthority),
+    );
+  }
+} catch (error) {
+  await privateWorkflowStorage?.storage.close().catch(() => {});
+  throw error;
+}
 
-if (nativeAuthority && privateWorkflowStorage)
-  startReceiptCleanup(privateWorkflowStorage.pool);
+async function createRuntimeMastra(config: Config): Promise<Mastra> {
+  try {
+    return new Mastra(config);
+  } catch (error) {
+    // A partial startup must not leave the workflow or resolver pools open.
+    await privateWorkflowStorage?.storage.close().catch(() => {});
+    throw error;
+  }
+}
 
-export const mastra = new Mastra({
+export const mastra = await createRuntimeMastra({
   agents,
   ...(privateWorkflowStorage
     ? {

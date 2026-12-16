@@ -9,8 +9,11 @@
  * still see a deleted receipt's assertion as unexpired.
  * Only the receipt and refusal workflows are touched, never another Mastra checkpoint. Each statement
  * deletes at most PRUNE_BATCH rows; a pass repeats while batches come back full, for at most
- * PRUNE_BUDGET_MS, then waits for the next interval. Capacity: up to MAX_BATCHES * PRUNE_BATCH =
- * 10 000 rows per 5 minutes (about 33 signed requests per second sustained).
+ * PRUNE_BUDGET_MS, then waits for the next interval. The budget is checked between statements, so
+ * the last in-flight batch can finish after it (bounded by the pool's 15 s statement_timeout).
+ * Capacity: up to MAX_BATCHES * PRUNE_BATCH = 10 000 rows per 5 minutes (about 33 signed requests
+ * per second sustained). Stop clears the timer, starts no further batch and waits at most
+ * PRUNE_STOP_WAIT_MS for an in-flight pass.
  */
 import { PRIVATE_RUN_RECEIPT_WORKFLOWS } from "./private-run-authority";
 import { WORKFLOW_SCHEMA } from "./private-workflow-storage";
@@ -20,6 +23,7 @@ export const PRUNE_BATCH = 500;
 const MAX_BATCHES = 20;
 const PRUNE_BUDGET_MS = 30_000;
 const INTERVAL_MS = 300_000;
+const PRUNE_STOP_WAIT_MS = 5_000;
 
 type Queryable = {
   query(text: string, values: unknown[]): Promise<{ rowCount: number | null }>;
@@ -29,11 +33,13 @@ type Queryable = {
 export async function pruneExpiredReceipts(
   pool: Queryable,
   retentionMs: number = RECEIPT_RETENTION_MS,
+  shouldContinue: () => boolean = () => true,
 ): Promise<number> {
   const deadline = Date.now() + PRUNE_BUDGET_MS;
   let total = 0;
   try {
     for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+      if (!shouldContinue()) break;
       const removed = await pruneBatch(pool, retentionMs);
       total += removed;
       if (removed < PRUNE_BATCH || Date.now() > deadline) break;
@@ -57,9 +63,41 @@ async function pruneBatch(pool: Queryable, retentionMs: number) {
   return result.rowCount ?? 0;
 }
 
-/** Start the periodic cleanup; the timer never keeps the process alive. */
-export function startReceiptCleanup(pool: Queryable): () => void {
-  const timer = setInterval(() => void pruneExpiredReceipts(pool), INTERVAL_MS);
+/**
+ * Start the periodic cleanup; the timer never keeps the process alive and passes never overlap.
+ * The returned stop function clears the timer and waits (bounded) for an in-flight pass.
+ */
+export function startReceiptCleanup(
+  pool: Queryable,
+  intervalMs: number = INTERVAL_MS,
+): () => Promise<void> {
+  let stopped = false;
+  let current: Promise<number> | undefined;
+  const timer = setInterval(() => {
+    if (stopped || current) return;
+    current = pruneExpiredReceipts(pool, RECEIPT_RETENTION_MS, () => !stopped)
+      .catch(() => 0)
+      .finally(() => {
+        current = undefined;
+      });
+  }, intervalMs);
   timer.unref();
-  return () => clearInterval(timer);
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    const pass = current;
+    if (!pass) return;
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        pass.then(() => undefined),
+        new Promise<void>((resolve) => {
+          wait = setTimeout(resolve, PRUNE_STOP_WAIT_MS);
+          wait.unref?.();
+        }),
+      ]);
+    } finally {
+      if (wait) clearTimeout(wait);
+    }
+  };
 }

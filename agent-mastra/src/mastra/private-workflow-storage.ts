@@ -106,9 +106,11 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
 // The pinned server explicitly calls init() on startup in addition to lazy
 // initialization. disableInit alone does not stop explicit calls. Keep that
 // lifecycle hook validation-only for runtime; only the owner may perform DDL.
-class RuntimeWorkflowStore extends MastraCompositeStore {
+export class RuntimeWorkflowStore extends MastraCompositeStore {
   private readonly pool: Pool;
   private readonly target: StorageTarget;
+  private closing: Promise<void> | undefined;
+  private readonly closeHooks: Array<() => void | Promise<void>> = [];
 
   constructor(pool: Pool, target: StorageTarget) {
     super({
@@ -124,11 +126,38 @@ class RuntimeWorkflowStore extends MastraCompositeStore {
   override async init() {
     await verifyPrivateWorkflowRuntime(this.pool, this.target);
   }
+  /** Register one owner cleanup step, run in order by Mastra's shutdown before the pool closes. */
+  onClose(hook: () => void | Promise<void>): void {
+    if (this.closing) return;
+    this.closeHooks.push(hook);
+  }
   override async close() {
-    await this.pool.end();
+    if (!this.closing) {
+      this.closing = (async () => {
+        for (const hook of this.closeHooks.splice(0)) {
+          try {
+            await hook();
+          } catch {
+            console.warn("Private Mastra storage shutdown hook failed");
+          }
+        }
+        await this.pool.end();
+      })();
+    }
+    await this.closing;
   }
 }
 
+export function composePrivateWorkflowStorage(
+  pool: Pool,
+  mode: "runtime",
+  target?: StorageTarget,
+): RuntimeWorkflowStore;
+export function composePrivateWorkflowStorage(
+  pool: Pool,
+  mode: "owner",
+  target?: StorageTarget,
+): MastraCompositeStore;
 export function composePrivateWorkflowStorage(
   pool: Pool,
   mode: Mode,

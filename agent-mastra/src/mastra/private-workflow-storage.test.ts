@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import type { Pool } from "pg";
 import {
   APPROVED_SUPABASE_PROJECT,
+  composePrivateWorkflowStorage,
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
   privateWorkflowPool,
@@ -53,6 +55,25 @@ test("idle connection errors have a redacted handler", async () => {
   } finally {
     await pool.end();
   }
+});
+
+test("runtime close runs owner hooks before ending the pool and is idempotent", async () => {
+  const events: string[] = [];
+  const pool = {
+    end: async () => {
+      events.push("pool-end");
+    },
+  } as unknown as Pool;
+  const store = composePrivateWorkflowStorage(pool, "runtime");
+  store.onClose(async () => {
+    events.push("stop-cleanup");
+  });
+  store.onClose(() => {
+    events.push("close-authority");
+  });
+  await store.close();
+  await store.close();
+  expect(events).toEqual(["stop-cleanup", "close-authority", "pool-end"]);
 });
 
 test("storage-enabled routes default to actor required outside the native contract", () => {
