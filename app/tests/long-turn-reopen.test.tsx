@@ -76,7 +76,8 @@ const engines = (process.env.OPENBOT_APP_ENGINES ?? "chromium")
   .split(",")
   .map((engine) => engine.trim())
   .filter((engine) => engine === "chromium" || engine === "webkit") as (
-  "chromium" | "webkit"
+  | "chromium"
+  | "webkit"
 )[];
 
 /**
