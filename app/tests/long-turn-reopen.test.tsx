@@ -743,7 +743,7 @@ function joinsSaid(tag: string, since: number): string {
   return `${asked}; ${mine
     .map((join) =>
       join.closed
-        ? "one closed"
+        ? `closed after ${join.sent} of ${join.of} events, completed=${join.completed}`
         : !join.joined
           ? `one open ${Date.now() - join.opened} ms and never joined`
           : join.replaying
@@ -1368,6 +1368,8 @@ beforeAll(async () => {
     },
     websocket: {
       // A socket a page is slow to read holds what was sent, as Intelligence's does: never dropped.
+      // Compress large fixture frames without changing the decoded replay events.
+      perMessageDeflate: true,
       backpressureLimit: 1024 ** 3,
       closeOnBackpressureLimit: false,
       open(socket) {
@@ -1427,9 +1429,14 @@ beforeAll(async () => {
               leftOn(socket).has(`${joinRef}`)
             )
               return false;
-            const sent = socket.send(
-              JSON.stringify([joinRef, null, topic, event, payload]),
-            );
+            const frame = JSON.stringify([
+              joinRef,
+              null,
+              topic,
+              event,
+              payload,
+            ]);
+            const sent = socket.send(frame, frame.length > 1024);
             if (sent === 0) throw new Error("The gateway dropped an event.");
             // Held while the page reads what it has: the replay goes on once the socket drains.
             if (sent === -1) {
@@ -1689,6 +1696,14 @@ async function isolatedOpening<T>(
   });
 }
 
+// Finish the initial opening before measuring a reload.
+async function prepareReload(page: Page) {
+  const started = Date.now();
+  await page.goto(`${origin()}/channel/long-turn`);
+  await answerShown(page, LONG_NEWEST, 120_000);
+  await openingOver(pageTag(page), started);
+}
+
 const tags = new WeakMap<Page, string>();
 /** The tag `newMeasuredPage` gave `page`. */
 function pageTag(page: Page): string {
@@ -1704,7 +1719,7 @@ function logged(engine: string, page: Page): Page {
   return page;
 }
 
-describe.concurrent.skipIf(!asked)(
+describe.skipIf(!asked)(
   "a conversation with one very long turn, opened again",
   () => {
     endWaitsAfterAll();
@@ -1749,8 +1764,7 @@ describe.concurrent.skipIf(!asked)(
       test(`reloaded, it shows its answer soon with its renderer's memory bounded, in ${engine}`, async () => {
         const opening = await isolatedOpening(engine, async (measured) => {
           const { page } = measured;
-          await page.goto(`${origin()}/channel/long-turn`);
-          await answerShown(page, LONG_NEWEST, 120_000);
+          await prepareReload(page);
           return measuredOpening(
             engine,
             measured,
@@ -1800,8 +1814,7 @@ describe.concurrent.skipIf(!asked)(
             "chromium",
             async ({ page }) => {
               if (how === "reloaded") {
-                await page.goto(`${origin()}/channel/long-turn`);
-                await answerShown(page, LONG_NEWEST, 120_000);
+                await prepareReload(page);
               }
               const devtools = await page.context().newCDPSession(page);
               try {
