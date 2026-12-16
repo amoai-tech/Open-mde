@@ -426,12 +426,16 @@ export function acceptPage(
     throw new Error("Superseded discovery request");
   }
   if (!accepted) return next;
-  if (next.resultRevision === accepted.resultRevision) return accepted;
   // A new search always wins: its sequence restarts, so the generation is compared first.
   if (next.searchGeneration !== accepted.searchGeneration) {
     return next.searchGeneration > accepted.searchGeneration ? next : accepted;
   }
-  return next.requestSeq > accepted.requestSeq ? next : accepted;
+  if (next.requestSeq <= accepted.requestSeq) return accepted;
+  // Identical revisions keep their content, but must advance the request watermark.
+  if (next.resultRevision === accepted.resultRevision) {
+    return { ...accepted, requestSeq: next.requestSeq };
+  }
+  return next;
 }
 
 /**

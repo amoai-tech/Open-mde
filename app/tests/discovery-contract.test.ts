@@ -1027,7 +1027,10 @@ test("shortened listing fields are explicitly marked", () => {
 
 test("newer replies cannot reuse a result revision or supersede a newer pending request", () => {
   const old = pageWith(1, "r1", "old");
-  expect(acceptPage(old, pageWith(2, "r1", "reused"))).toEqual(old);
+  const advanced = acceptPage(old, pageWith(3, "r1", "reused"));
+  expect(advanced.requestSeq).toBe(3);
+  expect(advanced.results).toEqual(old.results);
+  expect(acceptPage(advanced, pageWith(2, "r2", "late"))).toEqual(advanced);
   expect(
     acceptPage(old, pageWith(2, "r2", "late"), {
       searchGeneration: 0,
