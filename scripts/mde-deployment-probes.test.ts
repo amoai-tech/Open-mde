@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { setDefaultTimeout } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
+
 setDefaultTimeout(15_000);
 
 import {
@@ -211,6 +211,7 @@ function expectRedactedProbeOutput(
 async function executeProbe(
   role: "mastra" | "openbot",
   failure: Failure = "none",
+  probeTarget: object = target,
 ) {
   const m = Bun.serve({
     hostname: "127.0.0.1",
@@ -234,7 +235,7 @@ async function executeProbe(
   try {
     if (!m.port || !o.port) throw new Error("Fixture HTTP ports unavailable");
     const deployment = role === "mastra" ? ids.mastra : ids.openbot;
-    const program = buildProbeProgram(role, target, expected, deployment);
+    const program = buildProbeProgram(role, probeTarget, expected, deployment);
     const env = fixtureEnvironment(role, failure);
     const child = Bun.spawn(
       [
@@ -310,6 +311,24 @@ test("serialized Mastra probe identifies transport, HTTP, roster, denial, JSON a
     );
     // Each iteration uses a fresh expected healthy fixture.
     io.probe = fixture().io.probe;
+  }
+}, 20000);
+
+test("serialized probes compare the runtime revision with the per-service expected SHA", async () => {
+  for (const role of ["mastra", "openbot"] as const) {
+    const key = `${role}-sha`;
+    // The wrong-revision fixture runs "b"x40, which is correct when named.
+    const named = await executeProbe(role, "wrong-revision", {
+      ...target,
+      [key]: "b".repeat(40),
+    });
+    expect(named.revisionIdentity).toBe(true);
+    // The runtime is at --sha, but another revision is expected for this service.
+    const other = await executeProbe(role, "none", {
+      ...target,
+      [key]: "c".repeat(40),
+    });
+    expect(other.revisionIdentity).toBe(false);
   }
 }, 20000);
 
