@@ -22,6 +22,11 @@ import {
 import { SEND_FILE_CONTENTS_TOOL } from "@openbot/shared/send-file";
 import { drawnSettingsToolRefs } from "@/components/settings-tools/settings-tool-card";
 import { embedConfig } from "@/lib/embed/config";
+import { appConfig } from "@/lib/generated/application-config";
+import {
+  MDE_TENANT_ID,
+  SEARCH_RENTALS_TOOL,
+} from "@/lib/mde/discovery-domains";
 import { LOOK_CARD_TOOL } from "./look-card-tool";
 import { MEMORY_TOOLS } from "./memory-tool";
 import { MORNING_BRIEF_TOOL } from "./morning-brief-tool";
@@ -49,7 +54,7 @@ import { SUGGEST_NEXT_STEP_TOOL } from "./next-step-tool";
 /** The key in a run's `forwardedProps`. Declared on the server too (`DRAWN_CARDS_PROP`). */
 export const DRAWN_CARDS_PROP = SHARED_DRAWN_CARDS_PROP;
 
-/** Server tools whose result this app draws as a card, by the name its renderer is registered under. */
+/** Server tools this app can draw, including tenant-specific renderers. */
 export const DRAWN_TOOL_CARDS: readonly string[] = [
   SHOW_APP_ACCESS_TOOL,
   OFFER_CHECK_IN_TOOL,
@@ -70,12 +75,20 @@ export const DRAWN_TOOL_CARDS: readonly string[] = [
   MORNING_BRIEF_TOOL,
   SUGGEST_NEXT_STEP_TOOL,
   ...MEMORY_TOOLS,
+  SEARCH_RENTALS_TOOL,
 ];
 
 /** What every run this app starts declares: the cards above, and the app-access card. */
-export function drawnCards(): { tools: string[]; appAccess: true } {
+export function drawnCards(tenantId = appConfig.brand.tenantId): {
+  tools: string[];
+  appAccess: true;
+} {
+  // Keep tenant-specific declarations aligned with the provider registration.
+  const tools = DRAWN_TOOL_CARDS.filter(
+    (name) => name !== SEARCH_RENTALS_TOOL || tenantId === MDE_TENANT_ID,
+  );
   return {
-    tools: [...new Set([...DRAWN_TOOL_CARDS, ...drawnSettingsToolRefs()])],
+    tools: [...new Set([...tools, ...drawnSettingsToolRefs()])],
     appAccess: true,
   };
 }
