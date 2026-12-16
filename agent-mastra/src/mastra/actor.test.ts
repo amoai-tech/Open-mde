@@ -111,6 +111,52 @@ describe("actor token contract", () => {
 });
 
 describe("private run profile lookup", () => {
+  test("concurrent lookups for one run share one resolver transaction", async () => {
+    const now = 1_800_000_000_000;
+    const store = await createFixtureWorkflowStore();
+    const run = await authorizeInitialPrivateRun(
+      store,
+      fixtureSignedRun("lookup-shared", "ana", "t-shared", now + 60_000),
+      fixtureRunConfig,
+      () => now,
+    );
+    expect(run).not.toBeNull();
+    let reserves = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tx = async (strings: TemplateStringsArray, ..._values: unknown[]) => {
+      const text = strings.join("?");
+      if (text.includes("pg_roles")) return [{ allowed: true }];
+      if (text.includes("resolve_profile_actor")) {
+        return [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }];
+      }
+      return [];
+    };
+    const sql = {
+      reserve: async () => {
+        reserves += 1;
+        return {
+          begin: async (work: (t: typeof tx) => unknown) => {
+            await gate;
+            return work(tx);
+          },
+          close: async () => {},
+          release: () => {},
+        };
+      },
+    } as unknown as SQL;
+    const first = resolvePrivateRunProfile(sql, run!, () => now);
+    const second = resolvePrivateRunProfile(sql, run!, () => now);
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    ]);
+    expect(reserves).toBe(1);
+  });
+
   test("a lookup that outlives the run closes its reserved connection and fails closed", async () => {
     const now = 1_800_000_000_000;
     const store = await createFixtureWorkflowStore();

@@ -128,7 +128,8 @@ export class RuntimeWorkflowStore extends MastraCompositeStore {
   }
   /** Register one owner cleanup step, run in order by Mastra's shutdown before the pool closes. */
   onClose(hook: () => void | Promise<void>): void {
-    if (this.closing) return;
+    if (this.closing)
+      throw new Error("Private Mastra storage is already closing");
     this.closeHooks.push(hook);
   }
   override async close() {

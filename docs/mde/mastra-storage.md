@@ -119,9 +119,11 @@ The signed run is claimed once, in the middleware, before any tool runs (insert-
 denied on every replica and after restart), so a copied request is spent on first use even if it never
 calls a private tool. If the store is down or slower than 3 s nothing is attached and the request carries
 on as public discovery. A claim that passes the 3 s deadline is logged as `claim timeout (outcome
-uncertain)`: the database transaction may still commit, so that signed run is never retried or given a
-refusal receipt deletion, and only a fresh native signed run can authorize another private action. The
-first private tool call then resolves the profile with the restricted resolver and mints a token valid
+uncertain)`: the database transaction may still commit. The boundary does not retry that claim, grant
+authority, or delete a receipt; the next attempt uses a fresh native signed run from OpenBot. If the
+timed-out transaction later commits, its receipt blocks reuse of the same run. If that transaction
+failed, the signed run was never spent and stays valid only until its own expiry. The first private
+tool call then resolves the profile with the restricted resolver and mints a token valid
 for at most 55 s and never past the run's expiry. Each lookup is bounded by the run's remaining lifetime
 and the 5 s reservation timeout; a lookup that times out closes its reserved connection instead of
 returning a busy connection to the pool.

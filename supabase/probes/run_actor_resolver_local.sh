@@ -66,11 +66,29 @@ sql -c 'revoke select on public.profiles from mde_actor_resolver;' >/dev/null
 sql -c 'grant select on extensions.pg_stat_statements to mde_actor_resolver;' >/dev/null
 run_actor_drift
 sql -c 'revoke select on extensions.pg_stat_statements from mde_actor_resolver;' >/dev/null
-# Column-level and function-level explicit grants to the login are also refused.
+# Column-level and function-level explicit grants to either resolver role are also refused.
 sql -c 'grant select (query) on extensions.pg_stat_statements to mde_actor_resolver_login;' >/dev/null
 run_actor_drift
 sql -c 'revoke select (query) on extensions.pg_stat_statements from mde_actor_resolver_login;' >/dev/null
+sql -c 'grant select (query) on extensions.pg_stat_statements to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'revoke select (query) on extensions.pg_stat_statements from mde_actor_resolver;' >/dev/null
 sql -c 'grant execute on function extensions.digest(bytea, text) to mde_actor_resolver_login;' >/dev/null
 run_actor_drift
 sql -c 'revoke execute on function extensions.digest(bytea, text) from mde_actor_resolver_login;' >/dev/null
+sql -c 'grant execute on function extensions.digest(bytea, text) to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'revoke execute on function extensions.digest(bytea, text) from mde_actor_resolver;' >/dev/null
+# A relation grant to the login is refused too, not only one to the NOLOGIN role.
+sql -c 'grant select on extensions.pg_stat_statements to mde_actor_resolver_login;' >/dev/null
+run_actor_drift
+sql -c 'revoke select on extensions.pg_stat_statements from mde_actor_resolver_login;' >/dev/null
+# Extension-owned sequences are inspected too: make one, then grant its usage to each role.
+sql -c 'create sequence extensions.qa_ext_sequence; alter extension pgcrypto add sequence extensions.qa_ext_sequence;' >/dev/null
+sql -c 'grant usage on sequence extensions.qa_ext_sequence to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resolver;' >/dev/null
+sql -c 'grant usage on sequence extensions.qa_ext_sequence to mde_actor_resolver_login;' >/dev/null
+run_actor_drift
+sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resolver_login;' >/dev/null
 echo 'Restricted actor resolver, actor token contract and grant drift: PASS'

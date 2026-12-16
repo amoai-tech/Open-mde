@@ -67,9 +67,16 @@ describe("receipt cleanup", () => {
       await Bun.sleep(10);
       expect(calls).toBe(1);
       expect(mostActive).toBe(1);
-      const stopping = stop();
+      let stopDone = false;
+      const stopping = stop().then(() => {
+        stopDone = true;
+      });
+      await Bun.sleep(10);
+      // The in-flight pass still holds the gate, so stop has not finished.
+      expect(stopDone).toBe(false);
       release();
       await stopping;
+      expect(stopDone).toBe(true);
       expect(calls).toBe(1);
       // No new pass starts after stop, even if the interval would have fired.
       await Bun.sleep(10);

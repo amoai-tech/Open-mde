@@ -20,7 +20,7 @@ import {
 /**
  * One resolver pool per owning runtime, not per request. It lives as long as the process: it
  * connects lazily, idle connections close after 30 s and none outlives 60 s (see
- * `businessDatabaseOptions`), so no signal handler is needed; a test owner closes it with
+ * `businessDatabaseOptions`); the owning runtime closes it on storage shutdown with
  * `SQL.close({ timeout: 5 })`. Pins `database: "postgres"` and verified TLS, so an inherited
  * PG_DATABASE / PGDATABASE or `sslmode` cannot redirect or weaken it.
  */
@@ -33,7 +33,11 @@ export function connectActorResolver(
   });
 }
 
-/** Verify the actual login, owner, membership and grants before every resolution. */
+/**
+ * Verify the actual login, owner, membership and grants before the first resolution for an
+ * authorized run. That run's resolved profile is cached so concurrent and later tool calls in the
+ * same request share one audit/lookup; expiry is rechecked on every token mint.
+ */
 async function assertResolverLogin(tx: SQL): Promise<void> {
   const [check] = await tx<{ allowed: boolean }[]>`
     with resolver as (
@@ -111,8 +115,14 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
 }
 
 const PROFILE_LOOKUP_TIMEOUT_MS = 5_000;
-/** One resolved profile per authorized run; re-resolving per tool call is not needed. */
-const resolvedProfiles = new WeakMap<AuthorizedPrivateRun, string | null>();
+/**
+ * One in-flight or resolved lookup per authorized run. Concurrent calls share it. A null result
+ * (unknown subject) is removed, so a profile created mid-run is visible to a later call.
+ */
+const resolvedProfiles = new WeakMap<
+  AuthorizedPrivateRun,
+  Promise<string | null>
+>();
 
 /** Bound one lookup. A timed-out transaction still owns its connection, so discard it. */
 function withinLookup<T>(
@@ -134,14 +144,11 @@ function withinLookup<T>(
   });
 }
 
-/** Profile UUID for an authorized run's native subject, or null when unknown or expired. */
-export async function resolvePrivateRunProfile(
+async function lookupPrivateRunProfile(
   sql: SQL,
   run: AuthorizedPrivateRun,
-  clock: () => number = Date.now,
+  clock: () => number,
 ): Promise<string | null> {
-  if (!isCurrentAuthorizedRun(run, clock())) return null;
-  if (resolvedProfiles.has(run)) return resolvedProfiles.get(run) ?? null;
   let connection: Awaited<ReturnType<SQL["reserve"]>>;
   try {
     connection = await sql.reserve({
@@ -179,10 +186,7 @@ export async function resolvePrivateRunProfile(
         }
       },
     );
-    const current = isCurrentAuthorizedRun(run, clock()) ? id : null;
-    if (isCurrentAuthorizedRun(run, clock()))
-      resolvedProfiles.set(run, current);
-    return current;
+    return isCurrentAuthorizedRun(run, clock()) ? id : null;
   } catch (error) {
     // Fixed category only; never raw SQL, credentials, the subject or a token.
     throw toRentalError(error);
@@ -190,6 +194,29 @@ export async function resolvePrivateRunProfile(
     if (closing) await closing;
     else connection.release();
   }
+}
+
+/** Profile UUID for an authorized run's native subject, or null when unknown or expired. */
+export async function resolvePrivateRunProfile(
+  sql: SQL,
+  run: AuthorizedPrivateRun,
+  clock: () => number = Date.now,
+): Promise<string | null> {
+  if (!isCurrentAuthorizedRun(run, clock())) return null;
+  const cached = resolvedProfiles.get(run);
+  if (cached) return cached;
+  const lookup = lookupPrivateRunProfile(sql, run, clock).then(
+    (profile) => {
+      if (profile === null) resolvedProfiles.delete(run);
+      return profile;
+    },
+    (error) => {
+      resolvedProfiles.delete(run);
+      throw error;
+    },
+  );
+  resolvedProfiles.set(run, lookup);
+  return lookup;
 }
 
 /**

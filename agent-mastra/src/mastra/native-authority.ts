@@ -19,6 +19,7 @@ import { connectActorResolver, tokenForPrivateRun } from "./actor";
 import {
   type AuthorizedPrivateRun,
   authorizeInitialPrivateRun,
+  isCurrentAuthorizedRun,
   PrivateRunAuthorityError,
   type PrivateRunConfig,
   schedulePrivateRunRefusal,
@@ -272,7 +273,8 @@ export async function bindNativeAuthority(
     : null;
   if (!identity || !verified) {
     // A request with no assertion is a normal public one; one that carried a bad one is worth a line.
-    if (presentsSignedAssertion(identity)) refused("assertion rejected");
+    if (presentsSignedAssertion(identity ?? body))
+      refused("assertion rejected");
     return;
   }
 
@@ -317,7 +319,14 @@ export async function bindNativeAuthority(
           authority.tokenKey,
           clock,
         );
-        if (!token) refused("unknown customer");
+        if (!token) {
+          const now = clock();
+          if (
+            isCurrentAuthorizedRun(claimed, now) &&
+            Math.floor(claimed.exp / 1000) > Math.floor(now / 1000)
+          )
+            refused("unknown customer");
+        }
         return token;
       } catch (error) {
         refused(`resolver unavailable (${errorCategory(error)})`);

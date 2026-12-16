@@ -332,13 +332,23 @@ describe("native request authority", () => {
     let current = 1_800_000_000_000;
     const { value } = await authority({ clock: () => current });
     const context = new RequestContext();
-    await bindNativeAuthority(
-      context,
-      fixtureSignedRun("run-e", "ana", "t-e", current + 1_000),
-      value,
-    );
-    current += 1_000;
-    expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
+    const lines: string[] = [];
+    const warn = spyOn(console, "warn").mockImplementation((line) => {
+      lines.push(String(line));
+    });
+    try {
+      await bindNativeAuthority(
+        context,
+        fixtureSignedRun("run-e", "ana", "t-e", current + 1_000),
+        value,
+      );
+      current += 1_000;
+      expect(await actorAuthorityFor(context)?.tokenForRun()).toBeNull();
+    } finally {
+      warn.mockRestore();
+    }
+    // Expiry is not an unknown customer.
+    expect(lines).toEqual([]);
   });
 
   test("the final second of a run mints nothing, by the injected clock", async () => {
@@ -519,7 +529,7 @@ describe("native request authority", () => {
       await firstPersist;
       // The receipt committed after the deadline, so the same signed run is spent.
       const replay = new RequestContext();
-      await bindNativeAuthority(replay, structuredClone(body), value, 20);
+      await bindNativeAuthority(replay, structuredClone(body), value);
       expect(actorAuthorityFor(replay)).toBeNull();
       await waitForPrivateRunRefusalAudits();
       // Only a fresh native signed run may authorize another private action.
@@ -528,7 +538,6 @@ describe("native request authority", () => {
         fresh,
         fixtureSignedRun("run-claim-fresh", "ana", "t-late", now + 30_000),
         value,
-        20,
       );
       expect(actorAuthorityFor(fresh)).not.toBeNull();
     } finally {
@@ -589,7 +598,6 @@ describe("native request authority", () => {
         fresh,
         fixtureSignedRun("run-claim-fail-fresh", "ana", "t-fail", now + 30_000),
         value,
-        20,
       );
       expect(actorAuthorityFor(fresh)).not.toBeNull();
     } finally {
@@ -639,10 +647,20 @@ describe("native request authority", () => {
       }>;
       context[1]!.value = 42;
       await bindNativeAuthority(new RequestContext(), malformed, value);
+      // The assertion marker is present even though the request body has no usable thread shape.
+      const brokenShape = fixtureSignedRun(
+        "run-broken-shape",
+        "ana",
+        "t-broken-shape",
+        now + 30_000,
+      );
+      (brokenShape as { memory?: unknown }).memory = {};
+      await bindNativeAuthority(new RequestContext(), brokenShape, value);
     } finally {
       warn.mockRestore();
     }
     expect(lines).toEqual([
+      "Private customer authority refused: assertion rejected",
       "Private customer authority refused: assertion rejected",
     ]);
   });
