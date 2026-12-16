@@ -12,7 +12,8 @@ import {
 import { openSharedFixture } from "./private-workflow-supabase-fixture";
 
 const actor = "qa-actor-a";
-const runId = "san-1807-recovery";
+const upgradeFixture = process.argv[3] === "upgrade";
+const runId = upgradeFixture ? "san-1807-upgrade" : "san-1807-recovery";
 const input = z.object({ operationKey: z.string() });
 const checkpoint = createStep({
   id: "checkpoint",
@@ -29,7 +30,7 @@ const workflow = createWorkflow({
   id: "private-recovery-probe",
   inputSchema: input,
   outputSchema: input,
-  options: { storageVersion: 2 },
+  ...(upgradeFixture ? { options: { storageVersion: 2 as const } } : {}),
 })
   .then(checkpoint)
   .commit();

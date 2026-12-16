@@ -83,7 +83,7 @@ run scripts/private-workflow-recovery.ts idle-disconnect
 # Force termination after the real persisted suspension (not a reused JS instance).
 # The shell may report SIGKILL; 137 is the only expected exit.
 set +e
-run scripts/private-workflow-recovery.ts crash
+run scripts/private-workflow-recovery.ts crash upgrade
 crash_status=$?
 set -e
 test "$crash_status" = 137
@@ -110,6 +110,13 @@ diff -u "$scratch/upgrade-schema.sql" "$scratch/upgrade-repeat.sql"
 workflow_rows > "$scratch/upgrade-repeat.rows"
 diff -u "$scratch/upgrade-before.rows" "$scratch/upgrade-repeat.rows"
 echo 'Upgrade fixture: records preserved and repeated initialization stable'
+run scripts/private-workflow-recovery.ts resume upgrade
+# Preserve the original default snapshot recovery coverage.
+set +e
+run scripts/private-workflow-recovery.ts crash
+crash_status=$?
+set -e
+test "$crash_status" = 137
 run scripts/private-workflow-recovery.ts deny
 run scripts/private-workflow-recovery.ts revoked
 run scripts/private-workflow-recovery.ts missing
