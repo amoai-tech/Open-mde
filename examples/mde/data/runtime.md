@@ -282,8 +282,9 @@ audit evidence. Only then enable the opt-in build flag.
    verify login on the original hostname; retain the old OAuth callback.
 4. Only after step 3 passes, build OpenBot with `VITE_MDE_PROFILE_SYNC=1`
    and verify browser-triggered profile synchronization. Rollback: build with 0.
-   Do not enable profile sync, alter Railway routing, apply migrations, or use
-   real credentials merely to run the local test.
+
+**Local testing only:** Do not enable profile sync, alter Railway routing, apply
+migrations, or use real credentials merely to run the local test.
 
 Official routing references: [Railway edge rules](https://docs.railway.com/networking/edge-rules),
 [private networking](https://docs.railway.com/networking/private-networking/how-it-works),
