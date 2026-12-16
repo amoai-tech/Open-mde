@@ -110,7 +110,7 @@ class FakeAuthority implements ViewingAuthority<ToolExecutionContext> {
   approvals = new Map<string, string>();
   approve(actor: string, raw: unknown) {
     this.approvals.set(
-      viewingProposalDigest(normalizeViewingProposal(raw)),
+      `${actor}:${viewingProposalDigest(normalizeViewingProposal(raw))}`,
       actor,
     );
   }
@@ -125,7 +125,7 @@ class FakeAuthority implements ViewingAuthority<ToolExecutionContext> {
     context: ToolExecutionContext,
   ) {
     const actor = this.actor(context);
-    if (this.approvals.get(digest) !== actor)
+    if (this.approvals.get(`${actor}:${digest}`) !== actor)
       throw new RentalError("FORBIDDEN");
     return `tok:${actor}`;
   }
@@ -301,6 +301,36 @@ describe("requestViewing: receipt, replay and conflict", () => {
     t.authority.approve("ana", changed);
     expect(await code(() => t.request(changed, "ana"))).toBe("CONFLICT");
     expect(t.database.viewings).toHaveLength(1);
+  });
+
+  test("a request key belongs to one customer, never to another's receipt", async () => {
+    const t = setup();
+    const carlosProposal = { ...proposal, notes: "Carlos note" };
+    t.authority.approve("ana", proposal);
+    t.authority.approve("carlos", carlosProposal);
+    const ana = await t.request(proposal, "ana");
+    // Same key and same time as Ana, but a different customer and note: no conflict or replay.
+    const carlos = await t.request(carlosProposal, "carlos");
+    expect(carlos.status).toBe("requested");
+    expect(carlos.replayed).toBe(false);
+    expect(carlos.receipt.showingId).not.toBe(ana.receipt.showingId);
+    expect(carlos.receipt.leadId).not.toBe(ana.receipt.leadId);
+    // Same key and same payload for a third customer still writes their own request.
+    t.authority.approve("dana", proposal);
+    const dana = await t.request(proposal, "dana");
+    expect(dana.replayed).toBe(false);
+    expect(dana.receipt.showingId).not.toBe(ana.receipt.showingId);
+    // Each customer's history and replay stay on their own contract.
+    expect((await t.list({}, "ana")).viewings.map((v) => v.viewingId)).toEqual([
+      ana.receipt.showingId,
+    ]);
+    expect(
+      (await t.list({}, "carlos")).viewings.map((v) => v.viewingId),
+    ).toEqual([carlos.receipt.showingId]);
+    const again = await t.request(proposal, "ana");
+    expect(again.replayed).toBe(true);
+    expect(again.receipt).toEqual(ana.receipt);
+    expect(t.database.viewings).toHaveLength(3);
   });
 
   test("a lost response is an unknown outcome, readable back and retryable with the same key", async () => {

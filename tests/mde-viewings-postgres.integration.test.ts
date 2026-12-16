@@ -306,6 +306,24 @@ test.skipIf(!loginUrl || !adminUrl)(
       expect(carlosHistory.viewings.map((v) => v.viewingId)).toEqual([
         carlos.receipt.showingId,
       ]);
+      // The same key belongs to one customer: Carlos reusing Ana's key with a different
+      // payload is neither her receipt nor a conflict between customers.
+      const sharedKey = {
+        ...proposal,
+        notes: "Carlos with the same key",
+        requestKey: "rv:int-ana-1",
+      };
+      approved.approve(CARLOS, sharedKey);
+      const carlosWithSharedKey = await tools.requestViewing(sharedKey, CARLOS);
+      expect(carlosWithSharedKey.replayed).toBe(false);
+      expect(carlosWithSharedKey.receipt.showingId).not.toBe(
+        first.receipt.showingId,
+      );
+      // Ana's own key still replays her original receipt, not Carlos's.
+      const anaReplay = await tools.requestViewing(proposal, ANA);
+      expect(anaReplay.replayed).toBe(true);
+      expect(anaReplay.receipt).toEqual(first.receipt);
+      expect(await truth()).toEqual({ leads: 4, showings: 4, receipts: 4 });
       // Ana's token cannot be re-pointed at Carlos: swapping the signed subject is a forgery.
       const forged = `${Buffer.from(JSON.stringify({ sub: CARLOS }), "utf8").toString("hex")}.${sign(ANA).split(".")[1]}`;
       expect(
