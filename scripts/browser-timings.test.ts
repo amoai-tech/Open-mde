@@ -9,7 +9,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browserFilesAt, discoveryLine } from "./browser-files";
+import {
+  browserFilesAt,
+  discoveryLine,
+  ISOLATED_BY_LOAD_SELECTOR,
+} from "./browser-files";
 import {
   browserTimingsFile,
   ENGINES,
@@ -226,6 +230,20 @@ describe("ci.yml's cross-browser shards", () => {
       expect(list).not.toContain(file);
       expect(soak).toContain(file);
     }
+    const soakJob = (
+      Bun.YAML.parse(
+        readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+      ) as { jobs: Record<string, { steps?: { run?: string }[] }> }
+    ).jobs["app-browser-soak"];
+    const runs = (soakJob?.steps ?? [])
+      .map((step) => step.run ?? "")
+      .join("\n");
+    expect(runs).toContain(
+      `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
+    );
+    expect(runs).toContain("--env OPENBOT_APP_ENGINES=webkit");
+    expect(runs).toContain("--max-concurrency=1");
+    expect(runs).not.toContain("--parallel=1");
   });
 
   for (const engine of ENGINES)

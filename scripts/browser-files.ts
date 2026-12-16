@@ -139,18 +139,35 @@ export function browserFilesAt(job: BrowserJob, root = "."): string[] {
   });
 }
 
+/** Files that run in the memory-soak job for load, not length. */
+export const isolatedByLoadFiles = (): string[] =>
+  Object.keys(ISOLATED_BY_LOAD).sort();
+
+/** The CLI selector for files that run in the memory-soak job for load, not length. */
+export const ISOLATED_BY_LOAD_SELECTOR = "isolated-by-load";
+
 if (import.meta.main) {
-  const job = process.argv[2] as BrowserJob;
-  if (!BROWSER_JOBS.includes(job)) {
-    console.error(
-      `Usage: bun scripts/browser-files.ts ${BROWSER_JOBS.join("|")}`,
-    );
-    process.exit(2);
+  const selector = process.argv[2];
+  if (selector === ISOLATED_BY_LOAD_SELECTOR) {
+    const files = isolatedByLoadFiles();
+    if (files.length === 0) {
+      console.error("No browser test files are isolated by load.");
+      process.exit(1);
+    }
+    console.log(files.join("\n"));
+  } else {
+    const job = selector as BrowserJob;
+    if (!BROWSER_JOBS.includes(job)) {
+      console.error(
+        `Usage: bun scripts/browser-files.ts ${BROWSER_JOBS.join("|")}|${ISOLATED_BY_LOAD_SELECTOR}`,
+      );
+      process.exit(2);
+    }
+    const files = browserFilesAt(job);
+    if (files.length === 0) {
+      console.error(`No browser test files for ${job}.`);
+      process.exit(1);
+    }
+    console.log(files.join("\n"));
   }
-  const files = browserFilesAt(job);
-  if (files.length === 0) {
-    console.error(`No browser test files for ${job}.`);
-    process.exit(1);
-  }
-  console.log(files.join("\n"));
 }

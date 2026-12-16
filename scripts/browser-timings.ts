@@ -94,8 +94,8 @@ export const LONG_BY_DESIGN: Record<string, string> = {
  * Files that run in the memory-soak job for a reason other than length: their correctness depends
  * on a runner's full CPU. The long-turn memory test replays a 40 MB turn inside the app's 1.5 s
  * join deadline; beside seven other browser files on CI the deadline ended the replay before its
- * memory could be measured (run 49750448472, 16 Dec 2026). The soak job runs these in Chromium and
- * its WebKit step runs `long-turn-reopen` in WebKit, each on a runner of its own.
+ * memory could be measured (run 49750448472, 16 Dec 2026). The soak job runs these in Chromium,
+ * then its WebKit step runs them in WebKit, all on one runner that runs nothing else.
  */
 export const ISOLATED_BY_LOAD: Record<string, string> = {
   "app/tests/long-turn-reopen.test.tsx":

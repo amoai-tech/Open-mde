@@ -1084,7 +1084,7 @@ jobs:
       - uses: $/.github/actions/flaky-tests-quarantine
         with:
           list: ${{ needs.changes.outputs.flaky_tests }}
-      # Under scripts/flaky-tests.ts, as the lists above. One file at a time, so a load-sensitive
+      # Under scripts/flaky-tests.ts, as the lists above. One test at a time, so a load-sensitive
       # file has the runner to itself (ISOLATED_BY_LOAD in scripts/browser-timings.ts).
       - run: |
           mapfile -t files < <(bun scripts/browser-files.ts app-browser-soak)
@@ -1096,12 +1096,14 @@ jobs:
             --volume "$(command -v bun):/usr/local/bin/bun:ro" \
             --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=chromium \
             "$PLAYWRIGHT_IMAGE" \
-            bun test --parallel=1 --timeout="$TEST_TIMEOUT_MS" --retry=1 "${files[@]}"
-      # The long-turn memory test in WebKit too, on this runner alone: its 40 MB replay must finish
-      # inside the app's 1.5 s join deadline, which a shared shard's CPU load can prevent
-      # (run 49750448472, 16 Dec 2026).
-      - name: Long-turn memory (WebKit)
+            bun test --max-concurrency=1 --timeout="$TEST_TIMEOUT_MS" --retry=1 "${files[@]}"
+      # Every load-isolated file in WebKit too, on this runner alone: the long-turn memory test's
+      # 40 MB replay must finish inside the app's 1.5 s join deadline, which a shared shard's CPU
+      # load can prevent (run 49750448472, 16 Dec 2026). The selector keeps this step generic.
+      - name: Load-isolated memory tests (WebKit)
         run: |
+          mapfile -t isolated < <(bun scripts/browser-files.ts isolated-by-load)
+          [ "${#isolated[@]}" -gt 0 ] || { echo "::error::scripts/browser-files.ts found no files isolated by load"; exit 1; }
           bash scripts/pull-image.sh "$PLAYWRIGHT_IMAGE"
           bun scripts/flaky-tests.ts run -- \
           docker run --rm --pull=never --ipc=host \
@@ -1109,7 +1111,7 @@ jobs:
             --volume "$(command -v bun):/usr/local/bin/bun:ro" \
             --env OPENBOT_APP_BROWSER=1 --env OPENBOT_APP_ENGINES=webkit \
             "$PLAYWRIGHT_IMAGE" \
-            bun test --timeout="$TEST_TIMEOUT_MS" --retry=1 app/tests/long-turn-reopen.test.tsx
+            bun test --max-concurrency=1 --timeout="$TEST_TIMEOUT_MS" --retry=1 "${isolated[@]}"
       # On a failure, cancels the run at once (.github/actions/stop-on-failure).
       - if: failure()
         uses: $/.github/actions/stop-on-failure

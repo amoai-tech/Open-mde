@@ -65,7 +65,7 @@
     "limits": {
       "time limit": 60,
       "slowest job": 12,
-      "why": "MDE runs the full upstream browser shards on standard GitHub-hosted runners; preserve the existing WebKit timeout and 12-minute browser budgets rather than losing coverage. All job budgets and global job-count limits remain enforced."
+      "why": "MDE runs the full upstream browser shards on standard GitHub-hosted runners; preserve the existing WebKit timeout and 12-minute browser budgets rather than losing coverage. All job budgets and global job-count limits remain enforced. The memory-soak job's budget includes isolated long-turn memory tests in Chromium and WebKit: its previous composition took 6m09s in run 49750448472, and the isolated runs took 81s (Chromium) and 68s (WebKit) locally."
     }
   },
   "Release note": {
