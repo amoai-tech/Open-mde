@@ -1,0 +1,22 @@
+agent-mastra/scripts/private-receipt-prune-probe.ts
+  h_19419f0c5aa8e2 7,15-19,27-33
+agent-mastra/src/mastra/private-run-authority.ts
+  h_19419f0c5aa8e2 122
+agent-mastra/src/mastra/prune-receipts.test.ts
+  h_19419f0c5aa8e2 28-38
+agent-mastra/src/mastra/prune-receipts.ts
+  h_19419f0c5aa8e2 8
+docs/mde/mastra-storage.md
+  h_19419f0c5aa8e2 126-127,130,132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5add9488fe9b5130db7642d6ee652d3ccdf5d03b",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
