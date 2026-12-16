@@ -73,6 +73,9 @@ sql -c 'revoke create on database postgres from mde_actor_resolver;' >/dev/null
 sql -c 'grant create on database postgres to mde_actor_resolver_login;' >/dev/null
 run_actor_drift
 sql -c 'revoke create on database postgres from mde_actor_resolver_login;' >/dev/null
+sql -c 'grant create on database postgres to public;' >/dev/null
+run_actor_drift
+sql -c 'revoke create on database postgres from public;' >/dev/null
 # An explicit grant on an extension-owned relation is not legitimized by the PUBLIC default.
 sql -c 'grant select on extensions.pg_stat_statements to mde_actor_resolver;' >/dev/null
 run_actor_drift

@@ -70,7 +70,7 @@ export function actorAuthorityFor(
 export async function requireActorToken(context: {
   requestContext?: unknown;
 }): Promise<string> {
-  const token = await actorAuthorityFor(context?.requestContext)?.tokenForRun();
+  const token = await actorAuthorityFor(context.requestContext)?.tokenForRun();
   if (!token) throw new RentalError("UNAUTHENTICATED");
   return token;
 }
@@ -172,8 +172,9 @@ export async function closeNativeAuthority(
     await Promise.race([
       waitForPrivateRunRefusalAudits(),
       new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, 2_000);
-        timer.unref?.();
+        const timeout = setTimeout(resolve, 2_000);
+        timer = timeout;
+        timeout.unref();
       }),
     ]);
   } finally {
@@ -387,8 +388,9 @@ export async function bindNativeAuthority(
 }
 
 type RouteContext = {
-  req: { method: string; url: string; raw: Request };
-  get(key: "requestContext"): unknown;
+  req?: { method?: string; url?: string; raw?: Request };
+  // eslint-disable-next-line no-unused-vars -- method signature names the only key read
+  get?(key: "requestContext"): unknown;
 };
 
 // Mastra's own handler clones `req.raw` to read the body, so consuming it here would lock it
