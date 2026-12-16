@@ -185,6 +185,45 @@ test.skipIf(!loginUrl || !adminUrl)(
       }
       expect(await truth()).toEqual({ leads: 0, showings: 0, receipts: 0 });
 
+      const permissions = await admin`
+        select p.proname as name,
+          has_function_privilege('mde_business_login',p.oid,'EXECUTE') as allowed,
+          has_function_privilege('mde_rental_reader',p.oid,'EXECUTE') as reader
+        from pg_proc p where p.pronamespace='mde_private'::regnamespace
+          and p.proname in ('request_viewing','list_my_viewings') order by p.proname`;
+      expect([...permissions]).toEqual([
+        { name: "list_my_viewings", allowed: true, reader: false },
+        { name: "request_viewing", allowed: true, reader: false },
+      ]);
+
+      // Corrupt only the final return in this disposable database, after all three inserts.
+      const [rpc] = await admin`select pg_get_functiondef(p.oid) as definition
+        from pg_proc p where p.pronamespace='mde_private'::regnamespace and p.proname='request_viewing'`;
+      const original = String(rpc.definition);
+      const end =
+        "return v_response || jsonb_build_object('idempotent_replay', false);";
+      expect(original).toContain(end);
+      approved.approve(ANA, proposal);
+      try {
+        for (const expression of [
+          "to_jsonb('broken'::text)",
+          "'[]'::jsonb",
+          "v_response",
+          "v_response || jsonb_build_object('idempotent_replay', false, 'lead_id', 'invalid')",
+          "v_response || jsonb_build_object('idempotent_replay', false, 'apartment_id', gen_random_uuid())",
+          "v_response || jsonb_build_object('idempotent_replay', false, 'scheduled_at', v_scheduled + interval '1 microsecond')",
+          "v_response || jsonb_build_object('idempotent_replay', false, 'status', 'confirmed')",
+        ]) {
+          await admin.unsafe(original.replace(end, `return ${expression};`));
+          expect(await code(() => tools.requestViewing(proposal, ANA))).toBe(
+            "INVALID_RESPONSE",
+          );
+          expect(await truth()).toEqual({ leads: 0, showings: 0, receipts: 0 });
+        }
+      } finally {
+        await admin.unsafe(original);
+      }
+
       // Approved: one lead + showing + receipt, status requested, routed to the listing's broker.
       approved.approve(ANA, proposal);
       const first = await tools.requestViewing(proposal, ANA);

@@ -125,6 +125,7 @@ export function connectBusinessDatabase(config: BusinessDatabaseConfig): SQL {
 }
 
 export type RentalErrorCode =
+  | "INVALID_RESPONSE"
   | "INVALID_INPUT"
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
@@ -136,6 +137,8 @@ export type RentalErrorCode =
   | "OUTCOME_UNKNOWN";
 
 const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
+  INVALID_RESPONSE:
+    "The viewing receipt could not be verified. Check your viewing history.",
   INVALID_INPUT: "The request was not valid.",
   UNAUTHENTICATED: "Sign in again to continue.",
   FORBIDDEN: "You are not allowed to do that.",
@@ -471,12 +474,8 @@ async function withTransaction<T>(
   }
 }
 
-/**
- * Map a failure of the write. A SQLSTATE from the server means the transaction rolled back; any
- * other failure after the statement was sent (lost socket, client timeout) may have committed, so
- * it is reported as an unknown outcome that the same request key resolves.
- */
-function toViewingWriteError(error: unknown, sent: () => boolean): RentalError {
+/** Bun sends COMMIT only after the transaction callback returns a validated receipt. */
+function toViewingWriteError(error: unknown, committing: boolean): RentalError {
   if (error instanceof RentalError) return error;
   const state = sqlState(error);
   const message =
@@ -491,7 +490,7 @@ function toViewingWriteError(error: unknown, sent: () => boolean): RentalError {
     return new RentalError("CONFLICT");
   }
   const mapped = toRentalError(error);
-  if (!sent()) return mapped;
+  if (!committing) return mapped;
   const rolledBack =
     state !== undefined &&
     /^[0-9A-Z]{5}$/.test(state) &&
@@ -559,15 +558,68 @@ const VIEWING_COLUMNS = (tx: SQL) => tx`
   v.showing_status, v.lead_status,
   to_char(v.requested_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as requested_at`;
 
+const GUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+// PostgreSQL jsonb timestamps include an offset. Never silently truncate nonzero microseconds.
+const RECEIPT_TIME =
+  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3}0{0,3})?(?:Z|[+-]\d\d:\d\d)$/;
+
+function decodeReceipt(
+  value: unknown,
+  call: RequestViewingCall,
+): ViewingReceiptRow {
+  let receipt = value;
+  if (typeof receipt === "string") {
+    try {
+      receipt = JSON.parse(receipt);
+    } catch {
+      throw new RentalError("INVALID_RESPONSE");
+    }
+  }
+  if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
+    throw new RentalError("INVALID_RESPONSE");
+  }
+  const {
+    lead_id,
+    showing_id,
+    apartment_id,
+    scheduled_at,
+    status,
+    idempotent_replay,
+  } = receipt as Record<string, unknown>;
+  if (
+    typeof lead_id !== "string" ||
+    !GUID.test(lead_id) ||
+    typeof showing_id !== "string" ||
+    !GUID.test(showing_id) ||
+    typeof apartment_id !== "string" ||
+    !GUID.test(apartment_id) ||
+    apartment_id !== call.listingId.toLowerCase() ||
+    typeof scheduled_at !== "string" ||
+    !RECEIPT_TIME.test(scheduled_at) ||
+    Date.parse(scheduled_at) !== Date.parse(call.scheduledAt) ||
+    status !== "requested" ||
+    typeof idempotent_replay !== "boolean"
+  ) {
+    throw new RentalError("INVALID_RESPONSE");
+  }
+  return {
+    lead_id,
+    showing_id,
+    apartment_id,
+    scheduled_at,
+    status,
+    idempotent_replay,
+  };
+}
+
 /** The verified-actor viewing calls. Parameterized RPC only; the token is the only identity. */
 export function createViewingDatabase(sql: SQL): ViewingDatabase {
   return {
     async requestViewing(call) {
-      let sent = false;
+      let committing = false;
       return await withTransaction(
         sql,
         async (tx) => {
-          sent = true;
           const [row] = await tx<{ receipt: unknown }[]>`
             select mde_private.request_viewing(
               ${call.actorToken}::text,
@@ -576,24 +628,31 @@ export function createViewingDatabase(sql: SQL): ViewingDatabase {
               ${call.notes}::text,
               ${call.requestKey}::text
             ) as receipt`;
-          const receipt =
-            typeof row?.receipt === "string"
-              ? JSON.parse(row.receipt)
-              : row?.receipt;
-          if (typeof receipt !== "object" || receipt === null) {
-            throw new RentalError("OUTCOME_UNKNOWN");
-          }
-          return receipt as ViewingReceiptRow;
+          const receipt = decodeReceipt(row?.receipt, call);
+          committing = true;
+          return receipt;
         },
         {
           readOnly: false,
           reader: false,
-          mapError: (error) => toViewingWriteError(error, () => sent),
+          mapError: (error) => toViewingWriteError(error, committing),
         },
       );
     },
 
     async listMyViewings(call) {
+      const { before } = call;
+      const at = before?.at;
+      const id = before?.id;
+      if (
+        before !== null &&
+        (typeof at !== "string" ||
+          !Number.isFinite(Date.parse(at)) ||
+          typeof id !== "string" ||
+          !GUID.test(id))
+      ) {
+        throw new RentalError("INVALID_INPUT");
+      }
       return await withTransaction(
         sql,
         (tx) => tx<ViewingRow[]>`
@@ -601,8 +660,8 @@ export function createViewingDatabase(sql: SQL): ViewingDatabase {
           from mde_private.list_my_viewings(
             ${call.actorToken}::text,
             ${call.limit}::integer,
-            ${call.before?.at ?? null}::timestamptz,
-            ${call.before?.id ?? null}::uuid
+            ${at ?? null}::timestamptz,
+            ${id ?? null}::uuid
           ) v`,
         { readOnly: true, reader: false, mapError: toRentalError },
       );

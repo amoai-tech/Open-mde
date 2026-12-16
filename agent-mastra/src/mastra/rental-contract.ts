@@ -654,12 +654,11 @@ export function createViewingTools<Context>({
         notes: proposal.notes,
         requestKey: proposal.requestKey,
       });
-      // The write may have committed, so a receipt that disagrees with the proposal is unknown,
-      // not a failure, and never shown as a success.
+      // A response rejected after the adapter returns requires checking history, never an automatic retry.
       const stored = new Date(row.scheduled_at);
       const parsed = RequestViewingOutputSchema.safeParse({
         status: row.status,
-        replayed: row.idempotent_replay === true,
+        replayed: row.idempotent_replay,
         receipt: {
           leadId: row.lead_id,
           showingId: row.showing_id,
@@ -674,7 +673,7 @@ export function createViewingTools<Context>({
         parsed.data.receipt.listingId !== proposal.listingId ||
         parsed.data.receipt.scheduledAt !== proposal.scheduledAt
       ) {
-        throw new RentalError("OUTCOME_UNKNOWN");
+        throw new RentalError("INVALID_RESPONSE");
       }
       return parsed.data;
     },
@@ -683,12 +682,12 @@ export function createViewingTools<Context>({
       raw: unknown,
       context: Context,
     ): Promise<ListMyViewingsOutput> {
-      const input = parseInput(ListMyViewingsInputSchema, raw);
-      const before =
-        input.cursor === undefined ? null : decodeCursor(input.cursor);
       const actorToken = requireToken(
         await authorized(() => authority.authorizeRead(context)),
       );
+      const input = parseInput(ListMyViewingsInputSchema, raw);
+      const before =
+        input.cursor === undefined ? null : decodeCursor(input.cursor);
       const rows = await database.listMyViewings({
         actorToken,
         limit: input.limit,

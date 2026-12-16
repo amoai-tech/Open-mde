@@ -14,6 +14,7 @@ import {
   viewingProposalDigest,
 } from "../agent-mastra/src/mastra/rental-contract";
 import {
+  createViewingDatabase,
   RentalError,
   type RentalErrorCode,
   type ViewingDatabase,
@@ -170,9 +171,14 @@ async function code(run: () => Promise<unknown>): Promise<RentalErrorCode> {
 }
 
 /** A schema-invalid call comes back as the tool's validation error; the service is never reached. */
-async function refused(run: () => Promise<unknown>): Promise<boolean> {
+async function expectValidationError(
+  run: () => Promise<unknown>,
+): Promise<void> {
   const result = await run();
-  return (result as { error?: unknown } | undefined)?.error === true;
+  expect(result).toMatchObject({
+    error: true,
+    validationErrors: expect.anything(),
+  });
 }
 
 const proposal = { listingId: LISTING, scheduledAt: BOGOTA, requestKey: KEY };
@@ -214,9 +220,9 @@ describe("requestViewing: consent comes from trusted state", () => {
       { consent: "yes" },
       { actor: "ana" },
     ]) {
-      expect(
-        await refused(() => t.request({ ...proposal, ...extra }, "ana")),
-      ).toBe(true);
+      await expectValidationError(() =>
+        t.request({ ...proposal, ...extra }, "ana"),
+      );
     }
     expect(t.database.calls).toBe(0);
   });
@@ -251,7 +257,10 @@ describe("requestViewing: consent comes from trusted state", () => {
       { ...proposal, requestKey: "short" },
       { ...proposal, notes: "x".repeat(2001) },
     ]) {
-      expect(await refused(() => t.request(bad, "ana"))).toBe(true);
+      expect(await code(async () => normalizeViewingProposal(bad))).toBe(
+        "INVALID_INPUT",
+      );
+      await expectValidationError(() => t.request(bad, "ana"));
     }
     expect(t.database.calls).toBe(0);
   });
@@ -320,7 +329,7 @@ describe("requestViewing: receipt, replay and conflict", () => {
       status: "confirmed",
     });
     expect(await code(() => t.request(proposal, "ana"))).toBe(
-      "OUTCOME_UNKNOWN",
+      "INVALID_RESPONSE",
     );
   });
 });
@@ -366,6 +375,9 @@ describe("listMyViewings: own records, bounded pages", () => {
 
   test("a hand-made cursor is refused, and another customer's cursor shows only own rows", async () => {
     const t = await twoCustomers();
+    expect(await code(() => t.list({ cursor: "garbage" }))).toBe(
+      "UNAUTHENTICATED",
+    );
     expect(await code(() => t.list({ cursor: "garbage" }, "ana"))).toBe(
       "INVALID_INPUT",
     );
@@ -388,7 +400,7 @@ describe("listMyViewings: own records, bounded pages", () => {
       );
     }
     expect(shortPage.nextCursor).not.toBeNull();
-    expect(await refused(() => t.list({ limit: 51 }, "ana"))).toBe(true);
+    await expectValidationError(() => t.list({ limit: 51 }, "ana"));
   });
 });
 
@@ -396,14 +408,12 @@ describe("input precision", () => {
   test("sub-millisecond time and impossible cursor dates are refused before any database call", async () => {
     const t = setup();
     t.authority.approve("ana", proposal);
-    expect(
-      await refused(() =>
-        t.request(
-          { ...proposal, scheduledAt: "2030-12-20T14:00:00.123456-05:00" },
-          "ana",
-        ),
+    await expectValidationError(() =>
+      t.request(
+        { ...proposal, scheduledAt: "2030-12-20T14:00:00.123456-05:00" },
+        "ana",
       ),
-    ).toBe(true);
+    );
     const impossible = Buffer.from(
       JSON.stringify(["2026-02-30T00:00:00.000000Z", LISTING]),
     ).toString("base64url");
@@ -412,4 +422,32 @@ describe("input precision", () => {
     );
     expect(t.database.calls).toBe(0);
   });
+});
+
+test("incomplete cursors fail before reserving a database connection", async () => {
+  let reservations = 0;
+  const db = createViewingDatabase({
+    reserve() {
+      reservations++;
+      throw new Error("unexpected SQL");
+    },
+  } as unknown as import("bun").SQL);
+  for (const before of [
+    { at: UTC },
+    { id: LISTING },
+    {},
+    undefined,
+    { at: UTC, id: null },
+  ]) {
+    expect(
+      await code(() =>
+        db.listMyViewings({
+          actorToken: "tok:ana",
+          limit: 1,
+          before: before as never,
+        }),
+      ),
+    ).toBe("INVALID_INPUT");
+  }
+  expect(reservations).toBe(0);
 });
