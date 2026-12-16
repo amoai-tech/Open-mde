@@ -45,10 +45,14 @@ grant usage on schema mastra_private to mde_mastra_runtime;
 alter default privileges for role mde_mastra_owner in schema mastra_private grant select,insert,update,delete on tables to mde_mastra_runtime;
 SQL
 port=$(docker port "$name" 5432/tcp | head -1 | cut -d: -f2)
+test "$(docker port "$name" 5432/tcp | head -1)" = "127.0.0.1:$port"
+case "$name" in mde-mastra-storage-qa-"$(id -u)"-*) ;; *) echo 'Unexpected disposable container'; exit 1;; esac
 MDE_MASTRA_STORAGE_CA=$(cat "$scratch/server.crt")
 export MDE_MASTRA_STORAGE_CA
 export MDE_MASTRA_STORAGE_OWNER_URL="postgresql://mde_mastra_owner:$owner_password@127.0.0.1:$port/mde_mastra"
 export MDE_MASTRA_STORAGE_URL="postgresql://mde_mastra_runtime:$runtime_password@127.0.0.1:$port/mde_mastra"
+case "$MDE_MASTRA_STORAGE_OWNER_URL" in postgresql://mde_mastra_owner:*@127.0.0.1:"$port"/mde_mastra) ;; *) echo 'Unexpected disposable owner database target'; exit 1;; esac
+case "$MDE_MASTRA_STORAGE_URL" in postgresql://mde_mastra_runtime:*@127.0.0.1:"$port"/mde_mastra) ;; *) echo 'Unexpected disposable runtime database target'; exit 1;; esac
 export MDE_MASTRA_STORAGE_ENABLED=true
 unset owner_password runtime_password
 # Use the pinned toolchain and child processes, not one in-memory Mastra instance.
@@ -94,7 +98,9 @@ sql >/dev/null <<'SQL'
 set session_replication_role = replica;
 insert into mastra_private.mastra_workflow_snapshot
   (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")
-select workflow_name, 'qa-old-receipt', snapshot, now() - interval '1 hour', now(), now() - interval '1 hour', now()
+select workflow_name, 'qa-old-receipt',
+  jsonb_set(snapshot, '{value,expires}', to_jsonb(((extract(epoch from now() - interval '1 hour') * 1000)::bigint)::text)),
+  now() - interval '1 hour', now(), now() - interval '1 hour', now()
   from mastra_private.mastra_workflow_snapshot where workflow_name = 'mde-native-private-run-v1' limit 1;
 insert into mastra_private.mastra_workflow_snapshot
   (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")

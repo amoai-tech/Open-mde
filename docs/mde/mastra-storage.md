@@ -118,13 +118,22 @@ thread, person, expiry) is verified and held in a private `WeakMap` keyed by Mas
 The signed run is claimed once, in the middleware, before any tool runs (insert-only; a copied request is
 denied on every replica and after restart), so a copied request is spent on first use even if it never
 calls a private tool. If the store is down or slower than 3 s nothing is attached and the request carries
-on as public discovery. The first private tool call then resolves the profile with the restricted
-resolver and mints a token valid for at most 55 s and never past the run's expiry.
+on as public discovery. A claim that passes the 3 s deadline is logged as `claim timeout (outcome
+uncertain)`: the database transaction may still commit, so that signed run is never retried or given a
+refusal receipt deletion, and only a fresh native signed run can authorize another private action. The
+first private tool call then resolves the profile with the restricted resolver and mints a token valid
+for at most 55 s and never past the run's expiry. Each lookup is bounded by the run's remaining lifetime
+and the 5 s reservation timeout; a lookup that times out closes its reserved connection instead of
+returning a busy connection to the pool.
 
-Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`, `claim unavailable`,
-`unknown customer`, `resolver unavailable`; never a run id, subject, profile or token). A verified request
-refused as already spent attempts one best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes
-only, one per run) in the same private storage. Audit writes can fail. Rejected signed assertions are logged; normal unsigned public requests are neither logged here nor stored.
+Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`,
+`claim timeout (outcome uncertain)`, `claim unavailable`, `unknown customer`, `resolver unavailable`;
+never a run id, subject, profile or token). A verified request refused as already spent attempts one
+best-effort insert-only audit row (`mde-native-private-refusal-v1`, hashes only, one per run) in the same
+private storage. That audit runs off the request path with at most two writes at once and a bounded
+queue; a full queue or failed write logs one fixed line and changes nothing. Rejected signed assertions
+are logged; normal unsigned public requests are neither logged here nor stored. Safety comes from the
+awaited insert-only claim and the verified token, never from this best-effort row.
 
 Receipts and refusal rows are kept for 15 minutes (`prune-receipts.ts`): a claimed assertion cannot be
 replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. That leaves 240 s of margin, so
@@ -132,20 +141,31 @@ the rule assumes the claiming replica, the database and any replaying replica ag
 240 s (NTP keeps them within milliseconds). Every 5 minutes the process deletes older rows of those two
 workflows only, in batches of 500 (at most 20 batches or 30 s per pass, about 33 signed requests per
 second sustained), as the restricted runtime role (it already has DELETE on the private schema); a
-failure logs one fixed line and changes nothing. No new service and no migration. The refusal rows are a
-short-lived breadcrumb, not a durable audit trail; ship the fixed-category log lines for that.
+failure logs one fixed line and changes nothing. The 30 s pass budget is checked between statements, so
+the last in-flight batch can finish after it, bounded by the pool's 15 s statement timeout. Passes never
+overlap. Mastra's shutdown stops the timer before the workflow pool closes, starts no further batch and
+waits at most 5 s for an in-flight pass; repeated close is idempotent. The same owner hook drains queued
+refusal audits briefly and closes the actor resolver pool through the runtime that owns it. No new
+service and no migration. The refusal rows are a short-lived breadcrumb, not a durable audit trail; ship
+the fixed-category log lines for that.
 
-Worst case a slow store adds to one Ask MDE request, public search included: 3 s for the claim, plus up to
-3 s for the refusal row of a spent request. Beyond that the request continues without private authority.
+Worst case a slow store adds to one Ask MDE request, public search included: 3 s for the claim. The
+refusal audit row is background work and adds nothing to the response. Beyond the claim deadline the
+request continues without private authority.
 
 Resume and approve routes (`approve-tool-call`, `resume-stream`) are not bound here. If SAN-1782 opens
 them to private tools, each needs its own boundary binding with a fresh signed assertion; a private tool
 must call `requireActorToken` and must not trust `memory.resource`, which is not bound to the signed person.
 
-Deployment precondition (read-only, not run against hosted from this PR): the resolver login's catalog
-audit now covers every non-system schema (tables, views, sequences, schema CREATE; extension-owned
-objects excepted). Check the hosted catalog with the same grants query before provisioning the four
-variables; until it passes the audit refuses with `CONFIGURATION` and only public search works.
+Deployment precondition (read-only catalog query; no hosted writes): the resolver login's catalog
+audit now covers every non-system schema (tables, views, sequences, functions and schema CREATE).
+Extension-owned objects are allowed only while their access comes from PUBLIC: any explicit grant to
+`mde_actor_resolver` or `mde_actor_resolver_login` on an extension relation, column, sequence or function
+is refused. A read-only check of the approved hosted catalog found only PUBLIC access on the
+extension-owned `pg_stat_statements` views and the one expected `EXECUTE` grant on
+`resolve_profile_actor`; the disposable probe also proves an explicit extension grant is refused. Check
+the hosted catalog with the same grants query before provisioning the four variables; until it passes
+the audit refuses with `CONFIGURATION` and only public search works.
 
 Disposable proof: `bash supabase/probes/run_actor_resolver_local.sh` (resolver, token, 42501 denials, grant
 drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race, receipt cleanup).

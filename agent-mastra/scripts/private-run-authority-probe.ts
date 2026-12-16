@@ -60,7 +60,13 @@ try {
     undefined,
     expiry,
   );
-  if (start) await Bun.sleep(Math.max(0, start - Date.now()));
+  if (start) {
+    // A probe that finishes initialization after the shared instant would race sequentially.
+    // Reject that run instead of reporting concurrency it did not exercise.
+    const remaining = start - Date.now();
+    if (remaining <= 0) throw new Error("Disposable race barrier missed");
+    await Bun.sleep(remaining);
+  }
   const granted = await authorizeInitialPrivateRun(
     store,
     body,
