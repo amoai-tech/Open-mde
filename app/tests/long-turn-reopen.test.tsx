@@ -1,4 +1,3 @@
-import { isPhoenixFrame } from "./phoenix-frame";
 import {
   afterAll,
   beforeAll,
@@ -17,14 +16,15 @@ import type {
 } from "playwright-core";
 import { compile } from "tailwindcss";
 import { getGetBotResponseMock } from "@/lib/api/generated/bots/bots.msw";
+import { expectSettled } from "../../tests/support/settled-read";
 import { endWaitsAfterAll, waitUntil } from "../../tests/support/wait-until";
 import { personBody } from "./accounts-api";
 import { botGrantsBody } from "./bot-grants-api";
 import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
+import { isPhoenixFrame } from "./phoenix-frame";
 import { test } from "./renderer-crash";
 import { type MeasuredPage, measuredPage } from "./renderer-memory";
-import { expectSettled } from "../../tests/support/settled-read";
 
 /**
  * A CONVERSATION WITH ONE VERY LONG TURN OPENS AGAIN, IN A REAL BROWSER, WITHOUT THE TAB RUNNING OUT
@@ -774,7 +774,10 @@ async function openingOver(
       if (asks.length === 0 || Number.isNaN(lastSettled)) return false;
       const mine = joinsOf(tag, since);
       if (
-        !mine.every((join) => join.closed || (join.joined && !join.replaying))
+        !mine.every(
+          (join) =>
+            join.closed || (join.joined && join.completed && !join.replaying),
+        )
       )
         return false;
       // None opened: the page ended its join before it had a socket, once it has had time to.
@@ -830,20 +833,27 @@ async function withReplayRetry<T>(
   throw lastError;
 }
 
-/** Stop exactly once after a successful start, including before a replay retry. */
+/** Attempt cleanup even if startup fails; never retry after failed cleanup. */
 async function sampleOpening<T>(
   start: () => Promise<unknown>,
   measure: () => Promise<unknown>,
   stop: () => Promise<T>,
 ): Promise<T> {
-  await start();
-  let result: T;
   try {
+    await start();
     await measure();
-  } finally {
-    result = await stop();
+  } catch (error) {
+    try {
+      await stop();
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        "sampling cleanup failed",
+      );
+    }
+    throw error;
   }
-  return result;
+  return await stop();
 }
 
 describe("heap sampling lifecycle", () => {
@@ -895,11 +905,11 @@ describe("heap sampling lifecycle", () => {
           },
         ),
       ),
-    ).rejects.toThrow("stop failed");
+    ).rejects.toThrow("sampling cleanup failed");
     expect(starts).toBe(1);
   });
 
-  unitTest("does not stop if sampling never started", async () => {
+  unitTest("attempts cleanup if sampling startup fails", async () => {
     let stops = 0;
     await expect(
       sampleOpening(
@@ -912,7 +922,7 @@ describe("heap sampling lifecycle", () => {
         },
       ),
     ).rejects.toThrow("start failed");
-    expect(stops).toBe(0);
+    expect(stops).toBe(1);
   });
 });
 
@@ -1181,7 +1191,10 @@ async function replay(
   send: (name: string, payload: unknown) => Promise<boolean>,
 ) {
   const thread = threads.get(threadId);
-  if (!thread) return;
+  if (!thread) {
+    join.closed = true;
+    return;
+  }
   join.replaying = true;
   join.completed = false;
   try {
@@ -1209,6 +1222,7 @@ async function replay(
     }
     await send("stream_idle", { latestEventId: last });
   } finally {
+    if (!join.completed) join.closed = true;
     join.replaying = false;
     join.heldSince = null;
   }
@@ -1238,22 +1252,24 @@ const leftOn = (socket: object) => {
 const currentRef = new WeakMap<object, string>();
 function beginJoin(socket: object, ref: string): Join {
   const previous = joinOn.get(socket);
-  const join: Join =
+  const fresh: Join = {
+    page: previous?.page ?? "",
+    opened: Date.now(),
+    joined: false,
+    closed: false,
+    replaying: false,
+    completed: false,
+    sent: 0,
+    of: 0,
+    heldSince: null,
+  };
+  const join =
     previous && !previous.joined && !previous.closed
-      ? previous
-      : {
-          page: previous?.page ?? "",
-          opened: Date.now(),
-          joined: false,
-          closed: false,
-          replaying: false,
-          completed: false,
-          sent: 0,
-          of: 0,
-          heldSince: null,
-        };
+      ? Object.assign(previous, fresh)
+      : fresh;
   if (previous && previous !== join) {
     previous.closed = true;
+    joins.delete(previous);
     drained(socket);
   }
   joinOn.set(socket, join);
@@ -1261,6 +1277,35 @@ function beginJoin(socket: object, ref: string): Join {
   currentRef.set(socket, ref);
   return join;
 }
+
+unitTest("reused join resets all replay state", () => {
+  const socket = {};
+  const first = beginJoin(socket, "1");
+  Object.assign(first, {
+    opened: 0,
+    replaying: true,
+    completed: true,
+    sent: 3,
+    of: 3,
+    heldSince: 1,
+  });
+  try {
+    const second = beginJoin(socket, "2");
+    expect(second).toBe(first);
+    expect(second).toMatchObject({
+      joined: false,
+      closed: false,
+      replaying: false,
+      completed: false,
+      sent: 0,
+      of: 0,
+      heldSince: null,
+    });
+    expect(second.opened).toBeGreaterThan(0);
+  } finally {
+    joins.delete(first);
+  }
+});
 
 unitTest("rejoining isolates old replay state", () => {
   const socket = {};
@@ -1271,6 +1316,7 @@ unitTest("rejoining isolates old replay state", () => {
   first.completed = true;
   first.replaying = false;
   expect(first.closed).toBe(true);
+  expect(joins.has(first)).toBe(false);
   expect(second.completed).toBe(false);
   expect(second.closed).toBe(false);
   expect(joinOn.get(socket)).toBe(second);
