@@ -48,6 +48,7 @@ port="$(docker port "$name" 5432/tcp | sed -n 's/^127\.0\.0\.1://p')"
 # A wrong inherited database must not redirect the adapter, which pins its own.
 run_actor_clean() {
   PG_DATABASE=wrong_database PGDATABASE=wrong_database \
+  MDE_ACTOR_RESOLVER_QA_DRIFT=0 \
   MDE_ACTOR_RESOLVER_QA_URL="postgresql://mde_actor_resolver_login:${qa_password}@127.0.0.1:${port}/postgres" \
   MDE_ACTOR_RESOLVER_QA_ADMIN_URL="postgresql://postgres:${admin_password}@127.0.0.1:${port}/postgres" \
   MDE_ACTOR_RESOLVER_QA_TOKEN_KEY="$token_key" \
@@ -65,6 +66,13 @@ run_actor_drift() {
 }
 run_actor_drift
 sql -c 'revoke select on public.profiles from mde_actor_resolver;' >/dev/null
+# Database-level CREATE can create new schemas even when no existing schema grants it.
+sql -c 'grant create on database postgres to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'revoke create on database postgres from mde_actor_resolver;' >/dev/null
+sql -c 'grant create on database postgres to mde_actor_resolver_login;' >/dev/null
+run_actor_drift
+sql -c 'revoke create on database postgres from mde_actor_resolver_login;' >/dev/null
 # An explicit grant on an extension-owned relation is not legitimized by the PUBLIC default.
 sql -c 'grant select on extensions.pg_stat_statements to mde_actor_resolver;' >/dev/null
 run_actor_drift

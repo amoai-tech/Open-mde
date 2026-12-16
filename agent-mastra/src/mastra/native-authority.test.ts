@@ -309,6 +309,19 @@ describe("native request authority", () => {
     expect(actorAuthorityFor(undefined)).toBeNull();
   });
 
+  test("disabling authority clears a reused request context", async () => {
+    const { value, now } = await authority();
+    const context = new RequestContext();
+    await bindNativeAuthority(
+      context,
+      fixtureSignedRun("run-disable", "ana", "t-disable", now + 30_000),
+      value,
+    );
+    expect(actorAuthorityFor(context)).not.toBeNull();
+    await bindNativeAuthority(context, {}, null);
+    expect(actorAuthorityFor(context)).toBeNull();
+  });
+
   test("storage, resolver and unknown-customer failures fail closed without throwing", async () => {
     const { now } = await authority();
     const body = (id: string, actor = "ana") =>
@@ -485,6 +498,17 @@ describe("native request authority", () => {
         MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
         MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "0",
       },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() + 700_000),
+      },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS: fixtureRunConfig.scopedKey,
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() - 1),
+      },
+      {
+        MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: String(Date.now() + 60_000),
+      },
     ])
       expect(createNativeAuthority({ ...complete, ...bad }, store)).toBeNull();
     expect(
@@ -588,6 +612,7 @@ describe("native request authority", () => {
       expect(actorAuthorityFor(timedOut)).toBeNull();
       release();
       await firstPersist;
+      expect(actorAuthorityFor(timedOut)).toBeNull();
       // The receipt committed after the deadline, so the same signed run is spent.
       const replay = new RequestContext();
       await bindNativeAuthority(replay, structuredClone(body), value);

@@ -166,9 +166,10 @@ short-lived breadcrumb, not a durable audit trail; ship the fixed-category log l
 **Recovery and trust boundary:** Receipt rows are the durable replay ledger. If the workflow database is
 restored from a backup that may omit receipts, or pointed at a target without them, do not re-enable
 private authority until every assertion issued before the restore can no longer verify (the 10-minute
-assertion lifetime plus clock skew; allow at least 11 minutes) or the missing receipts are reconciled
-from a backup that includes them. Keep the authority settings absent or off during that window; a restart
-of an intact store, or a restore that includes the receipts, preserves the one-use check. The Mastra
+assertion lifetime, 30 s replay grace and 240 s replica clock margin; allow at least 15 minutes) or the
+missing receipts are reconciled from a backup that includes them. Keep the authority settings absent or
+off during that window; a restart of an intact store, or a restore that includes the receipts, preserves
+the one-use check. The Mastra
 runtime is the token-minting authority and holds both the actor-signing key and the business database
 login; a compromise of that process can act for a known customer profile UUID even though normal paths
 use the restricted resolver, short-lived tokens and read-only rental SQL. Keep the service process and

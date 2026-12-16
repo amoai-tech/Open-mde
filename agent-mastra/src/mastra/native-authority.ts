@@ -28,6 +28,7 @@ import {
 import {
   decodeRunAssertionKey,
   isValidBotId,
+  MAX_RUN_TTL_MS,
   verifyPrivateRun,
 } from "./verify-run";
 
@@ -79,6 +80,21 @@ function configurationRejected(): null {
   return null;
 }
 
+function validRotation(
+  previousKey: string,
+  previousUntilRaw: string | undefined,
+  now: number,
+): boolean {
+  if (!previousKey) return (previousUntilRaw ?? "").trim() === "";
+  const until = Number(previousUntilRaw);
+  return (
+    decodeRunAssertionKey(previousKey) !== null &&
+    Number.isSafeInteger(until) &&
+    until > now &&
+    until - now <= MAX_RUN_TTL_MS
+  );
+}
+
 /**
  * Build from trusted deployment environment only. Anything missing or malformed leaves private
  * authority off (null) with a fixed log line, and public discovery untouched; it never throws.
@@ -92,6 +108,7 @@ export function createNativeAuthority(
   const botId = (env.MDE_NATIVE_BOT_ID ?? "").trim();
   const previousKey = (env.MDE_NATIVE_RUN_KEY_PREVIOUS ?? "").trim();
   const previousUntil = Number(env.MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL);
+  const now = Date.now();
   const tokenKey = actorTokenKey(env);
   // Nothing configured at all is a public-only deployment: quiet. Anything partial or malformed is
   // a misconfiguration worth one fixed line, because otherwise every private call just fails.
@@ -99,6 +116,7 @@ export function createNativeAuthority(
     scopedKey,
     botId,
     previousKey,
+    env.MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL,
     env.MDE_ACTOR_RESOLVER_DATABASE_URL,
     env.MDE_ACTOR_TOKEN_KEY,
   ].some((value) => (value ?? "").trim() !== "");
@@ -108,10 +126,7 @@ export function createNativeAuthority(
     !tokenKey ||
     !isValidBotId(botId) ||
     !decodeRunAssertionKey(scopedKey) ||
-    (previousKey &&
-      (!decodeRunAssertionKey(previousKey) ||
-        !Number.isSafeInteger(previousUntil) ||
-        previousUntil <= 0))
+    !validRotation(previousKey, env.MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL, now)
   )
     return configurationRejected();
   try {
@@ -297,10 +312,10 @@ export async function bindNativeAuthority(
   authority: NativeAuthority | null,
   claimTimeoutMs: number = CLAIM_TIMEOUT_MS,
 ): Promise<void> {
-  if (!authority || !requestContext || typeof requestContext !== "object")
-    return;
+  if (!requestContext || typeof requestContext !== "object") return;
   // A reused context object must never keep a previous request's authority.
   authorities.delete(requestContext);
+  if (!authority) return;
   const clock = authority.clock ?? Date.now;
   const resolved = verifiedNativeRun(body, authority, clock);
   if (!resolved) return;

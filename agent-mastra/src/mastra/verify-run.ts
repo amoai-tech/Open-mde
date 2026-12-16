@@ -8,7 +8,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const MAX_RUN_TTL_MS = 600_000;
+export const MAX_RUN_TTL_MS = 600_000;
 /** Signer clock may run ahead of this host by at most this much; receipts must outlive exp + this. */
 export const RUN_CLOCK_SKEW_MS = 30_000;
 const verifiedRuns = new WeakSet<object>();

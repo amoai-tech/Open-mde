@@ -112,6 +112,8 @@ const RESOLVER_LOGIN_AUDIT_SQL = `
       and not exists (select 1 from pg_namespace n
         where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
         and (has_schema_privilege(l.oid,n.oid,'CREATE') or has_schema_privilege(r.oid,n.oid,'CREATE')))
+      and not has_database_privilege(l.oid, current_database(), 'CREATE')
+      and not has_database_privilege(r.oid, current_database(), 'CREATE')
       as allowed
     from pg_roles l cross join pg_roles r cross join resolver f
     where l.rolname=session_user and r.rolname='mde_actor_resolver'`;
@@ -219,6 +221,8 @@ export async function resolvePrivateRunProfile(
   if (!isCurrentAuthorizedRun(run, clock())) return null;
   const cached = resolvedProfiles.get(run);
   if (cached) return cached;
+  // No await occurs before the set below: the get/set pair is atomic on this JS thread,
+  // so concurrent callers share this one in-flight lookup.
   const lookup = lookupPrivateRunProfile(sql, run, clock).then(
     (profile) => {
       if (profile === null) resolvedProfiles.delete(run);

@@ -3444,9 +3444,16 @@ test("the Mastra Docker rule watches every shared file the image copies", () => 
     join(ROOT, "agent-mastra/Dockerfile"),
     "utf8",
   );
-  const sharedCopies = [
-    ...dockerfile.matchAll(/^COPY shared\/(\S+) \/shared\//gm),
-  ].map((match) => `shared/${match[1]}`);
+  const sharedCopyLines = dockerfile
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("COPY ") && line.includes("shared/"));
+  expect(sharedCopyLines.length).toBeGreaterThan(0);
+  const sharedCopies = sharedCopyLines.map((line) => {
+    const match = /^COPY (shared\/\S+) \/shared\/\S+$/.exec(line);
+    expect(match, `unsupported shared COPY form: ${line}`).not.toBeNull();
+    return match?.[1] ?? "";
+  });
   expect(sharedCopies).toEqual(
     expect.arrayContaining([
       "shared/authority-kernel.ts",

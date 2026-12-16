@@ -79,7 +79,7 @@ if (resolverUrl)
     });
 
     test.skipIf(!drift)(
-      "the catalog audit refuses a resolver that gained table access",
+      "the catalog audit refuses a resolver that gained unexpected privileges",
       async () => {
         await expect(
           resolvePrivateRunProfile(sql, await authorized("qa-ana")),
