@@ -24,7 +24,10 @@ export type ActorAuthority = { tokenForRun(): Promise<string | null> };
 export function actorTokenKey(
   env: Record<string, string | undefined>,
 ): string | null {
-  const key = env[ACTOR_TOKEN_KEY_VARIABLE] ?? "";
+  const key =
+    Object.entries(env).find(
+      ([name]) => name === ACTOR_TOKEN_KEY_VARIABLE,
+    )?.[1] ?? "";
   return ACTOR_TOKEN_KEY.test(key) ? key : null;
 }
 
@@ -84,27 +87,34 @@ export type RentalErrorCode =
   | "UNAVAILABLE"
   | "OUTCOME_UNKNOWN";
 
-const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
-  INVALID_INPUT: "The request was not valid.",
-  UNAUTHENTICATED: "Sign in again to continue.",
-  FORBIDDEN: "You are not allowed to do that.",
-  NOT_FOUND: "The rental listing was not found.",
-  NOT_BOOKABLE: "This listing cannot be requested for a viewing right now.",
-  CONFLICT: "The request key was already used for a different viewing.",
-  CONFIGURATION: "The rental service is not configured correctly.",
-  UNAVAILABLE: "The rental service is temporarily unavailable. Try again.",
-  OUTCOME_UNKNOWN:
+const SAFE_MESSAGES = new Map<RentalErrorCode, string>([
+  ["INVALID_INPUT", "The request was not valid."],
+  ["UNAUTHENTICATED", "Sign in again to continue."],
+  ["FORBIDDEN", "You are not allowed to do that."],
+  ["NOT_FOUND", "The rental listing was not found."],
+  ["NOT_BOOKABLE", "This listing cannot be requested for a viewing right now."],
+  ["CONFLICT", "The request key was already used for a different viewing."],
+  ["CONFIGURATION", "The rental service is not configured correctly."],
+  ["UNAVAILABLE", "The rental service is temporarily unavailable. Try again."],
+  [
+    "OUTCOME_UNKNOWN",
     "The outcome is unknown. Retry with the same request key before assuming it failed.",
-};
+  ],
+]);
 
 /** The only error shape a tool or caller may see. It holds no SQL, DSN or driver detail. */
 export class RentalError extends Error {
-  constructor(
-    readonly code: RentalErrorCode,
-    /** True only when the connection itself was lost; a timeout or a query error is not. */
-    readonly connectionLost = false,
-  ) {
-    super(SAFE_MESSAGES[code]);
+  readonly code: RentalErrorCode;
+  /** True only when the connection itself was lost; a timeout or a query error is not. */
+  readonly connectionLost: boolean;
+
+  constructor(code: RentalErrorCode, connectionLost = false) {
+    super(
+      SAFE_MESSAGES.get(code) ??
+        "The rental service is temporarily unavailable. Try again.",
+    );
     this.name = "RentalError";
+    this.code = code;
+    this.connectionLost = connectionLost;
   }
 }

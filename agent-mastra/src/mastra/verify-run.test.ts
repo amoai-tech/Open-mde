@@ -51,7 +51,7 @@ describe("native v1.2.14 private-run candidate", () => {
     // v1.2.14 image (build 35654251dc9030548cd344e56610e8b98caae161).
     // Synthetic key and claims only; no production token or customer information.
     const releasedAssertion =
-      "eyJib3RJZCI6Im5hdGl2ZS1ib3QtZml4dHVyZSIsImFjdG9ySWQiOiJxYS1uYXRpdmUtYSIsInJ1bklkIjoicnVuLWEiLCJ0aHJlYWRJZCI6InRocmVhZC1hIiwiZGVwdGgiOjAsImluaXRpYXRvciI6eyJraW5kIjoicGVyc29uIn0sImV4cCI6MTgwMDAwMDYwMDAwMH0.qrsNVh_9hlLyYD9ePHNkXAVFzsGpzgoYyC4CgEdXsjs";
+      "eyJib3RJZCI6Im5hdGl2ZS1ib3QtZml4dHVyZSIsImFjdG9ySWQiOiJxYS1uYXRpdmUtYSIsInJ1bklkIjoicnVuLWEiLCJ0aHJlYWRJZCI6InRocmVhZC1hIiwiZGVwdGgiOjAsImluaXRpYXRvciI6eyJraW5kIjoicGVyc29uIn0sImV4cCI6MTgwMDAwMDYwMDAwMH0.qrsNVh_9hlLyYD9ePHNkXAVFzsGpzgoYyC4CgEdXsjs"; // nosemgrep -- synthetic golden test fixture, not a credential
     const releasedScopedKey = "cx4c0n5/0I3/PG5GvD/eI4a3N0nPbDvQN2wfnK0Ou1M=";
     const body = request();
     body.requestContext["ag-ui"].context[1]!.value = releasedAssertion;

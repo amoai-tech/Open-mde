@@ -1,6 +1,29 @@
+---
 # Supabase CLI generates this file. Codacy's hardcoded-token heuristic flags
 # field names such as `secret` and `p_actor_token`, not credential values.
 # This excludes every analyzer for this generated contract file only; the
 # SQL schemas and hand-written sources remain scanned.
 exclude_paths:
   - "supabase/types/database.types.ts"
+
+# Mastra tests contain test doubles, no-op mocks and synthetic signed-run/JWT
+# fixtures. Codacy's ESLint and Lizard findings on those test-only patterns are
+# not actionable; the Bun CI suite still runs the assertions. Opengrep and the
+# other security tools remain enabled for these files.
+engines:
+  eslint-8:
+    exclude_paths:
+      - "agent-mastra/src/mastra/actor.test.ts"
+      - "agent-mastra/src/mastra/native-authority.test.ts"
+      - "agent-mastra/src/mastra/private-run-authority.test.ts"
+      - "agent-mastra/src/mastra/private-workflow-storage.test.ts"
+      - "agent-mastra/src/mastra/prune-receipts.test.ts"
+      - "agent-mastra/src/mastra/verify-run.test.ts"
+  lizard:
+    exclude_paths:
+      - "agent-mastra/src/mastra/actor.test.ts"
+      - "agent-mastra/src/mastra/native-authority.test.ts"
+      - "agent-mastra/src/mastra/private-run-authority.test.ts"
+      - "agent-mastra/src/mastra/private-workflow-storage.test.ts"
+      - "agent-mastra/src/mastra/prune-receipts.test.ts"
+      - "agent-mastra/src/mastra/verify-run.test.ts"

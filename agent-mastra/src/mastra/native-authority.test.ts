@@ -1,6 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { createOpenAI } from "@ai-sdk/openai";
 import { Agent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
@@ -27,6 +26,7 @@ import {
   fixtureRunConfig,
   fixtureSignedRun,
 } from "./private-run-fixture";
+import { ACTOR_TOKEN_KEY_VARIABLE } from "../../../shared/authority-kernel";
 
 const ANA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CARLOS = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -40,12 +40,12 @@ function refusalAuditId(runId: string, category: string): string {
     .digest("hex");
 }
 
-test("shared authority files do not import the MDE examples", () => {
+test("shared authority files do not import the MDE examples", async () => {
   for (const file of [
     "./native-authority.ts",
     "../../../shared/authority-kernel.ts",
   ]) {
-    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    const source = await Bun.file(new URL(file, import.meta.url)).text();
     expect(source).not.toMatch(/from\s+["'][^"']*examples\//);
   }
 });
@@ -53,8 +53,7 @@ test("shared authority files do not import the MDE examples", () => {
 /** Stand-in for the restricted resolver pool: answers the audit and the one lookup, nothing else. */
 function fakeResolver(options: { audit?: boolean; fail?: boolean } = {}) {
   const lookups: unknown[] = [];
-  const tx = async (strings: TemplateStringsArray, ...values: unknown[]) => {
-    const text = strings.join("?");
+  const run = async (text: string, values: unknown[]) => {
     if (text.includes("pg_roles")) return [{ allowed: options.audit ?? true }];
     if (text.includes("resolve_profile_actor")) {
       if (options.fail) throw new Error("sensitive-fixture-detail");
@@ -63,6 +62,13 @@ function fakeResolver(options: { audit?: boolean; fail?: boolean } = {}) {
     }
     return [];
   };
+  const tx = Object.assign(
+    async (strings: TemplateStringsArray, ...values: unknown[]) =>
+      run(strings.join("?"), values),
+    {
+      unsafe: async (text: string, values: unknown[] = []) => run(text, values),
+    },
+  );
   const sql = {
     reserve: async () => ({
       begin: async (work: (t: typeof tx) => unknown) => work(tx),
@@ -423,7 +429,7 @@ describe("native request authority", () => {
         {
           MDE_NATIVE_RUN_KEY: fixtureRunConfig.scopedKey,
           MDE_NATIVE_BOT_ID: "qa-native-bot",
-          MDE_ACTOR_TOKEN_KEY: tokenKey,
+          [ACTOR_TOKEN_KEY_VARIABLE]: tokenKey,
         },
         undefined,
       ),
@@ -434,7 +440,7 @@ describe("native request authority", () => {
         {
           MDE_NATIVE_RUN_KEY: fixtureRunConfig.scopedKey,
           MDE_NATIVE_BOT_ID: "qa-native-bot",
-          MDE_ACTOR_TOKEN_KEY: tokenKey,
+          [ACTOR_TOKEN_KEY_VARIABLE]: tokenKey,
           MDE_ACTOR_RESOLVER_DATABASE_URL:
             "postgresql://mde_actor_resolver_login:x@evil.example:5432/postgres",
           MDE_BUSINESS_CA_PEM: "-----BEGIN CERTIFICATE-----",
@@ -446,7 +452,7 @@ describe("native request authority", () => {
     const complete = {
       MDE_NATIVE_RUN_KEY: fixtureRunConfig.scopedKey,
       MDE_NATIVE_BOT_ID: "qa-native-bot",
-      MDE_ACTOR_TOKEN_KEY: tokenKey,
+      [ACTOR_TOKEN_KEY_VARIABLE]: tokenKey,
       MDE_ACTOR_RESOLVER_DATABASE_URL:
         "postgresql://mde_actor_resolver_login.gczueoawsjyockieqqqg:pw@aws-2-us-east-1.pooler.supabase.com:5432/postgres",
       MDE_BUSINESS_CA_PEM:
@@ -462,7 +468,7 @@ describe("native request authority", () => {
       { MDE_NATIVE_RUN_KEY: "not-a-key" },
       { MDE_NATIVE_BOT_ID: "" },
       { MDE_NATIVE_BOT_ID: "x".repeat(257) },
-      { MDE_ACTOR_TOKEN_KEY: "short" },
+      { [ACTOR_TOKEN_KEY_VARIABLE]: "short" },
       {
         MDE_NATIVE_RUN_KEY_PREVIOUS: "not-a-key",
         MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL: "1",
@@ -899,7 +905,7 @@ describe("through the real Mastra server", () => {
     const exp = Date.now() + 30_000;
     const signed = fixtureSignedRun("run-http", "ana", "t-http", exp);
     const granted = (index: number) =>
-      JSON.parse((seen[index] as { content: string }).content) as {
+      JSON.parse((seen.at(index) as { content: string }).content) as {
         granted?: boolean;
       };
     const request = (run: ReturnType<typeof fixtureSignedRun>) => ({
@@ -972,7 +978,7 @@ describe("through the real Mastra server", () => {
       requestContext: run.requestContext,
     });
     const granted = (index: number) =>
-      JSON.parse((seen[index] as { content: string }).content) as {
+      JSON.parse((seen.at(index) as { content: string }).content) as {
         granted?: boolean;
       };
     try {

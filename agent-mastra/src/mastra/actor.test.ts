@@ -128,14 +128,20 @@ describe("private run profile lookup", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const tx = async (strings: TemplateStringsArray, ..._values: unknown[]) => {
-      const text = strings.join("?");
+    const query = async (text: string) => {
       if (text.includes("pg_roles")) return [{ allowed: true }];
       if (text.includes("resolve_profile_actor")) {
         return [{ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" }];
       }
       return [];
     };
+    const tx = Object.assign(
+      async (strings: TemplateStringsArray, ..._values: unknown[]) =>
+        query(strings.join("?")),
+      {
+        unsafe: async (text: string) => query(text),
+      },
+    );
     const sql = {
       reserve: async () => {
         reserves += 1;

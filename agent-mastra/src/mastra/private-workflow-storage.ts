@@ -161,6 +161,7 @@ export class RuntimeWorkflowStore extends MastraCompositeStore {
   }
 }
 
+/* eslint-disable no-unused-vars -- overload signatures name their public parameters but have no body to reference them */
 export function composePrivateWorkflowStorage(
   pool: Pool,
   mode: "runtime",
@@ -171,6 +172,7 @@ export function composePrivateWorkflowStorage(
   mode: "owner",
   target?: StorageTarget,
 ): MastraCompositeStore;
+/* eslint-enable no-unused-vars */
 export function composePrivateWorkflowStorage(
   pool: Pool,
   mode: Mode,

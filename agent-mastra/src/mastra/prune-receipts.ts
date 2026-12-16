@@ -26,6 +26,7 @@ const INTERVAL_MS = 300_000;
 const PRUNE_STOP_WAIT_MS = 5_000;
 
 type Queryable = {
+  // eslint-disable-next-line no-unused-vars -- interface signature names the driver contract
   query(text: string, values: unknown[]): Promise<{ rowCount: number | null }>;
 };
 
@@ -92,8 +93,9 @@ export function startReceiptCleanup(
       await Promise.race([
         pass.then(() => undefined),
         new Promise<void>((resolve) => {
-          wait = setTimeout(resolve, PRUNE_STOP_WAIT_MS);
-          wait.unref?.();
+          const timer = setTimeout(resolve, PRUNE_STOP_WAIT_MS);
+          wait = timer;
+          timer.unref();
         }),
       ]);
     } finally {

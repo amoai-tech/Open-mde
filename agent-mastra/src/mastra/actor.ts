@@ -32,13 +32,7 @@ export function connectActorResolver(
   });
 }
 
-/**
- * Verify the actual login, owner, membership and grants before the first resolution for an
- * authorized run. That run's resolved profile is cached so concurrent and later tool calls in the
- * same request share one audit/lookup; expiry is rechecked on every token mint.
- */
-async function assertResolverLogin(tx: SQL): Promise<void> {
-  const [check] = await tx<{ allowed: boolean }[]>`
+const RESOLVER_LOGIN_AUDIT_SQL = `
     with resolver as (
       select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       join pg_roles o on o.oid = p.proowner
@@ -120,8 +114,17 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
         and (has_schema_privilege(l.oid,n.oid,'CREATE') or has_schema_privilege(r.oid,n.oid,'CREATE')))
       as allowed
     from pg_roles l cross join pg_roles r cross join resolver f
-    where l.rolname=session_user and r.rolname='mde_actor_resolver'
-  `;
+    where l.rolname=session_user and r.rolname='mde_actor_resolver'`;
+
+/**
+ * Verify the actual login, owner, membership and grants before the first resolution for an
+ * authorized run. That run's resolved profile is cached so concurrent and later tool calls in the
+ * same request share one audit/lookup; expiry is rechecked on every token mint.
+ */
+async function assertResolverLogin(tx: SQL): Promise<void> {
+  const [check] = await tx.unsafe<{ allowed: boolean }[]>(
+    RESOLVER_LOGIN_AUDIT_SQL,
+  );
   if (!check?.allowed) throw new RentalError("CONFIGURATION");
 }
 
@@ -151,7 +154,7 @@ function withinLookup<T>(
   return Promise.race([work, deadline]).finally(() => {
     clearTimeout(timer);
     // The losing promise can settle after the connection has been closed.
-    work.catch(() => {});
+    work.catch(() => undefined);
   });
 }
 
@@ -168,7 +171,7 @@ async function lookupPrivateRunProfile(
   } catch (error) {
     throw toRentalError(error);
   }
-  let closing: Promise<void> | undefined;
+  let closing: Promise<unknown> | undefined;
   try {
     if (!isCurrentAuthorizedRun(run, clock())) return null;
     const remainingMs = Math.min(PROFILE_LOOKUP_TIMEOUT_MS, run.exp - clock());
@@ -191,7 +194,7 @@ async function lookupPrivateRunProfile(
         // Closing a reserved client discards its connection instead of returning a busy
         // connection (and any open transaction) to the pool.
         try {
-          closing ??= connection.close({ timeout: 0 }).catch(() => {});
+          closing ??= connection.close({ timeout: 0 }).catch(() => undefined);
         } catch {
           closing ??= Promise.resolve();
         }

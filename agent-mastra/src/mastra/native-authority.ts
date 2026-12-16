@@ -256,6 +256,30 @@ function presentsSignedAssertion(identity: unknown): boolean {
   });
 }
 
+function verifiedNativeRun(
+  body: unknown,
+  authority: NativeAuthority,
+  clock: () => number,
+) {
+  const identity = identityBody(body);
+  const verified = identity
+    ? verifyPrivateRun(
+        identity,
+        authority.run.scopedKey,
+        authority.run.botId,
+        clock(),
+        authority.run.rotation,
+      )
+    : null;
+  if (!identity || !verified) {
+    // A request with no assertion is a normal public one; one that carried a bad one is worth a line.
+    if (presentsSignedAssertion(identity ?? body))
+      refused("assertion rejected");
+    return null;
+  }
+  return { identity, verified };
+}
+
 /**
  * Attach request-local authority for a verified native run; do nothing otherwise.
  * An invalid, expired, mismatched or foreign-bot assertion attaches nothing, so every later private
@@ -275,23 +299,10 @@ export async function bindNativeAuthority(
     return;
   // A reused context object must never keep a previous request's authority.
   authorities.delete(requestContext);
-  const identity = identityBody(body);
   const clock = authority.clock ?? Date.now;
-  const verified = identity
-    ? verifyPrivateRun(
-        identity,
-        authority.run.scopedKey,
-        authority.run.botId,
-        clock(),
-        authority.run.rotation,
-      )
-    : null;
-  if (!identity || !verified) {
-    // A request with no assertion is a normal public one; one that carried a bad one is worth a line.
-    if (presentsSignedAssertion(identity ?? body))
-      refused("assertion rejected");
-    return;
-  }
+  const resolved = verifiedNativeRun(body, authority, clock);
+  if (!resolved) return;
+  const { identity, verified } = resolved;
 
   let run: AuthorizedPrivateRun | null;
   try {

@@ -53,6 +53,27 @@ function hash(values: readonly unknown[]): string {
   return createHash("sha256").update(JSON.stringify(values)).digest("hex");
 }
 
+function privateRunSnapshot(
+  runId: string,
+  status: "success" | "failed",
+  value: Record<string, unknown>,
+  timestamp: number,
+): WorkflowRunState {
+  return {
+    runId,
+    status,
+    value,
+    context: {},
+    serializedStepGraph: [],
+    activePaths: [],
+    activeStepsPath: {},
+    suspendedPaths: {},
+    resumeLabels: {},
+    waitingPaths: {},
+    timestamp,
+  };
+}
+
 export function isCurrentAuthorizedRun(
   value: unknown,
   now = Date.now(),
@@ -86,23 +107,16 @@ export async function authorizeInitialPrivateRun(
     throw new PrivateRunAuthorityError("CONFIGURATION");
 
   const id = hash([run.botId, run.runId]);
-  const snapshot: WorkflowRunState = {
-    runId: id,
-    status: "success",
-    value: {
+  const snapshot = privateRunSnapshot(
+    id,
+    "success",
+    {
       phase: "initial",
       owner: hash([run.botId, run.actorId, run.threadId]),
       expires: String(run.exp),
     },
-    context: {},
-    serializedStepGraph: [],
-    activePaths: [],
-    activeStepsPath: {},
-    suspendedPaths: {},
-    resumeLabels: {},
-    waitingPaths: {},
-    timestamp: now,
-  };
+    now,
+  );
   let claimed: boolean;
   try {
     // PG 1.40.1 inserts a new row, but its ON CONFLICT status = ANY(empty)
@@ -123,7 +137,7 @@ export async function authorizeInitialPrivateRun(
     }
     throw new PrivateRunAuthorityError("UNAVAILABLE");
   }
-  if (claimed !== true || !isCurrentPrivateRun(run, clock())) return null;
+  if (!claimed || !isCurrentPrivateRun(run, clock())) return null;
   authorized.add(run);
   return run as AuthorizedPrivateRun;
 }
@@ -135,42 +149,39 @@ export async function authorizeInitialPrivateRun(
  * category and unsalted hashes of the actor and thread, not plain identifiers. A failed write logs
  * one fixed line.
  */
-export async function recordPrivateRunRefusal(
+export function recordPrivateRunRefusal(
   store: Store,
   run: VerifiedPrivateRun,
   category: PrivateRunRefusalCategory,
   clock: () => number = Date.now,
 ): Promise<boolean> {
   try {
-    if (!store.supportsGuardedSnapshotWrites()) return false;
+    if (!store.supportsGuardedSnapshotWrites()) return Promise.resolve(false);
     const id = hash([run.botId, run.runId, category]);
-    return (
-      (await store.persistWorkflowSnapshot({
+    return store
+      .persistWorkflowSnapshot({
         workflowName: REFUSAL_WORKFLOW,
         runId: id,
-        snapshot: {
-          runId: id,
-          status: "failed",
-          value: {
+        snapshot: privateRunSnapshot(
+          id,
+          "failed",
+          {
             category,
             owner: hash([run.botId, run.actorId, run.threadId]),
             expires: String(run.exp),
           },
-          context: {},
-          serializedStepGraph: [],
-          activePaths: [],
-          activeStepsPath: {},
-          suspendedPaths: {},
-          resumeLabels: {},
-          waitingPaths: {},
-          timestamp: clock(),
-        },
+          clock(),
+        ),
         expectedStatus: [],
-      })) === true
-    );
+      })
+      .then((claimed) => claimed === true)
+      .catch(() => {
+        console.warn("Private run refusal audit unavailable");
+        return false;
+      });
   } catch {
     console.warn("Private run refusal audit unavailable");
-    return false;
+    return Promise.resolve(false);
   }
 }
 

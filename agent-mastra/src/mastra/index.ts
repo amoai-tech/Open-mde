@@ -505,8 +505,8 @@ try {
     );
   }
 } catch (error) {
-  await closeNativeAuthority(nativeAuthority).catch(() => {});
-  await privateWorkflowStorage?.storage.close().catch(() => {});
+  await closeNativeAuthority(nativeAuthority).catch(() => undefined);
+  await privateWorkflowStorage?.storage.close().catch(() => undefined);
   throw error;
 }
 

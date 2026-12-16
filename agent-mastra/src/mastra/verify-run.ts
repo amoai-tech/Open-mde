@@ -58,6 +58,85 @@ export function decodeRunAssertionKey(value: unknown): Buffer | null {
     : null;
 }
 
+function parseSignedAssertion(
+  assertion: string,
+): { payload: string; offered: Buffer } | null {
+  const segments = assertion.split(".");
+  if (segments.length !== 2) return null;
+  const [payload, signature] = segments;
+  if (
+    !payload ||
+    !signature ||
+    !/^[A-Za-z0-9_-]+$/.test(payload) ||
+    !/^[A-Za-z0-9_-]{43}$/.test(signature)
+  )
+    return null;
+  const offered = Buffer.from(signature, "base64url");
+  if (offered.length !== 32 || offered.toString("base64url") !== signature)
+    return null;
+  return { payload, offered };
+}
+
+function matchesRunKey(
+  payload: string,
+  offered: Buffer,
+  key: Buffer,
+  rotation:
+    | Readonly<{ previousKey: unknown; previousValidUntil: number }>
+    | undefined,
+  now: number,
+): boolean {
+  const matches = (candidate: Buffer) =>
+    timingSafeEqual(
+      offered,
+      createHmac("sha256", candidate).update(payload).digest(),
+    );
+  if (matches(key)) return true;
+  if (!rotation) return false;
+  const previous = decodeRunAssertionKey(rotation.previousKey);
+  const until = rotation.previousValidUntil;
+  // Never accept a previous key indefinitely or beyond one native assertion lifetime.
+  if (!previous) return false;
+  return (
+    Number.isSafeInteger(until) &&
+    until > now &&
+    until - now <= MAX_RUN_TTL_MS &&
+    matches(previous)
+  );
+}
+
+function parseRunClaims(
+  payload: string,
+  botId: string,
+  thread: string,
+  now: number,
+): Record<string, unknown> | null {
+  let claims: Record<string, unknown> | null;
+  try {
+    const decoded = Buffer.from(payload, "base64url");
+    if (decoded.toString("base64url") !== payload) return null;
+    claims = record(JSON.parse(decoded.toString("utf8")));
+  } catch {
+    return null;
+  }
+  if (
+    !claims ||
+    claims.botId !== botId ||
+    !identifier(claims.runId) ||
+    claims.threadId !== thread ||
+    !identifier(claims.actorId) ||
+    typeof claims.exp !== "number" ||
+    !Number.isSafeInteger(claims.exp) ||
+    claims.exp <= now ||
+    claims.exp - now > MAX_RUN_TTL_MS + RUN_CLOCK_SKEW_MS ||
+    claims.depth !== 0 ||
+    record(claims.initiator)?.kind !== "person" ||
+    claims.handoff !== undefined
+  )
+    return null;
+  return claims;
+}
+
 /** Call only inside authenticated native service transport, with a deployment-owned Bot ID. */
 function verifySignedPrivateRun(
   body: unknown,
@@ -84,62 +163,12 @@ function verifySignedPrivateRun(
   const assertion = singleEntry(agUi.context, "OpenBot signed run assertion");
   if (botId !== expectedBotId || !assertion || assertion.length > 8192)
     return null;
-  const segments = assertion.split(".");
-  if (segments.length !== 2) return null;
-  const [payload, signature] = segments;
-  if (
-    !payload ||
-    !signature ||
-    !/^[A-Za-z0-9_-]+$/.test(payload) ||
-    !/^[A-Za-z0-9_-]{43}$/.test(signature)
-  )
+  const signed = parseSignedAssertion(assertion);
+  if (!signed) return null;
+  if (!matchesRunKey(signed.payload, signed.offered, key, rotation, now))
     return null;
-  const offered = Buffer.from(signature, "base64url");
-  if (offered.length !== 32 || offered.toString("base64url") !== signature)
-    return null;
-  const matchesKey = (candidate: Buffer) =>
-    timingSafeEqual(
-      offered,
-      createHmac("sha256", candidate).update(payload).digest(),
-    );
-  let matched = matchesKey(key);
-  if (!matched && rotation) {
-    const previous = decodeRunAssertionKey(rotation.previousKey);
-    const until = rotation.previousValidUntil;
-    // Never accept a previous key indefinitely or beyond one native assertion lifetime.
-    if (
-      previous &&
-      Number.isSafeInteger(until) &&
-      until > now &&
-      until - now <= MAX_RUN_TTL_MS
-    ) {
-      matched = matchesKey(previous);
-    }
-  }
-  if (!matched) return null;
-  let claims: Record<string, unknown> | null;
-  try {
-    const decoded = Buffer.from(payload, "base64url");
-    if (decoded.toString("base64url") !== payload) return null;
-    claims = record(JSON.parse(decoded.toString("utf8")));
-  } catch {
-    return null;
-  }
-  if (
-    !claims ||
-    claims.botId !== botId ||
-    !identifier(claims.runId) ||
-    claims.threadId !== memory.thread ||
-    !identifier(claims.actorId) ||
-    typeof claims.exp !== "number" ||
-    !Number.isSafeInteger(claims.exp) ||
-    claims.exp <= now ||
-    claims.exp - now > MAX_RUN_TTL_MS + RUN_CLOCK_SKEW_MS ||
-    claims.depth !== 0 ||
-    record(claims.initiator)?.kind !== "person" ||
-    claims.handoff !== undefined
-  )
-    return null;
+  const claims = parseRunClaims(signed.payload, botId, memory.thread, now);
+  if (!claims) return null;
   const run = Object.freeze({
     [verified]: true,
     actorId: claims.actorId,
