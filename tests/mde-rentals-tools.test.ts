@@ -5,7 +5,11 @@ import {
   mapRentalRow,
   SearchRentalsInputSchema,
 } from "../agent-mastra/src/mastra/rental-contract";
-import { rentalSearchResults } from "../app/src/lib/mde/discovery-contract";
+import {
+  acceptPage,
+  rentalSearchPage,
+  rentalSearchResults,
+} from "../app/src/lib/mde/discovery-contract";
 
 import {
   RENTAL_RPC_ROW,
@@ -28,6 +32,44 @@ test("real rental search output matches discovery without private storage keys",
     }).searchRentals({ ...RENTAL_TOOL_SEARCH_OUTPUT.filters, limit: 20 });
   const output = await search(RENTAL_RPC_ROW);
   expect(output).toEqual(RENTAL_TOOL_SEARCH_OUTPUT);
+  const context = {
+    searchGeneration: 2,
+    requestSeq: 1,
+    resultRevision: "r2",
+    asOf: "2026-12-16T12:00:00Z",
+  };
+  const page = rentalSearchPage(output, context);
+  expect(acceptPage(undefined, page)).toEqual(page);
+  expect(page.appliedFilters).toEqual(output.filters);
+  expect(page.total).toBeNull();
+  expect(page.pagination).toEqual({
+    returned: 1,
+    limit: 20,
+    truncated: false,
+    mayHaveMore: false,
+  });
+  expect(page.results[0].ref.recordId).toBe(RENTAL_RPC_ROW.id);
+  const partial = rentalSearchPage(
+    { ...output, truncated: true, mayHaveMore: true },
+    context,
+  );
+  expect(partial.pagination?.truncated).toBe(true);
+  expect(partial.total).toBeNull();
+  expect(() =>
+    acceptPage(undefined, { ...page, pagination: undefined }),
+  ).toThrow();
+  expect(() =>
+    acceptPage(undefined, {
+      ...page,
+      pagination: { ...page.pagination, returned: 0 },
+    }),
+  ).toThrow();
+  expect(() =>
+    rentalSearchPage(
+      { ...output, filters: { ...output.filters, maxMonthly: -5 } },
+      context,
+    ),
+  ).toThrow();
   const [listing] = output.listings;
   expect(() => rentalSearchResults({ ...output, returned: 0 })).toThrow();
   expect(() =>
@@ -181,7 +223,7 @@ describe("rental row mapping", () => {
   });
 
   test("malformed required titles produce a controlled rental error", () => {
-    for (const title of [null, undefined, 42]) {
+    for (const title of [null, undefined, 42, "", "   "]) {
       expect(() =>
         mapRentalRow(rentalRow({ title: title as unknown as string })),
       ).toThrow(new RentalError("UNAVAILABLE"));
@@ -209,6 +251,7 @@ test("legacy PostgreSQL UUIDs map and validate in tool contracts", async () => {
   const search = await service.searchRentals({});
   expect(search.listings[0]?.ref.recordId).toBe(id);
   expect(search.truncated).toBe(false);
+  expect(rentalSearchResults(search).results[0].ref.recordId).toBe(id);
   expect(search.listings[0]).not.toHaveProperty("description");
   expect(
     (await service.getRentalDetails({ listingId: id })).listing?.listingId,

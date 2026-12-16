@@ -9,6 +9,11 @@ import {
   searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
 import {
+  formatSelected,
+  parseSelected,
+  sameRecord,
+} from "../src/lib/mde/discovery-domains";
+import {
   RENTAL_RPC_ROW,
   RENTAL_TOOL_SEARCH_OUTPUT,
 } from "./fixtures/mde-rental-rpc";
@@ -964,4 +969,75 @@ test("partial search keeps source page counts separate from unique results", () 
   });
   expect(page.results).toHaveLength(1);
   expect(page).not.toHaveProperty("listings");
+});
+
+test("rental UUIDs round trip through selection while opaque external IDs retain case", () => {
+  const ref = parseDiscoveryPage(page({ results: [result()] })).results[0].ref;
+  const upper = { ...ref, recordId: ref.recordId.toUpperCase() };
+  const selected = parseSelected(`mde:rental:${upper.recordId}`);
+  expect(selected?.recordId).toBe(ref.recordId);
+  expect(sameRecord(upper, ref)).toBe(true);
+  expect(formatSelected(upper)).toBe(formatSelected(ref));
+  const external = { ...ref, provider: "exa" as const };
+  expect(sameRecord(external, { ...external, recordId: upper.recordId })).toBe(
+    false,
+  );
+  expect(
+    deduplicateDiscoveryResults([
+      result({ ref: external }),
+      result({ ref: { ...external, recordId: upper.recordId } }),
+    ]),
+  ).toHaveLength(2);
+});
+
+test("oversized preview is rejected before mapping, long optional URLs drop safely", () => {
+  const listing = RENTAL_TOOL_SEARCH_OUTPUT.listings[0];
+  const input = (n: number) => ({
+    ...RENTAL_TOOL_SEARCH_OUTPUT,
+    listings: [
+      { ...listing, sourceUrl: `https://example.com/${"x".repeat(n)}` },
+    ],
+  });
+  expect(() => rentalSearchResults(input(1000000))).toThrow(/too large/);
+  const issues: unknown[] = [];
+  const mapped = rentalSearchResults(input(2049), {
+    onDiagnostic: (event) => issues.push(event),
+  });
+  expect(mapped.results[0].sourceUrl).toBeUndefined();
+  expect(issues).toEqual([{ invalidSourceUrl: 1 }]);
+});
+
+test("shortened listing fields are explicitly marked", () => {
+  const mapped = searchRentalToResult(
+    {
+      ...row,
+      title: "x".repeat(301),
+      city: "y".repeat(501),
+      description: "z".repeat(501),
+    },
+    {},
+  );
+  expect(mapped.truncatedFields?.sort()).toEqual([
+    "city",
+    "description",
+    "title",
+  ]);
+  expect(searchRentalToResult(row, {}).truncatedFields).toBeUndefined();
+});
+
+test("newer replies cannot reuse a result revision or supersede a newer pending request", () => {
+  const old = pageWith(1, "r1", "old");
+  expect(acceptPage(old, pageWith(2, "r1", "reused"))).toEqual(old);
+  expect(
+    acceptPage(old, pageWith(2, "r2", "late"), {
+      searchGeneration: 0,
+      requestSeq: 3,
+    }),
+  ).toEqual(old);
+  expect(
+    acceptPage(old, pageWith(3, "r3", "current"), {
+      searchGeneration: 0,
+      requestSeq: 3,
+    }).resultRevision,
+  ).toBe("r3");
 });

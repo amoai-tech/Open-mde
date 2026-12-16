@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  canonicalRecordId,
   type RecordKind,
   type RecordRef,
   RecordRefSchema,
@@ -99,7 +100,7 @@ export type DiscoverySearch = z.infer<typeof discoverySearchSchema>;
 type SelectedRef = Pick<RecordRef, "provider" | "kind" | "recordId">;
 
 export function formatSelected(ref: SelectedRef): string {
-  return `${ref.provider}:${ref.kind}:${ref.recordId}`;
+  return `${ref.provider}:${ref.kind}:${canonicalRecordId(ref)}`;
 }
 
 /** The id itself may hold colons, so only the first two separate. */
@@ -118,6 +119,8 @@ export function parseSelected(
 
 export function sameRecord(a: SelectedRef, b: SelectedRef): boolean {
   return (
-    a.provider === b.provider && a.kind === b.kind && a.recordId === b.recordId
+    a.provider === b.provider &&
+    a.kind === b.kind &&
+    canonicalRecordId(a) === canonicalRecordId(b)
   );
 }

@@ -87,6 +87,18 @@ const recordVersion = z
 
 const HTTPS_ONLY = httpsUrl;
 
+// PostgreSQL accepts every UUID bit pattern. Opaque provider IDs may be case-sensitive.
+const rentalId = z.guid().toLowerCase();
+export function canonicalRecordId(ref: {
+  provider: string;
+  kind: string;
+  recordId: string;
+}): string {
+  return ref.provider === "mde" && ref.kind === "rental"
+    ? ref.recordId.toLowerCase()
+    : ref.recordId;
+}
+
 export const RecordRefSchema = z
   .object({
     provider: z.enum(RECORD_PROVIDERS),
@@ -110,7 +122,7 @@ export const RecordRefSchema = z
     if (
       ref.provider === "mde" &&
       ref.kind === "rental" &&
-      !z.string().uuid().safeParse(ref.recordId).success
+      !rentalId.safeParse(ref.recordId).success
     ) {
       ctx.addIssue({
         code: "custom",
@@ -118,7 +130,8 @@ export const RecordRefSchema = z
         message: "MDE rental identity must be a UUID",
       });
     }
-  });
+  })
+  .transform((ref) => ({ ...ref, recordId: canonicalRecordId(ref) }));
 export type RecordRef = z.infer<typeof RecordRefSchema>;
 
 /** A value that may be unknown, with where and when it came from. */
@@ -206,10 +219,23 @@ const imagePath = z
     "invalid private storage reference",
   );
 
+const textLimits = {
+  title: 300,
+  neighborhood: 500,
+  city: 500,
+  description: 500,
+} as const;
+const previewTextField = z.enum([
+  "title",
+  "neighborhood",
+  "city",
+  "description",
+]);
 export const DiscoveryResultSchema = z
   .object({
     ref: RecordRefSchema,
-    title: nonEmpty.max(300),
+    title: nonEmpty.max(textLimits.title),
+    truncatedFields: z.array(previewTextField).max(4).optional(),
     media: z.array(MediaSchema).max(20),
     /**
      * Storage references from a **private** bucket (`listing-photos`). They are not URLs and must
@@ -263,13 +289,10 @@ function deduplicateValidatedResults(
 ): DiscoveryResult[] {
   const identities = new Set<string>();
   return results.filter(({ ref }) => {
-    const { provider, kind, recordId } = ref;
     const identity = JSON.stringify([
-      provider,
-      kind,
-      provider === "mde" && kind === "rental"
-        ? recordId.toLowerCase()
-        : recordId,
+      ref.provider,
+      ref.kind,
+      canonicalRecordId(ref),
     ]);
     if (identities.has(identity)) return false;
     identities.add(identity);
@@ -284,6 +307,25 @@ export function deduplicateDiscoveryResults(input: unknown): DiscoveryResult[] {
   return deduplicateValidatedResults(DiscoveryResultsSchema.parse(input));
 }
 
+const paginationFields = {
+  returned: z.number().int().min(0).max(50),
+  limit: z.number().int().min(1).max(50),
+  truncated: z.boolean(),
+  mayHaveMore: z.boolean(),
+};
+
+const paginationSchemaBase = z.object(paginationFields).strict();
+function consistentCounts(p: z.infer<typeof paginationSchemaBase>) {
+  return (
+    p.returned <= p.limit &&
+    (p.mayHaveMore || (!p.truncated && p.returned < p.limit))
+  );
+}
+const paginationSchema = paginationSchemaBase.refine(
+  consistentCounts,
+  "Inconsistent rental search count",
+);
+
 export const DiscoveryPageSchema = z
   .object({
     /**
@@ -296,7 +338,9 @@ export const DiscoveryPageSchema = z
     /** Identifies the accepted result set; bumped only when a page is accepted. */
     resultRevision: nonEmpty,
     results: DiscoveryResultsSchema,
-    total: z.number().int().nonnegative(),
+    /** Global count only when known. Bounded tool pages carry source counts separately. */
+    total: z.number().int().nonnegative().nullable(),
+    pagination: paginationSchema.optional(),
     appliedFilters: z.record(z.string(), z.unknown()),
     /** A newer request is in flight; the results on screen are the last safe ones. */
     stale: z.boolean(),
@@ -312,7 +356,21 @@ export const DiscoveryPageSchema = z
   }))
   .superRefine((value, ctx) => {
     // A page cannot report fewer totals than the results it actually carries.
-    if (value.total < value.results.length) {
+    if (value.total === null && !value.pagination) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pagination"],
+        message: "Unknown totals require page metadata",
+      });
+    }
+    if (value.pagination && value.pagination.returned < value.results.length) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pagination", "returned"],
+        message: "Source count cannot be smaller than unique results",
+      });
+    }
+    if (value.total !== null && value.total < value.results.length) {
       ctx.addIssue({
         code: "custom",
         message: "total must be at least the number of results on the page",
@@ -325,7 +383,7 @@ export type DiscoveryPage = z.infer<typeof DiscoveryPageSchema>;
 /** A cheap ceiling before Zod walks the whole tree. */
 export const MAX_PAGE_BYTES = 1_000_000;
 
-export function parseDiscoveryPage(input: unknown): DiscoveryPage {
+function checkPageSize(input: unknown): void {
   let size = 0;
   try {
     // Bytes, not characters: one emoji is four UTF-8 bytes and one JS code unit pair.
@@ -336,6 +394,9 @@ export function parseDiscoveryPage(input: unknown): DiscoveryPage {
   if (size > MAX_PAGE_BYTES) {
     throw new Error(`discovery page is too large: ${size} bytes`);
   }
+}
+export function parseDiscoveryPage(input: unknown): DiscoveryPage {
+  checkPageSize(input);
   return DiscoveryPageSchema.parse(input);
 }
 
@@ -352,10 +413,20 @@ export function parseDiscoveryResult(input: unknown): DiscoveryResult {
 export function acceptPage(
   accepted: DiscoveryPage | undefined,
   input: unknown,
+  latestIssued?: Pick<DiscoveryPage, "searchGeneration" | "requestSeq">,
 ): DiscoveryPage {
   // Validate even typed/forwarded payloads before they enter rendered state.
   const next = parseDiscoveryPage(input);
+  if (
+    latestIssued &&
+    (next.searchGeneration !== latestIssued.searchGeneration ||
+      next.requestSeq !== latestIssued.requestSeq)
+  ) {
+    if (accepted) return accepted;
+    throw new Error("Superseded discovery request");
+  }
   if (!accepted) return next;
+  if (next.resultRevision === accepted.resultRevision) return accepted;
   // A new search always wins: its sequence restarts, so the generation is compared first.
   if (next.searchGeneration !== accepted.searchGeneration) {
     return next.searchGeneration > accepted.searchGeneration ? next : accepted;
@@ -370,7 +441,7 @@ export function acceptPage(
 const numeric = z.union([z.number(), z.string()]);
 
 export const SearchRentalRowSchema = z.object({
-  id: z.string().uuid(),
+  id: rentalId,
   title: nonEmpty,
   description: z.string().nullable(),
   neighborhood: z.string().nullable(),
@@ -455,10 +526,12 @@ function rentalFacts(
     row.neighborhood.trim() !== "" &&
     !UNKNOWN_NEIGHBORHOOD.test(row.neighborhood.trim())
   ) {
-    facts.neighborhood = { value: boundedText(row.neighborhood.trim(), 500) };
+    facts.neighborhood = {
+      value: boundedText(row.neighborhood.trim(), textLimits.neighborhood),
+    };
   }
   if (row.city !== null && row.city.trim() !== "")
-    facts.city = { value: boundedText(row.city.trim(), 500) };
+    facts.city = { value: boundedText(row.city.trim(), textLimits.city) };
 
   const numbers = [
     ["bedrooms", row.bedrooms],
@@ -477,7 +550,9 @@ function rentalFacts(
     facts.petFriendly = { value: row.pet_friendly };
   if (row.description !== null) {
     // A long description must not reject the listing; keep a summary.
-    facts.description = { value: boundedText(row.description, 500) };
+    facts.description = {
+      value: boundedText(row.description, textLimits.description),
+    };
   }
   return facts;
 }
@@ -488,7 +563,11 @@ function rentalSourceUrl(
   report: ReportInvalid,
 ): string | undefined {
   if (row.source_url === null) return undefined;
-  if (HTTPS_ONLY.safeParse(row.source_url).success) return row.source_url;
+  if (
+    row.source_url.length <= 2048 &&
+    HTTPS_ONLY.safeParse(row.source_url).success
+  )
+    return row.source_url;
   report("invalidSourceUrl");
   return undefined;
 }
@@ -572,7 +651,7 @@ export function searchRentalToResult(
   }
   const result: DiscoveryResult = {
     ref,
-    title: boundedText(row.title, 300),
+    title: boundedText(row.title, textLimits.title),
     media,
     photoCount: row.image_paths.filter((path) => path.trim() !== "").length,
     facts: rentalFacts(row, report),
@@ -599,6 +678,14 @@ export function searchRentalToResult(
       .slice(0, 50);
     if (amenities.length > 0) result.amenities = amenities;
   }
+  const truncatedFields = previewTextField.options.filter((key) => {
+    const value = row[key];
+    if (value === null) return false;
+    const text =
+      key === "city" || key === "neighborhood" ? value.trim() : value;
+    return text.length > textLimits[key];
+  });
+  if (truncatedFields.length) result.truncatedFields = truncatedFields;
   const mapped = DiscoveryResultSchema.parse(result);
   emitDiagnostics(diagnostics, options.onDiagnostic);
   return mapped;
@@ -636,24 +723,34 @@ const rentalPreview = SearchRentalRowSchema.pick({
 });
 const rentalPreviewPage = z.object({
   listings: z.array(rentalPreview).max(50),
-  returned: z.number().int().nonnegative(),
-  limit: z.number().int().min(1).max(50),
-  truncated: z.boolean(),
-  mayHaveMore: z.boolean(),
+  ...paginationFields,
+  filters: z
+    .object({
+      neighborhoodSlug: nonEmpty.max(200).nullable(),
+      maxMonthly: z
+        .number()
+        .nonnegative()
+        .max(1_000_000_000_000_000)
+        .nullable(),
+      currency: MONEY_CURRENCIES,
+      minBedrooms: z.number().int().min(0).max(50).nullable(),
+      furnished: z.boolean().nullable(),
+    })
+    .strict(),
 });
 
-/** Keep source pagination separate from deduplicated results. The caller owns filters. */
+type PreviewOptions = {
+  onDiagnostic?: (counts: RentalMappingDiagnostics) => void;
+};
+
+/** Keep source pagination separate from deduplicated results. */
 export function rentalSearchResults(
   input: unknown,
-  options: { onDiagnostic?: (counts: RentalMappingDiagnostics) => void } = {},
+  options: PreviewOptions = {},
 ) {
+  checkPageSize(input);
   const output = rentalPreviewPage.parse(input);
-  if (
-    output.returned !== output.listings.length ||
-    output.returned > output.limit ||
-    ((output.truncated || output.returned === output.limit) &&
-      !output.mayHaveMore)
-  )
+  if (output.returned !== output.listings.length || !consistentCounts(output))
     throw new Error("Inconsistent rental search count");
   // Count malformed fields across all source rows before identity deduplication.
   const counts: RentalMappingDiagnostics = {};
@@ -694,5 +791,35 @@ export function rentalSearchResults(
   const unique = deduplicateDiscoveryResults(results);
   emitDiagnostics(counts, options.onDiagnostic);
   const { returned, limit, truncated, mayHaveMore } = output;
-  return { results: unique, returned, limit, truncated, mayHaveMore };
+  return {
+    results: unique,
+    returned,
+    limit,
+    truncated,
+    mayHaveMore,
+    appliedFilters: output.filters,
+  };
+}
+
+/** Use request metadata from the workspace, never from an untrusted tool response. */
+export function rentalSearchPage(
+  input: unknown,
+  context: Pick<
+    DiscoveryPage,
+    "searchGeneration" | "requestSeq" | "resultRevision" | "asOf"
+  >,
+  options: PreviewOptions = {},
+): DiscoveryPage {
+  const { results, appliedFilters, ...pagination } = rentalSearchResults(
+    input,
+    options,
+  );
+  return parseDiscoveryPage({
+    ...context,
+    results,
+    appliedFilters,
+    pagination,
+    total: null,
+    stale: false,
+  });
 }
