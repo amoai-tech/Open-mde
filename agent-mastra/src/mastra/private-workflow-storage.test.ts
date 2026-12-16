@@ -7,6 +7,7 @@ import {
   openPrivateWorkflowStorage,
   privateWorkflowPool,
   privateWorkflowTarget,
+  WORKFLOW_SCHEMA_ADAPTER_VERSION,
 } from "./private-workflow-storage";
 
 const runtimeUrl =
@@ -228,4 +229,13 @@ test("Supabase target is explicit and limited to the new project", async () => {
     privateWorkflowPool({ MDE_MASTRA_STORAGE_URL: direct }, "runtime"),
   ).toThrow();
   expect(await openPrivateWorkflowStorage(env)).toBeUndefined();
+});
+
+test("review storage compatibility contract on adapter upgrades", async () => {
+  const manifest = await Bun.file(
+    new URL("../../package.json", import.meta.url),
+  ).json();
+  expect(manifest.dependencies["@mastra/pg"]).toBe(
+    WORKFLOW_SCHEMA_ADAPTER_VERSION,
+  );
 });
