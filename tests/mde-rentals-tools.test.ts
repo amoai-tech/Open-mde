@@ -21,6 +21,8 @@ import {
   type SearchRentalRow,
 } from "../examples/mde/rentals/db";
 
+const LISTING_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+
 test("real rental search output matches discovery without private storage keys", async () => {
   const search = (row: SearchRentalRow) =>
     createRentalTools({
@@ -102,7 +104,6 @@ test("real rental search output matches discovery without private storage keys",
   }
 });
 
-const LISTING_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 function rentalRow(overrides: Partial<SearchRentalRow> = {}): SearchRentalRow {
   return {
     id: LISTING_ID,

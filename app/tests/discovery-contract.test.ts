@@ -1025,7 +1025,7 @@ test("shortened listing fields are explicitly marked", () => {
   expect(searchRentalToResult(row, {}).truncatedFields).toBeUndefined();
 });
 
-test("newer replies cannot reuse a result revision or supersede a newer pending request", () => {
+test("same-revision replies advance the watermark without superseding newer pending requests", () => {
   const old = pageWith(1, "r1", "old");
   const advanced = acceptPage(old, pageWith(3, "r1", "reused"));
   expect(advanced.requestSeq).toBe(3);
@@ -1064,5 +1064,5 @@ test("same revision refreshes page metadata without replacing results", () => {
 test("same revision cannot combine inconsistent counts with retained results", () => {
   const old = pageWith(1, "r1", "old");
   const next = page({ requestSeq: 3, resultRevision: "r1" });
-  expect(() => acceptPage(old, next)).toThrow();
+  expect(() => acceptPage(old, next)).toThrow(/total must be at least/);
 });
