@@ -12,6 +12,7 @@ import {
  * no placeholder page. Restaurants and Explore join this list when their owners enable them.
  */
 export const MDE_TENANT_ID = "mde";
+export const SEARCH_RENTALS_TOOL = "searchRentals";
 
 export function isDiscoveryEnabled(
   tenantId: string,
