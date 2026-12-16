@@ -1373,7 +1373,9 @@ function decideSuite(
   const inEveryEngine = (covered: { has: (file: string) => boolean }) => ({
     has: (file: string) =>
       covered.has(file) &&
-      (webkitRuns || !asksForWebKit(file) || isolatedCoveredInWebKit(file)),
+      (isolatedByLoad.has(file)
+        ? isolatedCoveredInWebKit(file)
+        : webkitRuns || !asksForWebKit(file)),
   });
   const coveredByRunning = inEveryEngine(
     runningJobs.length > 0

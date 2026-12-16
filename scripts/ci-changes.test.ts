@@ -1374,17 +1374,38 @@ describe("a pull request push", () => {
 
   test("a changed load-isolated WebKit test is covered by the soak WebKit step", () => {
     const file = "app/tests/long-turn-reopen.test.tsx";
+    const files = {
+      [file]:
+        "process.env.OPENBOT_APP_BROWSER; process.env.OPENBOT_APP_ENGINES",
+      ".github/workflows/ci.yml": readTracked(
+        ".github/workflows/ci.yml",
+      ) as string,
+    };
     const decision = decide(
       "ci",
       PR,
       deps({
         passed: { c2: ALL_CI },
         changes: { c2: ["app/src/main.tsx", file] },
+        files,
       }),
     );
     expect(decision.run.app_browser_webkit).toBe(true);
     expect(decision.browserTests).toEqual([]);
     expect(decision.webkitTests).toEqual([]);
+    // The soak job is not scheduled for a test-only change; the file must then run in changed files.
+    const testOnly = decide(
+      "ci",
+      WEBKIT_PR,
+      deps({
+        passed: { c2: ALL_CI },
+        changes: { c2: [file] },
+        files,
+      }),
+    );
+    expect(testOnly.run.app_browser_webkit).toBe(false);
+    expect(testOnly.browserTests).toContain(file);
+    expect(testOnly.webkitTests).toContain(file);
   });
 
   test("without a WebKit label, a changed WebKit test the Chromium-only list runs still runs in WebKit", () => {

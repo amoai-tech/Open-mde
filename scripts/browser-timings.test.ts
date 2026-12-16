@@ -235,15 +235,24 @@ describe("ci.yml's cross-browser shards", () => {
         readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
       ) as { jobs: Record<string, { steps?: { run?: string }[] }> }
     ).jobs["app-browser-soak"];
-    const runs = (soakJob?.steps ?? [])
-      .map((step) => step.run ?? "")
-      .join("\n");
-    expect(runs).toContain(
+    const webkitRun =
+      (soakJob?.steps ?? []).find((step) =>
+        step.run?.includes(
+          `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
+        ),
+      )?.run ?? "";
+    expect(webkitRun).toContain(
       `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
     );
-    expect(runs).toContain("--env OPENBOT_APP_ENGINES=webkit");
-    expect(runs).toContain("--max-concurrency=1");
-    expect(runs).not.toContain("--parallel=1");
+    expect(webkitRun).toContain("--env OPENBOT_APP_ENGINES=webkit");
+    expect(webkitRun).toContain("--max-concurrency=1");
+    expect(webkitRun).not.toContain("--parallel=1");
+    const chromiumRun =
+      (soakJob?.steps ?? []).find((step) =>
+        step.run?.includes(discoveryLine("app-browser-soak")),
+      )?.run ?? "";
+    expect(chromiumRun).toContain("--max-concurrency=1");
+    expect(chromiumRun).not.toContain("--parallel=1");
   });
 
   for (const engine of ENGINES)
