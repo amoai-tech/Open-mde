@@ -93,10 +93,13 @@ workflow_rows() {
     sql -Atc "select (to_jsonb(t)-'step_graph')::text from mastra_private.$table t order by 1"
   done
 }
+# Convert the actual v2 graph to the legacy header representation before removing the column.
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_runs where jsonb_typeof(step_graph)='array' and step_graph <> '[]'::jsonb")" -gt 0
+sql -c "update mastra_private.mastra_workflow_runs set header=jsonb_set(header,'{serializedStepGraph}',step_graph) where step_graph is not null" >/dev/null
 workflow_rows > "$scratch/upgrade-before.rows"
 test -s "$scratch/upgrade-before.rows"
 sql -c 'alter table mastra_private.mastra_workflow_runs drop column step_graph' >/dev/null
-run scripts/private-workflow-recovery.ts reject-boundary
+run scripts/private-workflow-recovery.ts reject-upgrade
 run scripts/private-workflow-init.ts
 workflow_rows > "$scratch/upgrade-after.rows"
 diff -u "$scratch/upgrade-before.rows" "$scratch/upgrade-after.rows"

@@ -96,7 +96,7 @@ The existing viewing SQL probe independently tests the canonical transaction and
 
 ## References
 
-- [Pinned upstream Core 1.87.0 and PostgreSQL domain source](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.87.0/stores/pg) — inspect adapter initialization and actual package peer constraints.
+- [Pinned upstream Core 1.89.0 and PostgreSQL domain source](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.89.0/stores/pg) — inspect adapter initialization and actual package peer constraints.
 - [Mastra composite storage](https://mastra.ai/reference/storage/composite) — individual domains, no default fallback and separate initialization.
 - [Suspend and resume](https://mastra.ai/docs/workflows/suspend-and-resume) — create a run by original run ID and resume its suspended step.
 - [PostgreSQL adapter](https://mastra.ai/integrations/databases/postgresql) — verified pool, schema, disableInit.

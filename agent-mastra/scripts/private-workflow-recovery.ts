@@ -29,14 +29,17 @@ const workflow = createWorkflow({
   id: "private-recovery-probe",
   inputSchema: input,
   outputSchema: input,
+  options: { storageVersion: 2 },
 })
   .then(checkpoint)
   .commit();
 const mode = process.argv[2];
-if (mode === "reject-boundary") {
+if (mode === "reject-boundary" || mode === "reject-upgrade") {
   await assert.rejects(
     openPrivateWorkflowStorage(),
-    /Private Mastra workflow storage is unavailable or unsafe/,
+    mode === "reject-upgrade"
+      ? /Private Mastra storage requires owner initialization/
+      : /Private Mastra workflow storage is unavailable or unsafe/,
   );
   console.log("Unsafe runtime boundary rejected");
   process.exit(0);

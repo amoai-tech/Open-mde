@@ -37,7 +37,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 ## Engineering quick start
 
 1. Read [AGENTS.md](../../AGENTS.md), the exact Linear task and [developer skills](../../.claude/skills/INDEX.md); inspect the current checkout and existing worktree. See [local quick start](../../README.md#mde-local-quick-start) and [tenant configuration](../../examples/mde/README.md).
-2. Verify the pinned OpenBot source/image and Mastra lockfile (reviewed Core 1.87.0 / CLI 1.41.0); consult the [dependency audit](roadmap.md). The December 6 catalog distinguishes the v1.2.7 MDE pin from upstream v1.2.12. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
+2. Verify the pinned OpenBot source/image and Mastra lockfile (reviewed Core 1.89.0 / CLI 1.43.0); consult the [dependency audit](roadmap.md). The December 6 catalog distinguishes the v1.2.7 MDE pin from upstream v1.2.12. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
 3. Keep one native identity, one stable business profile, one canonical service per action and separate native operational data, Intelligence history, business Supabase and optional private workflow storage. Follow [business schema workflow](../../supabase/README.md) and [activation runbook](../../supabase/activation.md).
 4. Prove Rentals: search → compare → confirm viewing → atomic lead/showing → assigned broker → customer status. No commercial development gates; retain actor authorization, consent, RLS, provenance and idempotency.
 5. Run focused tests, applicable CI, real authenticated browser/API/DB checks and recovery. Preserve Fintech and legacy app; no public launch without explicit owner authorization.
