@@ -283,6 +283,7 @@ export const CI_RULES: Rule[] = [
     reads: (path) =>
       matcher(
         "agent-mastra/**",
+        "shared/authority-kernel.ts",
         "shared/listen-port.ts",
         "shared/model-pass.ts",
         "shared/model-providers.ts",

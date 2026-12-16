@@ -3401,3 +3401,8 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 });
+
+test("the Mastra Docker rule watches the shared authority kernel", () => {
+  const rule = CI_RULES.find((rule) => rule.output === "mde_mastra_docker");
+  expect(rule?.reads("shared/authority-kernel.ts")).toBe(true);
+});
