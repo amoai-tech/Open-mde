@@ -114,10 +114,15 @@ const openRecord = () =>
   document.querySelector("[data-record]")?.getAttribute("data-record");
 
 test("filters, sort and the chosen record round-trip through the address", async () => {
-  const href = "/rentals?max=3500000&selected=mde:rental:sample-rental-1";
+  const href =
+    "/rentals?max=3500000&selected=mde:rental:00000000-0000-4000-8000-000000000001";
   const { router, contexts } = mount(href);
 
-  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-1"));
+  await waitFor(() =>
+    expect(openRecord()).toBe(
+      "mde:rental:00000000-0000-4000-8000-000000000001",
+    ),
+  );
   // 3.8M is over the limit; an unknown price stays, since it is not known to be over.
   const selectedRow = document.querySelector('button[aria-current="true"]');
   expect(selectedRow?.textContent).toContain("Sample loft in Laureles");
@@ -136,14 +141,18 @@ test("filters, sort and the chosen record round-trip through the address", async
   expect(router.state.location.search).toEqual({
     max: 3_500_000,
     sort: "price-desc",
-    selected: "mde:rental:sample-rental-1",
+    selected: "mde:rental:00000000-0000-4000-8000-000000000001",
   });
 
   // A reload of that address opens the same record, with the same safe page context.
   const reloaded = router.state.location.href;
   cleanup();
   const again = mount(reloaded);
-  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-1"));
+  await waitFor(() =>
+    expect(openRecord()).toBe(
+      "mde:rental:00000000-0000-4000-8000-000000000001",
+    ),
+  );
   for (const seen of [contexts, again.contexts]) {
     expect(JSON.parse(seen.at(-1)?.value ?? "{}")).toEqual({
       domain: "rentals",
@@ -152,7 +161,7 @@ test("filters, sort and the chosen record round-trip through the address", async
       selected: {
         provider: "mde",
         kind: "rental",
-        recordId: "sample-rental-1",
+        recordId: "00000000-0000-4000-8000-000000000001",
       },
     });
   }
@@ -166,9 +175,13 @@ test("two records with the same title select by id, and Escape closes", async ()
   expect(rows).toHaveLength(2);
 
   fireEvent.click(rows[1] as HTMLElement);
-  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-2"));
+  await waitFor(() =>
+    expect(openRecord()).toBe(
+      "mde:rental:00000000-0000-4000-8000-000000000002",
+    ),
+  );
   expect(router.state.location.search).toEqual({
-    selected: "mde:rental:sample-rental-2",
+    selected: "mde:rental:00000000-0000-4000-8000-000000000002",
   });
   expect(screen.body.getAllByText(/3,800,000/).length).toBeGreaterThan(0);
 
@@ -182,9 +195,13 @@ test("a chosen record the results don't hold is dropped, and Ask MDE is not told
 
   // Open, then a lower max filters it out: the pane closes and the address forgets it.
   const { router, contexts } = mount(
-    "/rentals?selected=mde:rental:sample-rental-2",
+    "/rentals?selected=mde:rental:00000000-0000-4000-8000-000000000002",
   );
-  await waitFor(() => expect(openRecord()).toBe("mde:rental:sample-rental-2"));
+  await waitFor(() =>
+    expect(openRecord()).toBe(
+      "mde:rental:00000000-0000-4000-8000-000000000002",
+    ),
+  );
   await act(() =>
     router.navigate({
       to: ".",

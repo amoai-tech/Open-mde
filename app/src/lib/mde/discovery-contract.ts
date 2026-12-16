@@ -430,6 +430,15 @@ export type RentalMappingDiagnostics = Partial<
     number
   >
 >;
+function emitDiagnostics(
+  counts: RentalMappingDiagnostics,
+  onDiagnostic?: (counts: RentalMappingDiagnostics) => void,
+) {
+  if (!Object.keys(counts).length) return;
+  if (onDiagnostic) onDiagnostic(counts);
+  else console.warn("mde.discovery.invalid_fields", counts);
+}
+
 type ReportInvalid = (
   field: keyof RentalMappingDiagnostics,
   count?: number,
@@ -591,10 +600,7 @@ export function searchRentalToResult(
     if (amenities.length > 0) result.amenities = amenities;
   }
   const mapped = DiscoveryResultSchema.parse(result);
-  if (Object.keys(diagnostics).length > 0) {
-    if (options.onDiagnostic) options.onDiagnostic(diagnostics);
-    else console.warn("mde.discovery.invalid_fields", diagnostics);
-  }
+  emitDiagnostics(diagnostics, options.onDiagnostic);
   return mapped;
 }
 
@@ -637,7 +643,10 @@ const rentalPreviewPage = z.object({
 });
 
 /** The caller retains pagination flags and filters. Never infer a global total. */
-export function rentalSearchResults(input: unknown): DiscoveryResult[] {
+export function rentalSearchResults(
+  input: unknown,
+  options: { onDiagnostic?: (counts: RentalMappingDiagnostics) => void } = {},
+): DiscoveryResult[] {
   const output = rentalPreviewPage.parse(input);
   if (
     output.returned !== output.listings.length ||
@@ -646,6 +655,15 @@ export function rentalSearchResults(input: unknown): DiscoveryResult[] {
       !output.mayHaveMore)
   )
     throw new Error("Inconsistent rental search count");
+  // Count malformed fields across all source rows before identity deduplication.
+  const counts: RentalMappingDiagnostics = {};
+  const collect = (event: RentalMappingDiagnostics) => {
+    for (const field of Object.keys(
+      event,
+    ) as (keyof RentalMappingDiagnostics)[]) {
+      counts[field] = (counts[field] ?? 0) + (event[field] ?? 0);
+    }
+  };
   const results = output.listings.map((item) => {
     if (
       item.ref.provider !== "mde" ||
@@ -667,11 +685,13 @@ export function rentalSearchResults(input: unknown): DiscoveryResult[] {
       image_paths: [],
       updated_at: item.updatedAt,
     });
-    const result = searchRentalToResult(row, {});
+    const result = searchRentalToResult(row, { onDiagnostic: collect });
     result.photoCount = item.photoCount;
     if (item.amenitiesTruncated || item.amenities.length > 50)
       result.facts.amenitiesTruncated = { value: true };
     return result;
   });
-  return deduplicateDiscoveryResults(results);
+  const unique = deduplicateDiscoveryResults(results);
+  emitDiagnostics(counts, options.onDiagnostic);
+  return unique;
 }

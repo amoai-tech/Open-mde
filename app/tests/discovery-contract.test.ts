@@ -922,3 +922,27 @@ test("preview preserves order and incomplete amenities without forwarding privat
     }),
   ).toThrow();
 });
+
+test("rental previews report one value-free diagnostic per page and ignore missing facts", () => {
+  const listing = RENTAL_TOOL_SEARCH_OUTPUT.listings[0];
+  const diagnostics: unknown[] = [];
+  const onDiagnostic = (event: unknown) => diagnostics.push(event);
+  const invalid = { ...listing, sourceUrl: "http://invalid.example/private" };
+  const page = {
+    ...RENTAL_TOOL_SEARCH_OUTPUT,
+    returned: 2,
+    listings: [invalid, { ...invalid, priceMonthly: -1 }],
+  };
+  expect(rentalSearchResults(page, { onDiagnostic })).toHaveLength(1);
+  expect(diagnostics).toEqual([{ invalidSourceUrl: 2, invalidPrice: 1 }]);
+  rentalSearchResults(
+    {
+      ...RENTAL_TOOL_SEARCH_OUTPUT,
+      listings: [
+        { ...listing, sourceUrl: null, priceMonthly: null, location: null },
+      ],
+    },
+    { onDiagnostic },
+  );
+  expect(diagnostics).toHaveLength(1);
+});
