@@ -1,0 +1,14 @@
+tests/mde-profile-postgres.integration.test.ts
+  h_19419f0c5aa8e2 296-297,334-338,556-575,577-587
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2cf5bfbec296447826280a618d4d526620eb924a",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
