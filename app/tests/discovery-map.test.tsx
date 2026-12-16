@@ -61,11 +61,12 @@ function mapsFixture() {
     Maps.APILoadingStatus.LOADED,
   );
   // Simulate a map whose provider default registry is not available to the parent.
-  spyOn(Maps, "useMap").mockImplementation(() =>
-    useContext(MapContext)
+  function useFixtureMap() {
+    return useContext(MapContext)
       ? (map as unknown as ReturnType<typeof Maps.useMap>)
-      : null,
-  );
+      : null;
+  }
+  spyOn(Maps, "useMap").mockImplementation(useFixtureMap);
   spyOn(Maps, "Map").mockImplementation(({ children, onTilesLoaded }) => {
     tiles = () =>
       onTilesLoaded?.({} as Parameters<NonNullable<typeof onTilesLoaded>>[0]);

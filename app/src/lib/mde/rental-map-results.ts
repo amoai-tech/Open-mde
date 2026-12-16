@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  COORDINATE_PRECISIONS,
   type DiscoveryResult,
   DiscoveryResultSchema,
   GeoPointSchema,
@@ -12,7 +13,7 @@ import {
 const location = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  accuracy: z.literal("unknown"),
+  accuracy: z.enum(COORDINATE_PRECISIONS),
 });
 const listing = z.object({
   listingId: z.guid(),

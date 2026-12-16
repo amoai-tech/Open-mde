@@ -41,7 +41,7 @@ test("invalid, partial and invented accuracy coordinates remain unmapped", () =>
     response(
       row(1, { ...point, latitude: 91 }),
       row(2, { latitude: 6.2 }),
-      row(3, { ...point, accuracy: "exact" }),
+      row(3, { ...point, accuracy: "invented" }),
       row(4, { ...point, longitude: "−75.59" }),
     ),
   )?.results;
@@ -156,3 +156,15 @@ test("oversized encoded result emits a diagnostic without payload data", () => {
     warn.mockRestore();
   }
 });
+
+test.each(["exact", "street", "neighborhood", "unknown"] as const)(
+  "preserves canonical source precision %s",
+  (accuracy) => {
+    const result = rentalMapResults(response(row(1, { ...point, accuracy })));
+    expect(result?.results[0]?.location?.value).toEqual({
+      lat: 6.245,
+      lng: -75.59,
+      precision: accuracy,
+    });
+  },
+);

@@ -163,13 +163,11 @@ function useTileStatus() {
   if (tilesLoaded) message = "Google Maps";
   else if (timedOut)
     message = "Map unavailable for now. Use the location list below.";
-  return {
-    message,
-    tilesReady: () => {
-      setTilesLoaded(true);
-      setTimedOut(false);
-    },
-  };
+  const tilesReady = useCallback(() => {
+    setTilesLoaded(true);
+    setTimedOut(false);
+  }, []);
+  return { message, tilesReady };
 }
 
 function MapCanvas({
