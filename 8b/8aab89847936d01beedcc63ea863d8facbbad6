@@ -1,0 +1,20 @@
+app/src/components/maps/discovery-map.tsx
+  h_19419f0c5aa8e2 166-170
+app/src/lib/mde/rental-map-results.ts
+  h_19419f0c5aa8e2 3,16
+app/tests/discovery-map.test.tsx
+  h_19419f0c5aa8e2 64-65,67-69
+app/tests/rental-map-results.test.ts
+  h_19419f0c5aa8e2 44,159-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b8aab89847936d01beedcc63ea863d8facbbad6",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
