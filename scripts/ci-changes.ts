@@ -1369,7 +1369,7 @@ function decideSuite(
   // runs WebKit (ci.yml, ISOLATED_BY_LOAD).
   const isolatedByLoad = new Set(isolatedByLoadFiles());
   const isolatedCoveredInWebKit = (file: string) =>
-    run.app_browser_webkit === true && isolatedByLoad.has(file);
+    run.app_browser_webkit && isolatedByLoad.has(file);
   const inEveryEngine = (covered: { has: (file: string) => boolean }) => ({
     has: (file: string) =>
       covered.has(file) &&

@@ -208,7 +208,7 @@ describe("ci.yml's cross-browser shards", () => {
       ) as { jobs: Record<string, { steps?: Step[] }> }
     ).jobs["app-browser-soak"];
     expect(
-      soakJob?.steps?.some((step) =>
+      soakJob.steps?.some((step) =>
         step.run?.includes(discoveryLine("app-browser-soak")),
       ),
     ).toBe(true);
@@ -236,7 +236,7 @@ describe("ci.yml's cross-browser shards", () => {
       ) as { jobs: Record<string, { steps?: { run?: string }[] }> }
     ).jobs["app-browser-soak"];
     const webkitRun =
-      (soakJob?.steps ?? []).find((step) =>
+      (soakJob.steps ?? []).find((step) =>
         step.run?.includes(
           `bun scripts/browser-files.ts ${ISOLATED_BY_LOAD_SELECTOR}`,
         ),
@@ -248,7 +248,7 @@ describe("ci.yml's cross-browser shards", () => {
     expect(webkitRun).toContain("--max-concurrency=1");
     expect(webkitRun).not.toContain("--parallel=1");
     const chromiumRun =
-      (soakJob?.steps ?? []).find((step) =>
+      (soakJob.steps ?? []).find((step) =>
         step.run?.includes(discoveryLine("app-browser-soak")),
       )?.run ?? "";
     expect(chromiumRun).toContain("--max-concurrency=1");
