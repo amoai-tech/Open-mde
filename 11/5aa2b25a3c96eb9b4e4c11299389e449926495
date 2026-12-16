@@ -1,0 +1,20 @@
+agent-mastra/scripts/private-workflow-recovery.ts
+  h_19419f0c5aa8e2 15-16,33
+docs/mde/mastra-plan.md
+  h_19419f0c5aa8e2 24,326
+docs/mde/plan.md
+  h_19419f0c5aa8e2 33,148
+scripts/mde-mastra-storage-smoke.sh
+  h_19419f0c5aa8e2 86,113-119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "115aa2b25a3c96eb9b4e4c11299389e449926495",
+  "prompts": {},
+  "humans": {
+    "h_19419f0c5aa8e2": {
+      "author": "S K <it@socialmediaville.ca>"
+    }
+  }
+}
