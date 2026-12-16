@@ -4,6 +4,7 @@ import {
   DiscoveryPageSchema,
   deduplicateDiscoveryResults,
   parseDiscoveryPage,
+  rentalSearchResults,
   SearchRentalRowSchema,
   searchRentalToResult,
 } from "../src/lib/mde/discovery-contract";
@@ -844,7 +845,7 @@ describe("audited photo count and data quality", () => {
   });
 });
 
-test("shared RPC fixture agrees with the pinned PR #78 wire snapshot", () => {
+test("shared RPC fixture agrees with the rental search preview", () => {
   const mapped = searchRentalToResult(
     SearchRentalRowSchema.parse(RENTAL_RPC_ROW),
     {},
@@ -887,4 +888,37 @@ test("producer deduplication boundary validates malformed records before dedupli
       { ...mapped, ref: { ...mapped.ref, recordId: null } },
     ]),
   ).toThrow("recordId");
+});
+
+test("preview preserves order and incomplete amenities without forwarding private fields", () => {
+  const first = RENTAL_TOOL_SEARCH_OUTPUT.listings[0];
+  const id = "8f1a6f3e-0000-4000-8000-000000000002";
+  const second = {
+    ...first,
+    listingId: id,
+    ref: { ...first.ref, recordId: id },
+    image_paths: ["private/key"],
+    updatedAt: null,
+    amenitiesTruncated: true,
+  };
+  const input = {
+    ...RENTAL_TOOL_SEARCH_OUTPUT,
+    returned: 2,
+    listings: [first, second],
+  };
+  const results = rentalSearchResults(input);
+  expect(results.map((item) => item.ref.recordId)).toEqual([
+    first.listingId,
+    id,
+  ]);
+  expect(results[1].facts.amenitiesTruncated).toEqual({ value: true });
+  expect(results[1].imagePaths).toBeUndefined();
+  expect(results[1].ref.recordVersion).toBeUndefined();
+  expect(() => rentalSearchResults({ ...input, truncated: true })).toThrow();
+  expect(() =>
+    rentalSearchResults({
+      ...input,
+      listings: [first, { ...first, photoCount: -1 }],
+    }),
+  ).toThrow();
 });

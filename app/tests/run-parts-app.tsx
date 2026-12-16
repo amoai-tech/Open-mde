@@ -39,6 +39,46 @@ import { settleReactWork } from "./settle-react-work";
  * server: by default a short reply.
  */
 
+import { storedPage } from "./stored-thread";
+import { STATE_PART_MIN_CHARS } from "@openbot/shared/run-parts";
+
+export { storedPage };
+
+/**
+ * Which of a stock LangGraph state's four copies of the run's tools and context are large enough to
+ * go by reference (`STATE_PART_MIN_CHARS`), in the order the page holds them. The tools always are;
+ * the context is only while it carries a guide, which since the drawing guidance is read on request
+ * (the speed build, 12 Dec 2026) it may not.
+ */
+export function largePaths(state: unknown): string[][] {
+  return STOCK_COPIES.filter(
+    (path) => copyLength(state, path) >= STATE_PART_MIN_CHARS,
+  );
+}
+
+/** How much of those copies is too small to go by reference, and rides in the state as it is. */
+export function smallPiecesLength(state: unknown): number {
+  return STOCK_COPIES.map((path) => copyLength(state, path))
+    .filter((length) => length < STATE_PART_MIN_CHARS)
+    .reduce((sum, length) => sum + length, 0);
+}
+
+/** The four places a stock LangGraph state keeps the run's tools and context. */
+const STOCK_COPIES = [
+  ["ag-ui", "context"],
+  ["ag-ui", "tools"],
+  ["copilotkit", "actions"],
+  ["copilotkit", "context"],
+];
+
+function copyLength(state: unknown, path: string[]): number {
+  const value = path.reduce<unknown>(
+    (at, key) => (at as Record<string, unknown> | undefined)?.[key],
+    state,
+  );
+  return (JSON.stringify(value) ?? "").length;
+}
+
 export const BOT = "run-parts-bot";
 const channel: AgentChannel = {
   id: "run-parts-channel",
@@ -93,6 +133,12 @@ class QuietSocket {
 }
 
 export const runs: SentRun[] = [];
+
+/** What the conversation's thread holds, in the store's dialect; empty unless a test fills it. */
+export const storedThread: Record<string, unknown>[] = [];
+/** Each read of the thread's messages, as asked. */
+export const threadReads: URLSearchParams[] = [];
+
 /** Every join of the conversation the app sends (`agent/<id>/connect`), as it left. */
 export const joins: SentRun[] = [];
 
@@ -202,8 +248,10 @@ export function setUpApp() {
         runs.push(run);
         return answerRun(run);
       }
-      if (url.pathname.match(/\/threads\/[^/]+\/messages$/))
-        return NativeResponse.json({ messages: [] });
+      if (url.pathname.match(/\/threads\/[^/]+\/messages$/)) {
+        threadReads.push(url.searchParams);
+        return NativeResponse.json(storedPage(storedThread, url.searchParams));
+      }
       const bots = answerBotsList(url, init, { visible: [] });
       if (bots) return bots;
       if (/^\/api\/plugins\/for\/[^/]+$/.test(url.pathname))
@@ -238,11 +286,13 @@ export async function tearDownApp() {
 export async function openConversation(options: {
   runPartsByReference: boolean | undefined;
   runStateByReference?: boolean;
+  runHistoryByReference?: boolean;
 }) {
   cleanup();
   queryClient.clear();
   runs.length = 0;
   joins.length = 0;
+  threadReads.length = 0;
   queryClient.setQueryData(deploymentKeys.capabilities(), {
     generativeUi: true,
     selfHostBanner: false,
@@ -253,6 +303,9 @@ export async function openConversation(options: {
     ...(options.runStateByReference === undefined
       ? {}
       : { runStateByReference: options.runStateByReference }),
+    ...(options.runHistoryByReference === undefined
+      ? {}
+      : { runHistoryByReference: options.runHistoryByReference }),
   } as never);
   const view = render(
     <QueryClientProvider client={queryClient}>

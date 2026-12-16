@@ -6,6 +6,7 @@ import { getDownloadArtifactAssetUrl } from "@/lib/api/generated/artifacts/artif
 import type { ArtifactThumbnail } from "@/lib/api/generated/model";
 import { organizationId } from "@/lib/api/request";
 import { useArtifactBridge } from "@/lib/artifacts/bridge";
+import { useFrameAddress } from "@/lib/artifacts/frame-address";
 import type { SourceFile } from "@/lib/artifacts/source";
 import { SourceView } from "./artifact-preview";
 
@@ -25,7 +26,7 @@ const SCREEN_HEIGHT = 720;
  *   viewer uses (never `allow-same-origin`), loaded lazily, out of reach of the pointer and the
  *   keyboard. Its bridge gives it the app's theme and nothing else. When the picture arrives, it
  *   takes the frame's place once it has loaded.
- * - With neither (no artifacts host here), the page's own source.
+ * - With neither a picture nor a usable frame address (including a refused fresh read), the page's own already-read source.
  */
 export function PageGlimpse({
   artifactId,
@@ -43,25 +44,31 @@ export function PageGlimpse({
   files: readonly SourceFile[];
 }) {
   const dark = useDarkMode();
-  // The frame keeps the address it first loaded: a read again for the picture brings a new ticket,
-  // and a new address would load the page again.
-  const [frameUrl] = useState(contentUrl);
   // Running before the picture came: it runs on until the picture has loaded over it.
   const [ranFirst] = useState(!thumbnail);
   const [shown, setShown] = useState(false);
   const [broken, setBroken] = useState(false);
   const picture =
     thumbnail && !broken ? (dark ? thumbnail.dark : thumbnail.light) : null;
-  const live = frameUrl ?? contentUrl;
+  // Whether there is an artifacts host to run the page from; the address itself is read fresh by the
+  // frame (`useFrameAddress`), since the one in the cached version read may have run out.
+  const live = Boolean(contentUrl);
 
+  const source = (
+    <div className="absolute inset-0 [&_[data-mode=thumbnail]]:h-full [&_[data-mode=thumbnail]]:rounded-none [&_[data-mode=thumbnail]]:ring-0">
+      <ScaledThumbnail kind="page" width={720}>
+        <SourceView files={files.slice(0, 1)} />
+      </ScaledThumbnail>
+    </div>
+  );
   return (
     <FittedScreen>
       {live && (!picture || (ranFirst && !shown)) ? (
         <LiveFrame
           artifactId={artifactId}
-          src={live}
           title={title}
           version={version}
+          fallback={picture ? null : source}
         />
       ) : null}
       {picture ? (
@@ -83,13 +90,7 @@ export function PageGlimpse({
           width={thumbnail?.width}
         />
       ) : null}
-      {!live && !picture ? (
-        <div className="absolute inset-0 [&_[data-mode=thumbnail]]:h-full [&_[data-mode=thumbnail]]:rounded-none [&_[data-mode=thumbnail]]:ring-0">
-          <ScaledThumbnail kind="page" width={720}>
-            <SourceView files={files.slice(0, 1)} />
-          </ScaledThumbnail>
-        </div>
-      ) : null}
+      {!live && !picture ? source : null}
     </FittedScreen>
   );
 }
@@ -126,8 +127,36 @@ function FittedScreen({ children }: { children: ReactNode }) {
   );
 }
 
-/** The page running at a 1280 by 720 screen, scaled to the screen's box. */
+/**
+ * The page at an address good now (`useFrameAddress`), kept for the frame's life: a read again for
+ * the picture brings a new ticket, and a new address would load the page again.
+ */
 function LiveFrame({
+  artifactId,
+  version,
+  title,
+  fallback,
+}: {
+  artifactId: string;
+  version: number;
+  title: string;
+  fallback: ReactNode;
+}) {
+  const address = useFrameAddress(artifactId, version);
+  if (address === null) return fallback;
+  if (address === undefined) return null;
+  return (
+    <ScaledFrame
+      artifactId={artifactId}
+      src={address}
+      title={title}
+      version={version}
+    />
+  );
+}
+
+/** The page running at a 1280 by 720 screen, scaled to the screen's box. */
+function ScaledFrame({
   artifactId,
   version,
   title,

@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { formatDate } from "@openbot/shared/time-text";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useMutationState,
+  useQuery,
+} from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { TeamPage } from "@/components/edition/for-a-team";
@@ -19,7 +25,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import {
   Item,
   ItemActions,
@@ -27,6 +32,7 @@ import {
   ItemDescription,
   ItemTitle,
 } from "@/components/ui/item";
+import { SearchInput } from "@/components/ui/search-input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { currentUserQueryOptions } from "@/lib/auth/queries";
@@ -37,15 +43,17 @@ import { failureSaid, loadFailure } from "@/lib/load-failure";
 import { useCurrentOrganizationId } from "@/lib/organizations/current";
 import { useOrganizationChoices } from "@/lib/organizations/queries";
 import {
+  setPersonAccessMutationKey,
   setPersonAccessMutationOptions,
+  setPersonRoleMutationKey,
   setPersonRoleMutationOptions,
 } from "@/lib/people/mutations";
 import { type Person, peopleListQueryOptions } from "@/lib/people/queries";
 import {
   createWindowsMachineMutationOptions,
-  type WindowsComputerMachine,
   windowsMachinesQueryOptions,
 } from "@/lib/windows-computer/machines";
+import { windowsMachineSaid } from "@/lib/windows-computer/words";
 import { queryClient } from "@/query-client";
 
 export const Route = createFileRoute("/_authed/admin/people")({
@@ -71,7 +79,7 @@ function describe(person: Person, organization: string | undefined): string {
     .map((provider) => PROVIDER_NAMES[provider] ?? provider)
     .join(", ");
   const when = person.lastSignedInAt
-    ? `last signed in ${new Date(person.lastSignedInAt).toLocaleDateString()}`
+    ? `last signed in ${formatDate(person.lastSignedInAt)}`
     : "never signed in";
 
   if (person.revoked)
@@ -104,26 +112,6 @@ function ownerHint(
   return "Owners are always admins.";
 }
 
-/** Where a person's Windows computer is, in the words a row says it in. */
-function windowsComputerSaid(machine: WindowsComputerMachine): string {
-  switch (machine.state) {
-    case "creating":
-      return "Creating…";
-    case "ready":
-      return "Ready";
-    case "failed":
-      return machine.error
-        ? `Couldn't create it. ${machine.error}`
-        : "Couldn't create it.";
-    case "removing":
-      return machine.error
-        ? `Couldn't remove it. ${machine.error}`
-        : "Removing…";
-    default:
-      return machine.state;
-  }
-}
-
 /** The organization the person is working in, where OpenBot offers organizations. */
 function useCurrentOrganization() {
   const choices = useOrganizationChoices();
@@ -148,6 +136,25 @@ function useRemovalOrganization(): string | undefined {
     ?.name;
 }
 
+/**
+ * Who has a write out on their row, by id: their role being changed, or their access removed or
+ * given back (from the row or from Remove's dialog). Each row waits on its own write alone, so
+ * changing one person leaves every other row as it was.
+ */
+function usePersonWrites() {
+  const select = (write: { state: { variables: unknown } }) =>
+    (write.state.variables as { userId: string } | undefined)?.userId;
+  const role = useMutationState({
+    filters: { mutationKey: setPersonRoleMutationKey, status: "pending" },
+    select,
+  });
+  const access = useMutationState({
+    filters: { mutationKey: setPersonAccessMutationKey, status: "pending" },
+    select,
+  });
+  return (id: string) => role.includes(id) || access.includes(id);
+}
+
 function PeoplePage() {
   const [search, setSearch] = useState("");
   /*
@@ -165,6 +172,7 @@ function PeoplePage() {
   const currentUser = useQuery(currentUserQueryOptions());
   const setRole = useMutation(setPersonRoleMutationOptions(queryClient));
   const setAccess = useMutation(setPersonAccessMutationOptions(queryClient));
+  const writing = usePersonWrites();
   // Offboarding: stops this person's Bots' computers, keeping their disks. Access is unchanged.
   const terminate = useMutation(terminateMemberComputersMutationOptions());
   /*
@@ -232,7 +240,7 @@ function PeoplePage() {
           Server-side search. Filtering what already arrived would only search the first page, which
           is the opposite of what somebody looking for a colleague needs.
         */}
-        <Input
+        <SearchInput
           aria-label="Search people"
           className="mt-4"
           onChange={(event) => setSearch(event.target.value)}
@@ -260,7 +268,8 @@ function PeoplePage() {
           <PageRows>
             {rows.map((person, index) => {
               const isSelf = person.id === currentUser.data?.id;
-              const busy = setRole.isPending || setAccess.isPending;
+              // Only this person's own write holds their row; everybody else's stays free.
+              const busy = writing(person.id);
               /*
                * An owner governs the organization as an admin does, so their Admin switch reads on.
                * Their role is not this switch's to change (only an owner gives ownership away, in
@@ -285,9 +294,10 @@ function PeoplePage() {
                         {person.name ? `${person.email} · ` : ""}
                         {describe(person, organization)}
                       </ItemDescription>
+                      {/* A reason can be long, and an Azure id has no space to break at. */}
                       {machine ? (
-                        <ItemDescription>
-                          Windows computer: {windowsComputerSaid(machine)}
+                        <ItemDescription className="line-clamp-none [overflow-wrap:anywhere]">
+                          Windows computer: {windowsMachineSaid(machine)}
                         </ItemDescription>
                       ) : null}
                       {/* Why the owner's switch and Remove can't be used here. */}

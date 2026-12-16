@@ -32,13 +32,16 @@ import { currentOrganizationId } from "@/lib/organizations/current";
 import { apiSocketPath, socketUrl as buildSocketUrl } from "@/lib/socket-url";
 import { type BotTask, taskKeys } from "@/lib/tasks/queries";
 import { forgetHeardBusy, noteBusyHeard, withOwnTurnHeld } from "./held-busy";
+import { watchConversationView } from "./on-screen";
 import {
   type AgentChannel,
   type ChannelPage,
   type ChannelSummary,
   type ChannelWork,
   channelKeys,
+  holdsRosterTop,
 } from "./queries";
+import { liftToTop, refreshRoster, rosterPatched } from "./roster-head";
 import { type BotLine, botSaidOffTheList } from "./said-off-the-list";
 
 /**
@@ -482,24 +485,82 @@ export function botLineOf(activity: ChannelActivityEvent): BotLine | null {
 }
 
 /**
+ * The event laid on the roster's cache, and nothing else: whether a page held the conversation, and
+ * whether the pages held start at the top of the roster. With no roster read yet, it is "listed":
+ * there is nothing to read again for.
+ */
+function patchRoster(
+  queryClient: QueryClient,
+  activity: ChannelActivityEvent,
+): { listed: boolean; top: boolean } {
+  let listed = true;
+  let top = true;
+  queryClient.setQueryData(
+    channelKeys.list(),
+    (data: ChannelCache | undefined) => {
+      if (!data) return data;
+      top = holdsRosterTop(data);
+      const patched = applyChannelEvent(data, activity);
+      if (patched === "unknown") {
+        listed = false;
+        return data;
+      }
+      // Somebody spoke in it: to the top, from wherever further down it was (`liftToTop`).
+      return saidSomething(activity)
+        ? liftToTop(patched, activity.channelId)
+        : patched;
+    },
+  );
+  return { listed, top };
+}
+
+/** Events to lay on the roster again once its next page lands, by query. */
+const patchAgainAfter = new WeakMap<Query, ChannelActivityEvent[]>();
+
+/**
+ * Lay these events on the roster again when the page being read lands. A next or earlier page is
+ * added to the pages as they were when it was asked for, so a patch made meanwhile would be undone.
+ * The events themselves are laid again, in order, rather than every page held being read again.
+ */
+function patchAgainWhenLanded(
+  queryClient: QueryClient,
+  query: Query,
+  activity: ChannelActivityEvent,
+): void {
+  const waiting = patchAgainAfter.get(query);
+  if (waiting) {
+    waiting.push(activity);
+    return;
+  }
+  patchAgainAfter.set(query, [activity]);
+  const stop = queryClient.getQueryCache().subscribe((event) => {
+    if (event.query !== query || query.state.fetchStatus === "fetching") return;
+    stop();
+    const events = patchAgainAfter.get(query) ?? [];
+    patchAgainAfter.delete(query);
+    for (const one of events) patchRoster(queryClient, one);
+  });
+}
+
+/**
  * Apply one event to the list, and say so where the list cannot.
  *
  * The list is paged, so the cache holds pages rather than one array. The channel is patched inside
- * whichever page holds it and that page is re-sorted. Sorting across pages is deliberately not
- * attempted: a channel that has just become the most recent belongs at the top of page one, and
- * moving a row between pages would fight the cursors the next fetch uses. The page it is on stays
- * correct, and the next refetch puts it in order.
+ * whichever page holds it and that page is re-sorted. A conversation somebody just spoke in moves to
+ * the top of the first page from wherever further down it was (`liftToTop`): the server's cursors
+ * are a keyset, so moving a row between pages leaves every next page where it was.
  *
- * A conversation no page holds is refetched for, and when the event is a Bot's line the conversation
- * itself is told (`said-off-the-list.ts`): a task's thread is never on a page, and is read through
- * this alone.
+ * A conversation no page holds has the first page read again for it (`refreshRoster`), not every
+ * page held, and when the event is a Bot's line the conversation itself is told
+ * (`said-off-the-list.ts`): a task's thread is never on a page, and is read through this alone.
  *
- * A patch made while the list is being read is read for again once that read lands. The read may
- * have begun before the change, and landing after the patch it would put the old row back. Found
- * with a subagent and its parent named in the same pass, the subagent first: its conversation was
- * not on the list, so the list was read again; the parent's name patched its row while that read
- * was on its way, and the read put back the row with no name. Nothing read the list again, so the
- * sidebar called the parent by its first message until a reload.
+ * A patch made while the list is being read is not lost. A next page on its way lands on the pages
+ * as they were when it was asked for, so the event is laid again once it lands. Any other read may
+ * have begun before the change, and landing after the patch it would put the old row back, so the
+ * list is read again. Found with a subagent and its parent named in the same pass, the subagent
+ * first: its conversation was not on the list, so the list was read again; the parent's name
+ * patched its row while that read was on its way, and the read put back the row with no name.
+ * Nothing read the list again, so the sidebar called the parent by its first message until a reload.
  */
 export function applyToRoster(
   queryClient: QueryClient,
@@ -511,27 +572,26 @@ export function applyToRoster(
   // A run's end said while this tab's own turn goes on leaves its row working (`withOwnTurnHeld`).
   const shown = withOwnTurnHeld(activity);
   if (!shown) return;
-  let listed = true;
-  queryClient.setQueryData(
-    channelKeys.list(),
-    (data: ChannelCache | undefined) => {
-      if (!data) return data;
-      const patched = applyChannelEvent(data, shown);
-      if (patched !== "unknown") return patched;
-      listed = false;
-      return data;
-    },
-  );
+  const { listed, top } = patchRoster(queryClient, shown);
   if (listed) {
+    rosterPatched(queryClient);
     const list = queryClient
       .getQueryCache()
       .find({ queryKey: channelKeys.list(), exact: true });
-    if (list?.state.fetchStatus === "fetching")
-      readAgainWhenLanded(queryClient, list);
+    if (list?.state.fetchStatus === "fetching") {
+      if (list.state.fetchMeta?.fetchMore)
+        patchAgainWhenLanded(queryClient, list, shown);
+      else readAgainWhenLanded(queryClient, list);
+    }
     return;
   }
-  // An unknown channel id means the roster is stale; refetch rather than patch.
-  void queryClient.invalidateQueries({ queryKey: channelKeys.list() });
+  /*
+   * An unknown channel id means the roster is stale: its first page is read again, which is where a
+   * conversation that was just spoken in now is (`refreshRoster`). Not every page it holds. With the
+   * top of the roster let go of (scrolled far down), there is nothing to read: the conversation is
+   * at the top, which is read fresh as the person scrolls back up to it.
+   */
+  if (top) void refreshRoster(queryClient);
   const line = botLineOf(activity);
   if (line) botSaidOffTheList(activity.channelId, line);
 }
@@ -727,6 +787,8 @@ export function useChannelEvents() {
     let askedAt: number | undefined;
     /** Waiting for somebody to be signed in again, after OpenBot said nobody is. */
     let stopWaiting: (() => void) | undefined;
+    /** Telling the open socket what this page shows (`on-screen.ts`), until it closes. */
+    let stopTellingView: (() => void) | undefined;
 
     const retryLater = () => {
       if (stopped) return;
@@ -774,7 +836,8 @@ export function useChannelEvents() {
     const readLists = () => {
       // An artifact open on screen reads its comments and viewers again, as the roster does.
       resyncArtifacts();
-      void queryClient.invalidateQueries({ queryKey: channelKeys.list() });
+      // The roster's first page, laid over what is held: not every page in a row (`refreshRoster`).
+      void refreshRoster(queryClient, { settleBusy: true });
       void queryClient.invalidateQueries({ queryKey: channelKeys.details() });
       void queryClient.invalidateQueries({ queryKey: channelKeys.byBots() });
     };
@@ -803,11 +866,25 @@ export function useChannelEvents() {
       let opened = false;
       socket = new WebSocket(socketUrl());
 
+      const opening = socket;
       socket.onopen = () => {
         opened = true;
         renewal.opened();
         attempts = 0;
         askedAt = undefined;
+        /*
+         * What this page shows, and whether the person can see it, told now and on every change
+         * (`conversationView`), so the server counts a run as watched only while its own
+         * conversation is in front of them. A server from before it ignores it.
+         */
+        stopTellingView?.();
+        stopTellingView = watchConversationView((view) => {
+          try {
+            opening.send(JSON.stringify({ type: "conversationView", ...view }));
+          } catch {
+            // Closing as it is told: the next socket is told as it opens.
+          }
+        });
         /*
          * A turn's end said while the socket was down was never heard, so what it said before is
          * let go of: the read below is the best word there is. This tab's own turns stay held.
@@ -930,6 +1007,8 @@ export function useChannelEvents() {
 
       // WebSocket needs explicit reconnect handling.
       socket.onclose = (event) => {
+        stopTellingView?.();
+        stopTellingView = undefined;
         if (stopped) return;
         /*
          * The organization began to hold the person out until they sign in through their company: the server ends the
@@ -956,6 +1035,7 @@ export function useChannelEvents() {
     return () => {
       stopped = true;
       stopWaiting?.();
+      stopTellingView?.();
       if (retryTimer !== undefined) window.clearTimeout(retryTimer);
       if (readTimer !== undefined) window.clearTimeout(readTimer);
       // Cleared first: the close below must not schedule a reconnect for a screen that is gone.

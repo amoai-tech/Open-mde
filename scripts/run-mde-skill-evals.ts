@@ -269,7 +269,7 @@ export function summarizeSourceEvidence(
               content
                 .split("\n")
                 .some(
-                  (line) =>
+                  (line: string) =>
                     line.trim() &&
                     !/^\s*(?:\d+:)?\[Omitted long matching line\]\s*$/i.test(
                       line,

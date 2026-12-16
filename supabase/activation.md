@@ -3,9 +3,63 @@
 Owner: SAN-1761 / SAN-1763. This is schema-only activation, not public launch,
 data import, a native OpenBot migration or a runtime credential grant.
 
-**Current release:** use the SAN-1763 reconciliation procedure below for the
-existing six-receipt hosted database. The original baseline activation notes
-are historical; do not rerun them on this populated target.
+**Release 1 (SAN-1763 ACL reconciliation, already released):** the
+fourteen-receipt predecessor ends at
+`20261207164000_add_actor_resolver_login.sql`. Recover those five historical
+files verbatim; do not apply them again or repair valid history receipts.
+The only expected pending file for this slice is
+`20261208051203_restrict_profile_runtime_resolver.sql`.
+For this stage only, use a separate clean release worktree under
+`/home/sk/mde-open-wt/` pinned to the merged PR #85 commit
+[`b1905696e3d54ba20ef44e902a1b9d04bb75a382`](https://github.com/amoai-tech/Open-mde/commit/b1905696e3d54ba20ef44e902a1b9d04bb75a382).
+Its migration directory contains exactly fifteen files, ending with
+`20261208051203`; neither owner-isolation migration is present. Verify
+these paths before any remote command. Do not use the seventeen-file
+checkout for the first-stage dry run or zero-pending check.
+
+For a target already at fifteen receipts, verify this predecessor against
+that same pinned release checkout (zero pending) and skip the first-stage
+apply. Never replay a valid receipt. All six-/nine-receipt instructions
+below are historical evidence, not a release plan for the current target.
+
+Before release, use the verified session-pooler URI and existing protected
+operator procedure below. Compare all fourteen versions and stored SQL to
+the reviewed files, inspect actual effective grants, and require a dry run
+listing only the one corrective file. Review the existing backup/recovery
+evidence and independent verifier result. After applying the reviewed file,
+require exactly fifteen receipts, no pending migrations, unchanged business
+record counts (account for legitimate concurrent writes), profile runtime
+EXECUTE only on ensure_profile, and resolver capability EXECUTE only on
+resolve_profile_actor. Confirm the corrective function is the plpgsql body
+that sets and clears the actor settings transaction-locally, and the profile
+SELECT policy has no native-issuer disjunct. Verify private profile readiness on Railway with its
+actual restricted connection. Do not enable profile sync or change routing
+here; SAN-1816 owns the separate public route. Do not run disposable SQL
+probes against hosted. A merge does not authorize or perform activation.
+
+## Next release: resolver owner isolation (PR 2, after ACL correction)
+
+Complete or verify Release 1 using its pinned fifteen-file checkout above.
+Only after the fifteen-receipt and zero-pending checks pass there, switch
+to the clean reviewed PR #86 merge revision, containing exactly the
+seventeen migration files. Use the same verified target and operator.
+Require the reviewed fifteen-receipt predecessor through
+`20261208051203` before applying the next two files in order. Confirm a
+dry run lists only `20261208073613_actor_resolver_owner_role.sql` and
+`20261208073713_isolate_actor_resolver_owner.sql`. The first establishes
+a restricted owner, the second changes the function owner and policies.
+Require the existing resolver owner to be mde_profile_writer and the managed
+operator to have SET privilege; do not assume superuser access.
+If the second fails, preserve the first receipt; diagnose and retry only
+the pending migration after review. Do not revert or rewrite applied
+history. Verify seventeen receipts, zero pending migrations, the resolver
+owner's three-column read-only grant and absence of runtime membership
+or schema CREATE. Verify the profile writer's SELECT/INSERT/UPDATE
+remain actor-scoped, the resolver owner can see only the native issuer and
+current transaction-local subject, resolver output is unchanged, and
+provisioning readiness succeeds.
+No secrets, customer records or runtime configuration should change.
+Retain existing recovery and independent verification requirements.
 
 ## Exact release package
 
@@ -30,8 +84,8 @@ reapply them to the current target.
    generated types, advisors and declarative zero drift.
 2. Verify target through the authenticated Supabase management API: project
    `gczueoawsjyockieqqqg` (mdeai open). For the historical initial release,
-   the target was empty. For the current SAN-1763 release, require the exact
-   six-receipt starting ledger below and check existing business tables,
+   the target was empty. For the applicable SAN-1763 stage, require the exact
+   predecessor and checkout specified above and check existing business tables,
    roles, Auth/Storage counts and actual schema. Never select the legacy
    project or OpenBot operational DATABASE_URL.
 3. Obtain a verified backup of this actual target and restore it on separate
@@ -59,10 +113,11 @@ reapply them to the current target.
 
 ## CLI commands (approved release operator only)
 
-Use a clean checkout of the reviewed activation PR after merge. For the
-current SAN-1763 release use the verified session-pooler URI throughout
-preflight, history correction, apply and readback. The direct-connection
-example is retained for historical reference only. CLI 3.2.0 accepts `--remote=<ref|branch|url>` on both
+Use the clean, stage-specific reviewed checkout specified above. For
+SAN-1763 use the verified session-pooler URI throughout preflight,
+apply and readback. The history-repair sequence and direct-connection
+example below are historical only. CLI 3.2.0 accepts
+`--remote=<ref|branch|url>` on both
 `migration list` and `db push`; use `--remote="$POOLER_URI"` for a
 database URI, not `--db-url` or an implicit linked target.
 
@@ -92,7 +147,7 @@ supabase migration list --remote="$POOLER_URI"
 supabase db push --remote="$POOLER_URI" --dry-run --skip-vault
 ```
 
-### SAN-1763: reconcile the existing hosted ledger before applying SQL
+### Historical SAN-1763 ledger reconciliation (already completed; do not rerun)
 
 The initial activation required the two original business-role/core-schema
 files. That activation has already happened. Do not replay those files.

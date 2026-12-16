@@ -13,6 +13,8 @@
  * Env: GITHUB_REPOSITORY and GH_TOKEN (contents: read, actions: write).
  */
 
+import { GH, RATE_LIMITED } from "./gh";
+
 export type Run = {
   id: number;
   name: string;
@@ -40,10 +42,16 @@ export function abandoned(runs: Run[], liveRefs: Set<string>): Run[] {
 // ---------------------------------------------------------------------------------------------
 
 function gh(args: string[]): string {
-  const result = Bun.spawnSync(["gh", "api", ...args], {
+  const result = Bun.spawnSync([...GH, "api", ...args], {
     stdout: "pipe",
     stderr: "pipe",
   });
+  if (result.exitCode === RATE_LIMITED) {
+    console.warn(
+      "::warning::Merge queue sweep deferred by GitHub quota; no further cancellations attempted.",
+    );
+    process.exit(0);
+  }
   if (result.exitCode !== 0)
     throw new Error(
       `gh api ${args.join(" ")}: ${result.stderr.toString().trim()}`,

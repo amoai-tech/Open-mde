@@ -35,7 +35,7 @@ import {
 import { transportsQueryOptions } from "@/lib/delivery";
 import { deploymentCapabilitiesQueryOptions } from "@/lib/deployment/queries";
 import { desktopShell } from "@/lib/desktop/shell";
-import { loadFailure } from "@/lib/load-failure";
+import { failureSaid, loadFailure } from "@/lib/load-failure";
 import { mayOpenSetup } from "@/lib/setup/queries";
 import { cn } from "@/lib/utils";
 import { queryClient } from "@/query-client";
@@ -48,7 +48,16 @@ import { queryClient } from "@/query-client";
 export const CHANNEL_SETUP_DOCS =
   "https://github.com/CopilotKit/openbot/blob/main/docs/configuration.md#slack-and-microsoft-teams-opentag-pairing";
 
-const KIND_LABEL: Record<UpdateKind, { title: string; description: string }> = {
+/**
+ * The words this screen gives each kind of update. They stay written here, on the screen that shows
+ * them, because the screen guide a Bot reads directions from looks for each label it names in this
+ * file. The chat cards keep the same words in lib/bot-lifecycle/update-words.ts, so their bundle
+ * doesn't take in this screen; tests/update-words-match-screen.test.ts holds the two equal.
+ */
+export const KIND_LABEL: Record<
+  UpdateKind,
+  { title: string; description: string }
+> = {
   progress: {
     title: "Progress",
     description: "Replies and results from work you weren't watching.",
@@ -63,8 +72,7 @@ const KIND_LABEL: Record<UpdateKind, { title: string; description: string }> = {
   },
   attention: {
     title: "Something needs you",
-    description:
-      "What your Bots' check-ins found, at most once an hour, every Bot in one message.",
+    description: "What your Bots' proactivity found, every Bot in one message.",
   },
 };
 
@@ -157,7 +165,11 @@ export function UpdateRoutingSection() {
       ) : (
         <PageRows>
           {(Object.keys(KIND_LABEL) as UpdateKind[]).map((kind, index) => {
-            const current = routing.data[kind];
+            // The pressed switches from the frame they are pressed in, dimmed until saved.
+            const current =
+              save.isPending && save.variables.kind === kind
+                ? save.variables.transports
+                : routing.data[kind];
             const allowed = (transport: UpdateTransport) =>
               current === "all" || current.includes(transport);
             return (
@@ -193,6 +205,8 @@ export function UpdateRoutingSection() {
                                 next.length === TRANSPORTS.length
                                   ? "all"
                                   : next,
+                              // The one way switched is what is sent, where the server takes it.
+                              toggle: { transport: transport.id, on: checked },
                             });
                           }}
                           size="sm"
@@ -209,6 +223,11 @@ export function UpdateRoutingSection() {
           })}
         </PageRows>
       )}
+      {save.error ? (
+        <p className="mt-4 text-destructive text-sm" role="alert">
+          {failureSaid(save.error)}
+        </p>
+      ) : null}
     </PageSection>
   );
 }
@@ -252,6 +271,8 @@ export function AppRequestRoutingSection() {
   const desktop = desktopShell() !== null;
   if (!admin) return null;
   const channels = routing.data?.channels ?? [];
+  // The pressed switch from the frame it is pressed in, dimmed until saved.
+  const route = save.isPending ? save.variables.route : routing.data?.route;
   return (
     <PageSection
       description={
@@ -307,18 +328,29 @@ export function AppRequestRoutingSection() {
                 >
                   <Switch
                     aria-label={`${APP_REQUESTS_ROW.title} by ${channel.title}`}
-                    checked={allowedBy(routing.data.route, channel.id)}
+                    checked={allowedBy(route ?? routing.data.route, channel.id)}
                     disabled={save.isPending}
-                    onCheckedChange={(checked) =>
-                      save.mutate(
-                        nextAppRequestRoute(
-                          routing.data.route,
-                          channels.map((each) => each.id),
-                          channel.id,
-                          checked,
-                        ),
-                      )
-                    }
+                    onCheckedChange={(checked) => {
+                      const route = nextAppRequestRoute(
+                        routing.data.route,
+                        channels.map((each) => each.id),
+                        channel.id,
+                        checked,
+                      );
+                      // A way this browser doesn't know can't be named in a change: it goes whole.
+                      const known = (
+                        APP_REQUEST_CHANNELS as readonly string[]
+                      ).includes(channel.id);
+                      save.mutate({
+                        route,
+                        toggle: known
+                          ? {
+                              channel: channel.id as AppAccessRequestChannel,
+                              on: checked,
+                            }
+                          : null,
+                      });
+                    }}
                     size="sm"
                   />
                   <span className="leading-tight whitespace-nowrap">
@@ -330,6 +362,11 @@ export function AppRequestRoutingSection() {
           </Item>
         </PageRows>
       )}
+      {save.error ? (
+        <p className="mt-4 text-destructive text-sm" role="alert">
+          {failureSaid(save.error)}
+        </p>
+      ) : null}
     </PageSection>
   );
 }

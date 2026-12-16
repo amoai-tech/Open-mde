@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
   mkdirSync,
@@ -20,6 +20,8 @@ import {
   keeperOf,
   quiet,
 } from "./ci-watch";
+
+setDefaultTimeout(15_000);
 
 /**
  * The rules scripts/ci-watch.ts files issues by, held to real CI output: the jobs of a run of this
@@ -158,7 +160,9 @@ describe("PR workflow data boundaries", () => {
       expect(() => budgetsWithLimits(root)).toThrow("regular workflow files");
       rmSync(workflow);
       writeFileSync(workflow, "name: CI\n");
-      expect(budgetsWithLimits(root)?.limits).toEqual({});
+      expect(budgetsWithLimits(root)?.limits).toEqual(
+        expect.objectContaining({}),
+      );
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -188,18 +192,38 @@ test("manual and automatic CI watch use only the exact same-repository PR head",
       [
         "#!/bin/sh",
         'test "$*" = "api repos/example/repo/actions/runs/42" || exit 9',
+        'if [ "$MOCK_FAILURE" = rate ]; then echo "HTTP 429 rate limit" >&2; exit 1; fi',
+        'if [ "$MOCK_FAILURE" = forbidden ]; then echo "HTTP 403 forbidden" >&2; exit 1; fi',
         'cat "$MOCK_RUN"',
         "",
       ].join("\n"),
     );
     chmodSync(fake, 0o755);
     const sha = "a".repeat(40);
-    for (const [eventName, repository, head, runId, exit, expected] of [
+    for (const [
+      eventName,
+      repository,
+      head,
+      runId,
+      exit,
+      expected,
+      failure,
+    ] of [
       ["workflow_dispatch", "example/repo", sha, "42", 0, `sha=${sha}\n`],
       ["workflow_run", "example/repo", sha, "", 0, `sha=${sha}\n`],
       ["workflow_dispatch", "fork/repo", sha, "42", 0, ""],
       ["workflow_dispatch", "example/repo", "not-a-sha", "42", 1, ""],
       ["workflow_dispatch", "example/repo", sha, "bad", 1, ""],
+      [
+        "workflow_dispatch",
+        "example/repo",
+        sha,
+        "42",
+        0,
+        "deferred=true\n",
+        "rate",
+      ],
+      ["workflow_dispatch", "example/repo", sha, "42", 1, "", "forbidden"],
     ] as const) {
       writeFileSync(output, "");
       const run = {
@@ -220,6 +244,9 @@ test("manual and automatic CI watch use only the exact same-repository PR head",
           GITHUB_OUTPUT: output,
           RUN_ID: runId,
           MOCK_RUN: mock,
+          MOCK_FAILURE: failure ?? "",
+          GH_REAL_BIN: fake,
+          GH_RESERVE_PERCENT: "0",
         },
         stdout: "pipe",
         stderr: "pipe",

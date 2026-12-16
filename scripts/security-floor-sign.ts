@@ -131,7 +131,7 @@ export function signFloor(
 
 /** The raw 32-byte public key of `privateKeyPem`, in base64, as shared/security-floor.json lists it. */
 export function publicKeyOf(privateKeyPem: string): string {
-  const jwk = createPublicKey(createPrivateKey(privateKeyPem)).export({
+  const jwk = createPublicKey(privateKeyPem).export({
     format: "jwk",
   });
   if (jwk.crv !== "Ed25519" || typeof jwk.x !== "string")

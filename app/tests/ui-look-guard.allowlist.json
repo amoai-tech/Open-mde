@@ -21,7 +21,7 @@
   },
   "components/audit/audit-table.tsx": {
     "corner": 1,
-    "cornerStep": 2
+    "cornerStep": 1
   },
   "components/bot-profile/attention.tsx": {
     "text": 2
@@ -196,9 +196,6 @@
   },
   "lib/copilot/a2ui-breakdown.tsx": {
     "corner": 2,
-    "shadowStep": 1
-  },
-  "lib/copilot/generative-ui.ts": {
     "shadowStep": 1
   },
   "routes/_authed/admin/components/$name.tsx": {

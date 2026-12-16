@@ -1,6 +1,0 @@
-# Optional local hooks; do not replace existing repository hooks.
-pre-commit:
-  commands:
-    lint-tasks:
-      glob: "TASKS.md"
-      run: DO_NOT_TRACK=1 npx -y @tasks-md/lint@0.10.2 {staged_files}

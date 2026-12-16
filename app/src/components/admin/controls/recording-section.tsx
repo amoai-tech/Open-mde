@@ -1,3 +1,4 @@
+import { formatDateTime } from "@openbot/shared/time-text";
 import { useQuery } from "@tanstack/react-query";
 import { IconTerminal2 } from "@/components/icons";
 import { PageEmpty, PageRows } from "@/components/layout/page-shell";
@@ -21,7 +22,7 @@ export function RecordingSection() {
       description="Set OTEL_EXPORTER_OTLP_ENDPOINT to stream audit events and Bot actions to your OpenTelemetry collector or SIEM. They are tagged openbot.surface."
       title="Recording and export"
     >
-      {({ data, setSetting, saving }) => (
+      {({ data, setSetting, savingSetting }) => (
         <>
           <PageRows>
             <Item size="sm">
@@ -37,7 +38,7 @@ export function RecordingSection() {
                 <Switch
                   aria-label="Action Recording"
                   checked={data.settings.actionRecording}
-                  disabled={saving}
+                  disabled={savingSetting("actionRecording")}
                   onCheckedChange={(checked) =>
                     setSetting("actionRecording", checked)
                   }
@@ -100,8 +101,7 @@ function RecordedActions() {
                 {action.surface === "local"
                   ? "Member's machine"
                   : `Bot ${action.botId ?? "?"}`}{" "}
-                · {action.outcome} ·{" "}
-                {new Date(action.createdAt).toLocaleString()}
+                · {action.outcome} · {formatDateTime(action.createdAt)}
               </ItemDescription>
             </ItemContent>
           </Item>

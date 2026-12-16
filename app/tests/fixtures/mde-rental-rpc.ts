@@ -20,17 +20,14 @@ export const RENTAL_RPC_ROW = {
   updated_at: "2026-12-02T17:00:00+00:00",
 };
 
-// Synthetic snapshot of PR #78 SearchRentalsOutputSchema at b53e5f929.
-// Checked against that exact schema during audit; not automatic drift detection.
-// Once the tool lands, its owner should validate this fixture using the imported schema.
-// The tool returns a page count, not a global total, and never returns private object keys.
+// Verified against the real search producer in tests/mde-rentals-tools.test.ts.
 export const RENTAL_TOOL_SEARCH_OUTPUT = {
   listings: [
     {
       listingId: RENTAL_RPC_ROW.id,
       ref: { provider: "mde", kind: "rental", recordId: RENTAL_RPC_ROW.id },
       title: RENTAL_RPC_ROW.title,
-      description: RENTAL_RPC_ROW.description,
+      contentTrust: "untrusted_listing_content",
       neighborhood: RENTAL_RPC_ROW.neighborhood,
       city: RENTAL_RPC_ROW.city,
       bedrooms: RENTAL_RPC_ROW.bedrooms,
@@ -39,7 +36,8 @@ export const RENTAL_TOOL_SEARCH_OUTPUT = {
       furnished: true,
       priceMonthly: 3_000_000,
       currency: "COP",
-      amenities: RENTAL_RPC_ROW.amenities,
+      amenities: [...RENTAL_RPC_ROW.amenities],
+      amenitiesTruncated: false,
       petFriendly: true,
       location: { latitude: 6.2442, longitude: -75.5911, accuracy: "unknown" },
       sourceUrl: RENTAL_RPC_ROW.source_url,
@@ -48,6 +46,8 @@ export const RENTAL_TOOL_SEARCH_OUTPUT = {
     },
   ],
   returned: 1,
+  truncated: false,
+  mayHaveMore: false,
   limit: 20,
   filters: {
     neighborhoodSlug: "laureles",

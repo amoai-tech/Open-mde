@@ -30,7 +30,13 @@ declare global {
 }
 
 const settings = new URLSearchParams(location.search);
-const outside = settings.get("outside") === "1";
+// The mock server remembers signed-out state across the host hand-off, independently
+// of the real artifact's cleaned return URL.
+const OUTSIDE_FIXTURE_KEY = "openbot-test-artifact-outside";
+const outside =
+  settings.get("outside") === "1" ||
+  sessionStorage.getItem(OUTSIDE_FIXTURE_KEY) === "1";
+if (outside) sessionStorage.setItem(OUTSIDE_FIXTURE_KEY, "1");
 const policy: Policy | undefined =
   settings.get("policy") === "off"
     ? { publicLinks: "off", outsideInvites: "off" }
@@ -209,6 +215,71 @@ function frame(
   return null;
 }
 
+/** Each artifact's comment threads, newest first, as people leave them (artifact-comments.yaml). */
+const threads = new Map<string, unknown[]>();
+
+function comments(
+  method: string,
+  path: string,
+  query: URLSearchParams,
+  body: unknown,
+): Response | null {
+  const found = new RegExp(
+    `^${ORG_PATH}/artifacts/([^/]+)/comment-threads$`,
+  ).exec(path);
+  if (!found) return null;
+  const artifactId = decodeURIComponent(found[1] as string);
+  const held = threads.get(artifactId) ?? [];
+  if (method === "GET") {
+    const status = query.get("status") ?? "open";
+    return Response.json({
+      threads: held.filter(
+        (thread) =>
+          status === "all" || (thread as { status: string }).status === status,
+      ),
+      nextCursor: null,
+    });
+  }
+  if (method !== "POST") return null;
+  const asked = body as { version: number; body: string; anchor?: unknown };
+  const author = {
+    kind: "person",
+    personId: DANA.id,
+    name: DANA.name,
+    image: null,
+    botId: null,
+    botName: null,
+  };
+  const now = new Date().toISOString();
+  const id = `thread_${held.length + 1}`;
+  const thread = {
+    id,
+    artifactId,
+    version: asked.version,
+    anchor: asked.anchor ?? null,
+    status: "open",
+    createdBy: author,
+    createdAt: now,
+    updatedAt: now,
+    resolvedAt: null,
+    resolvedBy: null,
+    botRequest: null,
+    comments: [
+      {
+        id: `${id}_1`,
+        threadId: id,
+        body: asked.body,
+        author,
+        createdAt: now,
+        canDelete: true,
+      },
+    ],
+    canResolve: true,
+  };
+  threads.set(artifactId, [thread, ...held]);
+  return Response.json(thread, { status: 201 });
+}
+
 const realFetch = globalThis.fetch;
 
 async function answer(
@@ -260,7 +331,9 @@ async function answer(
     console.error(error);
     return problem(500, "NOT_SPEC_EXACT");
   }
-  const framed = frame(method, url.pathname, url.searchParams);
+  const framed =
+    frame(method, url.pathname, url.searchParams) ??
+    (outside ? null : comments(method, url.pathname, url.searchParams, body));
   if (framed) return framed;
   window.unanswered.push(`${method} ${url.pathname}`);
   return problem(404, "NOT_FOUND");

@@ -1,0 +1,22 @@
+{
+  "why": "MDE main required checks, verified against the actual branch rules. Preserve review requirements in GitHub settings.",
+  "checks": [
+    {
+      "context": "verify",
+      "workflow": "ci.yml",
+      "job": "verify"
+    },
+    {
+      "context": "MDE branded image",
+      "workflow": "mde-tenant.yml",
+      "job": "image",
+      "stops": false
+    },
+    {
+      "context": "Static analysis (zizmor)",
+      "workflow": "security_zizmor.yml",
+      "job": "zizmor",
+      "stops": false
+    }
+  ]
+}

@@ -12,6 +12,15 @@ export const WORKFLOW_TABLES = [
   "mastra_workflow_snapshot",
 ] as const;
 
+class StorageUpgradeRequired extends Error {
+  constructor() {
+    super("Private Mastra storage requires owner initialization");
+  }
+}
+
+// Review this adapter-specific contract whenever @mastra/pg changes.
+export const WORKFLOW_SCHEMA_ADAPTER_VERSION = "1.40.1";
+
 type Mode = "owner" | "runtime";
 type Environment = Record<string, string | undefined>;
 export type StorageTarget = "dedicated" | "supabase";
@@ -323,6 +332,16 @@ export async function verifyPrivateWorkflowRuntime(
     await verifyDedicatedBoundary(pool);
   }
   await verifyWorkflowTables(pool, target);
+  // The pinned PostgreSQL adapter requires this additive upgrade column.
+  // Runtime must never repair the schema using owner privileges.
+  const {
+    rows: [schema],
+  } = await pool.query(`
+    select exists (select 1 from information_schema.columns
+      where table_schema='mastra_private' and table_name='mastra_workflow_runs'
+        and column_name='step_graph' and data_type='jsonb') as compatible
+  `);
+  if (!schema?.compatible) throw new StorageUpgradeRequired();
 }
 
 // Called only by the explicit owner initializer after the pinned domain creates
@@ -455,8 +474,9 @@ export async function openPrivateWorkflowStorage(
       storage: composePrivateWorkflowStorage(pool, "runtime", target),
       pool,
     };
-  } catch {
+  } catch (error) {
     await pool.end();
+    if (error instanceof StorageUpgradeRequired) throw error;
     throw new Error("Private Mastra workflow storage is unavailable or unsafe");
   }
 }

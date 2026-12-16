@@ -386,12 +386,15 @@ export const SearchRentalRowSchema = z.object({
   latitude: numeric.nullable(),
   longitude: numeric.nullable(),
   source_url: z.string().nullable(),
-  image_paths: z.array(z.string()),
+  image_paths: z
+    .array(z.string())
+    .nullable()
+    .transform((paths) => paths ?? []),
   /**
    * Maintained by the `apartments_updated_at` trigger. Optional so a row from the previous
    * function (which did not return it) still maps while the migration rolls out.
    */
-  updated_at: z.string().optional(),
+  updated_at: z.string().nullish(),
 });
 export type SearchRentalRow = z.infer<typeof SearchRentalRowSchema>;
 
@@ -543,8 +546,7 @@ export function searchRentalToResult(
   const ref: RecordRef = { provider: "mde", kind: "rental", recordId: row.id };
   // Only a version the caller or the row actually has; never a fetch time or a constant.
   const version = options.recordVersion ?? row.updated_at;
-  if (version !== undefined)
-    ref.recordVersion = normalizeRecordVersion(version);
+  if (version != null) ref.recordVersion = normalizeRecordVersion(version);
 
   const diagnostics: RentalMappingDiagnostics = {};
   const report: ReportInvalid = (field, count = 1) => {
@@ -563,7 +565,7 @@ export function searchRentalToResult(
     ref,
     title: boundedText(row.title, 300),
     media,
-    photoCount: row.image_paths.length,
+    photoCount: row.image_paths.filter((path) => path.trim() !== "").length,
     facts: rentalFacts(row, report),
     actions:
       sourceUrl !== undefined
@@ -594,4 +596,82 @@ export function searchRentalToResult(
     else console.warn("mde.discovery.invalid_fields", diagnostics);
   }
   return mapped;
+}
+
+// Parse only the fields used by discovery. Mastra owns the full envelope and
+// runs in a separate workspace. Never bundle its server dependencies here.
+const rentalPreview = SearchRentalRowSchema.pick({
+  title: true,
+  neighborhood: true,
+  city: true,
+  bedrooms: true,
+  bathrooms: true,
+  furnished: true,
+  currency: true,
+}).extend({
+  listingId: SearchRentalRowSchema.shape.id,
+  ref: RecordRefSchema,
+  contentTrust: z.literal("untrusted_listing_content"),
+  amenities: z.array(nonEmpty).max(100),
+  amenitiesTruncated: z.boolean(),
+  photoCount: z.number().int().nonnegative(),
+  updatedAt: z.iso.datetime({ offset: true }).nullable(),
+  sizeSqm: numeric.nullable(),
+  priceMonthly: numeric.nullable(),
+  petFriendly: z.boolean().nullable(),
+  sourceUrl: z.string().nullable(),
+  location: z
+    .object({
+      latitude: numeric,
+      longitude: numeric,
+      accuracy: z.literal("unknown"),
+    })
+    .nullable(),
+});
+const rentalPreviewPage = z.object({
+  listings: z.array(rentalPreview).max(50),
+  returned: z.number().int().nonnegative(),
+  limit: z.number().int().min(1).max(50),
+  truncated: z.boolean(),
+  mayHaveMore: z.boolean(),
+});
+
+/** The caller retains pagination flags and filters. Never infer a global total. */
+export function rentalSearchResults(input: unknown): DiscoveryResult[] {
+  const output = rentalPreviewPage.parse(input);
+  if (
+    output.returned !== output.listings.length ||
+    output.returned > output.limit ||
+    ((output.truncated || output.returned === output.limit) &&
+      !output.mayHaveMore)
+  )
+    throw new Error("Inconsistent rental search count");
+  const results = output.listings.map((item) => {
+    if (
+      item.ref.provider !== "mde" ||
+      item.ref.kind !== "rental" ||
+      item.ref.recordId !== item.listingId ||
+      item.contentTrust !== "untrusted_listing_content"
+    )
+      throw new Error("Inconsistent rental search identity");
+    const row = SearchRentalRowSchema.parse({
+      ...item,
+      id: item.listingId,
+      description: null,
+      size_sqm: item.sizeSqm,
+      price_monthly: item.priceMonthly,
+      pet_friendly: item.petFriendly,
+      latitude: item.location?.latitude ?? null,
+      longitude: item.location?.longitude ?? null,
+      source_url: item.sourceUrl,
+      image_paths: [],
+      updated_at: item.updatedAt,
+    });
+    const result = searchRentalToResult(row, {});
+    result.photoCount = item.photoCount;
+    if (item.amenitiesTruncated || item.amenities.length > 50)
+      result.facts.amenitiesTruncated = { value: true };
+    return result;
+  });
+  return deduplicateDiscoveryResults(results);
 }

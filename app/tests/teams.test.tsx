@@ -27,6 +27,7 @@ import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { OrganizationBoundary } from "@/components/organizations/organization-boundary";
 import { SettingsSidebar } from "@/components/settings/settings-sidebar";
 import { NewTeamPage } from "@/components/teams/new-team-page";
+import { SEARCH_FAILED } from "@/components/teams/people-typeahead";
 import { TeamDetailPage } from "@/components/teams/team-page";
 import { TeamsPage } from "@/components/teams/teams-page";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -83,6 +84,7 @@ import { Route as AdminNewTeamRoute } from "@/routes/_authed/admin/teams_.new";
 import { Route as SettingsTeamsRoute } from "@/routes/_authed/settings/teams";
 import { Route as SettingsTeamRoute } from "@/routes/_authed/settings/teams_.$teamId";
 import { Route as SettingsNewTeamRoute } from "@/routes/_authed/settings/teams_.new";
+import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { settleReactWork } from "./settle-react-work";
 
 /**
@@ -492,7 +494,7 @@ afterAll(async () => {
   await settleReactWork();
   globalThis.WebSocket = originalWebSocket;
   GlobalRegistrator.unregister();
-});
+}, BROWSER_TEARDOWN_MS);
 
 function Detail() {
   const { teamId } = useParams({ strict: false }) as { teamId: string };
@@ -927,7 +929,8 @@ test("a maintainer who isn't an admin renames their team, adds a person, makes t
       method: "PATCH",
       path: team,
       key: KEY,
-      body: { name: "Sales Europe", description: null },
+      // Only the name changed, so only the name is sent.
+      body: { name: "Sales Europe" },
     },
     {
       method: "PUT",
@@ -1178,6 +1181,139 @@ test("somebody who manages a team adds a person from the organization, makes the
   expect(new Set(writes.map((write) => write.key)).size).toBe(3);
 });
 
+/**
+ * The server held, for the tests below: every write, or every read, waits until the test lets it
+ * go, and a write may be refused with the server's sentence. Ahead of the other handlers, falling
+ * through to them once let go.
+ */
+function holding() {
+  const gate = () => {
+    let release = () => {};
+    const opened = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return { opened, release };
+  };
+  const held = {
+    writes: null as ReturnType<typeof gate> | null,
+    reads: null as ReturnType<typeof gate> | null,
+    refuse: null as string | null,
+    gate,
+  };
+  server.use(
+    http.all("*", async ({ request }) => {
+      if (request.method === "GET") {
+        if (held.reads) await held.reads.opened;
+        return undefined;
+      }
+      if (held.writes) await held.writes.opened;
+      if (held.refuse)
+        return HttpResponse.json(
+          {
+            type: "about:blank",
+            title: "Forbidden",
+            status: 403,
+            detail: held.refuse,
+          },
+          {
+            status: 403,
+            headers: { "content-type": "application/problem+json" },
+          },
+        );
+      return undefined;
+    }),
+  );
+  return held;
+}
+
+test("someone taken out of a team is off its list from the press, and the rest of the page stays usable", async () => {
+  organizations[ACME]?.teams[0]?.members.push({ id: PRIYA.id, role: "member" });
+  const held = holding();
+  const { view, person } = open("/settings/teams/team_sales");
+  await view.findByText("Priya Nair");
+  held.writes = held.gate();
+  await person.click(view.getByRole("button", { name: "Remove Sam Ortiz" }));
+  // Off the list before the server answers, and Priya's row and Dana's Leave are left as they were.
+  await waitFor(() => expect(view.queryByText("Sam Ortiz")).toBeNull());
+  expect(
+    (
+      view.getByRole("button", {
+        name: "Remove Priya Nair",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(false);
+  expect(
+    (view.getByRole("button", { name: "Leave team" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+  // The server takes him out; the reads after it are still held, and he stays off.
+  held.reads = held.gate();
+  held.writes.release();
+  await waitFor(() =>
+    expect(writes.map((write) => write.method)).toContain("DELETE"),
+  );
+  expect(view.queryByText("Sam Ortiz")).toBeNull();
+  held.reads.release();
+});
+
+test("someone the server won't take out of a team is back on its list, and the page says why", async () => {
+  const held = holding();
+  const { view, person } = open("/settings/teams/team_sales");
+  await view.findByText("Sam Ortiz");
+  held.writes = held.gate();
+  held.refuse = "Only a maintainer can take people out of Sales.";
+  await person.click(view.getByRole("button", { name: "Remove Sam Ortiz" }));
+  await waitFor(() => expect(view.queryByText("Sam Ortiz")).toBeNull());
+  held.writes.release();
+  expect(await view.findByText("Sam Ortiz")).toBeTruthy();
+  await waitFor(() =>
+    expect(
+      view
+        .getAllByRole("alert")
+        .some((alert) =>
+          alert.textContent?.includes(
+            "Only a maintainer can take people out of Sales.",
+          ),
+        ),
+    ).toBe(true),
+  );
+});
+
+test("a role picked shows at once and waits on its own row alone, and a refused one goes back with the reason", async () => {
+  const held = holding();
+  const { view, person } = open("/settings/teams/team_sales");
+  await view.findByText("Sam Ortiz");
+  held.writes = held.gate();
+  await person.click(view.getByRole("combobox", { name: "Role of Sam Ortiz" }));
+  await person.click(await view.findByRole("option", { name: "Maintainer" }));
+  await waitFor(() =>
+    expect(
+      view.getByRole("combobox", { name: "Role of Sam Ortiz" }).textContent,
+    ).toContain("Maintainer"),
+  );
+  // Only Sam's row waits: Dana's own row is free to change her role or leave.
+  expect(
+    (view.getByRole("button", { name: "Leave team" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+  held.refuse = "Sales needs a maintainer who is in it.";
+  held.writes.release();
+  await waitFor(() =>
+    expect(
+      view.getByRole("combobox", { name: "Role of Sam Ortiz" }).textContent,
+    ).toContain("Member"),
+  );
+  await waitFor(() =>
+    expect(
+      view
+        .getAllByRole("alert")
+        .some((alert) =>
+          alert.textContent?.includes("Sales needs a maintainer who is in it."),
+        ),
+    ).toBe(true),
+  );
+});
+
 test("a team from the company's directory says so, and an admin changes nothing about it but the team it is under", async () => {
   const { view } = open("/settings/teams/team_finance");
   await view.findByRole("heading", { level: 1, name: "Finance" });
@@ -1261,7 +1397,7 @@ test("an admin renames a team, moves it under another, and deletes it only after
       method: "PATCH",
       path: team,
       key: KEY,
-      body: { name: "Sales Europe", description: null },
+      body: { name: "Sales Europe" },
     },
     { method: "PATCH", path: team, key: KEY, body: { parentTeamId: null } },
     { method: "DELETE", path: team, key: KEY, body: undefined },
@@ -1628,34 +1764,42 @@ test("Add people never offers somebody from another organization: each organizat
   ).toEqual(new Set([HARBOR]));
 });
 
-test("Add people says when the search fails, and in words", async () => {
-  server.use(
-    getListOrganizationMembersMockHandler(() => {
-      throw HttpResponse.json(
-        {
-          type: "about:blank",
-          title: "Service unavailable",
-          status: 503,
-          detail: "Couldn't search people. Try again in a moment.",
-        },
-        {
-          status: 503,
-          headers: { "content-type": "application/problem+json" },
-        },
-      );
-    }),
-  );
-  const { dialog, person } = await openAddPeople(
-    "/settings/teams/team_sales",
-    "Sales",
-  );
-  await person.type(box(dialog), "pr");
-  expect(
-    (await within(dialog).findByRole("alert", {}, { timeout: 5_000 }))
-      .textContent,
-  ).toBe("Couldn't search people. Try again in a moment.");
-  expect(writes).toEqual([]);
-}, 10_000);
+// FOUND ON CLOUD (1.2.16): on the artifacts host the search was refused 404 "Not found.", and the
+// box said just that, in red, which read as nobody matching. A failed search says the search failed.
+test.each([
+  [
+    503,
+    "Service unavailable",
+    "Couldn't search people. Try again in a moment.",
+  ],
+  [404, "Not found.", "Not found."],
+])(
+  "Add people says when the search fails (%i), in its own words, never the server's bare refusal",
+  async (status, title, detail) => {
+    server.use(
+      getListOrganizationMembersMockHandler(() => {
+        throw HttpResponse.json(
+          { type: "about:blank", title, status, detail },
+          {
+            status,
+            headers: { "content-type": "application/problem+json" },
+          },
+        );
+      }),
+    );
+    const { dialog, person } = await openAddPeople(
+      "/settings/teams/team_sales",
+      "Sales",
+    );
+    await person.type(box(dialog), "pr");
+    expect(
+      (await within(dialog).findByRole("alert", {}, { timeout: 5_000 }))
+        .textContent,
+    ).toBe(SEARCH_FAILED);
+    expect(writes).toEqual([]);
+  },
+  10_000,
+);
 
 test("Tab takes the completion as the person's own name and leaves the caret at its end, so typing on adds to it", async () => {
   const { dialog, person } = await openAddPeople(

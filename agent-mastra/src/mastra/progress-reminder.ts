@@ -18,6 +18,10 @@
  * again only when the model says a line or the person speaks, so a job that stays quiet hears it
  * once, and a short job never.
  *
+ * NO PLAN REMINDER. This also reminded a Bot to tick a plan left untouched for five tool steps.
+ * Claude Code, the standard for this harness, sends no such reminder on current models, so it was
+ * dropped on every engine (agent-langgraph-ts/src/progress-reminder.ts says why).
+ *
  * WHERE. Mastra's `processLLMRequest`, which sees the prompt one model call is about to send and
  * changes only that call: nothing is written to the message list, so the run's events, the thread
  * the person sees and anything stored never carry the reminder. Each run carries the whole thread,
@@ -34,6 +38,7 @@ import type {
   ProcessLLMRequestArgs,
   Processor,
 } from "@mastra/core/processors";
+import { remindersAt } from "../../../shared/plan-reminder";
 
 /** Silent tool steps in a row before the reminder, as Anthropic's example gives it. */
 export const SILENT_STEPS = 5;
@@ -45,8 +50,11 @@ export const SILENT_STEPS = 5;
 export const REMINDER =
   "The person hasn't heard from you in a while: say in a few words what you're doing, then continue. If your instructions say nobody is watching this run, just continue.";
 
+const IN_TURN =
+  "(A note from the app running this conversation, not a message from the person.) ";
+
 /** The same words in the person's turn, said to be the app's and not theirs. */
-export const REMINDER_IN_TURN = `(A note from the app running this conversation, not a message from the person.) ${REMINDER}`;
+export const REMINDER_IN_TURN = `${IN_TURN}${REMINDER}`;
 
 export type ReminderForm = "system" | "turn";
 
@@ -158,19 +166,22 @@ export function reminderPlaces(kinds: readonly Kind[]): number[] {
   return places;
 }
 
-function reminder(form: ReminderForm): PromptMessage {
+function reminder(form: ReminderForm, text: string): PromptMessage {
   return form === "system"
-    ? { role: "system", content: REMINDER }
-    : { role: "user", content: [{ type: "text", text: REMINDER_IN_TURN }] };
+    ? { role: "system", content: text }
+    : { role: "user", content: [{ type: "text", text: `${IN_TURN}${text}` }] };
 }
 
-/** The prompt one model call sends, with a reminder after each place. */
+/** The prompt one model call sends, with each reminder after its place: a line now and then. */
 export function withReminders(prompt: Prompt, form: ReminderForm): Prompt {
-  const after = new Set(reminderPlaces(prompt.map(kindOf)));
-  if (after.size === 0) return prompt;
-  return prompt.flatMap((message, index) =>
-    after.has(index) ? [message, reminder(form)] : [message],
-  );
+  const at = remindersAt([
+    { places: reminderPlaces(prompt.map(kindOf)), text: REMINDER },
+  ]);
+  if (at.size === 0) return prompt;
+  return prompt.flatMap((message, index) => {
+    const text = at.get(index);
+    return text === undefined ? [message] : [message, reminder(form, text)];
+  });
 }
 
 /** A 4xx from the provider that names the system role: a system message it does not take. */

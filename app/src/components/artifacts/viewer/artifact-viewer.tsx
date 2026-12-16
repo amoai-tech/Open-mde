@@ -392,12 +392,23 @@ function Opened({
                   Duplicate
                 </DropdownMenuItem>
               ) : null}
+              {/*
+               * Pinned or unpinned from the press, and waiting while the server decides; a refusal
+               * puts it back and says the server's sentence, as Duplicate's and Restore's do.
+               */}
               <DropdownMenuItem
+                disabled={pin.isPending}
                 onClick={() =>
-                  pin.mutate({
-                    artifactId: artifact.id,
-                    pinned: !artifact.pinned,
-                  })
+                  pin.mutate(
+                    {
+                      artifactId: artifact.id,
+                      pinned: !artifact.pinned,
+                    },
+                    {
+                      onError: (error) =>
+                        toast.add({ title: failureSaid(error), type: "error" }),
+                    },
+                  )
                 }
               >
                 {artifact.pinned ? <IconPinnedOff /> : <IconPin />}
@@ -554,7 +565,8 @@ function Opened({
 
   return (
     <div
-      className="flex h-full min-h-0 flex-1 flex-col"
+      // One page: the artifact, its header and its comments on the card level, split by two lines.
+      className="flex h-full min-h-0 flex-1 flex-col bg-card"
       data-slot="artifact-viewer"
     >
       <p aria-live="polite" className="sr-only" role="status">

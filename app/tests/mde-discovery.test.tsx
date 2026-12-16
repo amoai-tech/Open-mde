@@ -23,7 +23,7 @@ test("MDE member tools remain available in the account menu; native admin and ot
   expect(items.map((item) => item.id)).toEqual(base.map((item) => item.id));
   expect(
     items.filter((item) => item.section === "primary").map((item) => item.id),
-  ).toEqual(["bots", "memory", "artifacts"]);
+  ).toEqual(["chief-of-staff", "bots", "memory", "artifacts"]);
   expect(
     items.filter((item) => item.section === "account").map((item) => item.id),
   ).toEqual(["routines", "skills", "connections", "settings"]);
