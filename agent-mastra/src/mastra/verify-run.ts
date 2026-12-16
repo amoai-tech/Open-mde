@@ -35,6 +35,10 @@ function identifier(value: unknown): value is string {
     value.trim() === value
   );
 }
+/** The verifier's Bot ID constraints, shared with startup configuration. */
+export function isValidBotId(value: unknown): value is string {
+  return identifier(value);
+}
 function singleEntry(entries: unknown[], description: string): string | null {
   const matches = entries
     .map(record)

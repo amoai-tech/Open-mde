@@ -94,6 +94,10 @@ sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resol
 sql -c 'grant usage on sequence extensions.qa_ext_sequence to mde_actor_resolver_login;' >/dev/null
 run_actor_drift
 sql -c 'revoke usage on sequence extensions.qa_ext_sequence from mde_actor_resolver_login;' >/dev/null
+# A non-extension routine with PUBLIC EXECUTE must be refused even without a direct grant.
+sql -c 'create function public.qa_public_noop() returns integer language sql immutable as $$ select 1 $$; grant execute on function public.qa_public_noop() to public; grant usage on schema public to mde_actor_resolver;' >/dev/null
+run_actor_drift
+sql -c 'drop function public.qa_public_noop(); revoke usage on schema public from mde_actor_resolver;' >/dev/null
 # Re-run the reviewed-grant contract after the final revoke: PASS now proves the clean state.
 run_actor_clean
 echo 'Restricted actor resolver, actor token contract and grant drift: PASS'

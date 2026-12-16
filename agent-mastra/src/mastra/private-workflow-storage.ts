@@ -101,6 +101,9 @@ export function privateWorkflowPool(env: Environment, mode: Mode): Pool {
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 10000,
     statement_timeout: 15000,
+    // A silently dead socket must not hold one of the claim pool's four clients past its deadline.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
   });
   // pg emits error for disconnected idle clients; never log connection details.
   pool.on("error", () => {

@@ -58,6 +58,19 @@ test("idle connection errors have a redacted handler", async () => {
   }
 });
 
+test("claim pool enables TCP keepalive with an explicit initial delay", async () => {
+  const pool = privateWorkflowPool(
+    { MDE_MASTRA_STORAGE_URL: runtimeUrl },
+    "runtime",
+  );
+  try {
+    expect(pool.options.keepAlive).toBe(true);
+    expect(pool.options.keepAliveInitialDelayMillis).toBe(10_000);
+  } finally {
+    await pool.end();
+  }
+});
+
 test("runtime close runs owner hooks before ending the pool and is idempotent", async () => {
   const events: string[] = [];
   const pool = {

@@ -443,6 +443,7 @@ describe("native request authority", () => {
     for (const bad of [
       { MDE_NATIVE_RUN_KEY: "not-a-key" },
       { MDE_NATIVE_BOT_ID: "" },
+      { MDE_NATIVE_BOT_ID: "x".repeat(257) },
       { MDE_ACTOR_TOKEN_KEY: "short" },
       {
         MDE_NATIVE_RUN_KEY_PREVIOUS: "not-a-key",
@@ -467,6 +468,33 @@ describe("native request authority", () => {
     const none = new RequestContext();
     await bindNativeAuthority(none, fixtureSignedRun("run-n"), null);
     expect(actorAuthorityFor(none)).toBeNull();
+  });
+
+  test("a malformed route context degrades to public without throwing", async () => {
+    const { value } = await authority();
+    const route = "http://127.0.0.1/api/agents/ask-mde/stream";
+    const raw = new Request(route, {
+      method: "POST",
+      body: "{}",
+    });
+    const contexts = [
+      undefined,
+      null,
+      {},
+      { req: { url: "not a url", method: "POST", raw } },
+      { req: { url: route, method: "POST", raw } },
+      { req: { url: route, method: "POST", raw }, get: undefined },
+      {
+        req: { url: route, method: "POST", raw },
+        get: () => {
+          throw new Error("malformed context");
+        },
+      },
+    ];
+    for (const context of contexts)
+      await expect(
+        bindRequestAuthority(context as never, value),
+      ).resolves.toBeUndefined();
   });
 
   test("two concurrent binds of the same signed run grant authority to only one", async () => {
@@ -678,6 +706,7 @@ describe("through the real Mastra server", () => {
       async fetch(request) {
         const body = (await request.json()) as {
           messages: { role: string; content: unknown }[];
+          stream?: boolean;
         };
         calls++;
         const reply =
@@ -696,6 +725,73 @@ describe("through the real Mastra server", () => {
             : { role: "assistant", content: "done" };
         if (calls % 2 === 0)
           seen.push(body.messages.filter((m) => m.role === "tool").at(-1));
+        if (body.stream) {
+          const chunks =
+            calls % 2 === 1
+              ? [
+                  {
+                    id: "fixture",
+                    object: "chat.completion.chunk",
+                    created: 0,
+                    model: "fixture",
+                    choices: [
+                      {
+                        index: 0,
+                        delta: {
+                          role: "assistant",
+                          tool_calls: [
+                            {
+                              index: 0,
+                              id: `call-${calls}`,
+                              type: "function",
+                              function: {
+                                name: "probeAuthority",
+                                arguments: "{}",
+                              },
+                            },
+                          ],
+                        },
+                        finish_reason: null,
+                      },
+                    ],
+                  },
+                  {
+                    id: "fixture",
+                    object: "chat.completion.chunk",
+                    created: 0,
+                    model: "fixture",
+                    choices: [
+                      { index: 0, delta: {}, finish_reason: "tool_calls" },
+                    ],
+                  },
+                ]
+              : [
+                  {
+                    id: "fixture",
+                    object: "chat.completion.chunk",
+                    created: 0,
+                    model: "fixture",
+                    choices: [
+                      {
+                        index: 0,
+                        delta: { role: "assistant", content: "done" },
+                        finish_reason: null,
+                      },
+                    ],
+                  },
+                  {
+                    id: "fixture",
+                    object: "chat.completion.chunk",
+                    created: 0,
+                    model: "fixture",
+                    choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+                  },
+                ];
+          return new Response(
+            `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("")}data: [DONE]\n\n`,
+            { headers: { "content-type": "text/event-stream" } },
+          );
+        }
         return Response.json({
           id: "fixture",
           object: "chat.completion",
@@ -809,6 +905,62 @@ describe("through the real Mastra server", () => {
     ]);
     expect(now).toBeGreaterThan(0);
   });
+
+  test("the stream route binds authority for a verified run and denies spent or forged runs", async () => {
+    const seen: unknown[] = [];
+    const { value, now } = await authority({ clock: Date.now });
+    const { app, server } = await build(value, seen);
+    const call = async (body: Record<string, unknown>) => {
+      const response = await app.request("/api/agents/ask-mde/stream", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messages: "hi", maxSteps: 3, ...body }),
+      });
+      const text = await response.text();
+      expect(response.status, text).toBe(200);
+    };
+    const exp = Date.now() + 30_000;
+    const signed = fixtureSignedRun("run-stream", "ana", "t-stream", exp);
+    const replayed = fixtureSignedRun(
+      "run-stream-replayed",
+      "ana",
+      "t-stream-rp",
+      exp,
+    );
+    const forged = fixtureSignedRun(
+      "run-stream-forged",
+      "ana",
+      "t-stream-fg",
+      exp,
+    );
+    const request = (run: ReturnType<typeof fixtureSignedRun>) => ({
+      runId: run.runId,
+      memory: { ...run.memory, resource: run.memory.thread },
+      requestContext: run.requestContext,
+    });
+    const granted = (index: number) =>
+      JSON.parse((seen[index] as { content: string }).content) as {
+        granted?: boolean;
+      };
+    try {
+      await call(request(signed));
+      await authorizeInitialPrivateRun(value.store, replayed, value.run);
+      await call(request(replayed));
+      await call({
+        ...request(forged),
+        memory: { thread: "other-thread", resource: "other-thread" },
+      });
+    } finally {
+      server.stop(true);
+    }
+    expect(seen.map((_, index) => granted(index).granted)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(now).toBeGreaterThan(0);
+  });
+
   test("public requests still complete when private authority is unavailable or off", async () => {
     const run = fixtureSignedRun(
       "run-down",

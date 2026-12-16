@@ -75,6 +75,18 @@ async function assertResolverLogin(tx: SQL): Promise<void> {
           and exists (select 1 from aclexplode(coalesce(p.proacl,
               acldefault('f'::"char", p.proowner))) a
             where a.grantee in (l.oid, r.oid)))
+      -- A non-extension routine's effective EXECUTE through PUBLIC is also refused.
+      and not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+          and p.oid <> f.oid
+          and not exists (select 1 from pg_depend d
+            where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+          and (
+            (has_schema_privilege(l.oid, n.oid, 'USAGE')
+              and has_function_privilege(l.oid, p.oid, 'EXECUTE'))
+            or (has_schema_privilege(r.oid, n.oid, 'USAGE')
+              and has_function_privilege(r.oid, p.oid, 'EXECUTE'))
+          ))
       and not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
         where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
         and case when exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass

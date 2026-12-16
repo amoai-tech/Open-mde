@@ -97,9 +97,12 @@ The existing viewing SQL probe independently tests the canonical transaction and
 ## Private customer authority at the native request boundary (SAN-1780)
 
 Private authority is off unless `MDE_ASK_MDE_ENABLED=true`, **all** of these are set on the Ask MDE Mastra
-service, and the private workflow storage above is enabled (it is the durable replay store). Anything
-missing or malformed (including the rotation pair) turns it off with one fixed log line and leaves only
-public rental search and details; a bad authority setting never stops startup. Storage itself is separate: with `MDE_MASTRA_STORAGE_ENABLED=true`, unavailable or unsafe storage still fails startup.
+service, and the private workflow storage above is enabled (it is the durable replay store). With none of
+the authority settings present it stays off silently for public-only operation. If any authority setting
+is present but the set is incomplete or malformed (including the rotation pair), it is turned off with one
+fixed log line and leaves only public rental search and details; a bad authority setting never stops
+startup. Storage itself is separate: with `MDE_MASTRA_STORAGE_ENABLED=true`, unavailable or unsafe storage
+still fails startup.
 
 **Status:** this PR provides the boundary and `requireActorToken(context)`. No registered tool calls it yet:
 the viewing tools (SAN-1782, PR #108) are switched off and will wire it after this PR is approved.
@@ -125,8 +128,9 @@ timed-out transaction later commits, its receipt blocks reuse of the same run. I
 failed, the signed run was never spent and stays valid only until its own expiry. A claim that rejects
 after the deadline logs `Private customer authority claim failed after the deadline`. The first private
 tool call then resolves the profile with the restricted resolver and mints a token valid
-for at most 55 s and never past the run's expiry. Each lookup is bounded by the run's remaining lifetime
-and the 5 s reservation timeout; a lookup that times out closes its reserved connection instead of
+for at most 55 s and never past the run's expiry. Connection reservation waits independently for at most
+5 s. After the connection is reserved, the run's expiry is rechecked and the lookup transaction is
+bounded by its remaining lifetime; a lookup that times out closes its reserved connection instead of
 returning a busy connection to the pool.
 
 Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`,
@@ -150,10 +154,24 @@ second sustained), as the restricted runtime role (it already has DELETE on the 
 failure logs one fixed line and changes nothing. The 30 s pass budget is checked between statements, so
 the last in-flight batch can finish after it, bounded by the pool's 15 s statement timeout. Passes never
 overlap. Mastra's shutdown stops the timer before the workflow pool closes, starts no further batch and
-waits at most 5 s for an in-flight pass; repeated close is idempotent. The same owner hook drains queued
-refusal audits briefly and closes the actor resolver pool through the runtime that owns it. No new
-service and no migration. The refusal rows are a short-lived breadcrumb, not a durable audit trail; ship
-the fixed-category log lines for that.
+waits at most 5 s for an in-flight pass; repeated close is idempotent. Pruning is scheduled only while
+native authority and private workflow storage are enabled; if authority is disabled after receipts
+exist, this process no longer prunes them. Before disabling it, either re-enable cleanup for a pass or
+remove stale receipt and refusal rows under the restricted runtime role according to the 15-minute
+retention rule. The same owner hook drains queued refusal audits briefly and closes the actor resolver
+pool through the runtime that owns it. No new service and no migration. The refusal rows are a
+short-lived breadcrumb, not a durable audit trail; ship the fixed-category log lines for that.
+
+**Recovery and trust boundary:** Receipt rows are the durable replay ledger. If the workflow database is
+restored from a backup that may omit receipts, or pointed at a target without them, do not re-enable
+private authority until every assertion issued before the restore can no longer verify (the 10-minute
+assertion lifetime plus clock skew; allow at least 11 minutes) or the missing receipts are reconciled
+from a backup that includes them. Keep the authority settings absent or off during that window; a restart
+of an intact store, or a restore that includes the receipts, preserves the one-use check. The Mastra
+runtime is the token-minting authority and holds both the actor-signing key and the business database
+login; a compromise of that process can act for a known customer profile UUID even though normal paths
+use the restricted resolver, short-lived tokens and read-only rental SQL. Keep the service process and
+its secret store trusted and least-privileged.
 
 Worst case a slow store adds to one Ask MDE request, public search included: 3 s for the claim. The
 refusal audit row is background work and adds nothing to the response. Beyond the claim deadline the
@@ -164,14 +182,21 @@ them to private tools, each needs its own boundary binding with a fresh signed a
 must call `requireActorToken` and must not trust `memory.resource`, which is not bound to the signed person.
 
 Deployment precondition (read-only catalog query; no hosted writes): the resolver login's catalog
-audit now covers every non-system schema (tables, views, sequences, functions and schema CREATE).
+audit covers every non-system schema (tables, views, sequences, routines and schema CREATE).
 Extension-owned objects are allowed only while their access comes from PUBLIC: any explicit grant to
-`mde_actor_resolver` or `mde_actor_resolver_login` on an extension relation, column, sequence or function
-is refused. A read-only check of the approved hosted catalog found only PUBLIC access on the
-extension-owned `pg_stat_statements` views and the one expected `EXECUTE` grant on
-`resolve_profile_actor`; the disposable probe also proves an explicit extension grant is refused. Check
-the hosted catalog with the same grants query before provisioning the four variables; until it passes
-the audit refuses with `CONFIGURATION` and only public search works.
+`mde_actor_resolver` or `mde_actor_resolver_login` on an extension relation, column, sequence or routine
+is refused. Non-extension routines are checked by effective schema `USAGE` and routine `EXECUTE` for both
+resolver roles, so a PUBLIC grant is also refused. A read-only check of the approved hosted catalog found
+only PUBLIC access on the extension-owned `pg_stat_statements` views and the one expected `EXECUTE` grant
+on `resolve_profile_actor`; the disposable probe also proves explicit extension grants and a
+non-extension PUBLIC-executable routine are refused. The audit is the `with resolver as (...) select ...`
+query in `assertResolverLogin` in `agent-mastra/src/mastra/actor.ts`; run it with a session-pooler
+connection as `mde_actor_resolver_login` (the URL carried by `MDE_ACTOR_RESOLVER_DATABASE_URL`) and not as
+an administrator, because it requires `session_user = mde_actor_resolver_login` and
+`current_user = session_user`. Obtain that login's password/URL from the deployment secret store
+(1Password for this environment); the repository does not embed it. Check the hosted catalog before
+provisioning the four variables; until it passes the audit refuses with `CONFIGURATION` and only public
+search works.
 
 Disposable proof: `bash supabase/probes/run_actor_resolver_local.sh` (resolver, token, 42501 denials, grant
 drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race, receipt cleanup).

@@ -25,7 +25,11 @@ import {
   schedulePrivateRunRefusal,
   waitForPrivateRunRefusalAudits,
 } from "./private-run-authority";
-import { decodeRunAssertionKey, verifyPrivateRun } from "./verify-run";
+import {
+  decodeRunAssertionKey,
+  isValidBotId,
+  verifyPrivateRun,
+} from "./verify-run";
 
 type ClaimStore = Parameters<typeof authorizeInitialPrivateRun>[0];
 
@@ -101,7 +105,7 @@ export function createNativeAuthority(
   if (
     !store ||
     !tokenKey ||
-    !botId ||
+    !isValidBotId(botId) ||
     !decodeRunAssertionKey(scopedKey) ||
     (previousKey &&
       (!decodeRunAssertionKey(previousKey) ||
@@ -361,18 +365,42 @@ const clones = new WeakMap<Request, Request>();
  * Leaves the request body unconsumed for Mastra's handler.
  */
 export async function bindRequestAuthority(
-  context: RouteContext,
+  context: RouteContext | null | undefined,
   authority: NativeAuthority | null,
 ): Promise<void> {
+  if (!authority || !context) return;
+  const req = context.req;
   if (
-    !authority ||
-    !isNativeRunRoute(new URL(context.req.url).pathname, context.req.method)
+    !req ||
+    typeof req.url !== "string" ||
+    typeof req.method !== "string" ||
+    !req.raw ||
+    typeof req.raw.clone !== "function" ||
+    typeof context.get !== "function"
   )
     return;
-  const clone = context.req.raw.clone();
-  clones.set(context.req.raw, clone);
+  let pathname: string;
+  try {
+    pathname = new URL(req.url).pathname;
+  } catch {
+    return;
+  }
+  if (!isNativeRunRoute(pathname, req.method)) return;
+  let clone: Request;
+  try {
+    clone = req.raw.clone();
+  } catch {
+    return;
+  }
+  clones.set(req.raw, clone);
+  let requestContext: unknown;
+  try {
+    requestContext = context.get("requestContext");
+  } catch {
+    return;
+  }
   await bindNativeAuthority(
-    context.get("requestContext"),
+    requestContext,
     await clone.json().catch(() => null),
     authority,
   );
