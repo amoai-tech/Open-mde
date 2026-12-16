@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { SQL } from "bun";
 import { verifyOpenBotPerson } from "../examples/mde/data/identity";
 import {
+  BUSINESS_NAMESPACE,
   createProfileHandler,
   PROFILE_PATH,
 } from "../examples/mde/data/profile-http";
@@ -288,10 +289,35 @@ test.skipIf(!url)(
       // Exercise the same ingress configuration intended for deployment, with
       // the actual HTTP handler and database behind it. The native upstream is
       // deliberately a synthetic test authority; no live service is contacted.
+      let releaseNativeStream: () => void = () => {};
+      const nativeStreamRelease = new Promise<void>((resolve) => {
+        releaseNativeStream = resolve;
+      });
       const nativeUpstream = Bun.serve({
         hostname: "127.0.0.1",
         port: 0,
-        fetch(request) {
+        fetch(request, nativeServer) {
+          const path = new URL(request.url).pathname;
+          if (path === "/qa-native-socket") {
+            if (nativeServer.upgrade(request)) return;
+            return new Response("Upgrade required", { status: 426 });
+          }
+          if (path === "/qa-native-stream") {
+            const encoder = new TextEncoder();
+            return new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(encoder.encode("data: first\n\n"));
+                },
+                async pull(controller) {
+                  await nativeStreamRelease;
+                  controller.enqueue(encoder.encode("data: second\n\n"));
+                  controller.close();
+                },
+              }),
+              { headers: { "Content-Type": "text/event-stream" } },
+            );
+          }
           return Response.json({
             path: new URL(request.url).pathname,
             host: request.headers.get("host"),
@@ -301,16 +327,14 @@ test.skipIf(!url)(
             forwarded: request.headers.get("forwarded"),
           });
         },
+        websocket: {
+          message(socket, message) {
+            socket.send(message);
+          },
+        },
       });
-      const reservation = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: () => new Response(null, { status: 503 }),
-      });
-      const port = reservation.port;
-      await reservation.stop(true);
       const ingress = `mde-profile-ingress-qa-${process.pid}`;
-      const proxy = new URL(`http://127.0.0.1:${port}`);
+      let proxy!: URL;
       let started = false;
       try {
         expect((await fetch(new URL("/health", server.url))).status).toBe(200);
@@ -384,53 +408,96 @@ test.skipIf(!url)(
             "MDE ingress requires valid",
           );
         }
-        const docker = Bun.spawnSync([
+        // Synthetic IPv6 /80 fixture; validation does not establish edge ownership.
+        const ipv6Fixture = Bun.spawnSync([
           "docker",
           "run",
           "--rm",
-          "-d",
           "--network",
-          "host",
-          "--name",
-          ingress,
+          "none",
           "-e",
-          `PORT=${port}`,
-          "-e",
-          "MDE_INGRESS_BIND=127.0.0.1",
-          "-e",
-          "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
+          "MDE_TRUSTED_EDGE_CIDRS=2001:db8:1234:5678:9abc::/80",
           "-e",
           "MDE_PUBLIC_HOST=openbot.example.invalid",
           "-e",
-          `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
+          "MDE_PROFILE_UPSTREAM=127.0.0.1:3002",
           "-e",
-          `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
+          "OPENBOT_UPSTREAM=127.0.0.1:3001",
           image,
+          "caddy",
+          "validate",
+          "--config",
+          "/etc/caddy/Caddyfile",
+          "--adapter",
+          "caddyfile",
         ]);
-        expect(docker.exitCode).toBe(0);
-        started = true;
+        expect(ipv6Fixture.exitCode).toBe(0);
         let ready = false;
-        for (let i = 0; i < 40; i++) {
-          try {
-            const response = await fetch(new URL("/health", proxy), {
-              signal: AbortSignal.timeout(1000),
-            });
-            if (response.ok) {
-              expect(await response.json()).toEqual({
-                path: "/health",
-                host: "openbot.example.invalid",
-                proto: "https",
-                ip: "127.0.0.1",
-                realIp: "127.0.0.1",
-                forwarded: null,
+        // Host networking ignores Docker port publishing. Retry startup only
+        // on a confirmed bind collision, never on an application failure.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const reservation = Bun.serve({
+            hostname: "127.0.0.1",
+            port: 0,
+            fetch: () => new Response(null, { status: 503 }),
+          });
+          const port = reservation.port;
+          await reservation.stop(true);
+          proxy = new URL(`http://127.0.0.1:${port}`);
+          const docker = Bun.spawnSync([
+            "docker",
+            "run",
+            "-d",
+            "--network",
+            "host",
+            "--name",
+            ingress,
+            "-e",
+            `PORT=${port}`,
+            "-e",
+            "MDE_INGRESS_BIND=127.0.0.1",
+            "-e",
+            "MDE_TRUSTED_EDGE_CIDRS=127.0.0.1/32",
+            "-e",
+            "MDE_PUBLIC_HOST=openbot.example.invalid",
+            "-e",
+            `MDE_PROFILE_UPSTREAM=127.0.0.1:${server.port}`,
+            "-e",
+            `OPENBOT_UPSTREAM=127.0.0.1:${nativeUpstream.port}`,
+            image,
+          ]);
+          expect(docker.exitCode).toBe(0);
+          started = true;
+          for (let i = 0; i < 40; i++) {
+            try {
+              const response = await fetch(new URL("/health", proxy), {
+                signal: AbortSignal.timeout(1000),
               });
-              ready = true;
-              break;
+              if (response.ok) {
+                expect(await response.json()).toEqual({
+                  path: "/health",
+                  host: "openbot.example.invalid",
+                  proto: "https",
+                  ip: "127.0.0.1",
+                  realIp: "127.0.0.1",
+                  forwarded: null,
+                });
+                ready = true;
+                break;
+              }
+            } catch {
+              // Wait only for local ingress startup.
             }
-          } catch {
-            // Wait only for local ingress startup.
+            await Bun.sleep(100);
           }
-          await Bun.sleep(100);
+          if (ready) break;
+          const logs = Bun.spawnSync(["docker", "logs", ingress]);
+          const diagnostic = logs.stderr.toString() + logs.stdout.toString();
+          Bun.spawnSync(["docker", "rm", "-f", ingress]);
+          started = false;
+          if (!diagnostic.includes("address already in use")) {
+            throw new Error(`Ingress startup failed: ${diagnostic}`);
+          }
         }
         expect(ready).toBe(true);
         // The public route never exposes the private readiness handler.
@@ -446,6 +513,61 @@ test.skipIf(!url)(
           realIp: "127.0.0.1",
           forwarded: null,
         });
+        // Native SSE and WebSocket paths must remain on the native upstream.
+        // The upstream cannot finish until the client sees the first event.
+        // A buffering proxy therefore times out rather than passing by chance.
+        try {
+          const stream = await fetch(new URL("/qa-native-stream", proxy), {
+            signal: AbortSignal.timeout(5000),
+          });
+          expect(stream.headers.get("Content-Type")).toContain(
+            "text/event-stream",
+          );
+          const reader = stream.body?.getReader();
+          expect(reader).toBeDefined();
+          const decoder = new TextDecoder();
+          let streamed = "";
+          while (!streamed.includes("\n\n")) {
+            const firstChunk = await reader!.read();
+            if (firstChunk.done) throw new Error("Native SSE ended early");
+            streamed += decoder.decode(firstChunk.value, { stream: true });
+          }
+          expect(streamed).toBe("data: first\n\n");
+          releaseNativeStream();
+          for (;;) {
+            const next = await reader!.read();
+            if (next.done) break;
+            streamed += decoder.decode(next.value, { stream: true });
+          }
+          streamed += decoder.decode();
+          expect(streamed).toBe("data: first\n\ndata: second\n\n");
+        } finally {
+          // Unblock the synthetic upstream even on timeout or assertion failure.
+          releaseNativeStream();
+        }
+        const socketUrl = new URL("/qa-native-socket", proxy);
+        socketUrl.protocol = "ws:";
+        const socket = new WebSocket(socketUrl);
+        try {
+          const message = await new Promise<string>((resolve, reject) => {
+            const timeout = setTimeout(
+              () => reject(new Error("Native socket proxy timed out")),
+              3000,
+            );
+            socket.onopen = () => socket.send("native-stream-ok");
+            socket.onmessage = (event) => {
+              clearTimeout(timeout);
+              resolve(String(event.data));
+            };
+            socket.onerror = () => {
+              clearTimeout(timeout);
+              reject(new Error("Native socket proxy failed"));
+            };
+          });
+          expect(message).toBe("native-stream-ok");
+        } finally {
+          socket.close();
+        }
         // Trusted edge supplies the client IP. Forged chain entries must not
         // reach native auth; an untrusted peer cannot set either IP header.
         for (const ip of ["203.0.113.10", "203.0.113.11"]) {
@@ -569,9 +691,22 @@ test.skipIf(!url)(
           (await call("a", { headers: { "X-MDE-Profile-Request": "" } }))
             .status,
         ).toBe(403);
-        expect((await call("a", { method: "GET" })).status).toBe(405);
+        const unsupported = await call("a", { method: "GET" });
+        expect(unsupported.status).toBe(405);
+        expect(unsupported.headers.get("Allow")).toBe("POST");
+        expect(unsupported.headers.get("Cache-Control")).toBe(
+          "private, no-store",
+        );
+        expect(await unsupported.json()).toEqual({
+          error: "method_not_allowed",
+        });
+        expect((await fetch(new URL(BUSINESS_NAMESPACE, proxy))).status).toBe(
+          404,
+        );
         expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
         expect((await call("a", {}, "/other")).status).toBe(404);
+        expect((await call("a", {}, "/")).status).toBe(404);
+        expect((await call("a", { method: "GET" }, "/")).status).toBe(404);
         expect(
           (await call("a", { body: JSON.stringify({ profileId: ids[12] }) }))
             .status,
@@ -664,10 +799,28 @@ test.skipIf(!url)(
           (select count(*)::int from public.profiles) as profiles,
           (select count(*)::int from mde_private.profile_provision_audit) as receipts`;
         expect(afterLimit).toEqual({ profiles: 2, receipts: 32 });
-      } finally {
-        if (started) Bun.spawnSync(["docker", "stop", ingress]);
-        await nativeUpstream.stop(true);
+        // Simulate the private profile service being unavailable. Native paths
+        // must still work, and unsupported profile methods fail at the ingress.
         await server.stop(true);
+        expect((await call("a", { method: "GET" })).status).toBe(405);
+        expect((await call("a", { method: "OPTIONS" })).status).toBe(405);
+        expect((await call("a")).status).toBe(502);
+        expect((await fetch(new URL("/health", proxy))).status).toBe(200);
+        const nativeDuringOutage = await fetch(new URL(nativePath, proxy));
+        expect(nativeDuringOutage.status).toBe(200);
+        expect(await nativeDuringOutage.json()).toMatchObject({
+          path: nativePath,
+          host: "openbot.example.invalid",
+          proto: "https",
+        });
+      } finally {
+        if (started) Bun.spawnSync(["docker", "rm", "-f", ingress]);
+        await nativeUpstream.stop(true);
+        try {
+          await server.stop(true);
+        } catch {
+          // The profile server is already stopped by the outage test.
+        }
       }
     } finally {
       await Promise.all([first.close(), second.close(), admin.close()]);
