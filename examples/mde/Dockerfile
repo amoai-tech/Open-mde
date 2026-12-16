@@ -22,6 +22,11 @@ ENV OPENBOT_BUILD_VERSION=v1.2.22
 # Explicit opt-in only after the same-origin private ingress is ready.
 ARG VITE_MDE_PROFILE_SYNC=0
 ENV VITE_MDE_PROFILE_SYNC=$VITE_MDE_PROFILE_SYNC
+# Public browser configuration only; Vite embeds these values at build time.
+ARG VITE_GOOGLE_MAPS_API_KEY
+ARG VITE_GOOGLE_MAPS_MAP_ID
+ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY
+ENV VITE_GOOGLE_MAPS_MAP_ID=$VITE_GOOGLE_MAPS_MAP_ID
 # The upstream generator expects an env file; the tenant value comes from ENV.
 RUN touch .env \
     && bun run generate:app-config \

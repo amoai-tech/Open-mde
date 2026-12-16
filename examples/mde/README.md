@@ -18,6 +18,39 @@ No package channels are seeded: use supported per-user conversation creation and
 
 Do not apply this package blindly to the existing Fintech volume: the current manually created MDE Bot and private /rentals skill could collide or survive package seeding. Verify supported migration/retirement and preserve existing records. Shared browser/computer is not a tenant boundary. Keep the current reference deployment unchanged until boot, reseed, two-user isolation, grants and actual MDE journeys pass. See SAN-1719 for identity integration.
 
+## Native rental maps (SAN-1785)
+
+In a signed-in Ask MDE conversation, search rentals and choose **Show map** on
+the native search result when available. Only returned MDE listing IDs and
+valid source coordinates become pins. Select a pin or location row, or choose
+**Fit all pins**. Missing coordinates and provider failures retain a usable
+location list; a slow map can recover when tiles arrive. After a tile timeout,
+hide and show the map again or wait for the remaining tiles. A script-load or
+API authentication failure requires a fresh SDK session. Resolve configuration
+or billing errors first, save any unsent draft, then choose **Reload to retry
+maps**. The app never reloads automatically after a map failure. Selecting the
+same property again recenters it; an equivalent result page preserves the
+selection, while a changed page clears it and fits the new pins.
+
+Set the HTTP-referrer/API-restricted **browser** key as
+`VITE_GOOGLE_MAPS_API_KEY` and the Map ID as `VITE_GOOGLE_MAPS_MAP_ID` on the
+MDE OpenBot build. These are public browser configuration, compiled into Vite
+assets; never pass the separate server API key through a Vite variable.
+Missing configuration does not block rental search. Opening the map loads the
+Google Maps JavaScript API, not a new MDE/backend API, database migration or
+Google geocoding request. For local map testing, export the two public browser
+variables before building and pass their names to Docker:
+
+```sh
+docker build -f examples/mde/Dockerfile \
+  --build-arg VITE_GOOGLE_MAPS_API_KEY \
+  --build-arg VITE_GOOGLE_MAPS_MAP_ID \
+  -t mde-openbot:dev .
+```
+
+Railway supplies the matching build arguments from its service variables. The
+plain build command above remains supported for the location-list fallback.
+
 ## Native Mastra development activation (SAN-1720)
 
 For upgrades of existing services, follow the [MDE Railway deployment and recovery runbook](../../docs/mde/deployment.md).
@@ -83,7 +116,7 @@ business tools or shared computer permissions are granted by this switch.
 
 ## Ask MDE visual replies
 
-The existing native CopilotKit catalog is enabled by the deployment capability; this package only adds bot and skill instructions. It does not grant tools, enable omitted components, or create another renderer. The four deliberate omissions in OpenBot remain in place. In particular, use a labelled location list rather than a simulated map. Actual map, media and business workflow integrations are owned by SAN-1768 and SAN-1762.
+The existing native CopilotKit catalog is enabled by the deployment capability; this package only adds bot and skill instructions. It does not grant tools, enable omitted components, or create another renderer. The four deliberate omissions in OpenBot remain in place. For rentals, use the native map described in SAN-1785 when Show map is available, otherwise retain the labelled location list; never generate a simulated map. The omitted standard Map remains disabled. SAN-1768 owns trusted media and SAN-1762 owns the rental search workflow.
 
 Until a connected search action is proven, rental/event refinements are text follow-ups, not inert sliders or selectors. A writable catalog input edits surface state; a supported Apply action must send its bound values to the search workflow and display the returned results. Until trusted MDE media is returned by a trusted tool, omit inline photos and retain validated original listing/source links. These are prompt-level safeguards, not a renderer URL enforcement boundary; SAN-1768 owns enforceable media delivery and safe URL handling. Keep discovery and development records usable without commercial approval gates.
 

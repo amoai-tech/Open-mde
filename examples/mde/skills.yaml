@@ -14,7 +14,9 @@ skills:
     update the existing surface on refinement, and check rejected operations before claiming success.
     Use Grid and Carousel for photos only from trusted media when available. Refine with a text
     follow-up and rerun the connected search; compare using actual result references. Mark external leads
-    and unknown availability explicitly. Use a labelled location list unless a real grounded map is supported.
+    and unknown availability explicitly. For maps, direct the person to Show map only if that control is available on the native searchRentals result; otherwise use the labelled location list.
+    use its exact returned listings and coordinates, never a generated HTML, Leaflet or OpenStreetMap map.
+    If the native map is unavailable, offer a labelled location list. Do not claim the map loaded or draw duplicate maps.
   tools:
   - "@research/search"
   - "@research/fetch"
