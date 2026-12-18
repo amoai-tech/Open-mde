@@ -56,7 +56,7 @@ The tables below pick the changes that touch MDE (read 18 December; read the ful
 | Release change | MDE effect to test |
 | --- | --- |
 | Each server opens fewer database connections: request pool default 5 (was 10), system pool 2 (was 4), plus a small shared pool for one-at-a-time work. Size the database for a rolling upgrade at about twice the servers: `servers x (2 x (max + systemMax + 2 + lockMax) - 1)`, which is 42 for two servers at defaults | Check the native OpenBot PostgreSQL connection limit on Railway before and after. Only the native database is affected, not MDE business Supabase. |
-| At most ten of a run's tool calls run at once, the rest wait in order | Mastra turns that call several rental tools: check ordering and latency. |
+| At most ten of a run's tool calls run at once, the rest wait in order | Mastra's agent invokes several rental tools in one run: check ordering and latency. |
 | A connected Bot is now sent the person's standing instructions, as a built-in Bot is; on **Stop here**, the last step goes to the Bot with no tools so it answers | Ask MDE keeps its own instructions: check nothing is duplicated or contradicted, and that Stop here ends with an answer. |
 | Retries and reconnects wait a random time; an answer in progress finishes on the old server during an upgrade | Railway deploy: confirm no failed turn during the rollout. |
 
