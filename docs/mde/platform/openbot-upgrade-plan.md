@@ -94,7 +94,7 @@ flowchart TD
     S2b --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
     S3 --> S4["4. Old data test: restored dev snapshot, workflow resume, history replay"]
     S4 --> S5["5. Deploy Mastra then OpenBot to development, verify exact revisions"]
-    S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing"]
+    S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing; confirm the viewing request still asks first and no write tool is auto-approved"]
     S6 --> S7["7. Attach evidence to SAN-1825 and SAN-1826"]
     S7 --> S8["8. Only then: SAN-1827 moves and PR #114 Mastra bump, each separately"]
 ```
@@ -110,6 +110,8 @@ The folder-move slices that follow, and how they avoid the open PRs, are in the
 ## 6. The Mastra bump (PR #114)
 
 Renovate proposes Core 1.91.0, PG 1.41.1 and CLI 1.44.1. Treat it as its own change.
+
+**Why its CI is red:** the only failing test is `scripts/model-lock.test.ts`. `shared/model-lock.json` says the model lock was proven on Core 1.89.0, and the PR pins 1.91.0, so the check reports a stale lock. It is not an MDE code defect. A maintainer re-proves the lock with live model keys (`bun scripts/model-compat.ts --live --env-file .env --out results.json`, then `bun scripts/model-compat.ts lock …`; see `docs/releasing.md`) and commits the result to the PR.
 
 1. Review it separately from v1.2.25.
 2. Test it against the **last working OpenBot build**.

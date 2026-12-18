@@ -34,7 +34,7 @@
 | F8 | No connection budget existed. Upstream v1.2.23 gave a sizing formula and lowered defaults. | Release v1.2.23 | Data architecture |
 | F9 | The dev Railway environment has **no separate Postgres service**. `mde-openbot` mounts a 500 MB volume at `/var/lib/postgresql`, which matches the embedded database in `.env.example`. The data plan recommends isolated Postgres; SAN-1758 owns that. | Railway inventory | Data architecture |
 | F10 | `mde-mastra` runs **2 replicas in two regions** (`iad`, `us-west2`) while the business pooler host in code is `aws-2-us-east-1`. The west replica pays a cross-country round trip on every database call, and workflow storage (when enabled) must be shared by both. Confirm this is intended. | Railway inventory, `db.ts` | Mastra storage plan |
-| F11 | Mastra 1.91.0 and `@mastra/pg` 1.41.1 are waiting in **PR #114** (open, `tests` and `verify` failing on its head; cause not diagnosed here; the Docker runtime and branded image checks pass). Nothing in 1.91.0 is needed by MDE. | Release notes; check runs | Mastra storage plan |
+| F11 | Mastra 1.91.0 and `@mastra/pg` 1.41.1 are waiting in **PR #114** (open, `tests` and `verify` failing on its head). The failure is one test, `scripts/model-lock.test.ts`: `shared/model-lock.json` records the model lock as proven on Core 1.89.0, and the PR pins 1.91.0. It is a stale lock, not a code defect; the lock must be re-proven from a run of that commit (see §10, action 5). The Docker runtime and branded image checks pass. Nothing in 1.91.0 is needed by MDE. | Release notes; check runs | Mastra storage plan |
 | F12 | Three tasks cover embeddings: SAN-1765 (retrieval and evaluation, Backlog), SAN-1806 (six tables, Todo) and SAN-1814 (first two tables of 1806, Todo). The split is workable but undocumented. | Linear | Section 7 |
 | F13 | `docs/mde/openbot-features.md` gave "upgrade usefulness 96/100" with no method. Removed. | File | Feature catalog |
 | F14 | `examples/mde/README.md` still says the base image is v1.2.14. Left alone because SAN-1827 moves that file; flagged for that PR. | File | Not edited |
@@ -108,7 +108,7 @@ Versions now: main pins Core 1.89.0, CLI 1.43.0, `@mastra/pg` 1.40.1, `@ag-ui/ma
 | 1.2.25 | Auto-approval mode | Convenience | Test that viewing, payment and booking still ask the person | **High if it skips consent** | **P1** | SAN-1766 |
 | 1.2.25 | `@ag-ui/mastra` 2.1.1; restricted script/style/network policy for Bot-built pages; recent conversations cached on device | Newer bridge; safer artifacts | Check cached conversations clear on sign-out on a shared device | Medium | P2 | SAN-1825 |
 | Mastra 1.91.0 | Desktop accessibility tree, Knowledge importers, Valkey/Redis streams, tracing fixes, evented-run result fix | None needed (MDE uses the default workflow engine, no Knowledge, no Valkey) | Do not bump for its own sake | Low | Defer | SAN-1803 (PR #114) |
-| `@mastra/pg` 1.41.1 | Adds a `body_hash` column to Knowledge importer nodes | None; MDE uses only the four workflow tables | Run `scripts/mde-mastra-storage-smoke.sh` and confirm the table inventory is still exactly four before accepting PR #114 | Low | P2 | SAN-1807 / SAN-1824 |
+| `@mastra/pg` 1.41.1 | Adds a `body_hash` column to Knowledge importer nodes | None; MDE uses only the four workflow tables | Re-prove the model lock (§10, action 5), then run `scripts/mde-mastra-storage-smoke.sh` and confirm the table inventory is still exactly four before accepting PR #114 | Low | P2 | SAN-1807 / SAN-1824 |
 
 Recommendation: take OpenBot v1.2.22 → v1.2.25 as **one** step through the existing updater under SAN-1825 (the upgrade plan has the pipeline). Handle PR #114 separately, after its `tests` failure is understood. Do not change the model during either.
 
@@ -192,7 +192,7 @@ No percentages: Linear reports status, not progress. "Done" means recorded.
 | P0 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) Mastra 04 — Connect one Ask MDE supervisor to specialist agents and native UI | Todo; blocked by 1780, 1720 (Done), 1719 | none | Starts when 1780 lands |
 | P0 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) Mastra 05 — Find real Supabase apartments | In Progress; blocked by 1742 | #78 (conflicts, last updated 10 Dec) | Resolve #78 via SAN-1811; keep writes closed |
 | P1 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) Mastra 01 — Connect the existing native Mastra runtime to Ask MDE on Railway | Done (recorded) | n/a | Independent check of which agent type each environment runs (F5) |
-| P1 | [SAN-1803](https://linear.app/amo100/issue/SAN-1803) Mastra 09 — Automatically Update Mastra | Done | #114 open | Diagnose the failing `tests`; run the storage smoke |
+| P1 | [SAN-1803](https://linear.app/amo100/issue/SAN-1803) Mastra 09 — Automatically Update Mastra | Done | #114 open | Re-prove the model lock (one stale test); run the storage smoke |
 | P1 | [SAN-1807](https://linear.app/amo100/issue/SAN-1807) MDE Open — Add only the private Mastra storage; [SAN-1824](https://linear.app/amo100/issue/SAN-1824) Mastra 10 — Repair workflow storage and prevent failed upgrades on Railway | Done, Done | n/a | Storage is off by default; enable only for an actor-aware recovery test |
 | P1 | [SAN-1827](https://linear.app/amo100/issue/SAN-1827) OpenBot Structure 06 | Blocked by 1825 | #115 (plans) | Slice moves after 1825; fix F14 in the README move |
 | P2 | [SAN-1814](https://linear.app/amo100/issue/SAN-1814) MDE Rentals DB 03 — Add pgvector embeddings and reliable rental indexing | Todo | none | Optional, after SQL search; use section 6 |
@@ -254,7 +254,7 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 2. Land SAN-1780, then SAN-1742, so the first real business tool call is possible.
 3. Register the existing `request_viewing` behind a consent step (SAN-1782) and run the two-user denial test.
 4. Decide external Postgres for the native database and prove one backup restore (SAN-1758).
-5. Diagnose PR #114's failing `tests`, then accept it only after the storage smoke passes.
+5. PR #114's only failing test is the model-lock check (lock proven on Core 1.89.0, PR pins 1.91.0). A maintainer re-proves the lock with live model keys (`bun scripts/model-compat.ts --live …`, then `… lock …`, per `docs/releasing.md`); accept the PR only after that and the storage smoke pass.
 
 ## 11. References
 
