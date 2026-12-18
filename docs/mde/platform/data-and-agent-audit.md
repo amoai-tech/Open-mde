@@ -143,7 +143,7 @@ flowchart TD
   Q[Query] --> F[SQL hard filters: area, price, currency, bedrooms]
   F --> C{Embedding present and current?}
   C -->|Yes| R[Order by distance, then price]
-  C -->|No or provider down| P[Order by price, as today]
+  C -->|No or provider down| P[Order by currency match, currency, price, ID — as today]
   R --> L[Same hard-filter constraints, order may change which ids make the top page]
   P --> L
   L --> M[Places lookup for the top results]
