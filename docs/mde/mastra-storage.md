@@ -6,9 +6,9 @@
 
 Linear records [SAN-1807](https://linear.app/amo100/issue/SAN-1807) and [SAN-1824](https://linear.app/amo100/issue/SAN-1824) as Done. Storage is off by default and no customer workflow uses it, so recovery is proven only in disposable tests. Three facts to keep in mind (evidence in the [verified audit](platform/data-and-agent-audit.md)):
 
-- **Adapter bump.** `@mastra/pg` 1.41.1 (open PR #114, with Core 1.91.0) only adds a `body_hash` column to Knowledge importer tables, which MDE does not use. Before accepting it, run `bash scripts/mde-mastra-storage-smoke.sh` and confirm the table inventory is still exactly four.
+- **Adapter bump.** `@mastra/pg` 1.41.1 (open PR #114, with Core 1.91.0) only adds a `body_hash` column to Knowledge importer tables, which MDE does not use. Before accepting it, run `bash scripts/mde-mastra-storage-smoke.sh` from a checkout pinned to 1.41.1 with its matching lockfile (run from `main` it tests the current 1.40.1 adapter), then compare the four-table schema and workflow suspend/resume behaviour with the 1.40.1 result.
 - **Two replicas.** The dev `mde-mastra` service runs two replicas in two regions. With storage on, both must use the same store; each replica opens its own four-connection pool (8 in total).
-- **OpenBot retries the turn** (v1.2.24). A resumed or re-run workflow must reuse the original operation key and read the canonical receipt first. This section's rule, "reconcile before any retry", is what makes the OpenBot retry safe.
+- **OpenBot retries the turn** (v1.2.24). A resumed or re-run workflow must reauthorize the verified actor, reuse the same nonblank actor/operation-scoped key (1–200 characters), and read the canonical receipt before any retry. The key stays distinct from the request hash, which the server calculates from the normalized request; a changed payload under the same key is rejected before the listing is looked up (`request_viewing` already works this way). This section's rule, "reconcile before any retry", is what makes the OpenBot retry safe.
 
 ## Scope and real-world use
 

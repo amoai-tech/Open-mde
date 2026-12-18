@@ -6,7 +6,7 @@
 
 ## 1. Native OpenBot PostgreSQL setup — historical snapshot and current pin
 
-Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). That snapshot pinned OpenBot v1.2.2 by image digest. Main advanced to v1.2.7 and now pins **v1.2.22** (`backend-images.env` and `examples/mde/Dockerfile`, by image digest). The table and native FK diagram below describe the earlier verified snapshot, not a new physical-schema inspection of v1.2.7. SAN-1716/SAN-1758 own current-image runtime, migration and rollback certification.
+Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). That snapshot pinned OpenBot v1.2.2 by image digest. Main now pins **v1.2.22**: `backend-images.env` supplies the tag, and `examples/mde/Dockerfile` supplies the version plus the immutable image digest. The table and native FK diagram below describe the earlier verified snapshot, not a new physical-schema inspection of v1.2.22. SAN-1716/SAN-1758 own current-image runtime, migration and rollback certification.
 
 | Component | Source-backed finding |
 | --- | --- |

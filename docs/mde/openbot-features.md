@@ -8,7 +8,7 @@
 
 OpenBot supplies the AI workspace, chat, agent integration, skills, native UI, history, memory, apps, permissions, routines and (from v1.2.5) persistent Artifacts. MDE supplies the local marketplace, canonical business records, authorized discovery, booking and payment workflows, and domain-specific screens.
 
-**Recommendation: preserve the merged v1.2.7 baseline and evaluate the direct v1.2.12 upgrade through SAN-1716.** Reuse supported native capabilities instead of developing a second platform. See [numbered adoption plan](plan/00-openbot-adoption.md). All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
+**Recommendation: keep the checked-in v1.2.22 pin while evaluating the direct v1.2.25 upgrade through SAN-1825.** Reuse supported native capabilities instead of developing a second platform. See the [upgrade plan](platform/openbot-upgrade-plan.md), the [verified audit](platform/data-and-agent-audit.md) and the [numbered adoption plan](plan/00-openbot-adoption.md). All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
 
 | Evidence | Current verified state |
 | --- | --- |

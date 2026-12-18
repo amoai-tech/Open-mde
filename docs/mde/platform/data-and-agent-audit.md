@@ -18,7 +18,7 @@
 
 **Not checked (so nothing below claims it):** live Supabase tables, extensions or ledger (no database access in this session; the 7 Dec figures come from earlier audits); which image tag the Railway services actually run; whether `MDE_ASK_MDE_AGENT_TYPE` is set to the managed type on Railway; backups and restores; any model or browser behaviour; the evidence behind Linear "Done" statuses. A task that Linear records as Done is **recorded**, not independently **verified**.
 
-**No scores.** The review prompt asked for 0–100 ratings. None are given: nothing here was measured on a scale, and an invented number looks like evidence. Each area instead gets one of three states in section 9: *verified in code*, *recorded in Linear only*, or *unproven*.
+**No scores.** No numeric ratings are given: nothing here was measured on a scale, and an invented number would not be evidence. Section 9 instead labels each area with a plain evidence state, such as *verified in code*, *recorded in Linear only* or *unproven*, plus the basis for it.
 
 ## 2. Findings that changed the documents
 
@@ -30,7 +30,7 @@
 | F4 | Only two business tools exist, both read-only: `searchRentals`, `getRentalDetails`. Skills grant only `@research/search` and `@research/fetch`; `viewing` and `bookings` grant nothing. `request_viewing` exists in SQL but no tool calls it. | `mde-tools.ts`, `skills.yaml`, `supabase/schemas/mde_private/functions/request_viewing.sql` | Mastra plan, discovery plan |
 | F5 | The agent type defaults to `built-in` (`${MDE_ASK_MDE_AGENT_TYPE:-built-in}`). The managed Mastra path is opt-in per environment, so "Done" for SAN-1720 does not tell you which path a given environment uses. | `examples/mde/agents.yaml` | Mastra plan |
 | F6 | **Retries now belong to OpenBot** (v1.2.24: the Mastra Bot asks its model once). OpenBot re-runs a failed turn; a tool call cut off before its result is left out with a note to check it first. Every write tool must therefore be idempotent and read back a receipt. The existing `request_viewing` (actor + operation + key, request hash) already fits this. | Release v1.2.24; upstream agent-frameworks "Errors and retries" | Mastra plan |
-| F7 | `search_rentals` filters by neighbourhood, price, currency, bedrooms and furnished only, and orders by **price**. No text, location or vector ranking exists, and the `vector` extension is not declared (`_cluster/extensions/` has only `pgcrypto`, `uuid-ossp`). "Quiet, near cafés" cannot be honoured yet. | `search_rentals.sql` | Data architecture, discovery plan |
+| F7 | `search_rentals` filters by neighbourhood, price, currency, bedrooms and furnished only, and orders by requested-currency match, then currency, then price, then ID. No text, location or vector ranking exists, and the `vector` extension is not declared (`_cluster/extensions/` has only `pgcrypto`, `uuid-ossp`). "Quiet, near cafés" cannot be honoured yet. | `search_rentals.sql` | Data architecture, discovery plan |
 | F8 | No connection budget existed. Upstream v1.2.23 gave a sizing formula and lowered defaults. | Release v1.2.23 | Data architecture |
 | F9 | The dev Railway environment has **no separate Postgres service**. `mde-openbot` mounts a 500 MB volume at `/var/lib/postgresql`, which matches the embedded database in `.env.example`. The data plan recommends isolated Postgres; SAN-1758 owns that. | Railway inventory | Data architecture |
 | F10 | `mde-mastra` runs **2 replicas in two regions** (`iad`, `us-west2`) while the business pooler host in code is `aws-2-us-east-1`. The west replica pays a cross-country round trip on every database call, and workflow storage (when enabled) must be shared by both. Confirm this is intended. | Railway inventory, `db.ts` | Mastra storage plan |
@@ -49,7 +49,7 @@
 | Skills and tools | Skills with tool grants; app tools; per-run tool-call cap of 10 (v1.2.23) | Ten skills; two read tools in Mastra | Viewing, bookings, events, venues, trips tools | Yes, domain tools only |
 | MCP and apps | MCP by URL, apps, grants | None configured (`knowledge.yaml`, `channels.yaml` empty) | Business MCP is not needed while Mastra tools exist | No |
 | Native PostgreSQL | Product data, audit, credentials, policy, grants, channels, components, work queue | Embedded in `mde-openbot` on dev (F9) | Isolated service, backups, pool budget | No: configuration |
-| Users and auth | Better Auth, organizations, roles | Native Google login target; profile service maps issuer + subject to one profile UUID | SAN-1780 (In Progress) proves it end to end | Only the profile mapping |
+| Users and auth | Better Auth, organizations, roles | Native Google login target; profile service maps issuer + subject to one profile UUID | SAN-1780 (In Progress) owns the pending end-to-end proof | Only the profile mapping |
 | Conversations and memory | CopilotKit Intelligence holds threads and memory | Native, nothing custom | SAN-1740 history and recovery proof | No |
 | Routines | Native routines and work queue (advisory-lock sweep) | Not used | SAN-1736 | No |
 | Files and computer | Per-Bot computer, `object-storage` for artifacts | No buckets in the dev environment | SAN-1774 artifacts | No |
@@ -118,11 +118,12 @@ sequenceDiagram
   participant M as Mastra tool
   participant D as Supabase RPC
   O->>M: run turn (tool call, idempotency key)
-  M->>D: request_viewing(actor, key, request hash)
+  M->>D: request_viewing(actor token, apartment, time, notes, key)
+  Note over D: Server trims the key and derives the request hash from the normalized values
   D-->>M: committed receipt
   Note over O,M: Connection drops before the reply
   O->>M: runs the turn again, cut-off call flagged as check first
-  M->>D: same key, same hash
+  M->>D: same inputs, same key (a changed payload is rejected)
   D-->>M: same receipt, no second lead or showing
   M-->>O: persisted status
 ```
@@ -143,7 +144,7 @@ flowchart TD
   F --> C{Embedding present and current?}
   C -->|Yes| R[Order by distance, then price]
   C -->|No or provider down| P[Order by price, as today]
-  R --> L[Same listing ids, same count]
+  R --> L[Same hard-filter constraints, order may change which ids make the top page]
   P --> L
   L --> M[Places lookup for the top results]
 ```
@@ -156,19 +157,29 @@ Design points, each from the Supabase documentation read today:
 4. **Match the model and dimension.** SAN-1765 pins provider, model and dimension; store model and content hash with each vector.
 5. **Fixed bilingual test set.** Compare SQL-only with hybrid on recorded queries: zero hard-filter violations, no loss of structured results, latency and cost recorded (SAN-1814 criteria).
 
-Proposed shape (not in the repo):
+Proposed shape (not in the repo; SAN-1814 defines the real tables, columns and hash text):
 
 ```sql
--- Hard filters pick the rows. The vector only reorders them.
+-- Parameters: p_model text, p_query_vector vector(<dimension pinned by SAN-1765>)
+-- The hard filters pick the rows and mirror search_rentals. The vector only reorders them.
 select a.id, a.title, a.price_monthly
 from public.apartments a
-join public.neighborhoods n on n.id = a.neighborhood_id and n.slug = 'laureles'
+join public.neighborhoods n on n.id = a.neighborhood_id
 left join public.listing_embeddings e
-  on e.listing_id = a.id and e.model = $model and e.content_hash = $current_hash_of(a)
-where a.currency = 'COP' and a.price_monthly <= 3000000 and a.bedrooms >= 2
-order by e.embedding <=> $query_vector nulls last, a.price_monthly, a.id
+  on e.listing_id = a.id
+ and e.model = p_model
+ -- the indexer writes the same expression when it stores a vector
+ and e.content_hash = encode(sha256(convert_to(
+       coalesce(a.title, '') || E'\n' || coalesce(a.description, ''), 'UTF8')), 'hex')
+where n.slug = 'laureles'
+  and a.currency = 'COP' and a.price_monthly <= 3000000
+  and a.bedrooms >= 2
+order by e.embedding <=> p_query_vector nulls last,
+         a.price_monthly asc nulls last, a.id
 limit 20;
 ```
+
+The real function keeps the semantics of `search_rentals`: the currency and price filter apply together and only when a maximum is given; with no budget, listings in the requested currency come first. A missing or stale vector gives a null distance, so the row still appears, after the ranked ones.
 
 ## 7. Linear tracker (statuses read 18 Dec)
 
@@ -229,13 +240,13 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 | --- | --- | --- |
 | Native/business database separation | Verified in code | Pinned hosts, roles and ports; separate ledgers |
 | Business schema and read RPCs | Verified in code | `supabase/schemas`, probes |
-| Viewing transaction | Verified in SQL; no tool calls it | F4 |
+| Viewing transaction | Verified in code (SQL only; no tool calls it) | F4 |
 | Customer identity end to end | Unproven | SAN-1780 In Progress |
 | Mastra on Railway | Recorded in Linear only | SAN-1720 Done; agent type unconfirmed |
-| Workflow recovery | Verified in a disposable test; unproven on Railway | Storage smoke; storage off by default |
-| pgvector | Not installed | F7 |
-| Dashboards, Stripe, WhatsApp, routines | Not started in code | Linear Backlog/Todo |
-| Native Postgres on Railway | Observed embedded; backup unproven | F9 |
+| Workflow recovery | Verified in code (disposable test only); unproven on Railway | Storage smoke; storage off by default |
+| pgvector | Verified in code: not installed | F7 |
+| Dashboards, Stripe, WhatsApp, routines | Verified in code: not started | Linear Backlog/Todo |
+| Native Postgres on Railway | Observed (read-only inventory); backup unproven | F9 |
 
 ## 10. Five highest-value next actions
 
