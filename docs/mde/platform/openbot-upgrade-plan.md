@@ -9,13 +9,9 @@ Folder layout is a separate document: the [structure plan](openbot-structure-pla
 
 ## 1. The answer in one page
 
-**Upgrade verdict:** upstream **v1.2.25** is published (17–18 December 2026) and MDE is on
-**v1.2.22**. Linear (re-queried 18 December) shows SAN-1825 as Todo, unassigned and not blocked, and
-it blocks SAN-1827. Re-check its scope, status, assignee, dependencies, linked PRs and any explicit owner hold before
-starting. AGENTS.md requires no task claim or reservation, only respect for owner holds and real overlapping work. If
-unchanged, prioritize it first: the release notes include a sign-in library security fix and a rule
-change that affects MDE listing photos (see §4). Do the folder move (SAN-1827) *after* it, in
-separate, reversible changes.
+**Upgrade verdict:** Prepare SAN-1827 on the verified current version while SAN-1825 checks security urgency and prepares the existing updater. Test both the current-version structure and v1.2.25 on the new structure in isolated worktrees. Prefer structure first only if both pass without delaying security fixes; otherwise upgrade existing paths first, then rebase the move. Record decision and rollback evidence in SAN-1826. Separate implementation changes; no unconditional dependency.
+
+Confirm the actual Railway baseline and use the active verified tenant Dockerfile. Security fixes take priority.
 
 ## 2. Evidence snapshot
 
@@ -96,7 +92,7 @@ flowchart TD
     S4 --> S5["5. Deploy Mastra then OpenBot to development, verify exact revisions"]
     S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing; confirm the viewing request still asks first and no write tool is auto-approved"]
     S6 --> S7["7. Attach evidence to SAN-1825 and SAN-1826"]
-    S7 --> S8["8. Only then: SAN-1827 moves and PR #114 Mastra bump, each separately"]
+    S7 --> S8["8. Complete remaining structure or Mastra change separately"]
 ```
 
 Rules carried from the epic's lessons: hold the **model constant** during dependency tests; keep
