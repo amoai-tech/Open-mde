@@ -31,7 +31,7 @@ Do the folder move (SAN-1827) *after* it, in separate, reversible changes.
 ## 3. Keep version facts in one place
 
 Today three places disagree (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12).
-Pin ownership should be: `package.json` + `backend-images.env` + the Dockerfile digest. Prose should
+Pin ownership should be: `package.json` + `backend-images.env` + `examples/mde/Dockerfile` (`OPENBOT_BUILD_VERSION` and the base image digest, which `mde-tenant.yml` checks). Prose should
 link to them and never repeat a version. Add this to the upgrade checklist: *after every upgrade,
 `git grep -nE 'v1\.[0-9]+\.[0-9]+'` in `docs/mde` and `examples/mde`/`config/mde` and fix or remove
 hard-coded versions.*

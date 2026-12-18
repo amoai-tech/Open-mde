@@ -85,7 +85,8 @@ flowchart LR
     subgraph Public["Reachable from the internet"]
         O["OpenBot"]
         I["Ingress"]
-        H["Webhook adapters"]
+        WA["WhatsApp adapter, proposed"]
+        ST["Stripe adapter, proposed"]
     end
     subgraph Private["Private network only"]
         M["Mastra"]
@@ -100,7 +101,8 @@ flowchart LR
     I --> P
     M --> S
     P --> S
-    H --> S
+    WA --> O
+    ST --> S
     O --> N
     M --> W
 ```
@@ -117,7 +119,7 @@ it only when the owning feature needs it (no empty scaffolding).
 ```mermaid
 flowchart TD
     N["New work"] --> Q1{"Can native OpenBot or tenant config do it?"}
-    Q1 -->|Yes| C["Configure config/mde"]
+    Q1 -->|Yes| C["Configure the tenant: examples/mde today, config/mde after SAN-1827"]
     Q1 -->|No| Q2{"A screen?"}
     Q2 -->|Yes| U["app/src/routes and components"]
     Q2 -->|No| Q3{"AI behaviour or tool?"}
@@ -289,7 +291,7 @@ message through the tool call to the database receipt.
 | 4 | **"Pure move" is asserted, not proved.** | Build the image before and after. Compare the tenant package contents (`/app/config/mde` against the old path) and the web asset hashes. Differences must be limited to paths. Attach the diff. |
 | 5 | **One big PR is hard to roll back.** | Four PRs, one per image: (a) `config/mde` + `deploy/mde`, (b) `services/profile` + `deploy/ingress`, (c) Mastra rental module, (d) `docs/mde/file-structure.md`. Each with its own Railway watch-path stage. |
 | 6 | **Open PRs touch the same paths.** | See §6.3. |
-| 7 | **Old path can creep back.** | Add a small CI check that fails if `examples/mde` is referenced after the move (the move PR deletes the references; the guard keeps it so). Keep `examples/fintech` and other upstream examples untouched. |
+| 7 | **Old path can creep back.** | After the move, add a small CI check that fails if `examples/mde` appears in **code, build and CI files only** (Dockerfiles, `scripts/`, `.github/`, `agent-mastra/`, `app/`, `tests/`). Leave docs out of it, because `docs/mde/file-structure.md` and rollback notes must name the old paths. Keep `examples/fintech` and other upstream examples untouched. |
 | 8 | **Rental module has two consumers.** `examples/mde/rentals/db.ts` is imported by the Mastra tools, tests and CI filters. | Move into `agent-mastra/src/mastra/mde/rentals/db.ts`, update the Mastra Dockerfile `COPY` lines (today it copies from `examples/mde`), and keep a single implementation. Test the Mastra bundle *before* removing the old inputs. |
 | 9 | **Rollback is stated but not scripted.** | Record, per service: previous image digest, previous Dockerfile path, previous watch paths, previous tenant variable. Rehearse on isolated storage. Never reseed to repair. |
 | 10 | **Docs inherit stale facts.** | Fold the [version clean-up](openbot-upgrade-plan.md#3-keep-version-facts-in-one-place) into the move: update `examples/mde/README.md` (becomes `config/mde/README.md`), `docs/mde/railway.md` service table, `docs/mde/deployment.md`. |
