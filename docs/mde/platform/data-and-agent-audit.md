@@ -209,7 +209,7 @@ bash scripts/mde-mastra-docker-smoke.sh <image>   # built harness, token and rou
 bash supabase/probes/run_rental_reads_local.sh    # restricted read role
 bash supabase/probes/run_viewing_local.sh         # one lead and one showing per key
 bash supabase/probes/run_identity_local.sh        # actor mapping
-bash scripts/mde-check-upgrade-pins.sh            # pins agree after an upgrade
+bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree with the verified manifest (the path is required)
 ```
 
 | Needed proof | Evidence that counts |
