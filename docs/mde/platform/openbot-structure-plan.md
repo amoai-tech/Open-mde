@@ -1,11 +1,11 @@
-# MDE OpenBot structure, setup review and upgrade plan
+# MDE OpenBot structure plan
 
-[Back to platform hub](README.md) · [MDE index](../README.md) · Linear: [SAN-1827 Structure 06](https://linear.app/amo100/issue/SAN-1827) · [SAN-1826 upgrade epic](https://linear.app/amo100/issue/SAN-1826)
+[Back to platform hub](README.md) · [MDE index](../README.md) · [Upgrade plan](openbot-upgrade-plan.md) · Linear: [SAN-1827 Structure 06](https://linear.app/amo100/issue/SAN-1827)
 
 **Status:** planning document, 18 December 2026. It changes no code, tenant file, image or database.
-Linear owns live status. Source pins and deployed-revision evidence own versions. This page owns
-the *reasoning*: what the best overall setup is, where each kind of work belongs, what to improve
-in SAN-1827, and how to upgrade safely.
+Linear owns live status. Source pins and deployed-revision evidence own versions. This page owns the
+*reasoning* about structure: the best overall setup, where each kind of work belongs, and what to
+improve in SAN-1827. Upgrading is a separate document: the [upgrade plan](openbot-upgrade-plan.md).
 
 ## 1. The answer in one page
 
@@ -43,26 +43,19 @@ visible in the folder layout.
 7. **Server decides.** Roles, membership, approvals and audit are enforced on the server, not by
    page code or prompts.
 
-**Upgrade verdict:** upstream **v1.2.25** is published (17–18 December 2026) and MDE is on
-**v1.2.22**. The upgrade (SAN-1825) is unblocked and worth doing first because the release notes
-include a sign-in library security fix and a rule change that affects MDE listing photos (see §7).
-Do the folder move (SAN-1827) *after* it, in separate, reversible changes.
+**Upgrade verdict:** see the [upgrade plan](openbot-upgrade-plan.md). Short version: upgrade to v1.2.25 first, then do the folder move in separate, reversible changes.
 
 ## 2. Evidence snapshot
 
 | Item | Observed | Source |
 | --- | --- | --- |
-| Upstream latest | v1.2.25 | [releases](https://github.com/CopilotKit/OpenBot/releases) |
-| MDE OpenBot pin | v1.2.22 (`package.json`, `backend-images.env`) | this repository |
 | MDE tenant README says | base image "pinned to v1.2.14" — **stale** | `examples/mde/README.md` |
-| The MDE index says | "December 6 catalog … v1.2.7 pin vs v1.2.12" — **stale** | `docs/mde/README.md` |
-| CopilotKit | 1.92.0 here, 1.92.0 upstream v1.2.25 | `app/package.json` |
-| Mastra | Core 1.89.0, PG 1.40.1, CLI 1.43.0 here; Renovate PR #114 proposes 1.91.0 / 1.41.1 / 1.44.1 | `agent-mastra/package.json`, SAN-1826 |
-| `@ag-ui/mastra` | **2.1.0 here, 2.1.1 in upstream v1.2.25** | `agent-mastra/package.json` |
 | Tenant model | OpenAI `gpt-6-luna` | `examples/mde/model.yaml` |
 | Channels | `channels: []` — none seeded | `examples/mde/channels.yaml` |
 | Business database | 12 public + 4 private-schema tables, 17 migrations, pgvector available but **not installed**, no embeddings table | `supabase/`, SAN-1827 |
 | Railway / PR states | Taken from SAN-1827 (18 Dec). **Not re-queried for this page.** | Linear |
+
+Version facts (OpenBot, CopilotKit, Mastra) are in the [upgrade plan](openbot-upgrade-plan.md#2-evidence-snapshot).
 
 ## 3. Today's architecture and the target
 
@@ -187,7 +180,7 @@ flowchart TD
 | Roles, resolvers | `supabase/schemas/_custom/` (**exists**) | Keep the documented ownership order. |
 | Migrations | `supabase/migrations/` (**exists**) | Generate with `bash supabase/probes/run_supabase_rebuild_local.sh --generate <name>`. Never edit an applied migration. Never run OpenBot migrations here. |
 | Tests | `supabase/probes/` (**exists**) | Allow and deny for two users, with RLS. |
-| Embeddings | `supabase/schemas/public/tables/listing_embeddings.sql`, `embedding_jobs.sql` (**proposed**, SAN-1814) | See §5.3. |
+| Embeddings | `supabase/schemas/public/tables/listing_embeddings.sql`, `embedding_jobs.sql` (**proposed**, SAN-1814) | See §5.1. |
 
 Moving files needs **no** migration.
 
@@ -205,20 +198,7 @@ payment *fulfilment* must stay a server webhook, never a Bot tool.
 
 Ordered by value. Each is small and uses something that already exists.
 
-### 5.1 Make the version story one fact
-
-Today three places disagree (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12).
-Pin ownership should be: `package.json` + `backend-images.env` + the Dockerfile digest. Prose should
-link to them and never repeat a version. Add this to the upgrade checklist: *after every upgrade,
-`git grep -nE 'v1\.[0-9]+\.[0-9]+'` in `docs/mde` and `examples/mde`/`config/mde` and fix or remove
-hard-coded versions.*
-
-### 5.2 Align `@ag-ui/mastra` with upstream
-
-Upstream v1.2.25 uses 2.1.1; MDE uses 2.1.0. Confirm whether the upstream updater brings it in with
-SAN-1825. Keep it paired with the Mastra Core bump in PR #114, not mixed into the folder move.
-
-### 5.3 pgvector the safe way (SAN-1814)
+### 5.1 pgvector the safe way (SAN-1814)
 
 OpenBot's own Postgres already ships `vector` for its needs. The **business** Supabase does not have
 it installed. Do not conflate them.
@@ -249,14 +229,14 @@ caller grants on both new tables; check the hosted pgvector version for iterativ
 (filtered searches can lose recall without them); never let the embedding job read data the caller
 may not see. The legacy rule stands: verify model and dimensions before reusing old embeddings.
 
-### 5.4 Structured preferences versus memory
+### 5.2 Structured preferences versus memory
 
 Two different things: **Memory** (conversational, reviewed by the person, held in Intelligence if
 entitled) and **saved preferences** (budget, neighbourhood, favourites: explicit, editable, RLS
 protected, used to rank search). Keep preferences in Supabase (SAN-1812) and verify memory
 entitlement before assuming where memory lives, as SAN-1827 says.
 
-### 5.5 Payments and WhatsApp: one owner each
+### 5.3 Payments and WhatsApp: one owner each
 
 Linear shows many overlapping tasks inherited from the earlier app: Stripe — SAN-1731, 1240, 1264,
 1262, 526, 1242, 1263, 974, 116, 178 under several parents; WhatsApp — SAN-1733 and the SAN-1442
@@ -284,7 +264,7 @@ sequenceDiagram
     DB-->>A: Confirmed record
 ```
 
-### 5.6 Observability and cost
+### 5.4 Observability and cost
 
 Open tasks (SAN-1767 detect AI errors and rising cost, SAN-856 request cost and failures) matter
 more once Mastra, pgvector and webhooks are live. Log one correlation id from the page or WhatsApp
@@ -312,7 +292,7 @@ message through the tool call to the database receipt.
 | 7 | **Old path can creep back.** | Add a small CI check that fails if `examples/mde` is referenced after the move (the move PR deletes the references; the guard keeps it so). Keep `examples/fintech` and other upstream examples untouched. |
 | 8 | **Rental module has two consumers.** `examples/mde/rentals/db.ts` is imported by the Mastra tools, tests and CI filters. | Move into `agent-mastra/src/mastra/mde/rentals/db.ts`, update the Mastra Dockerfile `COPY` lines (today it copies from `examples/mde`), and keep a single implementation. Test the Mastra bundle *before* removing the old inputs. |
 | 9 | **Rollback is stated but not scripted.** | Record, per service: previous image digest, previous Dockerfile path, previous watch paths, previous tenant variable. Rehearse on isolated storage. Never reseed to repair. |
-| 10 | **Docs inherit stale facts.** | Fold §5.1 into the move: update `examples/mde/README.md` (becomes `config/mde/README.md`), `docs/mde/railway.md` service table, `docs/mde/deployment.md`. |
+| 10 | **Docs inherit stale facts.** | Fold the [version clean-up](openbot-upgrade-plan.md#3-keep-version-facts-in-one-place) into the move: update `examples/mde/README.md` (becomes `config/mde/README.md`), `docs/mde/railway.md` service table, `docs/mde/deployment.md`. |
 
 ### 6.3 Order of work around open PRs
 
@@ -321,7 +301,7 @@ Open PRs named in SAN-1827 (state as of 18 Dec, not re-queried): #47 discovery, 
 
 ```mermaid
 flowchart TD
-    A["SAN-1825 v1.2.25 upgrade"] --> G1{"CI, deploy, smoke, rollback target"}
+    A["SAN-1825 v1.2.25 upgrade, see upgrade plan"] --> G1{"CI, deploy, smoke, rollback target"}
     G1 --> B["Land or park #87 and #99 first, both touch Profile and identity"]
     B --> C["SAN-1827a config/mde and deploy/mde"]
     B --> D["SAN-1827b services/profile and deploy/ingress"]
@@ -358,55 +338,7 @@ flowchart LR
     E1 --> M1
 ```
 
-## 7. Upgrading: v1.2.22 to v1.2.25, then Mastra
-
-### 7.1 What to look for in v1.2.25
-
-From the visible part of the [release notes](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.25)
-(read the full notes before starting):
-
-| Release change | MDE effect to test |
-| --- | --- |
-| Pictures from **another website** in a Bot answer load only after **Show image**; pictures from OpenBot show at once | MDE listing photos from Supabase Storage or partner sites in Ask MDE cards. Check they show, or decide how trusted media is served (SAN-1768). |
-| A Bot-built page or published component loads only a restricted set of scripts and styles, with no outside pictures or network calls | Any MDE sandboxed component or artifact dashboard that relied on outside assets. |
-| Auto approval mode and a permission level per app action | Confirm no write tool (viewing request, future payment) becomes auto-approved by default. |
-| `better-auth` to 1.7.30, other critical-library fixes | Sign-in, issuer + subject mapping, two-account Profile test (SAN-1719). |
-| Recent conversations cached on the device; sign-out removes the copy | Shared-device privacy check for customer chats. |
-| Artifact colours, deck and dashboard fixes | Artifact reports (SAN-1774) when enabled. |
-
-### 7.2 Upgrade pipeline
-
-```mermaid
-flowchart TD
-    S0["0. Record what is running: revision, digest, packages, tenant, last good deploy"] --> S1["1. Reconcile SAN-1809 history, or record supersession"]
-    S1 --> S2["2. Run the existing updater to v1.2.25, frontend and backend digest together"]
-    S2 --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
-    S3 --> S4["4. Old data test: restored dev snapshot, workflow resume, history replay"]
-    S4 --> S5["5. Deploy Mastra then OpenBot to development, verify exact revisions"]
-    S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing"]
-    S6 --> S7["7. Attach evidence to SAN-1825 and SAN-1826"]
-    S7 --> S8["8. Only then: SAN-1827 moves and PR #114 Mastra bump, each separately"]
-```
-
-Rules carried from the epic's lessons: hold the **model constant** during dependency tests; keep
-Mastra, PG and AG-UI pins together; separate tenant moves from version changes; record first-attempt
-CI failures; check the *last restored message* so an empty replay cannot pass; save PR, merge
-revision, CI link, Railway revision, versions, smoke result and rollback target together.
-
-### 7.3 Evidence record (copy into SAN-1825, SAN-1827 and SAN-1826)
-
-| Field | Value |
-| --- | --- |
-| PR and merge revision | |
-| Passing CI run | |
-| Railway revision per service (OpenBot, Mastra, Profile, ingress) | |
-| Installed versions: OpenBot, CopilotKit, Mastra Core/PG/CLI, `@ag-ui/mastra` | |
-| Image digests | |
-| Authenticated smoke result (redacted) | |
-| Rollback target and rehearsal result | |
-| Unverified checks, owner and follow-up | |
-
-## 8. Suggested delivery order for features
+## 7. Suggested delivery order for features
 
 Dependency-first, using existing Linear owners. No new tasks are needed unless a gap in §6.2 is accepted.
 
@@ -422,18 +354,16 @@ Dependency-first, using existing Linear owners. No new tasks are needed unless a
 | 8 | WhatsApp, then Stripe, each as one module | SAN-1733, SAN-1731 |
 | 9 | Observability and cost | SAN-1767, SAN-856 |
 
-## 9. Document plan
+## 8. Document plan
 
 One new guide is required by SAN-1827. Everything else is a small update to the document that
 already owns the topic, so there is no second copy to drift.
 
 ```mermaid
 flowchart TD
-    P["This plan: platform/openbot-structure-upgrade-plan.md"] --> F["NEW file-structure.md: placement guide, SAN-1827 items 3 to 5"]
-    P --> R["MDE README index: add link and fix stale versions"]
+    P["This plan: platform/openbot-structure-plan.md"] --> F["NEW file-structure.md: placement guide, SAN-1827 items 3 to 5"]
     F --> T["config/mde/README.md: tenant notes after the move"]
     F --> RW["railway.md: service table paths"]
-    F --> DP["deployment.md: evidence record and upgrade checklist"]
     F --> PL["plan/business: dashboards and role pages"]
     F --> D1["plan/01-discovery.md: discovery domains and data flow"]
     F --> MP["mastra-plan.md: agents, tools, workflows locations"]
@@ -444,32 +374,28 @@ flowchart TD
 
 | Document | Action | When |
 | --- | --- | --- |
-| `docs/mde/platform/openbot-structure-upgrade-plan.md` | **This page.** Add to the platform hub and MDE index. | Now |
+| `docs/mde/platform/openbot-structure-plan.md` | **This page.** Linked from the platform hub and MDE index. | Now |
 | `docs/mde/file-structure.md` | **Create.** Old-to-new path map, callers, builds, tests, Railway filters, rollback (SAN-1827 item 1.1); the placement tables from §4 (items 3 to 5); layout diagram from §6.4. | In SAN-1827 slice d |
 | `config/mde/README.md` | Move and refresh `examples/mde/README.md`; remove version prose, link to the pin files. | With the tenant move |
-| `docs/mde/railway.md`, `docs/mde/deployment.md` | Update Dockerfile paths and watch paths; add the §7.3 record and §7.2 checklist. | With each service cutover |
-| `docs/mde/README.md` | Replace stale "v1.2.7 / v1.2.12" lines with links to pins; point official docs at the pinned tag. | Now (small) |
+| `docs/mde/railway.md` | Update Dockerfile paths and watch paths. | With each service cutover |
 | Topic plans in the diagram | Add one short "where it lives" paragraph each, pointing to `file-structure.md`. | When each feature starts |
 
 Doc rules to keep: no credential values, personal data or private transcripts; link to upstream
 docs rather than copy them; Linear holds status; docs-only changes need no browser run, but the
-link check and Mermaid rendering must pass.
+link check and Mermaid rendering must pass. Upgrade documents are in the [upgrade plan](openbot-upgrade-plan.md#8-document-plan).
 
-## 10. Risks and what is not verified
+## 9. Risks and what is not verified
 
 - **Not re-queried for this page:** live Railway routing and revisions, Supabase metadata, current
   PR states and CI results. They come from SAN-1827 (18 December).
-- **Release notes:** only the visible part of the v1.2.25 notes was read.
 - **WhatsApp:** I checked the local OpenBot docs mirror (v1.2.22 era) and found no WhatsApp transport,
   only SMS through Twilio. Recheck against v1.2.25 before writing an adapter.
 - **Updater assumptions:** whether `scripts/integrate-upstream.ts` assumes `examples/mde` was not
   inspected. Do it in the SAN-1827 inventory.
-- **Dockerfile digest:** the backend image is digest-pinned. Confirm the digest is the v1.2.22 manifest
-  entry; the tenant README text about v1.2.14 suggests the notes lag the pin.
 - **Sample data:** Rentals and Events pages show labelled development samples. Never count a sample or
   a checkpoint as a live receipt.
 
-## 11. References
+## 10. References
 
 - OpenBot: [docs index](https://github.com/CopilotKit/OpenBot/tree/main/docs) ·
   [architecture](https://github.com/CopilotKit/OpenBot/blob/main/docs/architecture.md) ·
