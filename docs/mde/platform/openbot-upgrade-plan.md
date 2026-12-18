@@ -10,9 +10,11 @@ Folder layout is a separate document: the [structure plan](openbot-structure-pla
 ## 1. The answer in one page
 
 **Upgrade verdict:** upstream **v1.2.25** is published (17–18 December 2026) and MDE is on
-**v1.2.22**. The upgrade (SAN-1825) is unblocked and worth doing first because the release notes
-include a sign-in library security fix and a rule change that affects MDE listing photos (see §4).
-Do the folder move (SAN-1827) *after* it, in separate, reversible changes.
+**v1.2.22**. Linear (re-queried 18 December) shows SAN-1825 as Todo, unassigned and not blocked, and
+it blocks SAN-1827. Re-check its scope, status, assignee and any active claims before starting. If
+unchanged, prioritize it first: the release notes include a sign-in library security fix and a rule
+change that affects MDE listing photos (see §4). Do the folder move (SAN-1827) *after* it, in
+separate, reversible changes.
 
 ## 2. Evidence snapshot
 
@@ -30,11 +32,11 @@ Do the folder move (SAN-1827) *after* it, in separate, reversible changes.
 
 ## 3. Keep version facts in one place
 
-Today three places disagree (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12).
+Before this change, three places disagreed (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12). This change fixes the index pointer; the tenant README is the remaining stale copy.
 Pin ownership should be: `package.json` + `backend-images.env` + `examples/mde/Dockerfile` (`OPENBOT_BUILD_VERSION` and the base image digest, which `mde-tenant.yml` checks). Prose should
 link to them and never repeat a version. Add this to the upgrade checklist: *after every upgrade,
-`git grep -nE 'v1\.[0-9]+\.[0-9]+'` in `docs/mde` and `examples/mde`/`config/mde` and fix or remove
-hard-coded versions.*
+`git grep -nE 'v1\.[0-9]+\.[0-9]+' -- docs/mde examples/mde config/mde` and fix or remove
+hard-coded versions.* (With `--`, a path that does not exist yet or any more is ignored, so the same command works before and after the SAN-1827 move.)
 
 ### 3.1 Align `@ag-ui/mastra` with upstream
 
@@ -60,8 +62,9 @@ From the visible part of the [release notes](https://github.com/CopilotKit/OpenB
 ```mermaid
 flowchart TD
     S0["0. Record what is running: revision, digest, packages, tenant, last good deploy"] --> S1["1. Reconcile SAN-1809 history, or record supersession"]
-    S1 --> S2["2. Run the existing updater to v1.2.25, frontend and backend digest together"]
-    S2 --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
+    S1 --> S2["2. Run the existing updater for v1.2.25 source, then update the MDE pins together from the verified manifest"]
+    S2 --> S2b["2b. Run scripts/mde-check-upgrade-pins.sh against that manifest"]
+    S2b --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
     S3 --> S4["4. Old data test: restored dev snapshot, workflow resume, history replay"]
     S4 --> S5["5. Deploy Mastra then OpenBot to development, verify exact revisions"]
     S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing"]
@@ -114,8 +117,9 @@ keep migration privileges out of the runtime, and rehearse rollback before chang
 | `examples/mde/README.md` (later `config/mde/README.md`) | Remove the "pinned to v1.2.14" text; link to the pin files instead. | With SAN-1825 |
 | `docs/mde/README.md` | Done in this change: version sentence replaced by a pointer. | Now |
 
-After every upgrade run `git grep -nE 'v1\.[0-9]+\.[0-9]+' docs/mde examples/mde` and fix or remove
-hard-coded versions.
+After every upgrade run `git grep -nE 'v1\.[0-9]+\.[0-9]+' -- docs/mde examples/mde config/mde` and fix or remove
+hard-coded versions. The `--` makes git ignore a path that does not exist yet (or any more), so the
+same command works before and after the SAN-1827 move.
 
 ## 9. Risks and what is not verified
 
