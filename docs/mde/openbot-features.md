@@ -10,10 +10,10 @@ OpenBot supplies the AI workspace, chat, agent integration, skills, native UI, h
 
 **Recommendation: keep the checked-in v1.2.22 pin while evaluating the direct v1.2.25 upgrade through SAN-1825.** Reuse supported native capabilities instead of developing a second platform. See the [upgrade plan](platform/openbot-upgrade-plan.md), the [verified audit](platform/data-and-agent-audit.md) and the [numbered adoption plan](plan/00-openbot-adoption.md). All scores in this document are subjective planning estimates of product value and development effort saved, not measured performance, production readiness or proof of implementation.
 
-| Evidence | Current verified state |
+| Evidence | State as of 6 Dec 2026 (history; see the version note above) |
 | --- | --- |
-| MDE main source pin | v1.2.7 in [main tenant Dockerfile](https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/Dockerfile) after merged PR #18; not a claim about live deployment |
-| Latest stable upstream reviewed | [v1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12), published December 6, 2026 at 06:06 UTC. Not the MDE main pin. |
+| MDE main source pin (then) | v1.2.7 in [main tenant Dockerfile](https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/Dockerfile) after merged PR #18; not a claim about live deployment. On 18 Dec 2026 the Dockerfile pins v1.2.22. |
+| Latest stable upstream reviewed (then) | [v1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12), published December 6, 2026 at 06:06 UTC. Not the MDE main pin. On 18 Dec 2026 the latest stable is v1.2.25. |
 | [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) | Engineering documentation for v1.2.7; not a runtime upgrade |
 | [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) | Merged direct v1.2.7 upgrade; validate hosted runtime and remaining SAN-1716 acceptance |
 | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) | Merged target architecture: native Google/Better Auth, one stable profile in fresh business Supabase, separate operational PostgreSQL |
@@ -50,7 +50,7 @@ Baseline means an existing platform capability at or before the v1.2.2 baseline,
 
 Core UI must remain usable without AI. Use existing React/Vite/TypeScript, native routing, query client, design tokens and supported CopilotKit generative UI. Do not create a second chat, model runtime, identity authority, generic privileged proxy or scheduler.
 
-## 3. Top 20 improvements through the current v1.2.7 baseline
+## 3. Top 20 improvements through the v1.2.7 baseline (historical)
 
 The ranking follows the product-value review. Multiple features may be part of one upstream capability; they are not separate engineering epics.
 
@@ -138,7 +138,7 @@ All entries below are documented upstream, **not verified installed in MDE**. Se
 
 **Historical path: v1.2.2 → v1.2.7.** The checked-in [release-policy.json](../../release-policy.json) (v1.2.7 at review) and [official v1.2.7 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) permit this direct upgrade. The 13 native migrations (4+6+3) in v1.2.3–v1.2.5 advance 0193_ai_connections_privatemode to 0206_artifacts_collab; v1.2.6 and v1.2.7 add none. For this path, recovery is restore-backup and rollbackCompatible is false.
 
-**Candidate path: v1.2.7 → v1.2.12.** The [official v1.2.12 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/release-policy.json), fetched and checked on December 6, 2026 (Bogotá), includes v1.2.7 in upgrade.fromVersions and 0206_artifacts_collab in compatibility.database.from; compatibility.database.to is 0226_close_moved_on_approvals. The five linked upstream release notes above specify 20 cumulative native migrations (5+4+3+1+7). For this path, recovery is restore-backup and rollbackCompatible is false. These are verified upstream source facts, not the local installed version or proof of a successful MDE upgrade. Before execution, SAN-1716/SAN-1758 must refetch the official target policy and release notes, confirm source version/head against the actual native database, record the exact migration count and target head, and rehearse upgrade plus restore on an isolated native volume. Stop if any value differs; update the plan with verified evidence. Never run native migrations against business Supabase. No new feature should require an intermediate production deployment; use the direct upgrade only after verifying the actual source and target policy.
+**Historical candidate path: v1.2.7 → v1.2.12.** The [official v1.2.12 policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.12/release-policy.json), fetched and checked on December 6, 2026 (Bogotá), includes v1.2.7 in upgrade.fromVersions and 0206_artifacts_collab in compatibility.database.from; compatibility.database.to is 0226_close_moved_on_approvals. The five linked upstream release notes above specify 20 cumulative native migrations (5+4+3+1+7). For this path, recovery is restore-backup and rollbackCompatible is false. These are verified upstream source facts, not the local installed version or proof of a successful MDE upgrade. Before execution, SAN-1716/SAN-1758 must refetch the official target policy and release notes, confirm source version/head against the actual native database, record the exact migration count and target head, and rehearse upgrade plus restore on an isolated native volume. Stop if any value differs; update the plan with verified evidence. Never run native migrations against business Supabase. No new feature should require an intermediate production deployment; use the direct upgrade only after verifying the actual source and target policy.
 
 For either path, upstream rolling support is not evidence of zero downtime in MDE's topology. Never downgrade a migrated database blindly.
 

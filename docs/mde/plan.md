@@ -28,7 +28,7 @@ Keep commercial approval, verification, title/broker paperwork, photo-rights app
 
 | Item | Verified source finding / decision | Owner and next proof |
 | --- | --- | --- |
-| OpenBot source | The version and image digest are in `examples/mde/Dockerfile` (v1.2.22 on 18 Dec; v1.2.7 came in with merged [PR #18](https://github.com/amoai-tech/Open-mde/pull/18)); deployed version not independently verified | SAN-1825 runs the v1.2.22→v1.2.25 step ([upgrade plan](platform/openbot-upgrade-plan.md)); hosted runtime and authenticated acceptance remain open |
+| OpenBot source | The version and image digest are in `examples/mde/Dockerfile` (the earlier direct upgrade is merged [PR #18](https://github.com/amoai-tech/Open-mde/pull/18)); deployed version not independently verified | SAN-1825 runs the next upgrade step ([upgrade plan](platform/openbot-upgrade-plan.md)); hosted runtime and authenticated acceptance remain open |
 | Identity | [PR #7](https://github.com/amoai-tech/Open-mde/pull/7) merged; current main AGENTS.md specifies native identity and fresh business Supabase | SAN-1760/1719; actual mapping and isolation pending; synchronize stale branches |
 | Native tenant | Existing examples/mde config and ten skills; SAN-1717 Done in Linear | Verify seed/reseed and real user context on upgraded target |
 | Mastra | Main pins Core 1.89.0 / CLI 1.43.0 (current manifest); SAN-1741 package work Done; upstream Core 1.82.0 is historical comparison | SAN-1720 verifies actual private managed runtime and native fixture stream; SAN-1742 follows SAN-1720/1780/1719 |
@@ -128,12 +128,12 @@ flowchart TD
 
 ### A/B. Upgrade the native platform and preserve operations — SAN-1716, SAN-1758, SAN-1717, SAN-1764
 
-1. Reuse the merged integration (PR #18 brought v1.2.7; main now pins v1.2.22, and the next step is SAN-1825, see the [upgrade plan](platform/openbot-upgrade-plan.md)). Read its exact diff, accepted release policy, upstream upgrade docs and actual worktree; verify pinned source and matching released backend digest, tenant and upstream examples. Do not recreate the completed upgrade.
+1. Reuse the merged integration (PR #18 was the earlier direct upgrade; the pin is in the Dockerfile, and the next step is SAN-1825, see the [upgrade plan](platform/openbot-upgrade-plan.md)). Read its exact diff, accepted release policy, upstream upgrade docs and actual worktree; verify pinned source and matching released backend digest, tenant and upstream examples. Do not recreate the completed upgrade.
 2. Provision or verify a separate authorized development service and native PostgreSQL, with dedicated credentials, backed-up encryption/config and isolated data. Do not reuse Fintech volume or either business database.
-3. Rehearse fresh boot and direct upgrade on a copied v1.2.2 database. Official policy lists v1.2.2 as supported: 13 intervening native migrations to 0206_artifacts_collab, no extra migrations in v1.2.6/7. Recovery requires restore-backup; rollbackCompatible=false. Do not downgrade a migrated database. Do not promise zero downtime from upstream rolling policy.
+3. **Historical rehearsal for PR #18 (v1.2.2 → v1.2.7); for the next step follow the [upgrade plan](platform/openbot-upgrade-plan.md) instead.** Rehearse fresh boot and direct upgrade on a copied v1.2.2 database. Official policy lists v1.2.2 as supported: 13 intervening native migrations to 0206_artifacts_collab, no extra migrations in v1.2.6/7. Recovery requires restore-backup; rollbackCompatible=false. Do not downgrade a migrated database. Do not promise zero downtime from upstream rolling policy.
 4. Verify tenant reseed, one Ask MDE and ten skills, history, real model stream, Stop/Retry, correct error state, restart and restore. Stage isolated Railway development; a synthetic reply or Fintech health check is not MDE business proof.
 
-**Output:** accepted source/image, native schema head, backup/restore record and tenant evidence. [Official release policy](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) · [upstream upgrades](../upstream-upgrades.md) · [PR #5 deployment guide](https://github.com/amoai-tech/Open-mde/pull/5).
+**Output:** accepted source/image, native schema head, backup/restore record and tenant evidence. [Official release policy for PR #18's v1.2.7 (historical)](https://github.com/CopilotKit/OpenBot/blob/v1.2.7/release-policy.json) · [upstream upgrades](../upstream-upgrades.md) · [PR #5 deployment guide](https://github.com/amoai-tech/Open-mde/pull/5).
 
 ### C/D. Migrate essential business data and prove one identity — SAN-1759, SAN-1760, SAN-1761, SAN-1719
 

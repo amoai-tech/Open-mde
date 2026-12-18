@@ -10,7 +10,7 @@ Yes. The product plan is sound: one Ask MDE, native OpenBot first, Rentals first
 
 | # | Finding | Evidence | Proposed change |
 | --- | --- | --- | --- |
-| 1 | Work stays open too long. | 22 PRs open on 18 Dec; the oldest opened on 29 Nov. Six docs PRs (#5, #8, #46, #59, #83, #84) date from 29 Nov to 8 Dec. #78 conflicts and was last touched 10 Dec. Of the last 100 closed PRs, 84 merged, so merging works. | Cut PRs to about a day's work each; merge or close docs PRs within days (section 3). |
+| 1 | Work stays open too long. | 22 PRs open on 18 Dec; the oldest opened on 29 Nov. Six docs PRs (#5, #8, #46, #59, #83, #84) date from 29 Nov to 8 Dec. #78 conflicts and was last touched 10 Dec. Of the last 100 closed PRs, 84 merged, so merging works. | Cut PRs to one small slice each, small enough for one sitting and one review; merge or close docs PRs within days (section 3). |
 | 2 | The moves in SAN-1827 would collide with open work. | Open PRs #78, #99, #108, #87, #95 and #64 edit `agent-mastra/src/mastra`, `examples/mde/rentals` or `examples/mde` files. SAN-1827 moves exactly those paths. | Land or close those PRs first; do the file move last, in one quiet window (section 4). |
 | 3 | The first real proof waits on a supervisor it may not need. | SAN-1762 (find apartments) is blocked by SAN-1742 (supervisor and specialist agents), which waits on SAN-1780 (identity). One agent with ten skills and two read tools already exists in code. | Split SAN-1762: read-only search first, writes after identity (section 5). |
 | 4 | Facts that change weekly are written into documents meant to stay stable. | `plan.md` and `prd.md` say the pin is v1.2.7 (it is v1.2.22). They disagree with each other on Mastra: `prd.md` says Core 1.87.0, `plan.md` says 1.89.0, the manifest says 1.89.0. | Keep versions in one place (the Dockerfile and manifest) and link to it (section 6). Fixed in this PR. |
@@ -48,13 +48,13 @@ The research agrees on this point.
 
 - **Small batches.** DORA (the long-running software delivery research programme) finds that small batches predict better delivery and organisational performance. It says a batch that takes longer than a week to complete and check is too big, and that AI makes this more important: "large changes are difficult to review, test, and integrate safely." [DORA: working in small batches](https://dora.dev/capabilities/working-in-small-batches/)
 - **Short branches.** Teams do better with three or fewer active branches, merging at least once a day, and no code freezes. Heavy, slow review makes people batch up changes, which makes review slower still. [DORA: trunk-based development](https://dora.dev/capabilities/trunk-based-development/)
-- **Dark launch.** Check unfinished work into main behind a switch so it never waits on a long branch. `MDE_ASK_MDE_AGENT_TYPE` already works as one such switch; reuse that style.
+- **Dark launch.** Check unfinished work into main behind a switch so it never waits on a long branch. Use a dedicated feature flag for unfinished capabilities. `MDE_ASK_MDE_AGENT_TYPE` is a deployment selector for the agent harness (built-in or managed), not a general dark-launch switch, so keep its managed-runtime enablement and readiness checks as they are.
 
 How `development.md` reads against this:
 
 | Today | Effect | Proposal |
 | --- | --- | --- |
-| One primary PR per deliverable, plus scope notes in the PR | Good for avoiding duplicate work. A deliverable that spans several days grows into a long-lived PR. | Keep the rule, but slice each deliverable into PRs of about a day each. Track the slices under the same Linear task. |
+| One primary PR per deliverable, plus scope notes in the PR | Good for avoiding duplicate work. A deliverable that spans several days grows into a long-lived PR. | Keep the rule, but slice each deliverable into small PRs, each small enough for one sitting and one review. Track the slices under the same Linear task. |
 | Several people may work on one PR | Fine, but it keeps PRs open longer. | Prefer one author per slice; join in review. |
 | Humans merge; agents never merge | Correct and unchanged. The limit is human review time. | Keep PRs small enough to review in one sitting. Review the oldest first. |
 | Docs PRs wait beside code PRs | Six docs PRs are 10 to 19 days old. | Merge a docs PR within a few days or close it with a note. Stale plans cost more than imperfect ones. |

@@ -1,6 +1,6 @@
 # MDE AI — Product Requirements Document (PRD)
 
-**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** the OpenBot version pinned in `examples/mde/Dockerfile` (v1.2.22 on 18 Dec 2026; hosted proof pending). See the [delivery plan review](platform/delivery-plan-review.md).
+**Updated:** 2026-12-18 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** the OpenBot version pinned in `examples/mde/Dockerfile` (v1.2.22 on 18 Dec 2026; hosted proof pending). See the [delivery plan review](platform/delivery-plan-review.md).
 
 **Product:** Medellín AI concierge, marketplace and business operating workspace.
 
@@ -74,9 +74,9 @@ Live PR/issue statuses, exact-head evidence and dependency changes belong in Lin
 | v1.2.4 | Image generation, request limits, queue/performance and audit improvements; verify provider access |
 | v1.2.5 | Native Artifacts: documents, decks, sheets, dashboards, diagrams and sandboxed pages; versioning, export and sharing |
 | v1.2.6 | Existing app session artifact access, permission errors, conversation scroll, abandoned waits; Cloud-specific account lifecycle corrections |
-| v1.2.7 | Hosted Desktop sign-in recovery and refusal diagnostics; no additional migrations over v1.2.5 |
+| v1.2.7 (historical) | Hosted Desktop sign-in recovery and refusal diagnostics; no additional migrations over v1.2.5 |
 
-Latest published tag verified: v1.2.7, December 1, 2026. Do not use unreleased main as a release; its additional app OAuth scope and artifact-events socket changes are not v1.2.7 features. In particular, test Desktop revocation behavior rather than assuming the unreleased socket fix is present. No assumption that Cloud-specific fixes apply unchanged to self-hosted Railway.
+Historical (1 December 2026): the latest published tag was v1.2.7. The pinned version is set in `examples/mde/Dockerfile`, and the [upgrade plan](platform/openbot-upgrade-plan.md) covers newer tags. Do not use unreleased main as a release; its additional app OAuth scope and artifact-events socket changes are not v1.2.7 features. In particular, test Desktop revocation behavior rather than assuming the unreleased socket fix is present. No assumption that Cloud-specific fixes apply unchanged to self-hosted Railway.
 
 ## 3. Users and jobs
 
@@ -149,7 +149,7 @@ Map to existing MVP_MDE labels during roadmap review; no Linear label changes or
 
 ### Native OpenBot capability matrix
 
-Evidence refers to the checked baseline architecture/configuration, not a claim that every feature is active in MDE. Recheck against the reconciled v1.2.7 deployment before assigning implementation.
+Evidence refers to the checked baseline architecture/configuration, not a claim that every feature is active in MDE. Recheck against the reconciled deployment of the pinned version before assigning implementation.
 
 | Capability | Reuse decision | MDE outcome / proof |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ flowchart TD
 | History / memory | Native OpenBot / CopilotKit Intelligence contract where configured and licensed; scoped preferences; separate Mastra checkpoints only where necessary |
 | Geo and public research | Google Maps/Places/Routes, Exa, Firecrawl and supported search providers; official IDs/coordinates, attribution, field masks and quota controls |
 | Payments | Stripe test mode initially, webhook signature verification, idempotent fulfillment; canonical money and entitlement records |
-| Artifacts | OpenBot v1.2.7 native tools, dedicated private versioned bucket (S3/GCS/Azure supported), separate artifact origin and TLS |
+| Artifacts | OpenBot native tools (introduced in v1.2.5), dedicated private versioned bucket (S3/GCS/Azure supported), separate artifact origin and TLS |
 | Deployment | Isolated Railway MDE workspace, private agent/business services; preserve Fintech reference volumes and legacy Vercel site |
 | Testing / secrets | Existing Bun checks, Playwright real browser, Supabase DB tests, GitHub Actions, 1Password and server-side secret management |
 
@@ -510,7 +510,7 @@ All criteria are requirements pending current exact-head implementation/runtime 
 
 | ID | Test / measurable result |
 | --- | --- |
-| PRD-01 | Isolated v1.2.7 fresh boot and migration from v1.2.2, exact source/image recorded, backup restored; Fintech and legacy unchanged |
+| PRD-01 | Isolated fresh boot and migration of the pinned version (`examples/mde/Dockerfile`) from v1.2.2, exact source/image recorded, backup restored; Fintech and legacy unchanged |
 | PRD-02 | Tenant reseed creates exactly one Ask MDE and ten shared customer skills, without duplicate bots/skills |
 | PRD-03 | Two independent real users sign in, switch allowed business context, refresh/restart; unauthorized role/access and revoked sessions denied |
 | PRD-04 | Furnished 2BR Laureles under COP 3M query returns only matching known canonical results; budget refinement, map and selected detail agree; external/unknown truth preserved |
