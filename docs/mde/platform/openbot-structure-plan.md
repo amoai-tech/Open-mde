@@ -318,7 +318,7 @@ message through the tool call to the database receipt.
 
 | # | Finding | Suggested change |
 | --- | --- | --- |
-| 1 | **The release it waits for now exists.** v1.2.25 is published. | Start both preflights now; hard dependency removed. |
+| 1 | **The release it waits for now exists.** v1.2.25 is published. | Start both preflights now. The owner's conditional order replaces the fixed sequence. Linear still records SAN-1825 as blocking SAN-1827, so removing that edge is a project-owner decision in Linear. |
 | 2 | **The issue's `git grep` returns 95 files (25 docs), and not every hit is real.** Real MDE consumers include `scripts/ci-changes.ts` (hard-coded `examples/mde/agents.yaml`, `examples/mde/rentals/**`, `examples/mde/data/**`), `.github/workflows/mde-tenant.yml` (pin check reads `examples/mde/Dockerfile`), `agent-mastra/Dockerfile` (copies `examples/mde/agents.yaml` and `examples/mde/rentals`), `.env.example`, `.claude/skills/*`, `.opencodereview/rule.json`, `prompt.txt`, `scripts/mde-*`, `tests/mde-*` and the docs. False positives: `agents.yaml` also matches the unrelated OpenAPI file `api/openapi/agents.yaml`; `TENANT_PACKAGE_DIR` appears generically in `app/scripts/build-cache.ts`, `scripts/generate-app-config.ts`, `desktop/src-tauri/src/env.rs` and the launcher contract (which point at `examples/personal`). | Put the full `git grep` output in the PR as the inventory and tag every hit *MDE-specific* (edit) or *upstream-generic* (leave). Tighten the pattern to `examples/mde` plus `agents\.yaml` only inside MDE files so the list is reviewable. |
 | 3 | **Shared upstream files change.** `scripts/ci-changes.ts` is upstream-shared; edits there can conflict with the updater. | Keep that edit to path strings only. Run the updater dry run after the move to prove it still applies. |
 | 4 | **"Pure move" is asserted, not proved.** | Build the image before and after. Compare the tenant package contents byte for byte (`/app/config/mde` against the old path) and the web asset manifest (same file set, sizes and content hashes). This app builds with Vite 8, which uses Rolldown (`rolldownOptions` in `app/vite.config.ts`), so check the pinned bundler's behaviour empirically instead of assuming a pure move leaves hashes unchanged. Explain any hash that differs (an embedded path or build stamp) instead of failing on it automatically. Attach the diff. |
@@ -347,7 +347,7 @@ flowchart TD
  G --> H
 ```
 
-Coordinate overlapping PRs in separate worktrees. Verify all path consumers, four images, updater, watch filters and rollback; compare iPix patterns and centralize supported path inputs. Focused tests precede required CI. Keep one canonical tenant, preserve data and identity, and test #114 independently.
+Coordinate overlapping PRs in separate worktrees. Verify all path consumers, four images, updater, watch filters and rollback; compare the sibling [ipix-open](https://github.com/amoai-tech/ipix-open) repository's layout and centralize supported path inputs. Focused tests precede required CI. Keep one canonical tenant, preserve data and identity, and test #114 independently.
 
 ### 6.4 Target folder layout after SAN-1827
 

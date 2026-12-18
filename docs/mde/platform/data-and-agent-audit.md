@@ -188,14 +188,14 @@ No percentages: Linear reports status, not progress. "Done" means recorded.
 
 | Priority | Task and exact title | Status | PR | Next action |
 | --- | --- | --- | --- | --- |
-| P0 | [SAN-1825](https://linear.app/amo100/issue/SAN-1825) upgrade to the compatible OpenBot release | Todo, no blockers, blocks SAN-1827 | none yet | Run the updater to v1.2.25 as one step; first prove F6 and the auto-approval check |
+| P0 | [SAN-1825](https://linear.app/amo100/issue/SAN-1825) upgrade to the compatible OpenBot release | Todo, no blockers; Linear records it as blocking SAN-1827, but the conditional order may start the move first | none yet | Run the updater to v1.2.25 as one step; first prove F6 and the auto-approval check |
 | P0 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) PR B — Secure Ask MDE customer identity and prevent replay | In Progress | #99 | Blocks SAN-1742 and SAN-1782; two-user proof |
 | P0 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) Mastra 04 — Connect one Ask MDE supervisor to specialist agents and native UI | Todo; blocked by 1780, 1720 (Done), 1719 | none | Starts when 1780 lands |
 | P0 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) Mastra 05 — Find real Supabase apartments | In Progress; blocked by 1742 | #78 (conflicts, last updated 10 Dec) | Resolve #78 via SAN-1811; keep writes closed |
 | P1 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) Mastra 01 — Connect the existing native Mastra runtime to Ask MDE on Railway | Done (recorded) | n/a | Independent check of which agent type each environment runs (F5) |
 | P1 | [SAN-1803](https://linear.app/amo100/issue/SAN-1803) Mastra 09 — Automatically Update Mastra | Done | #114 open | Re-prove the model lock (one stale test); run the storage smoke |
 | P1 | [SAN-1807](https://linear.app/amo100/issue/SAN-1807) MDE Open — Add only the private Mastra storage; [SAN-1824](https://linear.app/amo100/issue/SAN-1824) Mastra 10 — Repair workflow storage and prevent failed upgrades on Railway | Done, Done | n/a | Storage is off by default; enable only for an actor-aware recovery test |
-| P1 | [SAN-1827](https://linear.app/amo100/issue/SAN-1827) OpenBot Structure 06 | Blocked by 1825 | #115 (plans) | Slice moves after 1825; fix F14 in the README move |
+| P1 | [SAN-1827](https://linear.app/amo100/issue/SAN-1827) OpenBot Structure 06 | Blocked by 1825 in Linear | #115 (plans) | Prepare the slices now. Order against SAN-1825 follows the conditional order in the structure plan, and removing the Linear edge is the owner's call; fix F14 in the README move |
 | P2 | [SAN-1814](https://linear.app/amo100/issue/SAN-1814) MDE Rentals DB 03 — Add pgvector embeddings and reliable rental indexing | Todo | none | Optional, after SQL search; use section 6 |
 | P2 | [SAN-1765](https://linear.app/amo100/issue/SAN-1765) Mastra 06 — Find relevant rentals, events and places with accurate AI search | Backlog; blocked by 1761 | none | Owns provider, model, dimension and the evaluation set |
 | P2 | [SAN-1806](https://linear.app/amo100/issue/SAN-1806) MDE Open Supabase — Add AI rental search, embeddings, neighborhood intelligence and source evidence (6 tables) | Todo | none | Parent scope of 1814 and 1815 |
@@ -251,7 +251,7 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 
 ## 10. Five highest-value next actions
 
-1. Run the OpenBot v1.2.22 → v1.2.25 step under SAN-1825, with the idempotency, auto-approval and connection-budget checks attached.
+1. Run the OpenBot v1.2.22 → v1.2.25 step under SAN-1825, with the idempotency, auto-approval and connection-budget checks attached. Its order against the SAN-1827 structure move follows the conditional sequence in the [upgrade plan](openbot-upgrade-plan.md) and the [structure plan](openbot-structure-plan.md).
 2. Land SAN-1780, then SAN-1742, so the first real business tool call is possible.
 3. Register the existing `request_viewing` behind a consent step (SAN-1782) and run the two-user denial test.
 4. Decide external Postgres for the native database and prove one backup restore (SAN-1758).
