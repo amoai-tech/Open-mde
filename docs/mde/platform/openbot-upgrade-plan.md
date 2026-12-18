@@ -11,7 +11,8 @@ Folder layout is a separate document: the [structure plan](openbot-structure-pla
 
 **Upgrade verdict:** upstream **v1.2.25** is published (17–18 December 2026) and MDE is on
 **v1.2.22**. Linear (re-queried 18 December) shows SAN-1825 as Todo, unassigned and not blocked, and
-it blocks SAN-1827. Re-check its scope, status, assignee and any active claims before starting. If
+it blocks SAN-1827. Re-check its scope, status, assignee, dependencies, linked PRs and any explicit owner hold before
+starting. AGENTS.md requires no task claim or reservation, only respect for owner holds and real overlapping work. If
 unchanged, prioritize it first: the release notes include a sign-in library security fix and a rule
 change that affects MDE listing photos (see §4). Do the folder move (SAN-1827) *after* it, in
 separate, reversible changes.
@@ -28,7 +29,8 @@ separate, reversible changes.
 | Mastra | Core 1.89.0, PG 1.40.1, CLI 1.43.0 here; Renovate PR #114 proposes 1.91.0 / 1.41.1 / 1.44.1 | `agent-mastra/package.json`, SAN-1826 |
 | `@ag-ui/mastra` | **2.1.0 here, 2.1.1 in upstream v1.2.25** | `agent-mastra/package.json` |
 | Tenant model | OpenAI `gpt-6-luna` (hold constant during dependency tests) | `examples/mde/model.yaml` |
-| Railway / PR states | Taken from SAN-1826 and SAN-1827 (18 Dec). **Not re-queried for this page.** | Linear |
+| PR states | Rechecked on GitHub 18 Dec: #114 and the PRs named in SAN-1827 are open and unmerged. | GitHub |
+| Railway revisions | Taken from SAN-1826 and SAN-1827 (18 Dec). **Not re-queried for this page.** | Linear |
 
 ## 3. Keep version facts in one place
 
@@ -43,7 +45,32 @@ hard-coded versions.* (With `--`, a path that does not exist yet or any more is 
 Upstream v1.2.25 uses 2.1.1; MDE uses 2.1.0. Confirm whether the upstream updater brings it in with
 SAN-1825. Keep it paired with the Mastra Core bump in PR #114, not mixed into the folder move.
 
-## 4. What to look for in v1.2.25
+## 4. What to look for in v1.2.23 to v1.2.25
+
+Upgrading from v1.2.22 takes in **three** releases, so read all three: [v1.2.23](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.23),
+[v1.2.24](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.24) and [v1.2.25](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.25).
+The tables below pick the changes that touch MDE (read 18 December; read the full notes before starting).
+
+### 4.1 v1.2.23 (15 December)
+
+| Release change | MDE effect to test |
+| --- | --- |
+| Each server opens fewer database connections: request pool default 5 (was 10), system pool 2 (was 4), plus a small shared pool for one-at-a-time work. Size the database for a rolling upgrade at about twice the servers: `servers x (2 x (max + systemMax + 2 + lockMax) - 1)`, which is 42 for two servers at defaults | Check the native OpenBot PostgreSQL connection limit on Railway before and after. Only the native database is affected, not MDE business Supabase. |
+| At most ten of a run's tool calls run at once, the rest wait in order | Mastra turns that call several rental tools: check ordering and latency. |
+| A connected Bot is now sent the person's standing instructions, as a built-in Bot is; on **Stop here**, the last step goes to the Bot with no tools so it answers | Ask MDE keeps its own instructions: check nothing is duplicated or contradicted, and that Stop here ends with an answer. |
+| Retries and reconnects wait a random time; an answer in progress finishes on the old server during an upgrade | Railway deploy: confirm no failed turn during the rollout. |
+
+### 4.2 v1.2.24
+
+| Release change | MDE effect to test |
+| --- | --- |
+| The stylesheet named in `brand.yaml` (`skin.stylesheet`) is now applied over the stock theme | MDE's `brand.yaml` names none today, so colours should not change. Confirm in light and dark. |
+| The Mastra Bot asks its model once and leaves retrying to OpenBot; the connect guide says to turn a model client's own retries off | `agent-mastra/src/mastra/index.ts` sets `maxProcessorRetries: 3` (a processor setting). Confirm the model client has no retries of its own, so failures are not retried twice. |
+| A Bot repeating itself is stopped after three warnings in one turn, connected Bots included | Long search-and-refine turns: confirm a normal journey never trips it. |
+| A path id that names nothing now answers 404 (broken ids used to answer 400, and a few 200 or 204) | Any MDE client or test that expects a 400 for a bad id. |
+| Shared conversations (people and Bots together) are offered person by person, and an admin can turn them off for the whole organization | Decide on purpose whether MDE offers them. Until the two-user privacy tests cover them, keep them off. |
+
+### 4.3 v1.2.25
 
 From the visible part of the [release notes](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.25)
 (read the full notes before starting):
@@ -124,7 +151,7 @@ same command works before and after the SAN-1827 move.
 ## 9. Risks and what is not verified
 
 - **Release notes:** only the visible part of the v1.2.25 notes was read. Read them in full first.
-- **Not re-queried:** live Railway revisions and PR states come from Linear (18 December).
+- **Not re-queried:** live Railway revisions come from Linear (18 December). Recheck PR and Linear state before starting.
 - **Updater:** `scripts/integrate-upstream.ts` and `upstream-upgrade.yml` were not inspected; confirm
   how they handle `@ag-ui/mastra` and the tenant Dockerfile digest.
 - **Dockerfile digest:** the backend image is digest-pinned. Confirm the digest is the v1.2.22 manifest
@@ -133,6 +160,10 @@ same command works before and after the SAN-1827 move.
   not redeploy the old version.
 
 ## 10. References
+
+- Release notes read for this plan: [v1.2.23](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.23) ·
+  [v1.2.24](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.24) ·
+  [v1.2.25](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.25)
 
 - OpenBot: [releases](https://github.com/CopilotKit/OpenBot/releases) ·
   [upstream upgrades](https://github.com/CopilotKit/OpenBot/blob/main/docs/upstream-upgrades.md) ·

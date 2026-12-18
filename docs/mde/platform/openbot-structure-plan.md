@@ -53,7 +53,8 @@ visible in the folder layout.
 | Tenant model | OpenAI `gpt-6-luna` | `examples/mde/model.yaml` |
 | Channels | `channels: []` — none seeded | `examples/mde/channels.yaml` |
 | Business database | 12 public + 4 private-schema tables, 17 migrations, pgvector available but **not installed**, no embeddings table | `supabase/`, SAN-1827 |
-| Railway / PR states | Taken from SAN-1827 (18 Dec). **Not re-queried for this page.** | Linear |
+| PR states | Rechecked on GitHub 18 Dec: #47, #87, #95, #99, #108 and #114 are open and unmerged; #112 and #113 are merged. Recheck before every rebase. | GitHub |
+| Railway revisions | Taken from SAN-1827 (18 Dec). **Not re-queried for this page.** | Linear |
 
 Version facts (OpenBot, CopilotKit, Mastra) are in the [upgrade plan](openbot-upgrade-plan.md#2-evidence-snapshot).
 
@@ -148,6 +149,30 @@ flowchart TD
 works) is a route. The *saved layer* (a snapshot someone shares) is an artifact. Never make the
 live numbers depend on the AI being available.
 
+**Dashboard owners.** Route names are proposals until checked against the TanStack Router tree.
+
+| Dashboard | Proposed route | Linear owner |
+| --- | --- | --- |
+| My MDE (customer account) | `account.tsx` | SAN-1726 |
+| Broker CRM | `broker.tsx` | SAN-1728 |
+| Listing editor | nested under the broker route | SAN-1769 (child of SAN-1728) |
+| Event organizer | `organizer.tsx` | SAN-1770 |
+| Venue partner | `partner.tsx` | SAN-1773 |
+| Super Admin records | `admin/mde/` | the domain owners above |
+
+SAN-1772 is the parent epic for the first four rows.
+
+**Samples first, real reads next.** `DiscoveryPage.tsx` shows a "Sample data, not real listings" badge for
+domains that still use labelled development samples (Rentals and Events today). Swap a sample for a
+real read only when its feature owner provides an authorized one. The manual filter page and Ask MDE
+must call the **same** database function (`search_rentals`), so a customer sees the same result either way.
+
+**Check the component catalog before writing a component.** Map each screen need to a component that
+the installed catalog (`app/src/lib/copilot/a2ui.ts` and the gallery) already offers. Mark each as
+*exists* or *missing* in the PR. The standard Map is excluded in MDE: keep the Google Maps renderer.
+CopilotKit's docs and the A2UI playground list far more components than MDE necessarily installs, so
+never treat the playground as proof that a component is available.
+
 ### 4.2 Agents and workflows
 
 | Need | Where | Rule |
@@ -190,8 +215,8 @@ Moving files needs **no** migration.
 
 | Need | Where | Rule |
 | --- | --- | --- |
-| WhatsApp | First check what the pinned release supports natively. `examples/mde/channels.yaml` seeds none; the OpenBot docs I reviewed describe SMS through Twilio delivery, **no WhatsApp transport**. If nothing native fits: `services/integrations/whatsapp/` (**proposed**) | Verify challenge and signature. Store message ids. Process in order. Respect STOP. Private actions need a verified account link. Reuse Ask MDE and its tools. |
-| Stripe | Find existing checkout and webhook owners first. Only missing code: `services/integrations/stripe/` (**proposed**) | Server-side price, stock and currency. Idempotent Checkout requests. Raw signed webhooks. Fulfil only after verified payment. Deduplicate event **and** order. A redirect never issues a ticket. |
+| WhatsApp | First check what the pinned release supports natively. `examples/mde/channels.yaml` seeds none; the OpenBot docs I reviewed describe SMS through Twilio delivery, **no WhatsApp transport** in OpenBot itself. CopilotKit's separate Channels SDK does have a *direct* WhatsApp adapter (`@copilotkit/channels` 0.11.0, read 18 Dec): it needs a `CopilotRuntime`, and your own process owns delivery, retry and durability. Its managed WhatsApp channel is early access. Compare it with a thin adapter before building, and apply the repository's "nothing pre-release" bar. If nothing fits: `services/integrations/whatsapp/` (**proposed**) | Verify challenge and signature. Store message ids. Process in order. Respect STOP. Private actions need a verified account link. Reuse Ask MDE and its tools. |
+| Stripe | Find existing checkout and webhook owners first. Open-mde has no checkout, order or ticket code today (SAN-1731 says the same of the schema); the "existing" checkout is the legacy `mdeai` app, a contract reference only. Only missing code: `services/integrations/stripe/` (**proposed**) | Server-side price, stock and currency. Idempotent Checkout requests. Raw signed webhooks. Fulfil only after verified payment. Deduplicate event **and** order. A redirect never issues a ticket. |
 
 Connectors from brokers such as Composio or Arcade can expose Stripe actions to a Bot, but
 payment *fulfilment* must stay a server webhook, never a Bot tool.
@@ -245,6 +270,8 @@ Linear shows many overlapping tasks inherited from the earlier app: Stripe — S
 epic (SAN-1509 to SAN-1519). Before building either adapter, name **one** module owner and mark the
 rest "superseded by" or "inputs to" it. This avoids two webhook handlers.
 
+Order comes from Linear, not preference: SAN-1733 (WhatsApp) is **blocked by** SAN-1731 (Stripe), SAN-1727 (rentals) and SAN-1732 (restaurants and venues), and SAN-1731 is blocked by SAN-1729 (events). The two *modules* stay independent (separate adapters, separate webhooks), but Stripe lands first.
+
 ```mermaid
 sequenceDiagram
     participant St as Stripe
@@ -288,8 +315,8 @@ message through the tool call to the database receipt.
 | 1 | **The release it waits for now exists.** v1.2.25 is published. | Start SAN-1825 now. Keep SAN-1827 `blocked by` it. |
 | 2 | **The issue's `git grep` returns 95 files (25 docs), and not every hit is real.** Real MDE consumers include `scripts/ci-changes.ts` (hard-coded `examples/mde/agents.yaml`, `examples/mde/rentals/**`, `examples/mde/data/**`), `.github/workflows/mde-tenant.yml` (pin check reads `examples/mde/Dockerfile`), `agent-mastra/Dockerfile` (copies `examples/mde/agents.yaml` and `examples/mde/rentals`), `.env.example`, `.claude/skills/*`, `.opencodereview/rule.json`, `prompt.txt`, `scripts/mde-*`, `tests/mde-*` and the docs. False positives: `agents.yaml` also matches the unrelated OpenAPI file `api/openapi/agents.yaml`; `TENANT_PACKAGE_DIR` appears generically in `app/scripts/build-cache.ts`, `scripts/generate-app-config.ts`, `desktop/src-tauri/src/env.rs` and the launcher contract (which point at `examples/personal`). | Put the full `git grep` output in the PR as the inventory and tag every hit *MDE-specific* (edit) or *upstream-generic* (leave). Tighten the pattern to `examples/mde` plus `agents\.yaml` only inside MDE files so the list is reviewable. |
 | 3 | **Shared upstream files change.** `scripts/ci-changes.ts` is upstream-shared; edits there can conflict with the updater. | Keep that edit to path strings only. Run the updater dry run after the move to prove it still applies. |
-| 4 | **"Pure move" is asserted, not proved.** | Build the image before and after. Compare the tenant package contents (`/app/config/mde` against the old path) and the web asset hashes. Differences must be limited to paths. Attach the diff. |
-| 5 | **One big PR is hard to roll back.** | Four independently scoped PRs: (a) `config/mde` + `deploy/mde`, (b) `services/profile` + `deploy/ingress`, (c) Mastra rental module, (d) `docs/mde/file-structure.md`. Only the first three change an image, so only they need their own Railway watch-path stage. |
+| 4 | **"Pure move" is asserted, not proved.** | Build the image before and after. Compare the tenant package contents byte for byte (`/app/config/mde` against the old path) and the web asset manifest (same file set, sizes and content hashes). Vite builds with Rollup, whose `[hash]` is based on file content, so a pure move should leave hashes unchanged. Explain any hash that differs (an embedded path or build stamp) instead of failing on it automatically. Attach the diff. |
+| 5 | **One big PR is hard to roll back.** | Four independently reversible slices: (a) `config/mde` + `deploy/mde`, (b) `services/profile` + `deploy/ingress`, (c) Mastra rental module, (d) `docs/mde/file-structure.md`. Keep each as its own commit set with its own CI and rollback evidence, published to SAN-1827's single primary PR (AGENTS.md: avoid competing PRs). Open a separate PR only for a slice that is an independent prerequisite or a reviewed migration. Only a, b and c change an image, so only they need their own Railway watch-path stage. |
 | 6 | **Open PRs touch the same paths.** | See §6.3. |
 | 7 | **Old path can creep back.** | After the move, add a small CI check that fails if `examples/mde` appears in **code, build and CI files only** (Dockerfiles, `scripts/`, `.github/`, `agent-mastra/`, `app/`, `tests/`). Leave docs out of it, because `docs/mde/file-structure.md` and rollback notes must name the old paths. Keep `examples/fintech` and other upstream examples untouched. |
 | 8 | **Rental module has two consumers.** `examples/mde/rentals/db.ts` is imported by the Mastra tools, tests and CI filters. | Move into `agent-mastra/src/mastra/mde/rentals/db.ts`, update the Mastra Dockerfile `COPY` lines (today it copies from `examples/mde`), and keep a single implementation. Update every importer first: `agent-mastra/src/mastra/mde-tools.ts`, `rental-contract.ts` and their tests, and the root `tests/mde-rentals-*.test.ts` files. Update the `mde_mastra_docker` matcher in `scripts/ci-changes.ts` (it watches `examples/mde/rentals/**`). Test the Mastra bundle *before* removing the old inputs. |
@@ -298,7 +325,7 @@ message through the tool call to the database receipt.
 
 ### 6.3 Order of work around open PRs
 
-Open PRs named in SAN-1827 (state as of 18 Dec, not re-queried): #47 discovery, #87 profile routing,
+Open PRs named in SAN-1827 (rechecked on GitHub 18 Dec, all still open): #47 discovery, #87 profile routing,
 #99 identity and replay, #108 viewings, #95 replay and cards, #114 Mastra dependencies.
 
 ```mermaid
@@ -346,15 +373,15 @@ Dependency-first, using existing Linear owners. No new tasks are needed unless a
 
 | Step | Work | Owner |
 | --- | --- | --- |
-| 1 | Shared discovery contract: validated records, order, selection | SAN-1725 |
+| 1 | Shared discovery contract: validated records, order, selection. Replace the labelled development samples on Rentals and Events with authorized reads; the page and Ask MDE call the same RPC | SAN-1725, SAN-1762 |
 | 2 | Chat + map + detail workspace | SAN-1778 |
 | 3 | Viewing records through Ask MDE and the page, one transaction owner | SAN-1781, SAN-1782, SAN-1783 |
-| 4 | pgvector embeddings and indexing, with fallback | SAN-1814 |
+| 4 | **Optional:** pgvector ranking after SQL search works (steps 1 to 3). SAN-1814 has no blocking edge, so it can run in parallel, but never delays the first real journey | SAN-1814 |
 | 5 | Chats and workflows recoverable; one supervisor with specialists | SAN-1740, SAN-1742 |
 | 6 | Role dashboards and admin pages | SAN-1772 and children |
 | 7 | Artifacts and saved reports | SAN-1774 |
-| 8 | WhatsApp, then Stripe, each as one module | SAN-1733, SAN-1731 |
-| 9 | Observability and cost | SAN-1767, SAN-856 |
+| 8 | Stripe tickets first (after SAN-1729), then WhatsApp (blocked by SAN-1731, 1727 and 1732 in Linear); each one module | SAN-1731, SAN-1733 |
+| 9 | Observability and cost: **start with step 1** (one correlation id on the first real journey), then extend per feature | SAN-1767, SAN-856 |
 
 ## 8. Document plan
 
@@ -380,7 +407,13 @@ flowchart TD
 | `docs/mde/file-structure.md` | **Create.** Old-to-new path map, callers, builds, tests, Railway filters, rollback (SAN-1827 item 1.1); the placement tables from §4 (items 3 to 5); layout diagram from §6.4. | In SAN-1827 slice d |
 | `config/mde/README.md` | Move and refresh `examples/mde/README.md`; remove version prose, link to the pin files. | With the tenant move |
 | `docs/mde/railway.md` | Update Dockerfile paths and watch paths. | With each service cutover |
+| `docs/mde/deployment.md` | Add the repeatable upgrade and rollback steps from the [upgrade plan](openbot-upgrade-plan.md). | With SAN-1825 |
+| `docs/mde/plan/01-discovery.md` | Point to the discovery domain registry and shared RPC; keep wireframes there. | When SAN-1778 starts |
+| `docs/mde/mastra-plan.md` | Point to agent, tool and workflow locations. | When the first domain module is added |
+| `docs/mde/data/supabase-implementation-plan.md` | Point to the optional embeddings tables (SAN-1814). | When SAN-1814 starts |
 | Topic plans in the diagram | Add one short "where it lives" paragraph each, pointing to `file-structure.md`. | When each feature starts |
+
+**One placement guide.** `docs/mde/file-structure.md` (SAN-1827) becomes the only place that says where code lives. The tables in §4 of this page are an interim copy: when the guide lands, cut §4 down to a link so the two cannot drift.
 
 Doc rules to keep: no credential values, personal data or private transcripts; link to upstream
 docs rather than copy them; Linear holds status; docs-only changes need no browser run, but the
@@ -388,10 +421,15 @@ link check and Mermaid rendering must pass. Upgrade documents are in the [upgrad
 
 ## 9. Risks and what is not verified
 
-- **Not re-queried for this page:** live Railway routing and revisions, Supabase metadata, current
-  PR states and CI results. They come from SAN-1827 (18 December).
-- **WhatsApp:** I checked the local OpenBot docs mirror (v1.2.22 era) and found no WhatsApp transport,
-  only SMS through Twilio. Recheck against v1.2.25 before writing an adapter.
+- **Not re-queried for this page:** live Railway routing and revisions, Supabase metadata and CI
+  results. They come from SAN-1827 (18 December). PR states and the Linear edges used here were
+  rechecked on 18 December and must be rechecked again before work starts.
+- **Installed A2UI catalog not audited.** The playground lists 69 standard components plus 52 of its
+  own and 3 macros (read 18 Dec), but that is a reference catalog, not proof the installed MDE
+  runtime offers each one. Audit `app/src/lib/copilot/a2ui.ts` before writing a custom component.
+- **WhatsApp:** the local OpenBot docs mirror (v1.2.22 era) shows no WhatsApp transport, only SMS
+  through Twilio. CopilotKit's Channels SDK has a direct WhatsApp adapter at 0.11.0 (pre-1.0). Recheck
+  both against v1.2.25 and decide before writing an adapter.
 - **Updater assumptions:** whether `scripts/integrate-upstream.ts` assumes `examples/mde` was not
   inspected. Do it in the SAN-1827 inventory.
 - **Sample data:** Rentals and Events pages show labelled development samples. Never count a sample or
@@ -412,7 +450,12 @@ link check and Mermaid rendering must pass. Upgrade documents are in the [upgrad
   [SAN-1825](https://linear.app/amo100/issue/SAN-1825) · [SAN-1814](https://linear.app/amo100/issue/SAN-1814) ·
   [SAN-1772](https://linear.app/amo100/issue/SAN-1772) · [SAN-1733](https://linear.app/amo100/issue/SAN-1733) ·
   [SAN-1731](https://linear.app/amo100/issue/SAN-1731)
-- Standards: [Supabase pgvector](https://supabase.com/docs/guides/database/extensions/pgvector) ·
+- CopilotKit: [Channels SDK direct adapters](https://docs.copilotkit.ai/reference/channels/sdk/direct-adapters) ·
+  [WhatsApp channel](https://docs.copilotkit.ai/whatsapp) ·
+  [A2UI playground components](https://a2ui-playground.copilotkit.ai/components) ·
+  [standard catalog](https://docs.copilotkit.ai/generative-ui/components/standard-catalog)
+- Standards: [Rollup file name hashes](https://rollupjs.org/configuration-options/#output-entryfilenames) ·
+  [Supabase pgvector](https://supabase.com/docs/guides/database/extensions/pgvector) ·
   [Stripe webhooks](https://docs.stripe.com/webhooks) ·
   [Stripe idempotent requests](https://docs.stripe.com/api/idempotent_requests) ·
   [Meta WhatsApp webhooks](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview) ·
