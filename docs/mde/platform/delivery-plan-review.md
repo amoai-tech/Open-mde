@@ -11,7 +11,7 @@ Yes. The product plan is sound: one Ask MDE, native OpenBot first, Rentals first
 | # | Finding | Evidence | Proposed change |
 | --- | --- | --- | --- |
 | 1 | Work stays open too long. | 22 PRs open on 18 Dec; the oldest opened on 29 Nov. Six docs PRs (#5, #8, #46, #59, #83, #84) date from 29 Nov to 8 Dec. #78 conflicts and was last touched 10 Dec. Of the last 100 closed PRs, 84 merged, so merging works. | Cut PRs to one small slice each, small enough for one sitting and one review; merge or close docs PRs within days (section 3). |
-| 2 | The moves in SAN-1827 would collide with open work. | Open PRs #78, #99, #108, #87, #95 and #64 edit `agent-mastra/src/mastra`, `examples/mde/rentals` or `examples/mde` files. SAN-1827 moves exactly those paths. | Land or close those PRs first; do the file move last, in one quiet window (section 4). |
+| 2 | The moves in SAN-1827 would collide with open work. | Open PRs #78, #99, #108, #87, #95 and #64 edit `agent-mastra/src/mastra`, `examples/mde/rentals` or `examples/mde` files. SAN-1827 moves exactly those paths. | Coordinate overlapping PRs and select order using section 4. |
 | 3 | The first real proof waits on a supervisor it may not need. | SAN-1762 (find apartments) is blocked by SAN-1742 (supervisor and specialist agents), which waits on SAN-1780 (identity). One agent with ten skills and two read tools already exists in code. | Split SAN-1762: read-only search first, writes after identity (section 5). |
 | 4 | Facts that change weekly are written into documents meant to stay stable. | `plan.md` and `prd.md` say the pin is v1.2.7 (it is v1.2.22). They disagree with each other on Mastra: `prd.md` says Core 1.87.0, `plan.md` says 1.89.0, the manifest says 1.89.0. | Keep versions in one place (the Dockerfile and manifest) and link to it (section 6). Fixed in this PR. |
 | 5 | The plan is long and has more steps than a first release needs. | `plan.md` has 14 sections and 12 labelled steps (A to L) across about 11 workstreams. The first journey needs a few of them. | Show the shortest path on one page (section 2). |
@@ -28,7 +28,7 @@ flowchart LR
   D --> E["Broker sees it<br/>SAN-1728"]
   B -.-> F["Layer on later:<br/>map, compare, saved places"]
   E -.-> G["Events, venues, dashboards,<br/>trips, vectors, WhatsApp"]
-  H["Structure move SAN-1827<br/>after open PRs land"] -.-> G
+  H["Structure move SAN-1827<br/>conditional order"] -.-> G
 ```
 
 Solid arrows are the critical path. Dotted arrows can start any time they do not touch the same files.
@@ -63,13 +63,9 @@ Measure two numbers weekly: how many PRs are open, and the age of the oldest. Bo
 
 ## 4. Sequencing the structure move (SAN-1827)
 
-SAN-1827 moves code (for example `examples/mde/rentals/db.ts`). Six open PRs edit the same areas.
+Prepare SAN-1827 on the verified current version while SAN-1825 checks security urgency and prepares the existing updater. Test both the current-version structure and v1.2.25 on the new structure in isolated worktrees. Prefer structure first only if both pass without delaying security fixes; otherwise upgrade existing paths first, then rebase the move. Record decision and rollback evidence in SAN-1826. Separate implementation changes; no unconditional dependency.
 
-1. Land the PRs that are ready (#99, #108, #95, #87), or close the ones that are superseded (#78 after SAN-1811).
-2. Run the SAN-1825 upgrade.
-3. Then move the files in one PR, with a script that checks no import path was missed.
-
-Moving first would force every open PR to be rebased by hand. This costs more than waiting a few days.
+Coordinate actual overlapping PRs, not unrelated work. Keep reversible slices in the primary implementation PR.
 
 ## 5. Use the simplest agent design that passes
 
