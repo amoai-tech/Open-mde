@@ -43,7 +43,7 @@ visible in the folder layout.
 7. **Server decides.** Roles, membership, approvals and audit are enforced on the server, not by
    page code or prompts.
 
-**Upgrade verdict:** see the [upgrade plan](openbot-upgrade-plan.md). Short version: upgrade to v1.2.25 first, then do the folder move in separate, reversible changes.
+**Upgrade verdict:** Prepare SAN-1827 on the verified current version while SAN-1825 checks security urgency and prepares the existing updater. Test both the current-version structure and v1.2.25 on the new structure in isolated worktrees. Prefer structure first only if both pass without delaying security fixes; otherwise upgrade existing paths first, then rebase the move. Record decision and rollback evidence in SAN-1826. Separate implementation changes; no unconditional dependency.
 
 ## 2. Evidence snapshot
 
@@ -318,7 +318,7 @@ message through the tool call to the database receipt.
 
 | # | Finding | Suggested change |
 | --- | --- | --- |
-| 1 | **The release it waits for now exists.** v1.2.25 is published. | Start SAN-1825 now. Keep SAN-1827 `blocked by` it. |
+| 1 | **The release it waits for now exists.** v1.2.25 is published. | Start both preflights now; hard dependency removed. |
 | 2 | **The issue's `git grep` returns 95 files (25 docs), and not every hit is real.** Real MDE consumers include `scripts/ci-changes.ts` (hard-coded `examples/mde/agents.yaml`, `examples/mde/rentals/**`, `examples/mde/data/**`), `.github/workflows/mde-tenant.yml` (pin check reads `examples/mde/Dockerfile`), `agent-mastra/Dockerfile` (copies `examples/mde/agents.yaml` and `examples/mde/rentals`), `.env.example`, `.claude/skills/*`, `.opencodereview/rule.json`, `prompt.txt`, `scripts/mde-*`, `tests/mde-*` and the docs. False positives: `agents.yaml` also matches the unrelated OpenAPI file `api/openapi/agents.yaml`; `TENANT_PACKAGE_DIR` appears generically in `app/scripts/build-cache.ts`, `scripts/generate-app-config.ts`, `desktop/src-tauri/src/env.rs` and the launcher contract (which point at `examples/personal`). | Put the full `git grep` output in the PR as the inventory and tag every hit *MDE-specific* (edit) or *upstream-generic* (leave). Tighten the pattern to `examples/mde` plus `agents\.yaml` only inside MDE files so the list is reviewable. |
 | 3 | **Shared upstream files change.** `scripts/ci-changes.ts` is upstream-shared; edits there can conflict with the updater. | Keep that edit to path strings only. Run the updater dry run after the move to prove it still applies. |
 | 4 | **"Pure move" is asserted, not proved.** | Build the image before and after. Compare the tenant package contents byte for byte (`/app/config/mde` against the old path) and the web asset manifest (same file set, sizes and content hashes). This app builds with Vite 8, which uses Rolldown (`rolldownOptions` in `app/vite.config.ts`), so check the pinned bundler's behaviour empirically instead of assuming a pure move leaves hashes unchanged. Explain any hash that differs (an embedded path or build stamp) instead of failing on it automatically. Attach the diff. |
@@ -336,21 +336,18 @@ Open PRs named in SAN-1827 (rechecked on GitHub 18 Dec, all still open): #47 dis
 
 ```mermaid
 flowchart TD
-    A["SAN-1825 v1.2.25 upgrade, see upgrade plan"] --> G1{"CI, deploy, smoke, rollback target"}
-    G1 --> B["Land or park #87 and #99 first, both touch Profile and identity"]
-    B --> C["SAN-1827a config/mde and deploy/mde"]
-    B --> D["SAN-1827b services/profile and deploy/ingress"]
-    G1 --> E["#114 Mastra 1.91 candidate, separate PR"]
-    E --> F["SAN-1827c Mastra rental module"]
-    C --> H["SAN-1827d file-structure.md"]
-    D --> H
-    F --> H
-    H --> I["Feature slices on the new layout"]
+ A[Baseline] --> B[Structure candidate]
+ A --> C[Release and security review]
+ B --> D[Test both versions on new paths]
+ C --> D
+ D --> E{Pass without security delay?}
+ E -->|Yes| F[Structure then upgrade]
+ E -->|No| G[Upgrade then structure]
+ F --> H[Verify each deployment]
+ G --> H
 ```
 
-Slices a, b and c use separate worktrees under `mde-open-wt/` and can proceed in parallel once
-their gates clear. Slice c should follow #114 so the lockfile is not rebased twice. #47, #95 and #108
-touch app and Mastra code, not the moved files, but re-run `git grep` before each rebase.
+Coordinate overlapping PRs in separate worktrees. Verify all path consumers, four images, updater, watch filters and rollback; compare iPix patterns and centralize supported path inputs. Focused tests precede required CI. Keep one canonical tenant, preserve data and identity, and test #114 independently.
 
 ### 6.4 Target folder layout after SAN-1827
 
