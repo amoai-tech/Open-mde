@@ -282,15 +282,19 @@ sequenceDiagram
     participant A as Ask MDE or page
     St->>H: Signed event
     H->>H: Verify raw signature
-    H->>DB: Record event id once
-    alt Already seen
+    H->>DB: Record event id as received, in the same transaction as fulfilment
+    alt Already fulfilled
         DB-->>H: Duplicate, no effect
+    else Received but not fulfilled (an earlier attempt failed)
+        H->>DB: Resume and fulfil each unit once
+        DB-->>H: Receipt
     else New and paid and matched
         H->>DB: Fulfil each unit once
         DB-->>H: Receipt
     else Unpaid or mismatched
         H->>DB: Keep pending or reject
     end
+    Note over H,DB: A failure after recording must stay recoverable. Fulfil in the same transaction as the event record, or keep a pending state that a retry or reconciliation resumes. See the events plan, step 5.2.
     A->>DB: Read back current status
     DB-->>A: Confirmed record
 ```

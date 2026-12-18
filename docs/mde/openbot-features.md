@@ -12,7 +12,7 @@ OpenBot supplies the AI workspace, chat, agent integration, skills, native UI, h
 
 | Evidence | State as of 6 Dec 2026 (history; see the version note above) |
 | --- | --- |
-| MDE main source pin (then) | v1.2.7 in [main tenant Dockerfile](https://github.com/amoai-tech/Open-mde/blob/main/examples/mde/Dockerfile) after merged PR #18; not a claim about live deployment. On 18 Dec 2026 the Dockerfile pins v1.2.22. |
+| MDE main source pin (then) | v1.2.7 in the main tenant Dockerfile as merged in [PR #18](https://github.com/amoai-tech/Open-mde/pull/18); not a claim about live deployment. On 18 Dec 2026 the Dockerfile pins v1.2.22. |
 | Latest stable upstream reviewed (then) | [v1.2.12](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.12), published December 6, 2026 at 06:06 UTC. Not the MDE main pin. On 18 Dec 2026 the latest stable is v1.2.25. |
 | [PR #5](https://github.com/amoai-tech/Open-mde/pull/5) | Engineering documentation for v1.2.7; not a runtime upgrade |
 | [PR #18](https://github.com/amoai-tech/Open-mde/pull/18) | Merged direct v1.2.7 upgrade; validate hosted runtime and remaining SAN-1716 acceptance |

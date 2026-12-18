@@ -31,8 +31,8 @@ The skins are picked under OpenBot **Settings → Skin**. MDE's `examples/mde/br
 | --- | --- | --- | --- |
 | Chat UI, headless UI, slots | Ready chat parts or your own | OpenBot app chat | Keep native. |
 | Generative UI: **controlled, declarative (A2UI), open-ended (MCP Apps)** | The agent shows real components, not only text | `app/src/lib/copilot/a2ui.ts` builds the A2UI catalogue; custom BI, Breakdown, Chart and Table are added; Map, Favicon, LinkCard and Citation are left out | Keep the omissions. Show the source with existing components (item 6). Skip open-ended. |
-| Shared state (`useAgent`) | UI and agent read and write the same state | Only mentioned in `plan/uiux/08-uiux-plan.md` | A shortlist and compare view the person and the agent both edit (item 7). |
-| Human-in-the-loop | The agent pauses for a person | Native OpenBot approval cards | Viewing request (item 1). |
+| Shared state (`useAgent`) | UI and agent read and write the same state | Only mentioned in the [UI/UX plan](../plan/uiux/08-uiux-plan.md) | A shortlist and compare view the person and the agent both edit (item 7). |
+| Human-in-the-loop | The agent pauses for a person | Native OpenBot approval cards for tools OpenBot gives a Bot. A remote Bot's own tools are not covered (`shared/bot-prompt/asking.ts`). | Viewing request (item 1), with an explicit flow. |
 | Frontend tools | The agent calls tools that run in the browser | None | Not needed yet. |
 | Threads and streams | Conversations survive reload and device | Native OpenBot | Keep native. |
 | **WebMCP** | Exposes frontend tools to any browser agent (experimental, Chrome 149+ with a flag) | Not used | **Do not enable** (section 6). |
@@ -47,13 +47,13 @@ Priority: **P1** is configuration or a small slice on the first journey. **P2** 
 
 | # | Feature | Pattern borrowed | Native OpenBot piece | Priority | Owning task | Main risk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Viewing request review card | OpenDots Approve & save; OpenDuet action reviewer | Approval card; "sending to other people" asks every time, Allow once and Deny only | P1 | SAN-1782 | The card is not the security boundary; the server must verify consent |
+| 1 | Viewing request review card | OpenDots Approve & save; OpenDuet action reviewer | OpenBot's approval card covers tools OpenBot gives a Bot, **not** the tools of the remote Mastra Bot itself, so this needs its own flow (item 1) | P1 | SAN-1782 | The card is not the security boundary; the server must verify consent |
 | 2 | Saved-search alerts | OpenFuse Goals & tracking | Routines and Proactivity | P2 | New (after SAN-1780) | Alert spam; stale data |
-| 3 | Broker morning brief | OpenDuet morning brief; OpenBot Chief of Staff | Proactivity; brief at 8:00 on weekdays | P2 | After SAN-1727 | Brief must not leak another broker's leads |
-| 4 | Broker Tasks view | OpenDuet Tasks tab | None; read from MDE data | P2 | SAN-1727 | Second source of truth |
+| 3 | Broker morning brief | OpenDuet morning brief; OpenBot Chief of Staff | Proactivity; brief at 8:00 on weekdays | P2 | After SAN-1728 | Brief must not leak another broker's leads |
+| 4 | Broker Tasks view | OpenDuet Tasks tab | None; read from MDE data | P2 | SAN-1728 | Second source of truth |
 | 5 | Setup checklist and first-day preferences | OpenDuet Setup checklist; "Sounds right" | Onboarding preferences | P1 operator, P2 renter | New | Saving unconfirmed facts |
 | 6 | Source line on listing answers (not the Citation or Map components) | CopilotKit generative UI | Existing A2UI Table and Breakdown | P1 | New (UI) | Reintroducing the Google favicon call or a fake map |
-| 7 | Shortlist and compare shared state | CopilotKit `useAgent` | None | P3 | `plan/uiux/08-uiux-plan.md` | State leaking between people |
+| 7 | Shortlist and compare shared state | CopilotKit `useAgent` | None | P3 | [UI/UX plan](../plan/uiux/08-uiux-plan.md) | State leaking between people |
 | 8 | Slack for the broker team, WhatsApp for renters | Channels SDK | Not native for WhatsApp | P3 | SAN-1733 | Phone number not tied to an identity |
 | 9 | Memory of renter preferences; learned skills | Intelligence | Memory; Automatic learning | P3 | New | Privacy and consent |
 | 10 | Market report for owners and brokers | OpenDuet Make | Artifacts | P3 | New | Invented numbers |
@@ -62,7 +62,11 @@ Each item in detail, with a real example.
 
 ### 1. Viewing request review card (P1)
 
-**What.** When the agent is ready to call the viewing tool, the person sees one card: apartment, date and time, their notes, and **Allow once / Deny**. OpenBot already asks every time before sending something to other people, so the card itself needs no new UI.
+**What.** When the agent is ready to call the viewing tool, the person sees one card: apartment, date and time, their notes, and a clear yes or no.
+
+**Who shows the card.** OpenBot's approval gate covers the apps and tools OpenBot gives a Bot. It does **not** cover a tool the Bot owns (`shared/bot-prompt/asking.ts` says so, and tells such a Bot to ask before anything it cannot undo). MDE's Ask MDE is a remote Mastra Bot (`MDE_ASK_MDE_AGENT_TYPE=remote-mastra`), so a Mastra `request_viewing` tool does not get the native card by itself. SAN-1782 must choose and prove one explicit flow before the tool is registered: either an AG-UI approval step in the Mastra tool that binds the decision to this exact request, or exposing the action as an OpenBot-owned tool so the native gate applies. Which of the two works with the pinned `@ag-ui/mastra` is **not yet verified**.
+
+**What the native card offers.** By default OpenBot shows Allow once, Allow for this conversation, Always allow for this Bot and Deny. It shows only Allow once and Deny when an administrator sets that kind of action to *Ask every time* (Admin → Approvals; see `docs/approvals.md`). For viewing requests MDE should set that, so a standing "always allow" cannot skip the card.
 
 **The card is where the person says yes. It is not the security boundary.** Before `request_viewing` runs, the trusted server must verify consent bound to the verified actor, the operation, all write inputs and the idempotency key, as the [structure plan, section 4.2](openbot-structure-plan.md#42-agents-and-workflows) requires. A tool registered with only a card and a description does not meet that rule.
 
@@ -90,7 +94,7 @@ Each item in detail, with a real example.
 
 **What.** OpenBot's Chief of Staff posts a brief at 8:00 on weekdays. For a broker: "Two new viewing requests, one unanswered for two days."
 
-**Gate.** It needs SAN-1727 first, so a broker can see leads at all. Each broker's brief reads only that broker's leads, so it needs the same row-level security and two-user test as the page.
+**Gate.** It needs SAN-1728 first, so a broker can see leads at all. Each broker's brief reads only that broker's leads, so it needs the same row-level security and two-user test as the page.
 
 ### 4. Broker Tasks view (P2)
 
@@ -98,7 +102,7 @@ OpenDuet groups work as Working, Ready for review, Needs input and Resolved. A v
 
 ### 5. Setup checklist and first-day preferences (P1 operator, P2 renter)
 
-**Operator.** OpenDuet's checklist shows Ready, Not checked, Needs setup. MDE has real checks to show: the pinned version matches the manifest, the business login uses the session pooler on port 5432 and not 6543 (`examples/mde/rentals/db.ts` refuses 6543), the reader role exists, and the agent type is the managed one. This is one health page, and it removes guessing at deploy time.
+**Operator.** OpenDuet's checklist shows Ready, Not checked, Needs setup. MDE has real checks to show: the pinned version matches the manifest, the business login uses the project's direct host or the session pooler on port 5432 and never 6543 (`examples/mde/rentals/db.ts` accepts only those two hosts and refuses 6543), the reader role exists, and the agent type is the managed one. This is one health page, and it removes guessing at deploy time.
 
 **Renter.** OpenDuet asks "Sounds right / Something's off" about what it learned. Use this before saving a preference such as budget, neighbourhood or pets. Save nothing the person did not confirm.
 
@@ -111,7 +115,7 @@ OpenDuet groups work as Working, Ready for review, Needs input and Resolved. A v
 
 So do not bring them back. The [structure plan, section 4.1](openbot-structure-plan.md#41-pages-discovery-and-dashboards) also says to keep the Google Maps renderer for locations.
 
-What to do instead, with components MDE already has: show each listing's `source_url` as a plain "Source" column in the existing Table or Breakdown. This keeps **truthful provenance** and invents nothing. Revisit Citation or Map only if OpenBot ships a version that makes no third-party icon call and bundles its map library, and then ask the project owner first.
+What to do instead, with components MDE already has: show each listing's `sourceUrl` (the tool result's field, mapped from the database's nullable `source_url`) as a plain "Source" column in the existing Table or Breakdown. When it is null, show nothing, not a guessed link. This keeps **truthful provenance** and invents nothing. Revisit Citation or Map only if OpenBot ships a version that makes no third-party icon call and bundles its map library, and then ask the project owner first.
 
 ### 7. Shortlist and compare as shared state (P3)
 
@@ -142,9 +146,9 @@ flowchart LR
   A -->|"read-only"| S["searchRentals<br/>getRentalDetails"]
   S --> DB[("MDE Supabase<br/>RLS, scoped RPCs")]
   A -->|"asks first"| V["request_viewing<br/>idempotency key"]
-  V --> C["Review card<br/>Allow once / Deny"]
+  V --> C["Review card<br/>Yes or no, bound to this request"]
   C --> DB
-  DB --> B["Broker page<br/>SAN-1727"]
+  DB --> B["Broker page<br/>SAN-1728"]
   B --> M["Morning brief<br/>Proactivity"]
   RT["Saved-search routine<br/>runs as the person"] --> S
   RT -.->|"one message, deduplicated"| R

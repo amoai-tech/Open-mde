@@ -25,7 +25,7 @@ flowchart LR
   A["Upgrade pin<br/>SAN-1825"] --> B["Read-only search<br/>one agent, two tools"]
   B --> C["Identity proof<br/>SAN-1780 two-user test"]
   C --> D["Viewing request tool<br/>SAN-1782, asks first"]
-  D --> E["Broker sees it<br/>SAN-1727"]
+  D --> E["Broker sees it<br/>SAN-1728"]
   B -.-> F["Layer on later:<br/>map, compare, saved places"]
   E -.-> G["Events, venues, dashboards,<br/>trips, vectors, WhatsApp"]
   H["Structure move SAN-1827<br/>after open PRs land"] -.-> G
@@ -40,7 +40,7 @@ What each step proves:
 | Read-only search | A signed-in person asks in plain words and gets real listings with correct prices | `searchRentals`, `getRentalDetails`, `search_rentals` (verified in code); agent type is opt-in per environment (audit F5), so confirm it on the target |
 | Identity proof | Two users, each sees only their own records; replay is rejected | SAN-1780 in progress (PR #99) |
 | Viewing request | The write runs once, retries return the same receipt, the person is asked before it runs | `request_viewing` in SQL (verified in code); no tool calls it yet; PR #108 |
-| Broker sees it | The assigned broker, and only that broker, sees the lead | Schema exists; screen is SAN-1727 |
+| Broker sees it | The assigned broker, and only that broker, sees the lead | Schema exists; broker screen is SAN-1728 (CRM) |
 
 ## 3. Process: smaller changes, merged sooner
 

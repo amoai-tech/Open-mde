@@ -84,13 +84,14 @@ flowchart LR
 
 | Consumer | Pool | Count | Connections |
 | --- | --- | --- | --- |
-| OpenBot server, steady state | 5 requests + 2 cross-organization + up to 2 locks | 1 server on dev | 9 |
-| OpenBot server, during a rolling upgrade | `servers × (2 × (max + systemMax + 2 + lockMax) − 1)` = 1 × (2 × 11 − 1) | 1 server | 21 (42 for two servers) |
+| OpenBot server, steady state (v1.2.23 or later) | 5 requests + 2 cross-organization + 2 of its own + up to 2 locks | 1 server on dev | 11 |
+| OpenBot server, rolling upgrade between v1.2.23-or-later releases | `servers × (2 × (max + systemMax + 2 + lockMax) − 1)` = 1 × (2 × 11 − 1) | 1 server | 21 (42 for two servers) |
+| OpenBot server, first step from v1.2.22 (old servers hold 10 + 4 + 2 = 16 each beside 11 new) | 1 × (16 + 11) | 1 server | 27 (54 for two servers) |
 | Mastra business pool | 4 per replica | 2 replicas | 8 to Supabase |
-| Mastra workflow store (only when enabled) | 4 per replica | 2 replicas | 8 to its own store |
+| Mastra workflow store (only when enabled) | 4 per replica | 2 replicas | 8: to its own database on the default `dedicated` target, or to the same Supabase project on the `supabase` target |
 | Profile service | not measured | 1 | unknown |
 
-Real-world check: before the next OpenBot upgrade, read `show max_connections` on the native database and confirm it is at least the rolling-upgrade figure plus headroom. On Supabase, compare the sum for the business login with the project's pooler and compute limits shown in the dashboard.
+Real-world check: before the next OpenBot upgrade, read `show max_connections` on the native database and confirm it is at least the rolling-upgrade figure plus headroom. On Supabase, compare the sum of **every consumer that uses the project** (the business pool, workflow storage when its target is `supabase`, and the Profile service once measured) with the project's pooler and compute limits shown in the dashboard, and also with any per-login limit.
 
 ## 5. Mastra and OpenBot releases
 
