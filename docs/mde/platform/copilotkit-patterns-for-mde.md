@@ -9,10 +9,10 @@ This page answers one question: **which CopilotKit features and which ideas from
 1. **Do not install OpenFuse, OpenDots or OpenDuet.** Each README says the project is no longer maintained and was merged into OpenBot as a skin (OpenDuet "always ran on OpenBot"). MDE already runs on OpenBot, so these are **idea libraries**, not dependencies.
 2. **Most of what they show is already native OpenBot**: approval cards, Routines, Proactivity with a morning brief, Memory, Skills, Activity and audit. MDE should configure those first (`AGENTS.md`: native OpenBot, then CopilotKit/AG-UI, Mastra, Supabase).
 3. **The best fits for MDE** are small and sit on the first journey (find a home, ask for a viewing, a broker sees it):
-   - a **review card** before a viewing request goes out;
+   - a **review card** before a viewing request goes out, backed by server-side consent checks;
    - **saved-search alerts** as a routine;
    - a **broker morning brief**;
-   - a **Citation and Map** in search answers.
+   - a **source line** on each listing answer, using components MDE already has.
 4. **Defer or refuse**: WebMCP, third-party MCP Apps, per-specialist "Dots", the agent computer, and early-access learning. Section 6 says why.
 
 ## 2. What the three projects are
@@ -30,7 +30,7 @@ The skins are picked under OpenBot **Settings → Skin**. MDE's `examples/mde/br
 | CopilotKit feature | What it is | MDE today (read in code) | Use for MDE |
 | --- | --- | --- | --- |
 | Chat UI, headless UI, slots | Ready chat parts or your own | OpenBot app chat | Keep native. |
-| Generative UI: **controlled, declarative (A2UI), open-ended (MCP Apps)** | The agent shows real components, not only text | `app/src/lib/copilot/a2ui.ts` builds the A2UI catalogue; custom BI, Breakdown, Chart and Table are added; Map, Favicon, LinkCard and Citation are left out | Add **Citation** and **Map** for listings (item 6). Skip open-ended. |
+| Generative UI: **controlled, declarative (A2UI), open-ended (MCP Apps)** | The agent shows real components, not only text | `app/src/lib/copilot/a2ui.ts` builds the A2UI catalogue; custom BI, Breakdown, Chart and Table are added; Map, Favicon, LinkCard and Citation are left out | Keep the omissions. Show the source with existing components (item 6). Skip open-ended. |
 | Shared state (`useAgent`) | UI and agent read and write the same state | Only mentioned in `plan/uiux/08-uiux-plan.md` | A shortlist and compare view the person and the agent both edit (item 7). |
 | Human-in-the-loop | The agent pauses for a person | Native OpenBot approval cards | Viewing request (item 1). |
 | Frontend tools | The agent calls tools that run in the browser | None | Not needed yet. |
@@ -47,12 +47,12 @@ Priority: **P1** is configuration or a small slice on the first journey. **P2** 
 
 | # | Feature | Pattern borrowed | Native OpenBot piece | Priority | Owning task | Main risk |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Viewing request review card | OpenDots Approve & save; OpenDuet action reviewer | Approval card; "sending to other people" asks every time, Allow once and Deny only | P1 | SAN-1782 | Card must show the real apartment, time and notes |
+| 1 | Viewing request review card | OpenDots Approve & save; OpenDuet action reviewer | Approval card; "sending to other people" asks every time, Allow once and Deny only | P1 | SAN-1782 | The card is not the security boundary; the server must verify consent |
 | 2 | Saved-search alerts | OpenFuse Goals & tracking | Routines and Proactivity | P2 | New (after SAN-1780) | Alert spam; stale data |
 | 3 | Broker morning brief | OpenDuet morning brief; OpenBot Chief of Staff | Proactivity; brief at 8:00 on weekdays | P2 | After SAN-1727 | Brief must not leak another broker's leads |
 | 4 | Broker Tasks view | OpenDuet Tasks tab | None; read from MDE data | P2 | SAN-1727 | Second source of truth |
 | 5 | Setup checklist and first-day preferences | OpenDuet Setup checklist; "Sounds right" | Onboarding preferences | P1 operator, P2 renter | New | Saving unconfirmed facts |
-| 6 | Citation and Map in answers | CopilotKit generative UI | A2UI standard catalogue | P1 | New (UI) | Catalogue support in the pinned version |
+| 6 | Source line on listing answers (not the Citation or Map components) | CopilotKit generative UI | Existing A2UI Table and Breakdown | P1 | New (UI) | Reintroducing the Google favicon call or a fake map |
 | 7 | Shortlist and compare shared state | CopilotKit `useAgent` | None | P3 | `plan/uiux/08-uiux-plan.md` | State leaking between people |
 | 8 | Slack for the broker team, WhatsApp for renters | Channels SDK | Not native for WhatsApp | P3 | SAN-1733 | Phone number not tied to an identity |
 | 9 | Memory of renter preferences; learned skills | Intelligence | Memory; Automatic learning | P3 | New | Privacy and consent |
@@ -62,13 +62,15 @@ Each item in detail, with a real example.
 
 ### 1. Viewing request review card (P1)
 
-**What.** When the agent is ready to call the viewing tool, the person sees one card: apartment, date and time, their notes, and **Allow once / Deny**. Allowing sends the request. OpenBot already asks every time before sending something to other people, so this is configuration plus a good tool description, not new UI.
+**What.** When the agent is ready to call the viewing tool, the person sees one card: apartment, date and time, their notes, and **Allow once / Deny**. OpenBot already asks every time before sending something to other people, so the card itself needs no new UI.
+
+**The card is where the person says yes. It is not the security boundary.** Before `request_viewing` runs, the trusted server must verify consent bound to the verified actor, the operation, all write inputs and the idempotency key, as the [structure plan, section 4.2](openbot-structure-plan.md#42-agents-and-workflows) requires. A tool registered with only a card and a description does not meet that rule.
 
 **Why it fits.** `mde_private.request_viewing` exists in SQL and takes an idempotency key. The OpenDots card has the same shape: a retry with the same draft recovers the saved result instead of creating a second one. A retry of the viewing tool with the same key replays the stored receipt.
 
 **Example.** A renter says: "Book the two-bedroom in Laureles for Saturday at 4." The card shows the address, "Saturday 16:00" and the note "Pet friendly?". The renter taps Allow once. The network drops. The app retries. Still one viewing, because the key and payload match.
 
-**Rules kept.** The tool must act as the signed-in person. It must not run inside a routine. Prove it with a stock AG-UI agent that knows nothing about OpenBot (`AGENTS.md`, every Bot gets what a built-in Bot gets).
+**Rules kept.** Server-side consent verification (above). The tool must act as the signed-in person. It must not run inside a routine. Prove it with a stock AG-UI agent that knows nothing about OpenBot (`AGENTS.md`, every Bot gets what a built-in Bot gets).
 
 ### 2. Saved-search alerts (P2)
 
@@ -100,9 +102,16 @@ OpenDuet groups work as Working, Ready for review, Needs input and Resolved. A v
 
 **Renter.** OpenDuet asks "Sounds right / Something's off" about what it learned. Use this before saving a preference such as budget, neighbourhood or pets. Save nothing the person did not confirm.
 
-### 6. Citation and Map (P1)
+### 6. Source line on listing answers, without Citation or Map (P1)
 
-MDE's A2UI setup leaves out Citation and Map. A Citation next to each price or fact shows where it came from, which matches the rule to **preserve truthful provenance** and never invent facts. A Map answers "where is this, and how far from the metro?" better than words. **Check first** that the pinned version supports both; this was not verified.
+`a2ui.ts` leaves out the standard Map, Favicon, LinkCard and Citation components **on purpose** (`OMITTED_STANDARD_COMPONENTS`):
+
+- **Citation, LinkCard and Favicon** load site icons from Google's favicon service. That would send every linked domain to Google, which breaks the privacy rule for MDE.
+- **Map** needs `maplibre-gl`, which OpenBot does not ship. Without it the SDK draws a list, and the model would then promise a map.
+
+So do not bring them back. The [structure plan, section 4.1](openbot-structure-plan.md#41-pages-discovery-and-dashboards) also says to keep the Google Maps renderer for locations.
+
+What to do instead, with components MDE already has: show each listing's `source_url` as a plain "Source" column in the existing Table or Breakdown. This keeps **truthful provenance** and invents nothing. Revisit Citation or Map only if OpenBot ships a version that makes no third-party icon call and bundles its map library, and then ask the project owner first.
 
 ### 7. Shortlist and compare as shared state (P3)
 
@@ -158,7 +167,7 @@ Solid arrows are the first journey plus its card. Dotted arrows are later. Every
 
 ## 7. What to do first, and what to leave
 
-1. **First** (configuration and small slices, no new services): items 1, 5 (operator) and 6. They sit on the first journey and add no dependency.
+1. **First** (small slices, no new services): items 1, 5 (operator) and 6. They sit on the first journey. Item 1 also needs the server-side consent check.
 2. **After the identity proof**: items 2, 3 and 4. They need a signed-in person and a broker page.
 3. **Later**: items 7 to 10, WhatsApp last.
 4. **Leave out**: installing the three projects, WebMCP, the agent computer and browser, Gmail, Calendar and Finance adapters, voice calls, third-party widgets.
@@ -169,7 +178,7 @@ New screens or flows from these items also need a passage in `docs/` and an entr
 
 - **Nothing was run.** Features come from READMEs and vendor docs read on 18 December 2026, plus the MDE code and files named above.
 - **One vendor family.** The sources are CopilotKit's and OpenBot's own. The comparison with other assistants is limited to what the OpenBot docs say. `AGENTS.md` asks for broader comparative research before a new design is built, so run that when an item becomes a task.
-- **Pinned version not checked.** Whether v1.2.22 has each skin, Citation, Map, auto-approval and Learning is unverified. SAN-1825 (the upgrade evaluation) is the place to check.
+- **Pinned version not checked.** Whether v1.2.22 has each skin, auto-approval and Learning is unverified. SAN-1825 (the upgrade evaluation) is the place to check.
 - **Early access and experimental:** Continual Learning product trajectories and WebMCP.
 - **OpenBot docs not read in full.** I read the headings and the parts quoted above of `proactivity.md`, `routines.md`, `approvals.md` and `automatic-learning.md`.
 - **Not decided:** every priority and owning task above is a proposal. Linear and the project owner decide.
