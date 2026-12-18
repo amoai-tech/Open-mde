@@ -2,6 +2,14 @@
 
 [Linear SAN-1807](https://linear.app/amo100/issue/SAN-1807) · implementation for the existing managed Mastra service, not another application or conversation store.
 
+## Status on 18 December 2026
+
+Linear records [SAN-1807](https://linear.app/amo100/issue/SAN-1807) and [SAN-1824](https://linear.app/amo100/issue/SAN-1824) as Done. Storage is off by default and no customer workflow uses it, so recovery is proven only in disposable tests. Three facts to keep in mind (evidence in the [verified audit](platform/data-and-agent-audit.md)):
+
+- **Adapter bump.** `@mastra/pg` 1.41.1 (open PR #114, with Core 1.91.0) only adds a `body_hash` column to Knowledge importer tables, which MDE does not use. Before accepting it, run `bash scripts/mde-mastra-storage-smoke.sh` and confirm the table inventory is still exactly four.
+- **Two replicas.** The dev `mde-mastra` service runs two replicas in two regions. With storage on, both must use the same store; each replica opens its own four-connection pool (8 in total).
+- **OpenBot retries the turn** (v1.2.24). A resumed or re-run workflow must reuse the original operation key and read the canonical receipt first. This section's rule, "reconcile before any retry", is what makes the OpenBot retry safe.
+
 ## Scope and real-world use
 
 If a multi-step workflow genuinely needs to suspend, the workflow state can survive a Mastra restart. For example, a viewing flow can retain a stable operation key while paused, resume only for the currently authorized customer, and reconcile the canonical receipt through the business RPC before any retry. The existing atomic viewing RPC remains the owner of the lead/showing and exactly-once business effect. A storage checkpoint is not a booking receipt or authorization.

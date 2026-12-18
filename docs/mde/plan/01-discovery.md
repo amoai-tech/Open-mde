@@ -1,6 +1,6 @@
 # 01 — Discovery pages: delivery roadmap
 
-> **Stage:** prelaunch development · **Baseline:** 7 December 2026, main `f690426c9`. **Status:** implementation plan, not delivery evidence.
+> **Stage:** prelaunch development · **Baseline:** 7 December 2026, main `f690426c9`; versions, PR states and task statuses re-checked 18 December in the [verified audit](../platform/data-and-agent-audit.md). **Status:** implementation plan, not delivery evidence.
 >
 > [Feature index](README.md) · [Master roadmap](../roadmap.md) · [Customer experience](../user-experience.md) · [Shared UI acceptance](uiux/08-uiux-plan.md) · [SAN-1771 Discovery](https://linear.app/amo100/issue/SAN-1771) · [SAN-1798 Master tracker](https://linear.app/amo100/issue/SAN-1798)
 
@@ -36,7 +36,7 @@
 | P1 | [PR #40](https://github.com/amoai-tech/Open-mde/pull/40) localization conflicts/Codacy and [PR #51](https://github.com/amoai-tech/Open-mde/pull/51) QA findings at last audit. SAN-1791/1766 repair existing PRs. |
 | P1 | SAN-1727 recorded Done although SAN-1721 full rental proof remains open. Reconcile with evidence, not another implementation. |
 
-**Reuse what exists:** main `f690426c9`; OpenBot v1.2.12 deployed in development per SAN-1809; CopilotKit React Core 1.88.0, AG-UI Core 1.0.2, Mastra Core 1.87.0/CLI 1.41.0/pg 1.39.0. Native composer, DetailPanel, A2UI and shared contract exist. Earlier installed-package audit counted 69 standard components, 65 retained plus Breakdown when enabled. No new provider, agent, UI library or upgrade for discovery.
+**Reuse what exists:** main `f690426c9`; main pins OpenBot v1.2.22 (SAN-1823; the v1.2.12 deployment in SAN-1809 is superseded); CopilotKit React Core 1.92.0, AG-UI Core 1.0.5, Mastra Core 1.89.0/CLI 1.43.0/pg 1.40.1 (from `app/package.json` and `agent-mastra/package.json`, 18 Dec). Native composer, DetailPanel, A2UI and shared contract exist. Earlier installed-package audit counted 69 standard components, 65 retained plus Breakdown when enabled. No new provider, agent, UI library or upgrade for discovery.
 
 **Scope:** structured SQL search first; pgvector optional (not installed in prior hosted audit). Canonical business data is separate from OpenBot operational PostgreSQL. Event/venue/ticket/favorite/trip tables were not observed in the prior hosted audit; verify before domain migrations. Existing database includes apartments, neighborhoods, rental_listing_images, rental_listing_sources, leads, showings, profiles, partners, partner_members, landlord_profiles, user_roles and idempotency_keys. PR states rechecked for this rewrite; historical runtime/database evidence is not a fresh live test.
 
@@ -351,6 +351,8 @@ SAN-1778: after core shared workspace works, test **one** proposed target named 
 
 ### 10.4 Recent releases — reuse, not reinstall
 
+This table stops at 1.2.12. For 1.2.23 to 1.2.25 (connection pools, retries owned by OpenBot, auto-approval, external pictures) use the [release comparison in the audit](../platform/data-and-agent-audit.md#5-mastra-and-openbot-releases) and the [upgrade plan](../platform/openbot-upgrade-plan.md).
+
 | Official release | Use / verification |
 | --- | --- |
 | [1.2.8](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.8) | Plan/checklist and Playground; test native progress only for real multi-step work. |
@@ -380,7 +382,7 @@ Reuse React/Vite/TanStack and native data access. One accepted revision, composi
 | Layer | Technology and responsibility |
 | --- | --- |
 | Runtime | OpenBot on Railway; native conversations, grants, tools and AG-UI translation. Separate native operational PostgreSQL; no migrations against business DB. |
-| Agent | Existing `agent-mastra` managed harness; Mastra 1.87.0; actual tools and workflows, not a new API gateway. |
+| Agent | Existing `agent-mastra` managed harness; Mastra 1.89.0; actual tools and workflows, not a new API gateway. |
 | Business data | Fresh MDE Supabase Postgres; scoped SQL/RPCs and RLS exist for rentals. Non-rental domain tables, grants and policies are planned under their owners, not available for writes yet. |
 | Retrieval | SQL hard filters first; pgvector/hybrid ranking later under SAN-1765/1806, only with measured benefit and matching embedding model/dimension. |
 | Place data | Google Maps JavaScript, Places, Routes through existing owning tasks; bounded calls, accurate source and attribution. |
@@ -433,7 +435,7 @@ sequenceDiagram
 
 **Media:** Owner requirement: maximum 20 photos per rental listing in total, not per page. Cards show up to 5; AI recommendation previews up to 3; details show up to 20 with lazy image loading. The existing contract caps imagePaths at 50 and media at 20; SAN-1725 must enforce the rental-specific limit across representations without widening or unnecessarily changing other domain contracts. SAN-1768/1762 normalize oversized legacy results before parsing: deduplicate and select up to 20 trusted photos in stable cover/display order; report retained gallery count, not raw legacy count, to customers. The 76-record case is a cleanup regression fixture, not a pagination requirement. SAN-1769/1777 and the existing database owner SAN-1761 enforce the same maximum for upload/import and concurrent writes at the server/database boundary; reject an over-limit new write clearly, preserve original legacy files until reviewed cleanup, and never hide a rental because it has no photos. No new gallery pagination metadata or workflow is needed for this limit. Keep stable IDs, private paths server-side where possible, authorized photo resolution, no expiring bearer links in durable chat and an honest placeholder. Validate external destinations; do not fetch arbitrary URLs or copy restricted Places media.
 
-**Search:** normalize filters once and verify SQL parity. Keep unknown values unknown. Vector search is optional reranking under hard filter and authorization constraints, not a second inventory or authorization boundary. External leads have provider/kind identity and original source, not internal bookings.
+**Search:** normalize filters once and verify SQL parity. Today `search_rentals` filters on area, price, currency, bedrooms and furnished and orders by price, so "quiet" or "near cafés" cannot be honoured yet: "quiet" needs a labelled text or vector match (or sourced neighbourhood notes, SAN-1815), and "near cafés" is a Places lookup on the shortlist (SAN-1787). With about 45 listings, rank by exact distance after the SQL filters; add an index only after measuring. See the [audit, section 6](../platform/data-and-agent-audit.md#6-search-and-pgvector-filter-first-rank-second). Keep unknown values unknown. Vector search is optional reranking under hard filter and authorization constraints, not a second inventory or authorization boundary. External leads have provider/kind identity and original source, not internal bookings.
 
 **Writes:** action handler validates session, actor, record, inputs, authorization, capacity where applicable and explicit consent. One idempotency key tied to actor/action/payload, conflict if changed; actual transaction and receipt read-back. Native approvals may express genuine user consent, never commercial development gates. Do not auto-submit from model-generated UI, routines or retry. Preserve cancellation/unknown outcome, reconcile receipt before reissuing.
 
