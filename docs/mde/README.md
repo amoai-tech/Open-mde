@@ -9,7 +9,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 | 01 | [Product requirements](prd.md) | Customers, core features, business roles and scope |
 | 02 | [OpenBot capability catalog](openbot-features.md) | Existing and new native features, version boundaries, examples and estimated value |
 | 03 | [OpenBot adoption plan](plan/00-openbot-adoption.md) | Core/advanced priorities, task impact, reuse decisions and verification |
-| 04 | [Architecture and platform](platform/README.md) · [Structure plan](platform/openbot-structure-plan.md) · [Upgrade plan](platform/openbot-upgrade-plan.md) · [Verified data and agent audit](platform/data-and-agent-audit.md) | Native workspace, runtime, integration and engineering references |
+| 04 | [Architecture and platform](platform/README.md) · [Structure plan](platform/openbot-structure-plan.md) · [Upgrade plan](platform/openbot-upgrade-plan.md) · [Verified data and agent audit](platform/data-and-agent-audit.md) · [Delivery plan review](platform/delivery-plan-review.md) | Native workspace, runtime, integration and engineering references |
 | 05 | [Master implementation plan](plan.md) | Engineering contracts, phases and shared responsibilities |
 | 06 | [Mastra plan](mastra-plan.md) · [Private workflow storage](mastra-storage.md) | Native agents, tools, workflows and optional recovery |
 | 07 | [Data index](data/README.md) · [Supabase plan](data/supabase-implementation-plan.md) | Business schema, migrations, RLS, inventory and evidence |

@@ -1,6 +1,6 @@
 # MDE AI — Product Requirements Document (PRD)
 
-**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (merged source; hosted proof pending)
+**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** the OpenBot version pinned in `examples/mde/Dockerfile` (v1.2.22 on 18 Dec 2026; hosted proof pending). See the [delivery plan review](platform/delivery-plan-review.md).
 
 **Product:** Medellín AI concierge, marketplace and business operating workspace.
 
@@ -51,7 +51,7 @@ Do not introduce monetization gates, subscriptions, automatic charges, advertisi
 
 ## 2. Current baseline and decisions requiring reconciliation
 
-Verified source baseline refreshed December 1, 2026 (Medellín time); not runtime certification. The original Fintech-derived tenant at v1.2.2 provided a synthetic chat and ten configured skills. PR #18 has merged and main now pins v1.2.7. Verify the exact deployed revision, reseed, real sign-in and business workflows; a merged source upgrade is not hosted readiness.
+Verified source baseline refreshed December 1, 2026 (Medellín time); not runtime certification. The original Fintech-derived tenant at v1.2.2 provided a synthetic chat and ten configured skills. PR #18 merged (v1.2.7); main now pins v1.2.22 (see `examples/mde/Dockerfile`). Verify the exact deployed revision, reseed, real sign-in and business workflows; a merged source upgrade is not hosted readiness.
 
 | Decision / durable reference | Product implication |
 | --- | --- |
@@ -495,14 +495,14 @@ Linear owns live status, exact dependencies and implementation acceptance. These
 
 | Phase | Existing owner / dependency | Outcome |
 | --- | --- | --- |
-| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
+| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | Pinned-version isolated boot/upgrade/restore, retained tenant, database inventory |
 | B — Identity and agent | SAN-1760/1719/1761, reuse SAN-1741 (Done); SAN-1720 + SAN-1780/1719 → SAN-1742; SAN-1740 optional | One identity, separate stores, verified per-run actor and pinned managed Mastra; extra private checkpoints only when justified |
 | C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views using structured search first; SAN-1765 embeddings are not a prerequisite |
 | D — Core expansion | SAN-1729/1731, SAN-1730/1732, SAN-1726, SAN-1770/1773 | Events payment/ticketing, local discovery/request and business operations |
 | E — Shared value | SAN-1772/1723, SAN-1774, SAN-1743/1744/1745 | Role dashboards, reports, memory and saved/trips; artifact infrastructure can prepare in parallel after A |
 | F — Expansion / certification | SAN-1739, SAN-1735/1736 (advanced), SAN-1765 for full SAN-1734 integration, relevant parity/QA tasks and explicit owner authorization | Optional investment, collaboration and routines; benchmark semantic ranking independently after structured search, preserve existing full-integration dependency; public-launch certification only when requested |
 
-Mastra version choice (SAN-1803 update): current main pins Core 1.87.0 / CLI 1.41.0 in the native harness; SAN-1741 is Done for the earlier Core 1.86.0 / CLI 1.40.2 package compatibility milestone. Core 1.82.0 is a historical comparison only. SAN-1720 verifies the actual managed build, native transport and fixture stream; SAN-1742 follows SAN-1720/1780/1719 for trusted specialist integration. Do not repeat the package experiment, force companion versions or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified. See the [current roadmap](roadmap.md) and [Mastra plan](mastra-plan.md).
+Mastra version choice (SAN-1803 update): current main pins Core 1.89.0 / CLI 1.43.0 in the native harness (see `agent-mastra/package.json`; Renovate PR #114 proposes 1.91.0); SAN-1741 is Done for the earlier Core 1.86.0 / CLI 1.40.2 package compatibility milestone. Core 1.82.0 is a historical comparison only. SAN-1720 verifies the actual managed build, native transport and fixture stream; SAN-1742 follows SAN-1720/1780/1719 for trusted specialist integration. Do not repeat the package experiment, force companion versions or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified. See the [current roadmap](roadmap.md) and [Mastra plan](mastra-plan.md).
 
 ## 12. Acceptance and release evidence
 
