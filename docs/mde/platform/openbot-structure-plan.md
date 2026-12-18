@@ -153,7 +153,7 @@ live numbers depend on the AI being available.
 
 | Dashboard | Proposed route | Linear owner |
 | --- | --- | --- |
-| My MDE (customer account) | `account.tsx` | SAN-1726 |
+| My MDE (customer account) | `my-mde.tsx` (not `account`: that is already the screen-guide topic for `_authed/settings/index.tsx`) | SAN-1726 |
 | Broker CRM | `broker.tsx` | SAN-1728 |
 | Listing editor | nested under the broker route | SAN-1769 (child of SAN-1728) |
 | Event organizer | `organizer.tsx` | SAN-1770 |
@@ -161,6 +161,8 @@ live numbers depend on the AI being available.
 | Super Admin records | `admin/mde/` | the domain owners above |
 
 SAN-1772 is the parent epic for the first four rows.
+
+**Every new route needs a guide entry.** Each route file under `app/src/routes` must be listed in `app/src/routes/-screen-guide.json` (a screen with its guide topic, a page of one, an old address, or not a screen, with why), or `app/tests/screen-guide-routes.test.ts` fails CI. A new screen also needs its passage under `docs/` and its entry in the server's screen guide in the same sitting (AGENTS.md: a Bot must be able to explain every screen). Plan these steps into each dashboard task.
 
 **Samples first, real reads next.** `DiscoveryPage.tsx` shows a "Sample data, not real listings" badge for
 domains that still use labelled development samples (Rentals and Events today). Swap a sample for a
