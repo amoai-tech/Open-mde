@@ -64,7 +64,7 @@ Each item in detail, with a real example.
 
 **What.** When the agent is ready to call the viewing tool, the person sees one card: apartment, date and time, their notes, and a clear yes or no.
 
-**Who shows the card.** OpenBot's approval gate covers the apps and tools OpenBot gives a Bot. It does **not** cover a tool the Bot owns (`shared/bot-prompt/asking.ts` says so, and tells such a Bot to ask before anything it cannot undo). MDE's Ask MDE is a remote Mastra Bot (`MDE_ASK_MDE_AGENT_TYPE=remote-mastra`), so a Mastra `request_viewing` tool does not get the native card by itself. SAN-1782 must choose and prove one explicit flow before the tool is registered: either an AG-UI approval step in the Mastra tool that binds the decision to this exact request, or exposing the action as an OpenBot-owned tool so the native gate applies. Which of the two works with the pinned `@ag-ui/mastra` is **not yet verified**.
+**Who shows the card.** OpenBot's approval gate covers the apps and tools OpenBot gives a Bot. It does **not** cover a tool the Bot owns (`shared/bot-prompt/asking.ts` says so, and tells such a Bot to ask before anything it cannot undo). When configured with `MDE_ASK_MDE_AGENT_TYPE=remote-mastra`, Ask MDE is a remote Mastra Bot (the [tenant config](../../../examples/mde/agents.yaml) defaults to built-in; hosted type unverified), so a Mastra `request_viewing` tool does not get the native card by itself. SAN-1782 must choose and prove one explicit flow before the tool is registered: either an AG-UI approval step in the Mastra tool that binds the decision to this exact request, or exposing the action as an OpenBot-owned tool so the native gate applies. Which of the two works with the pinned `@ag-ui/mastra` is **not yet verified**.
 
 **What the native card offers.** By default OpenBot shows Allow once, Allow for this conversation, Always allow for this Bot and Deny. It shows only Allow once and Deny when an administrator sets that kind of action to *Ask every time* (Admin → Approvals; see `docs/approvals.md`). For viewing requests MDE should set that, so a standing "always allow" cannot skip the card.
 
@@ -108,7 +108,7 @@ OpenDuet groups work as Working, Ready for review, Needs input and Resolved. A v
 
 ### 6. Source line on listing answers, without Citation or Map (P1)
 
-`a2ui.ts` leaves out the standard Map, Favicon, LinkCard and Citation components **on purpose** (`OMITTED_STANDARD_COMPONENTS`):
+The [checked-in catalog](../../../app/src/lib/copilot/a2ui.ts) leaves out the standard Map, Favicon, LinkCard and Citation components **on purpose** (`OMITTED_STANDARD_COMPONENTS`):
 
 - **Citation, LinkCard and Favicon** load site icons from Google's favicon service. That would send every linked domain to Google, which breaks the privacy rule for MDE.
 - **Map** needs `maplibre-gl`, which OpenBot does not ship. Without it the SDK draws a list, and the model would then promise a map.

@@ -30,7 +30,7 @@ Confirm the actual Railway baseline and use the active verified tenant Dockerfil
 
 ## 3. Keep version facts in one place
 
-Before this change, three places disagreed (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12). This change fixes the index pointer; the tenant README is the remaining stale copy.
+Before this change, three places disagreed (`package.json` v1.2.22, tenant README v1.2.14, MDE index v1.2.7/v1.2.12). This change fixes the index pointer; the tenant README now links to canonical pins.
 Pin ownership should be: `package.json` + `backend-images.env` + `examples/mde/Dockerfile` (`OPENBOT_BUILD_VERSION` and the base image digest, which `mde-tenant.yml` checks). Prose should
 link to them and never repeat a version. Add this to the upgrade checklist: *after every upgrade,
 `git grep -nE 'v1\.[0-9]+\.[0-9]+' -- docs/mde examples/mde config/mde` and fix or remove
@@ -85,7 +85,10 @@ From the visible part of the [release notes](https://github.com/CopilotKit/OpenB
 ```mermaid
 flowchart TD
     S0["0. Record what is running: revision, digest, packages, tenant, last good deploy"] --> S1["1. Reconcile SAN-1809 history, or record supersession"]
-    S1 --> S2["2. Run the existing updater for v1.2.25 source, then update the MDE pins together from the verified manifest"]
+    S1 --> D{"Structure passes current and target tests without delaying security?"}
+    D -->|Yes| ST["Land verified structure separately"]
+    ST --> S2
+    D -->|No| S2["2. Run the existing updater for v1.2.25 source, then update the MDE pins together from the verified manifest"]
     S2 --> S2b["2b. Run scripts/mde-check-upgrade-pins.sh against that manifest"]
     S2b --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
     S3 --> S4["4. Old data test: restored dev snapshot, workflow resume, history replay"]
@@ -107,7 +110,7 @@ The folder-move slices that follow, and how they avoid the open PRs, are in the
 
 Renovate proposes Core 1.91.0, PG 1.41.1 and CLI 1.44.1. Treat it as its own change.
 
-**Why its CI is red:** the only failing test is `scripts/model-lock.test.ts`. `shared/model-lock.json` says the model lock was proven on Core 1.89.0, and the PR pins 1.91.0, so the check reports a stale lock. It is not an MDE code defect. A maintainer re-proves the lock with live model keys (`bun scripts/model-compat.ts --live --env-file .env --out results.json`, then `bun scripts/model-compat.ts lock …`; see `docs/releasing.md`) and commits the result to the PR.
+**Why its CI is red:** the only failing test is `scripts/model-lock.test.ts`. `shared/model-lock.json` says the model lock was proven on Core 1.89.0, and the PR pins 1.91.0, so the check reports a stale lock. It is not an MDE code defect. A maintainer re-proves the lock with live model keys (`bun scripts/model-compat.ts --live --env-file .env --out results.json`, then `bun scripts/model-compat.ts lock …`; see `docs/releasing.md`) then records replay and lifecycle fixtures using `bun scripts/model-replay.ts record --env-file .env` and `bun scripts/model-lifecycle.ts record --env-file .env` per [release instructions](../../releasing.md), and commits lock and fixtures together. Recheck exact-head CI.
 
 1. Review it separately from v1.2.25.
 2. Test it against the **last working OpenBot build**.

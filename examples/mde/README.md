@@ -10,7 +10,7 @@ docker build -f examples/mde/Dockerfile -t mde-openbot:dev .
 
 The Dockerfile builds the native OpenBot frontend from this checkout with the MDE tenant selected, then replaces the prebuilt web assets in the pinned server image. Branding is compile-time, so copying only brand.yaml is not sufficient. The build uses the pinned upstream Bun image and frozen lockfile; no provider keys are needed to build. The browser title and installable app name match MDE AI; upstream icons are retained.
 
-The base image is pinned to the official v1.2.14 release manifest. MDE defaults to OpenAI GPT-6 Luna using the native model settings. The model was verified against the managed Mastra runtime; this does not prove MDE business integration. No secrets are included. Supply the deployment environment securely. Remove `TENANT_PACKAGE_DIR` from any copied environment to use the MDE image default, or explicitly set `TENANT_PACKAGE_DIR=../examples/mde`. An inherited Fintech value overrides the Dockerfile default and loads the wrong tenant. Never point operational database migrations at the MDE business Supabase database.
+The base image pin is defined in [Dockerfile](Dockerfile) and [backend-images.env](../../backend-images.env); verify against the official release manifest. MDE defaults to OpenAI GPT-6 Luna using the native model settings. The model was verified against the managed Mastra runtime; this does not prove MDE business integration. No secrets are included. Supply the deployment environment securely. Remove `TENANT_PACKAGE_DIR` from any copied environment to use the MDE image default, or explicitly set `TENANT_PACKAGE_DIR=../examples/mde`. An inherited Fintech value overrides the Dockerfile default and loads the wrong tenant. Never point operational database migrations at the MDE business Supabase database.
 
 This package is for isolated development QA only: do not connect private business records or expose it to customers until SAN-1719 and SAN-1720 prove actor authorization and transaction idempotency. The viewing and bookings skills are instructions only, with no business tools granted by this package.
 
@@ -161,4 +161,4 @@ compatible runtime/client support. Do not change the wire protocol in an MDE-onl
 or assume a dependency upgrade resolves this. Track via SAN-1796 and the upstream upgrade
 workstream; the stable 1.92.0 surface manager still documents the same limitation.
 
-References: https://github.com/CopilotKit/OpenBot/blob/v1.2.14/docs/configuration.md#tenant-package and https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.14.
+References: https://github.com/CopilotKit/OpenBot/releases (use the tag matching canonical pins).

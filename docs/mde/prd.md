@@ -510,7 +510,7 @@ All criteria are requirements pending current exact-head implementation/runtime 
 
 | ID | Test / measurable result |
 | --- | --- |
-| PRD-01 | Isolated fresh boot and migration of the pinned version (`examples/mde/Dockerfile`) from v1.2.2, exact source/image recorded, backup restored; Fintech and legacy unchanged |
+| PRD-01 | Isolated fresh boot and migration from the verified deployed revision to the SAN-1825 target (pins in `examples/mde/Dockerfile`), exact source/image recorded, backup restored; Fintech and legacy unchanged |
 | PRD-02 | Tenant reseed creates exactly one Ask MDE and ten shared customer skills, without duplicate bots/skills |
 | PRD-03 | Two independent real users sign in, switch allowed business context, refresh/restart; unauthorized role/access and revoked sessions denied |
 | PRD-04 | Furnished 2BR Laureles under COP 3M query returns only matching known canonical results; budget refinement, map and selected detail agree; external/unknown truth preserved |

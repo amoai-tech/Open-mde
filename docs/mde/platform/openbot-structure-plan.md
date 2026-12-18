@@ -184,7 +184,7 @@ never treat the playground as proof that a component is available.
 | Tools | `agent-mastra/src/mastra/mde-tools.ts`, `rental-contract.ts` (**exist**); future `agent-mastra/src/mastra/mde/<domain>/tools.ts` (**proposed**) | One tool = one scoped database function. Return typed results and receipts. |
 | Specialist agents | `agent-mastra/src/mastra/mde/<domain>/agent.ts` (**proposed**) | Add only when measured results show delegation helps (SAN-1742). `delegation.test.ts` already exists. |
 | Multi-step workflows | `agent-mastra/src/mastra/mde/<domain>/workflows/` (**proposed**) | Use a plain tool for search or details. A workflow is for steps that must pause, resume or retry. Checkpoints (`private-workflow-storage.ts`, **exists**) are for recovery, never proof of a booking. Reauthorize on resume and read the business receipt before retrying. |
-| Approvals and consent | Native approval cards **plus** server-side consent verification | The card is where the person says yes; it is not the security boundary. Before any write RPC (for example `request_viewing`), the trusted server must verify consent bound to the verified actor, the operation, **all** write inputs and the stable idempotency key, and reject any mismatch. A user or model confirmation alone is not enough. Today `mde-tools.ts` keeps private tools unregistered until verified actor and consent transport are proven. User consent is not a business approval gate. |
+| Approvals and consent | Native approval cards **plus** server-side consent verification | The card is where the person says yes; it is not the security boundary. Before any write RPC (for example `request_viewing`), the trusted server must verify consent bound to the verified actor, the operation, **all** write inputs and the stable idempotency key, and reject any mismatch. A user or model confirmation alone is not enough. Today `mde-tools.ts` keeps private tools unregistered until verified actor and consent transport are proven. See [registry](../../../agent-mastra/src/mastra/mde-tools.ts) and [RPC](../../../supabase/schemas/mde_private/functions/request_viewing.sql). The RPC verifies actor and idempotency, not the proposed consent transport. SAN-1782 must prove missing, denied and mismatched consent causes no writes. User consent is not a business approval gate. |
 
 ```mermaid
 flowchart TD
@@ -282,19 +282,16 @@ sequenceDiagram
     participant A as Ask MDE or page
     St->>H: Signed event
     H->>H: Verify raw signature
-    H->>DB: Record event id as received, in the same transaction as fulfilment
+    H->>DB: Begin transaction and reserve event id
     alt Already fulfilled
         DB-->>H: Duplicate, no effect
-    else Received but not fulfilled (an earlier attempt failed)
-        H->>DB: Resume and fulfil each unit once
-        DB-->>H: Receipt
     else New and paid and matched
         H->>DB: Fulfil each unit once
         DB-->>H: Receipt
     else Unpaid or mismatched
-        H->>DB: Keep pending or reject
+        H->>DB: Reject or record non-fulfilment outcome
     end
-    Note over H,DB: A failure after recording must stay recoverable. Fulfil in the same transaction as the event record, or keep a pending state that a retry or reconciliation resumes. See the events plan, step 5.2.
+    Note over H,DB: Commit event and fulfilment atomically; on failure roll back both and retry the event. No committed received-only state is assumed. See the events plan, step 5.2.
     A->>DB: Read back current status
     DB-->>A: Confirmed record
 ```

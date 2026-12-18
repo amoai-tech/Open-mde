@@ -30,7 +30,7 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 | Item | Source finding | Decision |
 | --- | --- | --- |
 | MDE main | Main pins OpenBot **v1.2.22** (`examples/mde/Dockerfile`, `backend-images.env`); the tenant declares Ask MDE with `${MDE_ASK_MDE_AGENT_TYPE:-built-in}`, so the managed Mastra path is opt-in per environment | Complete native integration, do not claim connected business tools; confirm each environment's agent type |
-| Target | OpenBot v1.2.25 (latest stable on 18 Dec), as one step through the existing updater under SAN-1825; deployment and authenticated target proof stay separate | Verify exact hosted revision; see the [upgrade plan](platform/openbot-upgrade-plan.md) |
+| Target | OpenBot v1.2.25 (non-draft, non-prerelease [upstream candidate](https://github.com/CopilotKit/OpenBot/releases/tag/v1.2.25)), as one step through the existing updater under SAN-1825; deployment and authenticated target proof stay separate | Verify exact hosted revision; see the [upgrade plan](platform/openbot-upgrade-plan.md) |
 | Harness | Upstream agent-mastra is native Mastra HTTP; default port 4213, health and capability discovery; no AG-UI route | Reuse maintained harness |
 | Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Historical comparison and rollback only |
 | Run guidance | Framework guide describes @ag-ui/mastra 2.1.0+ receiver support; actual bridge version/runtime must be verified | Use native managed bridge, not second runtime |
@@ -39,9 +39,9 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 
 **Corrections from the 18 December re-check** (evidence in the [verified audit](platform/data-and-agent-audit.md)):
 
-- **Registered today:** two read-only tools, `searchRentals` and `getRentalDetails` (`agent-mastra/src/mastra/mde-tools.ts`). Skills grant only `@research/search` and `@research/fetch`; `viewing` and `bookings` grant nothing. `mde_private.request_viewing` exists in SQL, but no tool calls it. Every tool name in the table in section 4 other than these two is a proposal.
-- **Retries belong to OpenBot** (v1.2.24: the Mastra Bot asks its model once). OpenBot re-runs a failed turn and marks a call cut off before its result as "check before doing again". Every write tool therefore needs an idempotency key, a request hash and a receipt read-back, as `request_viewing` already does.
-- **Parallel calls:** since v1.2.23 at most ten tool calls of one run execute at once. The business pool is four connections per replica; keep tools safe to run side by side.
+- **Registered today:** two read-only tools, `searchRentals` and `getRentalDetails` (`agent-mastra/src/mastra/mde-tools.ts`). Skills grant only `@research/search` and `@research/fetch`; `viewing` and `bookings` grant nothing. `mde_private.request_viewing` exists in SQL, but no tool calls it. See [registry](../../agent-mastra/src/mastra/mde-tools.ts), [skills](../../examples/mde/skills.yaml) and [RPC](../../supabase/schemas/mde_private/functions/request_viewing.sql); hosted parity pending. Every tool name in the table in section 4 other than these two is a proposal.
+- **Retries belong to OpenBot** (v1.2.24: the Mastra Bot asks its model once). OpenBot re-runs a failed turn and marks a call cut off before its result as "check before doing again". Every write tool therefore needs an idempotency key, a request hash and a receipt read-back, as the checked-in `request_viewing` SQL implements. At READ COMMITTED the conflicting reservation waits and the subsequent SELECT sees the committed receipt. The existing disposable probe (`bash supabase/probes/run_viewing_local.sh`) passed on source 8a4ddb417: concurrent receipts matched, exactly one lead/showing/receipt persisted, changed payload was rejected and forced failure rolled back before a successful retry. Hosted parity remains pending.
+- **Parallel calls:** since v1.2.23 at most ten tool calls of one run execute at once. The business pool is four connections per replica; excess calls queue per replica; measure bounded wait and recovery before resizing.
 - **Replicas:** dev runs two `mde-mastra` replicas in two regions. Workflow storage (off by default) must be one shared store, and the west replica pays a cross-country round trip to the us-east business pooler. Confirm the placement is intended.
 
 Upstream v1.2.3–1.2.7 adds progress reminders after five silent tool steps, compatible streamed tool-call index repair, Gemini thought-signature handling on supported compatible routes, native Artifacts and platform recovery fixes. Reuse those exact implementations and regression tests. The harness loads OpenAI and Anthropic SDKs, not a native Gemini SDK. Test Gemini only when configured through a supported compatible route; retain embeddings as an independent choice. A ChatGPT-connected account is not a public commercial API entitlement; validate supported per-person connection, provider policy and isolation before offering it.
@@ -306,10 +306,10 @@ bun install --frozen-lockfile &&
 (
   cd agent-mastra &&
   bun install --frozen-lockfile
-) && bun test agent-mastra/src/mastra/index.test.ts && docker build -f agent-mastra/Dockerfile -t mde-mastra:dev .
+) && bun test agent-mastra/src/mastra/index.test.ts && docker build -f agent-mastra/Dockerfile -t "mde-mastra:$(git rev-parse --short=12 HEAD)" .
 ```
 
-Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
+Record local image ID separately from deployed registry digest. Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
 
 ## 11. References and delivery notes
 
