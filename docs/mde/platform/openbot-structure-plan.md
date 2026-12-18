@@ -347,7 +347,7 @@ flowchart TD
  G --> H
 ```
 
-Coordinate overlapping PRs in separate worktrees. Verify all path consumers, four images, updater, watch filters and rollback; compare the sibling [ipix-open](https://github.com/amoai-tech/ipix-open) repository's layout and centralize supported path inputs. Focused tests precede required CI. Keep one canonical tenant, preserve data and identity, and test #114 independently.
+Coordinate overlapping PRs in separate worktrees. Verify all path consumers, four images, updater, watch filters and rollback; compare the sibling [ipix-open](https://github.com/amoai-tech/ipix-open) repository's layout and centralize supported path inputs. Focused tests precede required CI. Keep one canonical tenant, preserve data and identity, and test #114 independently. Recommended, not required: if #114 lands first, rebase the Mastra rental slice after it so the lockfile is not rebased twice.
 
 ### 6.4 Target folder layout after SAN-1827
 
