@@ -292,6 +292,7 @@ export const CI_RULES: Rule[] = [
         "examples/mde/agents.yaml",
         "examples/mde/rentals/**",
         "tests/mde-rentals-*.test.ts",
+        "tests/mde-viewings-*.test.ts",
         "tests/fixtures/mde-rental-read-target.ts",
         "supabase/**",
         "package.json",

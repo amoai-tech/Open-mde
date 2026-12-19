@@ -1,10 +1,13 @@
 /** Validated deterministic MDE rental search and details. */
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   type RentalDatabase,
   RentalError,
   type SearchRentalRow,
   toRentalError,
+  type ViewingDatabase,
+  type ViewingRow,
 } from "../../../examples/mde/rentals/db";
 
 const nonEmpty = z.string().trim().min(1);
@@ -419,6 +422,298 @@ export function createRentalTools({ database }: { database: RentalDatabase }) {
         });
       } catch (error) {
         throw toRentalError(error);
+      }
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Private viewings: request and own history                                   */
+/* -------------------------------------------------------------------------- */
+
+export const RequestViewingInputSchema = z
+  .object({
+    listingId: z.guid().describe("Exact listing id the customer selected."),
+    scheduledAt: isoDateTime
+      // The persisted instant has millisecond precision; refuse more rather than silently round.
+      .refine(
+        (value) => !/\.\d{4,}/.test(value),
+        "at most millisecond precision",
+      )
+      .describe(
+        "Requested viewing instant with a UTC offset, e.g. 2026-12-18T14:00:00-05:00 for Bogotá.",
+      ),
+    notes: z
+      .string()
+      .max(2000)
+      .optional()
+      .describe("Optional note for the broker; trimmed, empty means none."),
+    requestKey: z
+      .string()
+      .min(8)
+      .max(200)
+      .regex(/^[A-Za-z0-9:_.-]+$/)
+      .describe(
+        "Stable key for this one proposal. Reuse it, unchanged, to retry or replay; never reuse it for a different time, listing or note.",
+      ),
+  })
+  .strict();
+export type RequestViewingInput = z.infer<typeof RequestViewingInputSchema>;
+
+/** The exact values that are persisted and that the customer consents to. */
+export type ViewingProposal = {
+  listingId: string;
+  /** UTC instant, millisecond precision. Offset-equivalent inputs normalize identically. */
+  scheduledAt: string;
+  notes: string | null;
+  requestKey: string;
+};
+
+export function normalizeViewingProposal(raw: unknown): ViewingProposal {
+  const input = parseInput(RequestViewingInputSchema, raw);
+  return {
+    listingId: input.listingId.toLowerCase(),
+    scheduledAt: new Date(input.scheduledAt).toISOString(),
+    notes: input.notes?.trim() || null,
+    requestKey: input.requestKey,
+  };
+}
+
+/**
+ * The digest a trusted approval is bound to. Any change to listing, instant, note or key changes
+ * it, so an altered proposal can never reuse another proposal's approval.
+ */
+export function viewingProposalDigest(proposal: ViewingProposal): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        "v1",
+        "requestViewing",
+        proposal.listingId,
+        proposal.scheduledAt,
+        proposal.notes,
+        proposal.requestKey,
+      ]),
+    )
+    .digest("hex");
+}
+
+export const RequestViewingOutputSchema = z
+  .object({
+    status: z
+      .literal("requested")
+      .describe(
+        "A request, never a confirmation: the broker has not agreed yet.",
+      ),
+    replayed: z
+      .boolean()
+      .describe("True when the same request key returned the earlier receipt."),
+    receipt: z
+      .object({
+        leadId: z.guid(),
+        showingId: z.guid(),
+        listingId: z.guid(),
+        scheduledAt: isoDateTime,
+      })
+      .strict(),
+  })
+  .strict();
+export type RequestViewingOutput = z.infer<typeof RequestViewingOutputSchema>;
+
+export const ListMyViewingsInputSchema = z
+  .object({
+    limit: z.number().int().min(1).max(50).default(20),
+    cursor: z
+      .string()
+      .max(200)
+      .optional()
+      .describe("`nextCursor` from the previous page; omit for the newest."),
+  })
+  .strict();
+export type ListMyViewingsInput = z.infer<typeof ListMyViewingsInputSchema>;
+
+export const ListMyViewingsOutputSchema = z
+  .object({
+    viewings: z
+      .array(
+        z
+          .object({
+            viewingId: z.guid(),
+            listingId: z.guid(),
+            scheduledAt: isoDateTime,
+            status: z.string().min(1),
+            leadStatus: z.string().min(1),
+            requestedAt: isoDateTime,
+          })
+          .strict(),
+      )
+      .max(50),
+    empty: z.boolean().describe("True when the customer has no viewings."),
+    nextCursor: z
+      .string()
+      .nullable()
+      .describe(
+        "Pass as `cursor` for the next page; null when this page was the last.",
+      ),
+    limit: z.number().int().min(1).max(50),
+  })
+  .strict();
+export type ListMyViewingsOutput = z.infer<typeof ListMyViewingsOutputSchema>;
+
+const CURSOR_AT = z.iso.datetime({ precision: 6 });
+
+function encodeCursor(row: ViewingRow): string {
+  return Buffer.from(
+    JSON.stringify([row.requested_at, row.viewing_id]),
+  ).toString("base64url");
+}
+
+/** A cursor only pages within the verified customer's own rows; SQL scopes by the actor token. */
+function decodeCursor(cursor: string): { at: string; id: string } {
+  try {
+    const value: unknown = JSON.parse(
+      Buffer.from(cursor, "base64url").toString("utf8"),
+    );
+    if (
+      Array.isArray(value) &&
+      value.length === 2 &&
+      typeof value[0] === "string" &&
+      CURSOR_AT.safeParse(value[0]).success &&
+      z.guid().safeParse(value[1]).success
+    ) {
+      return { at: value[0], id: value[1] };
+    }
+  } catch {
+    // fall through to the controlled error
+  }
+  throw new RentalError("INVALID_INPUT");
+}
+
+/**
+ * Where a viewing call gets its identity and consent. Implemented only from trusted server state
+ * (a verified native run and its recorded approval), never from model or client input.
+ */
+export interface ViewingAuthority<Context> {
+  /**
+   * A fresh short-lived actor token, only when trusted state holds an approved, unexpired decision
+   * for exactly this proposal digest by this run's customer. Otherwise throw FORBIDDEN or
+   * UNAUTHENTICATED. It may mint again for an already-executed approval: the same request key then
+   * replays the stored receipt instead of writing twice.
+   */
+  authorizeRequest(
+    proposal: ViewingProposal,
+    digest: string,
+    context: Context,
+  ): Promise<string>;
+  /** A fresh actor token for the verified signed-in customer of this run. */
+  authorizeRead(context: Context): Promise<string>;
+}
+
+function requireToken(token: unknown): string {
+  if (typeof token !== "string" || token === "" || token.length > 4096) {
+    throw new RentalError("UNAUTHENTICATED");
+  }
+  return token;
+}
+
+/** A failure of the authority is a denial or an outage, and never a business write. */
+async function authorized<T>(grant: () => Promise<T>): Promise<T> {
+  try {
+    return await grant();
+  } catch (error) {
+    throw toRentalError(error);
+  }
+}
+
+export function createViewingTools<Context>({
+  database,
+  authority,
+}: {
+  database: ViewingDatabase;
+  authority: ViewingAuthority<Context>;
+}) {
+  return {
+    async requestViewing(
+      raw: unknown,
+      context: Context,
+    ): Promise<RequestViewingOutput> {
+      const proposal = normalizeViewingProposal(raw);
+      const actorToken = requireToken(
+        await authorized(() =>
+          authority.authorizeRequest(
+            proposal,
+            viewingProposalDigest(proposal),
+            context,
+          ),
+        ),
+      );
+      const row = await database.requestViewing({
+        actorToken,
+        listingId: proposal.listingId,
+        scheduledAt: proposal.scheduledAt,
+        notes: proposal.notes,
+        requestKey: proposal.requestKey,
+      });
+      // A response rejected after the adapter returns requires checking history, never an automatic retry.
+      const stored = new Date(row.scheduled_at);
+      const parsed = RequestViewingOutputSchema.safeParse({
+        status: row.status,
+        replayed: row.idempotent_replay,
+        receipt: {
+          leadId: row.lead_id,
+          showingId: row.showing_id,
+          listingId: row.apartment_id,
+          scheduledAt: Number.isNaN(stored.getTime())
+            ? row.scheduled_at
+            : stored.toISOString(),
+        },
+      });
+      if (
+        !parsed.success ||
+        parsed.data.receipt.listingId !== proposal.listingId ||
+        parsed.data.receipt.scheduledAt !== proposal.scheduledAt
+      ) {
+        throw new RentalError("INVALID_RESPONSE");
+      }
+      return parsed.data;
+    },
+
+    async listMyViewings(
+      raw: unknown,
+      context: Context,
+    ): Promise<ListMyViewingsOutput> {
+      const actorToken = requireToken(
+        await authorized(() => authority.authorizeRead(context)),
+      );
+      const input = parseInput(ListMyViewingsInputSchema, raw);
+      const before =
+        input.cursor === undefined ? null : decodeCursor(input.cursor);
+      const rows = await database.listMyViewings({
+        actorToken,
+        limit: input.limit,
+        before,
+      });
+      try {
+        const last = rows.at(-1);
+        return ListMyViewingsOutputSchema.parse({
+          viewings: rows.map((row) => ({
+            viewingId: row.viewing_id,
+            listingId: row.apartment_id,
+            scheduledAt: row.scheduled_at,
+            status: row.showing_status,
+            leadStatus: row.lead_status,
+            requestedAt: row.requested_at,
+          })),
+          empty: rows.length === 0 && before === null,
+          // A full page may have more; a short page is the end.
+          nextCursor:
+            last !== undefined && rows.length === input.limit
+              ? encodeCursor(last)
+              : null,
+          limit: input.limit,
+        });
+      } catch {
+        throw new RentalError("UNAVAILABLE");
       }
     },
   };
