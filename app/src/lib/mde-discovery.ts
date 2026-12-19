@@ -28,6 +28,62 @@ export const MDE_DISCOVERY_PROMPTS = [
   { id: "trips", label: "Trips", message: "Plan a three-day Medellín trip." },
 ] as const;
 
+export const MDE_DISCOVERY_PROMPTS_ES = [
+  {
+    id: "rentals",
+    label: "Alquileres",
+    message: "Busca apartamentos amoblados en Laureles.",
+  },
+  {
+    id: "restaurants",
+    label: "Restaurantes",
+    message: "Recomiéndame restaurantes para una cena romántica en Medellín.",
+  },
+  {
+    id: "events",
+    label: "Eventos",
+    message: "¿Qué eventos hay en Medellín este fin de semana?",
+  },
+  {
+    id: "nightlife",
+    label: "Vida nocturna",
+    message: "Recomiéndame lugares de vida nocturna en Medellín.",
+  },
+  {
+    id: "explore",
+    label: "Explorar",
+    message: "¿Qué cosas puedo hacer en Medellín?",
+  },
+  {
+    id: "trips",
+    label: "Viajes",
+    message: "Planea un viaje de tres días en Medellín.",
+  },
+] as const;
+
+export function mdeDiscoveryLocale(language: string | undefined): "en" | "es" {
+  return language?.toLowerCase().split("-")[0] === "es" ? "es" : "en";
+}
+
+export const MDE_DISCOVERY_COPY = {
+  en: {
+    title: "Discover Medellín",
+    description: "Your AI concierge for everything Medellín.",
+    placeholder: "What would you like to discover?",
+    region: "Discovery topics",
+    heading: "Choose a topic to add a question to your draft.",
+    promptLabel: (label: string) => `Add ${label} prompt`,
+  },
+  es: {
+    title: "Descubre Medellín",
+    description: "Tu concierge con IA para descubrir Medellín.",
+    placeholder: "¿Qué te gustaría descubrir?",
+    region: "Temas para descubrir",
+    heading: "Elige un tema para agregar una pregunta a tu borrador.",
+    promptLabel: (label: string) => `Agregar pregunta de ${label}`,
+  },
+} as const;
+
 type PackageBot = {
   packageBotId?: string | null;
   hidden?: boolean;
@@ -59,10 +115,10 @@ export function mdeAskBot<T extends PackageBot>(
 export function mdeDiscoveryPrompts(
   tenantId: string,
   agents: readonly PackageBot[] | undefined,
+  locale: "en" | "es" = "en",
 ) {
-  return askMdeCandidates(tenantId, agents).length > 0
-    ? MDE_DISCOVERY_PROMPTS
-    : undefined;
+  if (askMdeCandidates(tenantId, agents).length === 0) return undefined;
+  return locale === "es" ? MDE_DISCOVERY_PROMPTS_ES : MDE_DISCOVERY_PROMPTS;
 }
 
 /** A leading, complete visible Bot name is an explicit textual address. Handles in ordinary questions are not. */

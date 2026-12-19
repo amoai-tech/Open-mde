@@ -367,6 +367,12 @@ export type ComposerProps = {
   initialSegments?: readonly Segment[];
   /** Optional editable starter questions on a full-size composer. Never sends a message. */
   starterPrompts?: readonly { id: string; label: string; message: string }[];
+  starterPromptCopy?: {
+    lang: string;
+    region: string;
+    heading: string;
+    promptLabel: (label: string) => string;
+  };
   onStarterPrompt?: () => void;
   /**
    * Files a caller's queue left behind, and WHY, reported so they read as a refusal rather than
@@ -556,6 +562,7 @@ export function Composer({
   initialValue,
   initialSegments,
   starterPrompts,
+  starterPromptCopy,
   onStarterPrompt,
   droppedAttachments,
   // Nothing parked is the right answer for every caller without a queue, which is most of them.
@@ -2881,15 +2888,23 @@ export function Composer({
         <LiveDictationNotice dictation={dictation} />
       </div>
       {starterPrompts?.length ? (
-        <section aria-label="Discovery topics" className="mt-3 w-full">
+        <section
+          lang={starterPromptCopy?.lang}
+          aria-label={starterPromptCopy?.region ?? "Discovery topics"}
+          className="mt-3 w-full"
+        >
           <h2 className="mb-2 text-center text-xs font-normal text-muted-foreground">
-            Choose a topic to add a question to your draft.
+            {starterPromptCopy?.heading ??
+              "Choose a topic to add a question to your draft."}
           </h2>
           <div className="flex flex-wrap justify-center gap-2">
             {starterPrompts.map((prompt) => (
               <Button
                 key={prompt.id}
-                aria-label={`Add ${prompt.label} prompt`}
+                aria-label={
+                  starterPromptCopy?.promptLabel(prompt.label) ??
+                  `Add ${prompt.label} prompt`
+                }
                 className="min-h-11"
                 disabled={
                   disabled || isBusy || dictation.busy || dictation.live.active

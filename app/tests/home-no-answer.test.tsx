@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Browser, BrowserType, Page, Route } from "playwright-core";
 import { compile } from "tailwindcss";
+import { expectSettled } from "../../tests/support/settled-read";
 import { BROWSER_TEARDOWN_MS } from "./browser-teardown";
 import { still } from "./page-still";
 import { test } from "./renderer-crash";
-import { expectSettled } from "../../tests/support/settled-read";
 
 /**
  * A message sent from home when OpenBot doesn't answer.
@@ -272,12 +272,14 @@ async function open(
   width = 1280,
   missing = false,
   duplicate = false,
+  locale = "en-US",
 ): Promise<Page> {
   const browser = browsers.get(engine);
   if (!browser) throw new Error(`no ${engine}`);
   const page = await browser.newPage({
     viewport: { width, height: 800 },
     colorScheme: theme,
+    locale,
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => console.error(error));
@@ -420,6 +422,72 @@ describe.skipIf(!asked)(
         }, 60_000);
   },
 );
+
+describe.skipIf(!asked)("MDE Colombian Spanish discovery", () => {
+  for (const engine of engines)
+    for (const theme of THEMES)
+      test(`Spanish starters edit a draft without sending, ${engine}, ${theme}`, async () => {
+        const trail: Trail = { routed: 0, unanswered: 0 };
+        const width = theme === "light" ? 768 : 390;
+        const page = await open(
+          engine,
+          theme,
+          trail,
+          true,
+          width,
+          false,
+          false,
+          "es-CO",
+        );
+        try {
+          await page
+            .getByRole("heading", { name: "Descubre Medellín" })
+            .waitFor();
+          const topics = page.getByRole("region", {
+            name: "Temas para descubrir",
+          });
+          await topics.waitFor();
+          await style(page);
+          expect(await topics.getAttribute("lang")).toBe("es");
+          expect(await topics.getByRole("button").count()).toBe(6);
+          expect(
+            await page.getByRole("textbox", { name: "Message" }).count(),
+          ).toBe(1);
+          expect(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          ).toBe(true);
+          const rentals = topics.getByRole("button", {
+            name: "Agregar pregunta de Alquileres",
+          });
+          expect((await rentals.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
+          await rentals.focus();
+          await page.keyboard.press("Enter");
+          const box = page.getByRole("textbox", { name: "Message" });
+          const prompt = "Busca apartamentos amoblados en Laureles.";
+          await expectSettled(async () => await box.textContent()).toBe(prompt);
+          expect(trail).toEqual({ routed: 0, unanswered: 0 });
+          if (shots) {
+            mkdirSync(shots, { recursive: true });
+            await page.screenshot({
+              path: join(
+                shots,
+                `mde-discovery-es-${engine}-${width}-${theme}.png`,
+              ),
+            });
+          }
+          await page.getByRole("button", { name: "Send message" }).click();
+          await page.getByRole("alert").waitFor();
+          await expectSettled(async () => await box.textContent()).toBe(prompt);
+          expect(trail).toEqual({ routed: 0, unanswered: 1 });
+        } finally {
+          await page.close();
+        }
+      }, 60_000);
+});
 
 describe.skipIf(!asked)("MDE Discover recipient", () => {
   for (const engine of engines)

@@ -161,7 +161,7 @@ Typed records drive one deterministic renderer. A2UI handles flexible explanatio
 
 ## 4. Discover home
 
-**Owner:** [SAN-1743](https://linear.app/amo100/issue/SAN-1743), [SAN-1791](https://linear.app/amo100/issue/SAN-1791). Existing home route: [index.tsx](../../../app/src/routes/_authed/_app/index.tsx); [starter and bot routing](../../../app/src/lib/mde-discovery.ts). Six editable starters already exist; don't rebuild them.
+**Owner:** [SAN-1743](https://linear.app/amo100/issue/SAN-1743), [SAN-1791](https://linear.app/amo100/issue/SAN-1791). Existing home route: [index.tsx](../../../app/src/routes/_authed/_app/index.tsx); [starter and bot routing](../../../app/src/lib/mde-discovery.ts). Six editable starters already exist; don't rebuild them. The MDE discovery heading, description, placeholder and starter labels/questions use the browser language (Colombian Spanish for Spanish locales, English otherwise); the native workspace and routing controls retain their existing language. Choosing a topic edits the current draft and does not send.
 
 | Panel | Content and action |
 | --- | --- |

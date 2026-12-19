@@ -69,7 +69,9 @@ import {
   unavailableSaid,
 } from "@/lib/load-failure";
 import {
+  MDE_DISCOVERY_COPY,
   mdeAskBot,
+  mdeDiscoveryLocale,
   mdeDiscoveryPrompts,
   mdeTextSkill,
   usesMdeHomeDefault,
@@ -199,9 +201,14 @@ function RouteComponent() {
   } = useQuery(agentListQueryOptions());
   const mdeHome = appConfig.brand.tenantId === "mde";
   const askMde = mdeAskBot(appConfig.brand.tenantId, agents);
+  const discoveryLocale = mdeDiscoveryLocale(
+    typeof navigator === "undefined" ? undefined : navigator.language,
+  );
+  const discoveryCopy = MDE_DISCOVERY_COPY[discoveryLocale];
   const discoveryPrompts = mdeDiscoveryPrompts(
     appConfig.brand.tenantId,
     agents,
+    discoveryLocale,
   );
   const ambiguousAskMde = Boolean(discoveryPrompts && !askMde);
   const explore = agents?.filter(isSharedWithYou);
@@ -504,11 +511,17 @@ function RouteComponent() {
           <div className="flex flex-col items-center" data-intro="heading">
             {discoveryPrompts ? (
               <>
-                <h1 className="text-2xl font-semibold tracking-tight text-center">
-                  Discover Medellín
+                <h1
+                  lang={discoveryLocale}
+                  className="text-2xl font-semibold tracking-tight text-center"
+                >
+                  {discoveryCopy.title}
                 </h1>
-                <p className="mt-2 text-sm text-muted-foreground text-center">
-                  Your AI concierge for everything Medellín.
+                <p
+                  lang={discoveryLocale}
+                  className="mt-2 text-sm text-muted-foreground text-center"
+                >
+                  {discoveryCopy.description}
                 </p>
               </>
             ) : (
@@ -590,13 +603,16 @@ function RouteComponent() {
                 className="w-full max-w-3xl"
                 disabled={!fallback}
                 starterPrompts={discoveryPrompts}
+                starterPromptCopy={
+                  discoveryPrompts
+                    ? { ...discoveryCopy, lang: discoveryLocale }
+                    : undefined
+                }
                 onStarterPrompt={() => {
                   draftInteracted.current = true;
                 }}
                 placeholder={
-                  discoveryPrompts
-                    ? "What would you like to discover?"
-                    : undefined
+                  discoveryPrompts ? discoveryCopy.placeholder : undefined
                 }
                 // The box reads its words once, when it mounts; a start that fails while this page is
                 // open is a new box with them in it, and so is a box for another Bot.
