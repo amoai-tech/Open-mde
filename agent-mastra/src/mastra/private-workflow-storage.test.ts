@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import type { Pool } from "pg";
 import {
   APPROVED_SUPABASE_PROJECT,
+  composePrivateWorkflowStorage,
   isPrivateWorkflowRoute,
   openPrivateWorkflowStorage,
   privateWorkflowPool,
@@ -54,6 +56,73 @@ test("idle connection errors have a redacted handler", async () => {
   } finally {
     await pool.end();
   }
+});
+
+test("claim pool enables TCP keepalive with an explicit initial delay", async () => {
+  const pool = privateWorkflowPool(
+    { MDE_MASTRA_STORAGE_URL: runtimeUrl },
+    "runtime",
+  );
+  try {
+    expect(pool.options.keepAlive).toBe(true);
+    expect(pool.options.keepAliveInitialDelayMillis).toBe(10_000);
+  } finally {
+    await pool.end();
+  }
+});
+
+test("runtime close runs owner hooks before ending the pool and is idempotent", async () => {
+  const events: string[] = [];
+  const pool = {
+    end: async () => {
+      events.push("pool-end");
+    },
+  } as unknown as Pool;
+  const store = composePrivateWorkflowStorage(pool, "runtime");
+  store.onClose(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    events.push("stop-cleanup");
+  });
+  store.onClose(() => {
+    events.push("close-authority");
+  });
+  const closing = store.close();
+  expect(() => store.onClose(() => {})).toThrow(
+    "Private Mastra storage is already closing",
+  );
+  await closing;
+  await store.close();
+  expect(events).toEqual(["stop-cleanup", "close-authority", "pool-end"]);
+});
+
+test("a failing shutdown hook is logged and never blocks the pool close", async () => {
+  const events: string[] = [];
+  const warnings: unknown[][] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  const pool = {
+    end: async () => {
+      events.push("pool-end");
+    },
+  } as unknown as Pool;
+  const store = composePrivateWorkflowStorage(pool, "runtime");
+  store.onClose(() => {
+    events.push("throwing-hook");
+    throw new Error("sensitive-fixture-detail");
+  });
+  store.onClose(() => {
+    events.push("after-hook");
+  });
+  try {
+    await store.close();
+  } finally {
+    console.warn = originalWarn;
+  }
+  expect(events).toEqual(["throwing-hook", "after-hook", "pool-end"]);
+  expect(warnings).toEqual([["Private Mastra storage shutdown hook failed"]]);
+  expect(JSON.stringify(warnings)).not.toContain("sensitive-fixture-detail");
 });
 
 test("storage-enabled routes default to actor required outside the native contract", () => {

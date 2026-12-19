@@ -45,10 +45,14 @@ grant usage on schema mastra_private to mde_mastra_runtime;
 alter default privileges for role mde_mastra_owner in schema mastra_private grant select,insert,update,delete on tables to mde_mastra_runtime;
 SQL
 port=$(docker port "$name" 5432/tcp | head -1 | cut -d: -f2)
+test "$(docker port "$name" 5432/tcp | head -1)" = "127.0.0.1:$port"
+case "$name" in mde-mastra-storage-qa-"$(id -u)"-*) ;; *) echo 'Unexpected disposable container'; exit 1;; esac
 MDE_MASTRA_STORAGE_CA=$(cat "$scratch/server.crt")
 export MDE_MASTRA_STORAGE_CA
 export MDE_MASTRA_STORAGE_OWNER_URL="postgresql://mde_mastra_owner:$owner_password@127.0.0.1:$port/mde_mastra"
 export MDE_MASTRA_STORAGE_URL="postgresql://mde_mastra_runtime:$runtime_password@127.0.0.1:$port/mde_mastra"
+case "$MDE_MASTRA_STORAGE_OWNER_URL" in postgresql://mde_mastra_owner:*@127.0.0.1:"$port"/mde_mastra) ;; *) echo 'Unexpected disposable owner database target'; exit 1;; esac
+case "$MDE_MASTRA_STORAGE_URL" in postgresql://mde_mastra_runtime:*@127.0.0.1:"$port"/mde_mastra) ;; *) echo 'Unexpected disposable runtime database target'; exit 1;; esac
 export MDE_MASTRA_STORAGE_ENABLED=true
 unset owner_password runtime_password
 # Use the pinned toolchain and child processes, not one in-memory Mastra instance.
@@ -65,6 +69,52 @@ test "$(inventory)" = "$expected"
 schema_dump > "$scratch/after.sql"
 diff -u "$scratch/before.sql" "$scratch/after.sql"
 printf 'Generated private tables (exact):\n%s\n' "$expected"
+# SAN-1780: two separate native Bun processes race the same signed run.
+# A third fresh process must deny replay; no hosted data is contacted.
+export MDE_QA_PRIVATE_RUN_CONTAINER="$name"
+# Whole seconds only: GNU-only `%N` aborts on BSD/macOS `date`.
+now_ms=$(($(date +%s) * 1000))
+export MDE_QA_PRIVATE_RUN_EXP="$((now_ms + 300000))"
+# Both probes sleep until this instant after opening storage, so their guarded inserts really race.
+export MDE_QA_PRIVATE_RUN_START="$((now_ms + 8000))"
+export MDE_MASTRA_STORAGE_TARGET=dedicated
+run scripts/private-run-authority-probe.ts >"$scratch/claim-a.log" &
+claim_a=$!
+run scripts/private-run-authority-probe.ts >"$scratch/claim-b.log" &
+claim_b=$!
+claim_failed=false
+wait "$claim_a" || claim_failed=true
+wait "$claim_b" || claim_failed=true
+if [[ "$claim_failed" == true ]]; then echo "Disposable private-run claim failed"; exit 1; fi
+test "$(grep -hxc GRANTED "$scratch/claim-a.log" "$scratch/claim-b.log" | awk '{s+=$1} END{print s}')" = 1
+test "$(grep -hxc DENIED "$scratch/claim-a.log" "$scratch/claim-b.log" | awk '{s+=$1} END{print s}')" = 1
+MDE_QA_PRIVATE_RUN_START= run scripts/private-run-authority-probe.ts >"$scratch/claim-restart.log"
+grep -qx DENIED "$scratch/claim-restart.log"
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where workflow_name='mde-native-private-run-v1'")" = 1
+printf 'Initial replay: one grant, one concurrent denial, one fresh-process denial, one durable receipt\n'
+# Receipt cleanup: as the restricted runtime role, remove only an expired receipt. A fresh receipt
+# and an old row of any other workflow must survive. Triggers are skipped only to backdate the seed.
+sql >/dev/null <<'SQL'
+set session_replication_role = replica;
+insert into mastra_private.mastra_workflow_snapshot
+  (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")
+select workflow_name, 'qa-old-receipt',
+  jsonb_set(snapshot, '{value,expires}', to_jsonb(((extract(epoch from now() - interval '1 hour') * 1000)::bigint)::text)),
+  now() - interval '1 hour', now(), now() - interval '1 hour', now()
+  from mastra_private.mastra_workflow_snapshot where workflow_name = 'mde-native-private-run-v1' limit 1;
+insert into mastra_private.mastra_workflow_snapshot
+  (workflow_name, run_id, snapshot, "createdAt", "updatedAt", "createdAtZ", "updatedAtZ")
+select 'qa-other-checkpoint', 'qa-old-other', snapshot, now() - interval '1 hour', now(), now() - interval '1 hour', now()
+  from mastra_private.mastra_workflow_snapshot where workflow_name = 'mde-native-private-run-v1' limit 1;
+SQL
+run scripts/private-receipt-prune-probe.ts >"$scratch/prune.log"
+grep -qx 'PRUNED 1' "$scratch/prune.log"
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-receipt'")" = 0
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-other'")" = 1
+test "$(sql -Atc "select count(*) from mastra_private.mastra_workflow_snapshot where workflow_name='mde-native-private-run-v1'")" = 1
+sql -c "delete from mastra_private.mastra_workflow_snapshot where run_id = 'qa-old-other'" >/dev/null
+printf 'Receipt cleanup: only the expired receipt removed; fresh receipt and other checkpoints kept\n'
+unset MDE_QA_PRIVATE_RUN_CONTAINER MDE_QA_PRIVATE_RUN_EXP MDE_QA_PRIVATE_RUN_START MDE_MASTRA_STORAGE_TARGET
 # Separate owner and runtime, no grants on public or ability to create objects.
 sql -Atc "select relname, pg_get_userbyid(relowner) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='mastra_private' and c.relkind='r' order by relname"
 # Runtime cannot create schema/table, alter owned tables, or access unrelated public data.

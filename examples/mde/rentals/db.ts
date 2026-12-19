@@ -1,5 +1,10 @@
 /** Restricted, server-only MDE rental inventory reads; no private viewing methods. */
 import { SQL } from "bun";
+import {
+  RentalError,
+  type RentalErrorCode,
+} from "../../../shared/authority-kernel";
+export { RentalError, type RentalErrorCode };
 
 export const BUSINESS_DATABASE_URL_VARIABLE = "MDE_BUSINESS_DATABASE_URL";
 export const BUSINESS_DATABASE_CA_VARIABLE = "MDE_BUSINESS_CA_PEM";
@@ -43,10 +48,24 @@ export function businessDatabaseConfig(
   );
 }
 
+/**
+ * Dedicated profile-resolver login for the native Mastra identity boundary only.
+ * Use only with connectActorResolver; never pass this to connectBusinessDatabase.
+ */
+export function actorResolverDatabaseConfig(
+  env: Record<string, string | undefined>,
+): BusinessDatabaseConfig {
+  return restrictedDatabaseConfig(
+    env,
+    "MDE_ACTOR_RESOLVER_DATABASE_URL",
+    "mde_actor_resolver_login",
+  );
+}
+
 function restrictedDatabaseConfig(
   env: Record<string, string | undefined>,
   variable: string,
-  login: "mde_business_login",
+  login: "mde_business_login" | "mde_actor_resolver_login",
 ): BusinessDatabaseConfig {
   const raw = (env[variable] ?? "").trim();
   const ca = (env[BUSINESS_DATABASE_CA_VARIABLE] ?? "").trim();
@@ -104,42 +123,6 @@ export function businessDatabaseOptions(config: BusinessDatabaseConfig) {
 /** Create the bounded pool. The caller owns `close()`. */
 export function connectBusinessDatabase(config: BusinessDatabaseConfig): SQL {
   return new SQL(businessDatabaseOptions(config));
-}
-
-export type RentalErrorCode =
-  | "INVALID_INPUT"
-  | "UNAUTHENTICATED"
-  | "FORBIDDEN"
-  | "NOT_FOUND"
-  | "NOT_BOOKABLE"
-  | "CONFLICT"
-  | "CONFIGURATION"
-  | "UNAVAILABLE"
-  | "OUTCOME_UNKNOWN";
-
-const SAFE_MESSAGES: Record<RentalErrorCode, string> = {
-  INVALID_INPUT: "The request was not valid.",
-  UNAUTHENTICATED: "Sign in again to continue.",
-  FORBIDDEN: "You are not allowed to do that.",
-  NOT_FOUND: "The rental listing was not found.",
-  NOT_BOOKABLE: "This listing cannot be requested for a viewing right now.",
-  CONFLICT: "The request key was already used for a different viewing.",
-  CONFIGURATION: "The rental service is not configured correctly.",
-  UNAVAILABLE: "The rental service is temporarily unavailable. Try again.",
-  OUTCOME_UNKNOWN:
-    "The outcome is unknown. Retry with the same request key before assuming it failed.",
-};
-
-/** The only error shape a tool or caller may see. It holds no SQL, DSN or driver detail. */
-export class RentalError extends Error {
-  constructor(
-    readonly code: RentalErrorCode,
-    /** True only when the connection itself was lost; a timeout or a query error is not. */
-    readonly connectionLost = false,
-  ) {
-    super(SAFE_MESSAGES[code]);
-    this.name = "RentalError";
-  }
 }
 
 function sqlState(error: unknown): string | undefined {

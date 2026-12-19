@@ -102,6 +102,117 @@ The storage smoke creates a unique disposable PostgreSQL 16 container with a loo
 
 The existing viewing SQL probe independently tests the canonical transaction and duplicate-retry behavior. It does not prove that a real OpenBot/Mastra business tool transports that same actor/key across a crash; that journey remains outstanding. The existing Mastra Docker CI job now runs the storage smoke using disposable PostgreSQL. Standalone Bun processes test missing schema USAGE, invalid TLS trust, idle connection recovery, and checkpoint restart/restore. The built image is separately tested for enabled-storage startup, health, native agent discovery, and service-token-only route denials. Hosted deployment and real native actor-aware recovery remain separate acceptance checks.
 
+## Private customer authority at the native request boundary (SAN-1780)
+
+Private authority is off unless `MDE_ASK_MDE_ENABLED=true`, **all** of these are set on the Ask MDE Mastra
+service, and the private workflow storage above is enabled (it is the durable replay store). With none of
+the authority settings present it stays off silently for public-only operation. If any authority setting
+is present but the set is incomplete or malformed (including a rotation pair missing its key or deadline,
+or with a deadline more than 10 minutes ahead), it is turned off with one fixed log line and leaves only
+public rental search and details; a bad authority setting never stops startup. An expired rotation pair
+is ignored and the current key remains active; remove the pair when the overlap ends. Storage itself is
+separate: with `MDE_MASTRA_STORAGE_ENABLED=true`, unavailable or unsafe storage
+still fails startup.
+
+**Status:** this PR provides the boundary and `requireActorToken(context)`. No registered tool calls it yet:
+the viewing tools (SAN-1782, PR #108) are switched off and will wire it after this PR is approved.
+
+| Variable | What it is |
+| --- | --- |
+| `MDE_NATIVE_RUN_KEY` | The scoped 32-byte run key (base64) that verifies OpenBot's signed run assertion. Not OpenBot's root key. |
+| `MDE_NATIVE_BOT_ID` | The server-selected Ask MDE bot id the assertion must name. |
+| `MDE_ACTOR_RESOLVER_DATABASE_URL` | Session-pooler URL for `mde_actor_resolver_login` only (never the business or profile login). Uses `MDE_BUSINESS_CA_PEM`. |
+| `MDE_ACTOR_TOKEN_KEY` | Signs the 55 s actor token; must equal `mde_private.actor_token_keys.primary`. |
+| `MDE_NATIVE_RUN_KEY_PREVIOUS`, `MDE_NATIVE_RUN_KEY_PREVIOUS_UNTIL` | Optional rotation overlap (epoch ms, at most 10 minutes ahead). An expired pair is ignored; remove it when the overlap ends. |
+
+How a request is trusted: the service token middleware runs first; then the signed assertion (bot, run,
+thread, person, expiry) is verified and held in a private `WeakMap` keyed by Mastra's per-request
+`RequestContext`, so a client-supplied `requestContext` body cannot forge it and the model never sees it.
+The signed run is claimed once, in the middleware, before any tool runs (insert-only; a copied request is
+denied on every replica and after restart), so a copied request is spent on first use even if it never
+calls a private tool. If the store is down or slower than 3 s nothing is attached and the request carries
+on as public discovery. A claim that passes the 3 s deadline is logged as `claim timeout (outcome
+uncertain)`: the database transaction may still commit. The boundary does not retry that claim, grant
+authority, or delete a receipt; the next attempt uses a fresh native signed run from OpenBot. If the
+timed-out transaction later commits, its receipt blocks reuse of the same run. If that transaction
+failed, the signed run was never spent and stays valid only until its own expiry. A claim that rejects
+after the deadline logs `Private customer authority claim failed after the deadline`. The first private
+tool call then resolves the profile with the restricted resolver and mints a token valid
+for at most 55 s and never past the run's expiry. Connection reservation waits independently for at most
+5 s. After the connection is reserved, the run's expiry is rechecked and the lookup transaction is
+bounded by its remaining lifetime; a lookup that times out closes its reserved connection instead of
+returning a busy connection to the pool.
+
+Refusals write fixed-category log lines only (`assertion rejected`, `claim denied`,
+`claim timeout (outcome uncertain)`, `claim unavailable`, `unknown customer`, `resolver unavailable`;
+never a run id, subject, profile or token). A late claim failure logs the fixed line `Private customer
+authority claim failed after the deadline`; it too contains no identifiers or raw error text. A verified
+request refused at the claim stage (already spent, expired at the claim, or timed out) attempts one
+best-effort insert-only
+audit row (`mde-native-private-refusal-v1`, categories `claim_denied` and `claim_timeout`, hashes
+only, one per run and category) in the same private storage. That audit runs off the request path with at most two writes at once and a bounded
+process-wide queue shared across bots; a full queue or failed write logs one fixed line and changes
+nothing. Rejected signed assertions
+are logged; normal unsigned public requests are neither logged here nor stored. Safety comes from the
+awaited insert-only claim and the verified token, never from this best-effort row.
+
+Receipts and refusal rows are kept for 15 minutes (`prune-receipts.ts`): a claimed assertion cannot be
+replayed after `exp` plus 30 s, and `exp` is at most 630 s after the claim. That leaves 240 s of margin, so
+the rule assumes the claiming replica, the database and any replaying replica agree on the time within
+240 s (NTP keeps them within milliseconds). Every 5 minutes the process deletes older rows of those two
+workflows only, in batches of 500 (at most 20 batches or 30 s per pass, about 33 signed requests per
+second sustained), as the restricted runtime role (it already has DELETE on the private schema); a
+failure logs one fixed line and changes nothing. The 30 s pass budget is checked between statements, so
+the last in-flight batch can finish after it, bounded by the pool's 15 s statement timeout. Passes never
+overlap. Mastra's shutdown stops the timer before the workflow pool closes, starts no further batch and
+waits at most 5 s for an in-flight pass; repeated close is idempotent. Pruning is scheduled only while
+native authority and private workflow storage are enabled; if authority is disabled after receipts
+exist, this process no longer prunes them. Before disabling it, either re-enable cleanup for a pass or
+remove stale receipt and refusal rows under the restricted runtime role according to the 15-minute
+retention rule. The same owner hook drains queued refusal audits briefly and closes the actor resolver
+pool through the runtime that owns it. No new service and no migration. The refusal rows are a
+short-lived breadcrumb, not a durable audit trail; ship the fixed-category log lines for that.
+
+**Recovery and trust boundary:** Receipt rows are the durable replay ledger. If the workflow database is
+restored from a backup that may omit receipts, or pointed at a target without them, do not re-enable
+private authority until every assertion issued before the restore can no longer verify (the 10-minute
+assertion lifetime, 30 s replay grace and 240 s replica clock margin; allow at least 15 minutes) or the
+missing receipts are reconciled from a backup that includes them. Keep the authority settings absent or
+off during that window; a restart of an intact store, or a restore that includes the receipts, preserves
+the one-use check. The Mastra
+runtime is the token-minting authority and holds both the actor-signing key and the business database
+login; a compromise of that process can act for a known customer profile UUID even though normal paths
+use the restricted resolver, short-lived tokens and read-only rental SQL. Keep the service process and
+its secret store trusted and least-privileged.
+
+Worst case a slow store adds to one Ask MDE request, public search included: 3 s for the claim. The
+refusal audit row is background work and adds nothing to the response. Beyond the claim deadline the
+request continues without private authority.
+
+Resume and approve routes (`approve-tool-call`, `resume-stream`) are not bound here. If SAN-1782 opens
+them to private tools, each needs its own boundary binding with a fresh signed assertion; a private tool
+must call `requireActorToken` and must not trust `memory.resource`, which is not bound to the signed person.
+
+Deployment precondition (read-only catalog query; no hosted writes): the resolver login's catalog
+audit covers every non-system schema (tables, views, sequences, routines and schema CREATE).
+Extension-owned objects are allowed only while their access comes from PUBLIC: any explicit grant to
+`mde_actor_resolver` or `mde_actor_resolver_login` on an extension relation, column, sequence or routine
+is refused. Non-extension routines are checked by effective schema `USAGE` and routine `EXECUTE` for both
+resolver roles, so a PUBLIC grant is also refused. A read-only check of the approved hosted catalog found
+only PUBLIC access on the extension-owned `pg_stat_statements` views and the one expected `EXECUTE` grant
+on `resolve_profile_actor`; the disposable probe also proves explicit extension grants and a
+non-extension PUBLIC-executable routine are refused. The audit is the `with resolver as (...) select ...`
+query in `assertResolverLogin` in `agent-mastra/src/mastra/actor.ts`; run it with a session-pooler
+connection as `mde_actor_resolver_login` (the URL carried by `MDE_ACTOR_RESOLVER_DATABASE_URL`) and not as
+an administrator, because it requires `session_user = mde_actor_resolver_login` and
+`current_user = session_user`. Obtain that login's password/URL from the deployment secret store
+(1Password for this environment); the repository does not embed it. Check the hosted catalog before
+provisioning the four variables; until it passes the audit refuses with `CONFIGURATION` and only public
+search works.
+
+Disposable proof: `bash supabase/probes/run_actor_resolver_local.sh` (resolver, token, 42501 denials, grant
+drift) and `bash scripts/mde-mastra-storage-smoke.sh` (two-process replay race, receipt cleanup).
+
 ## References
 
 - [Pinned upstream Core 1.89.0 and PostgreSQL domain source](https://github.com/mastra-ai/mastra/tree/%40mastra/core%401.89.0/stores/pg) — inspect adapter initialization and actual package peer constraints.

@@ -643,16 +643,57 @@ const threadOfConversation = (conversationId: string) =>
     : conversationId === "running-turn"
       ? RUNNING_THREAD
       : SHORT_THREAD;
-/** The run going in a thread, as the server names it on a join: the followed turn's, until it ends. */
-const runOf = (threadId: string) =>
-  threadId === RUNNING_THREAD && !running.finished
-    ? `${RUNNING_THREAD}-run-0`
-    : null;
+/**
+ * How many joins each page has replaying each thread right now. The long-turn memory tests measure
+ * the replay path, so while a page's very long replay is still coming down the socket the gateway
+ * answers that page's liveness as a live run; otherwise a busy runner can hit the page's 1.5 s join
+ * deadline first and cut the replay in half. The ended-join path is covered by the late-join test.
+ */
+const replayingThreads = new Map<string, number>();
+/**
+ * Pages whose long-thread opening has asked for a connect but whose replay may not have started
+ * yet. The first connect can be answered before a slow page reaches its join, so it is live from
+ * that ask until the replay ends. The memory tests also seed the roster as busy; the late-join test
+ * deliberately has neither live state.
+ */
+const longOpenings = new Set<string>();
+const replayKey = (page: string, threadId: string) =>
+  `${page}\u0000${threadId}`;
+const markLongOpening = (threadId: string, page: string) => {
+  if (threadId === LONG_THREAD && page && !lateJoins.has(page))
+    longOpenings.add(page);
+};
+
+/**
+ * The run going in a thread, as the server names it on a join: the followed turn's until it ends,
+ * or the long thread's from its first connect until its own replay is over.
+ */
+const runOf = (threadId: string, page: string) => {
+  if (threadId === RUNNING_THREAD && !running.finished)
+    return `${RUNNING_THREAD}-run-0`;
+  if (
+    threadId === LONG_THREAD &&
+    (longOpenings.has(page) ||
+      (replayingThreads.get(replayKey(page, threadId)) ?? 0) > 0)
+  ) {
+    const thread = threads.get(threadId);
+    if (!thread) return null;
+    return `${threadId}-run-${Math.max(0, thread.runs.length - 1)}`;
+  }
+  return null;
+};
 
 let port = 0;
 let server: ReturnType<typeof Bun.serve> | undefined;
 let script = "";
 const origin = () => `http://127.0.0.1:${port}`;
+/**
+ * The memory tests open the long thread with the roster seeded as busy, matching the live run the
+ * connect and liveness endpoints report. The late-join test opens without it, so only the real
+ * deadline behavior applies.
+ */
+const longTurnUrl = (busy = false) =>
+  `${origin()}/channel/long-turn${busy ? "?busy=1" : ""}`;
 
 /**
  * EACH PAGE'S JOINS, AS THE GATEWAY SEES THEM: a socket a page opens to join a thread (its address
@@ -936,6 +977,7 @@ function realtime(threadId: string) {
 function answer(
   path: string,
   method: string,
+  page: string,
 ): { status?: number; json?: unknown } | undefined {
   if (path === "/api/copilotkit/info")
     return {
@@ -955,10 +997,11 @@ function answer(
   const connect = path.match(/\/agent\/([^/]+)\/connect$/);
   if (connect) {
     const threadId = threadOfBot(connect[1] ?? "");
+    markLongOpening(threadId, page);
     return {
       json: {
         threadId,
-        runId: runOf(threadId),
+        runId: runOf(threadId, page),
         joinToken: "join-token",
         realtime: realtime(threadId),
       },
@@ -967,13 +1010,14 @@ function answer(
   const joinToken = path.match(/\/conversations\/([^/]+)\/join-tokens$/);
   if (joinToken) {
     const threadId = threadOfConversation(joinToken[1] ?? "");
+    markLongOpening(threadId, page);
     return {
       status: 201,
       json: {
         joinToken: "join-token",
         expiresAt: new Date(Date.now() + 30_000).toISOString(),
         threadId,
-        runId: runOf(threadId),
+        runId: runOf(threadId, page),
         realtime: realtime(threadId),
       },
     };
@@ -1113,8 +1157,13 @@ const GATHER_CLASSES = () => {
 /** The app's stylesheet for every class the conversations draw, served from the first frame. */
 let css = "";
 
-function html(): string {
-  return `<!doctype html><html lang="en" class="light" style="color-scheme: light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>${css}</style></head><body class="bg-background text-foreground"><div id="root"></div><script>window.conversations = ${JSON.stringify(CONVERSATIONS)};</script><script type="module" src="/conversation.js"></script></body></html>`;
+function html(busyLongTurn = false): string {
+  const conversations = busyLongTurn
+    ? CONVERSATIONS.map((channel) =>
+        channel.id === "long-turn" ? { ...channel, busy: true } : channel,
+      )
+    : CONVERSATIONS;
+  return `<!doctype html><html lang="en" class="light" style="color-scheme: light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><style>${css}</style></head><body class="bg-background text-foreground"><div id="root"></div><script>window.conversations = ${JSON.stringify(conversations)};</script><script type="module" src="/conversation.js"></script></body></html>`;
 }
 
 /** A thread's stored messages as a read answers them: whole, or after a message. */
@@ -1167,17 +1216,19 @@ async function reply(request: Request, url: URL): Promise<Response> {
       if (lateJoins.has(asked.page))
         // Timed on purpose: a join the runtime answers after the page's join deadline (`LATE_JOIN_MS`).
         await Bun.sleep(LATE_JOIN_MS);
-      const said = answer(path, request.method);
+      const said = answer(path, request.method, asked.page);
       asked.settled ??= Date.now();
       return Response.json(said?.json ?? {});
     }
-    const said = answer(path, request.method);
+    const said = answer(path, request.method, tagOf(request));
     if (!said) return Response.json({ detail: "Not found." }, { status: 404 });
     return said.json === undefined
       ? new Response(null, { status: said.status ?? 200 })
       : Response.json(said.json, { status: said.status ?? 200 });
   }
-  return new Response(html(), { headers: { "content-type": "text/html" } });
+  return new Response(html(url.searchParams.get("busy") === "1"), {
+    headers: { "content-type": "text/html" },
+  });
 }
 
 /**
@@ -1197,6 +1248,8 @@ async function replay(
   }
   join.replaying = true;
   join.completed = false;
+  const key = replayKey(join.page, threadId);
+  replayingThreads.set(key, (replayingThreads.get(key) ?? 0) + 1);
   try {
     // What is stored when the join comes: a turn still running stores more while it is replayed.
     const stored = thread.events.slice();
@@ -1222,6 +1275,10 @@ async function replay(
     }
     await send("stream_idle", { latestEventId: last });
   } finally {
+    const left = (replayingThreads.get(key) ?? 1) - 1;
+    if (left <= 0) replayingThreads.delete(key);
+    else replayingThreads.set(key, left);
+    if (threadId === LONG_THREAD) longOpenings.delete(join.page);
     if (!join.completed) join.closed = true;
     join.replaying = false;
     join.heldSince = null;
@@ -1692,6 +1749,7 @@ async function isolatedOpening<T>(
       for (const join of joins) if (join.page === tag) joins.delete(join);
       for (const ask of connects) if (ask.page === tag) connects.delete(ask);
       lateJoins.delete(tag);
+      longOpenings.delete(tag);
     }
   });
 }
@@ -1699,7 +1757,7 @@ async function isolatedOpening<T>(
 // Finish the initial opening before measuring a reload.
 async function prepareReload(page: Page) {
   const started = Date.now();
-  await page.goto(`${origin()}/channel/long-turn`);
+  await page.goto(longTurnUrl(true));
   await answerShown(page, LONG_NEWEST, 120_000);
   await openingOver(pageTag(page), started);
 }
@@ -1753,7 +1811,7 @@ describe.skipIf(!asked)(
           measuredOpening(
             engine,
             measured,
-            () => measured.page.goto(`${origin()}/channel/long-turn`),
+            () => measured.page.goto(longTurnUrl(true)),
             "new-tab",
           ),
         );
@@ -1819,9 +1877,7 @@ describe.skipIf(!asked)(
               const devtools = await page.context().newCDPSession(page);
               try {
                 return await allocatedOpening(page, devtools, () =>
-                  how === "cold"
-                    ? page.goto(`${origin()}/channel/long-turn`)
-                    : page.reload(),
+                  how === "cold" ? page.goto(longTurnUrl(true)) : page.reload(),
                 );
               } finally {
                 await devtools.detach();

@@ -3437,3 +3437,32 @@ describe("the rules name the jobs the workflows run", () => {
     }
   });
 });
+
+test("the Mastra Docker rule watches every shared file the image copies", () => {
+  const rule = CI_RULES.find((rule) => rule.output === "mde_mastra_docker");
+  const dockerfile = readFileSync(
+    join(ROOT, "agent-mastra/Dockerfile"),
+    "utf8",
+  );
+  const sharedCopyLines = dockerfile
+    .replace(/\\\r?\n/g, " ")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("COPY ") && line.includes("shared/"));
+  expect(sharedCopyLines.length).toBeGreaterThan(0);
+  const sharedCopies = sharedCopyLines.map((line) => {
+    const match = /^COPY (shared\/\S+) \/shared\/\S+$/.exec(line);
+    expect(match, `unsupported shared COPY form: ${line}`).not.toBeNull();
+    return match?.[1] ?? "";
+  });
+  expect(sharedCopies).toEqual(
+    expect.arrayContaining([
+      "shared/authority-kernel.ts",
+      "shared/model-call-policy.json",
+      "shared/model-call-policy.ts",
+      "shared/reasoning-tags.json",
+      "shared/reasoning-tags.ts",
+    ]),
+  );
+  for (const file of sharedCopies) expect(rule?.reads(file)).toBe(true);
+});
