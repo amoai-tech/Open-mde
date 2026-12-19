@@ -29,6 +29,53 @@ const answer: Message = {
 };
 
 describe("mergeStoredMessages", () => {
+  test("restores card operations missing from a partial surface replay", () => {
+    const create = {
+      version: "1.0",
+      createSurface: { surfaceId: "qa", catalogId: "openbot/ui@1" },
+    };
+    const update = {
+      version: "1.0",
+      updateComponents: {
+        surfaceId: "qa",
+        components: [{ id: "card", component: "EntityCard", title: "QA card" }],
+      },
+    };
+    const activity = (operations: object[]): Message => ({
+      id: "surface-qa",
+      role: "activity",
+      activityType: "generative-ui-surface",
+      content: {
+        surfaceId: "qa",
+        target: "chat",
+        catalogId: "openbot/ui@1",
+        operations,
+      },
+    });
+    const partial = activity([create]);
+    const complete = activity([create, update]);
+    expect(mergeStoredMessages([partial], [complete])).toEqual([complete]);
+    expect(mergeStoredMessages([complete], [partial])).toEqual([complete]);
+    const reordered = activity([
+      {
+        createSurface: create.createSurface,
+        version: create.version,
+      },
+      update,
+    ]);
+    expect(mergeStoredMessages([partial], [reordered])).toEqual([reordered]);
+    const reversed = activity([update, create]);
+    const divergent = activity([
+      {
+        ...create,
+        createSurface: { ...create.createSurface, surfaceId: "other" },
+      },
+      update,
+    ]);
+    expect(mergeStoredMessages([partial], [reversed])).toEqual([partial]);
+    expect(mergeStoredMessages([complete], [reversed])).toEqual([complete]);
+    expect(mergeStoredMessages([partial], [divergent])).toEqual([partial]);
+  });
   test("a stored tool call the live turn already holds under another id is not added again", () => {
     const local: Message[] = [
       question,
