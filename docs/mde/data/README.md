@@ -12,6 +12,7 @@ Start with the authoritative [business database workflow](../../../supabase/READ
 | [Supabase implementation plan](supabase-implementation-plan.md) | December 4 live new/legacy audit, Core/MVP/Advanced execution, task ownership, nine diagrams and acceptance tests |
 | [Database architecture and diagrams](database-architecture.md) | Native PostgreSQL and independent MDE business Supabase; dated architecture evidence |
 | [Legacy Supabase audit and migration design](supabase-migration.md) | Historical catalog, migration candidates, risks and dependencies |
+| [Verified data and agent audit (18 Dec)](../platform/data-and-agent-audit.md) | Current code, Railway, release and Linear facts; connection budget; search and pgvector recipe |
 
 For feature-specific data requirements, use the [feature index](../plan/README.md), [Rentals schema phase](../plan/rental/02-supabase-schema-and-storage.md) and [Events schema phase](../plan/events/02-supabase-schema-and-storage.md). The feature guides describe proposed changes; the schema source and reviewed migration workflow remain authoritative.
 

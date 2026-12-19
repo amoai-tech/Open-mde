@@ -9,7 +9,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 | 01 | [Product requirements](prd.md) | Customers, core features, business roles and scope |
 | 02 | [OpenBot capability catalog](openbot-features.md) | Existing and new native features, version boundaries, examples and estimated value |
 | 03 | [OpenBot adoption plan](plan/00-openbot-adoption.md) | Core/advanced priorities, task impact, reuse decisions and verification |
-| 04 | [Architecture and platform](platform/README.md) | Native workspace, runtime, integration and engineering references |
+| 04 | [Architecture and platform](platform/README.md) · [Structure plan](platform/openbot-structure-plan.md) · [Upgrade plan](platform/openbot-upgrade-plan.md) · [Verified data and agent audit](platform/data-and-agent-audit.md) · [Delivery plan review](platform/delivery-plan-review.md) · [CopilotKit and OpenBot patterns](platform/copilotkit-patterns-for-mde.md) | Native workspace, runtime, integration and engineering references |
 | 05 | [Master implementation plan](plan.md) | Engineering contracts, phases and shared responsibilities |
 | 06 | [Mastra plan](mastra-plan.md) · [Private workflow storage](mastra-storage.md) | Native agents, tools, workflows and optional recovery |
 | 07 | [Data index](data/README.md) · [Supabase plan](data/supabase-implementation-plan.md) | Business schema, migrations, RLS, inventory and evidence |
@@ -37,7 +37,7 @@ Start here for the MDE marketplace and Ask MDE. **Prelaunch development.** The n
 ## Engineering quick start
 
 1. Read [AGENTS.md](../../AGENTS.md), the exact Linear task and [developer skills](../../.claude/skills/INDEX.md); inspect the current checkout and existing worktree. See [local quick start](../../README.md#mde-local-quick-start) and [tenant configuration](../../examples/mde/README.md).
-2. Verify the pinned OpenBot source/image and Mastra lockfile (reviewed Core 1.89.0 / CLI 1.43.0); consult the [dependency audit](roadmap.md). The December 6 catalog distinguishes the v1.2.7 MDE pin from upstream v1.2.12. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
+2. Verify the pinned OpenBot source/image and Mastra lockfile (reviewed Core 1.89.0 / CLI 1.43.0); consult the [dependency audit](roadmap.md). The pinned OpenBot version and image digest are in `package.json`, `backend-images.env` and `examples/mde/Dockerfile`; the [upgrade plan](platform/openbot-upgrade-plan.md) tracks the next upgrade. Verify actual bridge, actor, deployment and feature flags separately; never silently upgrade.
 3. Keep one native identity, one stable business profile, one canonical service per action and separate native operational data, Intelligence history, business Supabase and optional private workflow storage. Follow [business schema workflow](../../supabase/README.md) and [activation runbook](../../supabase/activation.md).
 4. Prove Rentals: search → compare → confirm viewing → atomic lead/showing → assigned broker → customer status. No commercial development gates; retain actor authorization, consent, RLS, provenance and idempotency.
 5. Run focused tests, applicable CI, real authenticated browser/API/DB checks and recovery. Preserve Fintech and legacy app; no public launch without explicit owner authorization.

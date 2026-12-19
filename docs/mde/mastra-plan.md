@@ -1,7 +1,7 @@
 # MDE — Native Mastra agents, workflows and AI execution plan
 
-> Status: proposed implementation architecture · original baseline 2026-12-01; version and delivery alignment 2026-12-04 · prelaunch development.
-> Owner: [SAN-1720 — Mastra 01 — Deploy the official Mastra 1.86.0 supervisor on Railway](https://linear.app/amo100/issue/SAN-1720).
+> Status: proposed implementation architecture · original baseline 2026-12-01; version and delivery alignment 2026-12-04; code and Linear re-checked 2026-12-18 (see [verified audit](platform/data-and-agent-audit.md)) · prelaunch development.
+> Owner: [SAN-1720 — Mastra 01 — Connect the existing native Mastra runtime to Ask MDE on Railway](https://linear.app/amo100/issue/SAN-1720). Linear records it Done (10 Dec); that is recorded completion, not an independent check of the deployed runtime.
 > This is the shared technical design and capability map, not a second execution backlog. Existing Linear issues own implementation, acceptance evidence and sequencing.
 
 ## 1. Product goal and decisions
@@ -29,13 +29,20 @@ Build new agent registration, tool contracts, integrations and workflows in the 
 
 | Item | Source finding | Decision |
 | --- | --- | --- |
-| MDE main | Merged PR #18 pins OpenBot v1.2.7 on main; tenant declares Ask MDE as built-in | Complete native integration, do not claim connected business tools |
-| Target | OpenBot v1.2.7; PR #18 merged, deployment and authenticated target proof separate | Verify exact hosted revision and remaining SAN-1716 acceptance |
+| MDE main | Main pins OpenBot **v1.2.22** (`examples/mde/Dockerfile`, `backend-images.env`); the tenant declares Ask MDE with `${MDE_ASK_MDE_AGENT_TYPE:-built-in}`, so the managed Mastra path is opt-in per environment | Complete native integration, do not claim connected business tools; confirm each environment's agent type |
+| Target | The upstream candidate recorded in the [upgrade plan](platform/openbot-upgrade-plan.md) (current source pins in [tenant Dockerfile](../../examples/mde/Dockerfile), [package.json](../../package.json) and [backend-images.env](../../backend-images.env)), as one step through the existing updater under SAN-1825; deployment and authenticated target proof stay separate | Verify exact hosted revision; see the [upgrade plan](platform/openbot-upgrade-plan.md) |
 | Harness | Upstream agent-mastra is native Mastra HTTP; default port 4213, health and capability discovery; no AG-UI route | Reuse maintained harness |
 | Resolved packages | Previously inspected v1.2.2/v1.2.7 harness lockfiles: Core 1.82.0, CLI 1.38.0, OpenAI SDK 4.0.109, Anthropic SDK 4.0.97 | Historical comparison and rollback only |
 | Run guidance | Framework guide describes @ag-ui/mastra 2.1.0+ receiver support; actual bridge version/runtime must be verified | Use native managed bridge, not second runtime |
-| Selected runtime | Main manifest and lockfile: Core 1.89.0 / CLI 1.43.0 / PG 1.40.1; SAN-1741 package milestone Done | Verify actual hosted managed runtime in SAN-1720; SAN-1742 follows SAN-1720/1780/1719. Source pin is not runtime evidence |
+| Selected runtime | Main manifest and lockfile: Core 1.89.0 / CLI 1.43.0 / PG 1.40.1 / `@ag-ui/mastra` 2.1.0; SAN-1741 package milestone Done. Latest on npm: Core 1.91.0 / PG 1.41.1 / CLI 1.44.1 (open PR #114; its one failing test is the stale model lock, which records Core 1.89.0) / `@ag-ui/mastra` 2.1.1 (arrives with OpenBot v1.2.25) | Verify actual hosted managed runtime; SAN-1742 (Todo) follows SAN-1780 (In Progress) and SAN-1719. Nothing in Core 1.91.0 is needed by MDE, so do not bump for its own sake. Source pin is not runtime evidence |
 | Legacy main | mdeai package declares Core 1.84.0, CLI 1.40.0, @ag-ui/mastra 2.0.2 | Reference only, no in-place upgrade |
+
+**Corrections from the 18 December re-check** (evidence in the [verified audit](platform/data-and-agent-audit.md)):
+
+- **Registered today:** two read-only tools, `searchRentals` and `getRentalDetails` (`agent-mastra/src/mastra/mde-tools.ts`). Skills grant only `@research/search` and `@research/fetch`; `viewing` and `bookings` grant nothing. `mde_private.request_viewing` exists in SQL, but no tool calls it. See [registry](../../agent-mastra/src/mastra/mde-tools.ts), [skills](../../examples/mde/skills.yaml) and [RPC](../../supabase/schemas/mde_private/functions/request_viewing.sql); hosted parity pending. Every tool name in the table in section 4 other than these two is a proposal.
+- **Retries belong to OpenBot** (v1.2.24: the Mastra Bot asks its model once). OpenBot re-runs a failed turn and marks a call cut off before its result as "check before doing again". Every write tool therefore needs an idempotency key, a request hash and a receipt read-back, as the checked-in `request_viewing` SQL implements. At READ COMMITTED the conflicting reservation waits and the subsequent SELECT sees the committed receipt. The existing disposable probe (`bash supabase/probes/run_viewing_local.sh`) passed on source 8a4ddb417: concurrent receipts matched, exactly one lead/showing/receipt persisted, changed payload was rejected and forced failure rolled back before a successful retry. Hosted parity remains pending.
+- **Parallel calls:** since v1.2.23 at most ten tool calls of one run execute at once. The business pool is four connections per replica; excess calls wait up to the adapter’s five-second reservation timeout and may return UNAVAILABLE; measure wait, rejection and recovery before resizing.
+- **Replicas:** dev runs two `mde-mastra` replicas in two regions. Workflow storage (off by default) must be one shared store, and the west replica pays a cross-country round trip to the us-east business pooler. Confirm the placement is intended.
 
 Upstream v1.2.3–1.2.7 adds progress reminders after five silent tool steps, compatible streamed tool-call index repair, Gemini thought-signature handling on supported compatible routes, native Artifacts and platform recovery fixes. Reuse those exact implementations and regression tests. The harness loads OpenAI and Anthropic SDKs, not a native Gemini SDK. Test Gemini only when configured through a supported compatible route; retain embeddings as an independent choice. A ChatGPT-connected account is not a public commercial API entitlement; validate supported per-person connection, provider policy and isolation before offering it.
 
@@ -189,7 +196,7 @@ Port in this order: extract pure domain contract → implement against new canon
 
 ### Proposed code organization
 
-Use maintained agent-mastra/src/mastra/index.ts and existing examples/mde tenant configuration as entry points. The following layout is a proposal; inspect actual paths and reuse existing modules before creating directories. Keep MDE-specific code cohesive and separate from upstream helpers, and include it in the supported build context.
+Use maintained agent-mastra/src/mastra/index.ts and existing examples/mde tenant configuration as entry points. The following layout is a proposal; **the `mde/` folder does not exist yet.** The real files today are flat in `agent-mastra/src/mastra/`: `mde-tools.ts`, `rental-contract.ts`, `private-workflow-storage.ts`, `progress-reminder.ts`, `prompt-cache.ts`, `reasoning-carry.ts`, `tool-call-index.ts`, `gemini-signatures.ts`, and the database adapter is `examples/mde/rentals/db.ts` (SAN-1827 moves it to `agent-mastra/src/mastra/mde/rentals/db.ts`). Inspect actual paths and reuse existing modules before creating directories. Keep MDE-specific code cohesive and separate from upstream helpers, and include it in the supported build context.
 
 ```text
 agent-mastra/src/mastra/
@@ -299,10 +306,10 @@ bun install --frozen-lockfile &&
 (
   cd agent-mastra &&
   bun install --frozen-lockfile
-) && bun test agent-mastra/src/mastra/index.test.ts && docker build -f agent-mastra/Dockerfile -t mde-mastra:v1.2.7 .
+) && bun test agent-mastra/src/mastra/index.test.ts && docker build -f agent-mastra/Dockerfile -t "mde-mastra:$(git rev-parse --short=12 HEAD)" .
 ```
 
-Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
+Record local image ID separately from deployed registry digest. Then use owning task's actual test commands and real journey, record exact revision/expected vs actual, failed/skipped checks and rollback. Do not run destructive migrations against hosted/legacy DB or use live payment accounts in QA.
 
 ## 11. References and delivery notes
 
@@ -323,4 +330,4 @@ Then use owning task's actual test commands and real journey, record exact revis
 
 This plan replaces legacy planning assumptions for the **new** architecture, not the existing mdeai application or Linear task acceptance criteria. Historical May roadmap described Next.js, Vercel, older CopilotKit and earlier MVP sequencing; use its domain scenarios as reference, not its technology/version or completion claims.
 
-**Known blockers and next action:** PR #18 is merged and main pins v1.2.7; SAN-1741 completed package compatibility for Core 1.86.0 / CLI 1.40.2. SAN-1803 (PR #57) previously pinned Core 1.87.0 / CLI 1.41.0; the current manifest pins Core 1.89.0 / CLI 1.43.0 / PG 1.40.1. Remaining evidence is the actual isolated hosted revision and native transport/provider regression (SAN-1720), verified actor bridge (SAN-1780/1719), specialist integration (SAN-1742) and real business-tool journey (SAN-1762). Reuse the merged upgrade and verify the native runtime, prepare independent fixture/contracts in parallel, and implement one end-to-end Rentals slice. Native artifact infrastructure is optional; no invented availability, launch approval or completed transactions. Keep existing MDE, Fintech and hosted data intact.
+**Known blockers and next action:** Main pins OpenBot v1.2.22; SAN-1741 completed package compatibility for Core 1.86.0 / CLI 1.40.2. SAN-1803 (PR #57) previously pinned Core 1.87.0 / CLI 1.41.0; the current manifest pins Core 1.89.0 / CLI 1.43.0 / PG 1.40.1. Remaining evidence is the actual isolated hosted revision and native transport/provider regression (SAN-1720), verified actor bridge (SAN-1780/1719), specialist integration (SAN-1742) and real business-tool journey (SAN-1762). Run the planned v1.2.22→v1.2.25 upgrade through SAN-1825 (pin, CI and deployment evidence per the [upgrade plan](platform/openbot-upgrade-plan.md)), then verify the native runtime, prepare independent fixture/contracts in parallel, and implement one end-to-end Rentals slice. Native artifact infrastructure is optional; no invented availability, launch approval or completed transactions. Keep existing MDE, Fintech and hosted data intact.

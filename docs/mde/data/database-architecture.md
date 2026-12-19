@@ -1,12 +1,12 @@
 # MDE Open — PostgreSQL and Supabase data architecture
 
-**Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-02. **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
+**Original architecture snapshot:** 2026-11-29. **Documentation updated:** 2026-12-02; **code, Railway and Supabase guidance re-checked:** 2026-12-18 ([verified audit](../platform/data-and-agent-audit.md)). **Scope:** documentation and proposed design, not an applied migration. [SAN-1757 epic](https://linear.app/amo100/issue/SAN-1757) · [SAN-1758 native storage](https://linear.app/amo100/issue/SAN-1758) · [SAN-1759 inventory](https://linear.app/amo100/issue/SAN-1759).
 
 **Migration companion:** [Legacy Supabase audit and improved migration design](supabase-migration.md) — reported historical catalog observations, 144 listed public table candidates, dependency risks and supporting diagrams. The companion contains the sole Rentals ERD, aligned to merged PR #17. Historical observations are not current deployment claims.
 
 ## 1. Native OpenBot PostgreSQL setup — historical snapshot and current pin
 
-Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). That snapshot pinned OpenBot v1.2.2 by image digest. Main advanced via merged PR #18 to v1.2.7 (backend-images.env and examples/mde/Dockerfile). The table and native FK diagram below describe the earlier verified snapshot, not a new physical-schema inspection of v1.2.7. SAN-1716/SAN-1758 own current-image runtime, migration and rollback certification.
+Source snapshot: [main at 63fe505](https://github.com/amoai-tech/Open-mde/tree/63fe50536c93fcf272b8bd2f378e71fd570a2968). That snapshot pinned OpenBot v1.2.2 by image digest. Main now pins **v1.2.22**: `backend-images.env` supplies the tag, and `examples/mde/Dockerfile` supplies the version plus the immutable image digest. The table and native FK diagram below describe the earlier verified snapshot, not a new physical-schema inspection of v1.2.22. SAN-1716/SAN-1758 own current-image runtime, migration and rollback certification.
 
 | Component | Source-backed finding |
 | --- | --- |
@@ -38,6 +38,10 @@ flowchart LR
 ```
 
 The computer and harness must not receive database credentials. The diagram is a service-level view, not an assertion about physical table names or foreign keys.
+
+**Observed on Railway `mde-openbot-dev` / `development` (18 Dec, read-only inventory).** Services: `mde-openbot` (1 replica), `mde-mastra` (2 replicas, regions `iad` and `us-west2`), `mde-profile`, `mde-ingress`. There is **no separate Postgres service**: `mde-openbot` mounts a 500 MB volume at `/var/lib/postgresql`, which fits the embedded database in `examples/mde/.env.example`. No storage bucket exists, so native Artifacts are not enabled. An unmounted `openbot-fintech-data` volume is present and must be preserved. Embedded Postgres is acceptable for isolated development; SAN-1758 owns the decision to move to an isolated Postgres service and to prove one backup restore. Which image digest each service runs was not read.
+
+**Connection budget.** Since OpenBot v1.2.23 each server budgets 11 connections: 5 request, 2 cross-organization, 2 of its own and up to 2 for one-at-a-time work (`lockMax`, `OPENBOT_DATABASE_LOCK_POOL_MAX`). A v1.2.22 server budgets 16 (10 + 4 + 2, no lock pool). A rolling upgrade between two v1.2.23-or-later releases needs `servers × (2 × 11 − 1)`: 21 for one server, 42 for two. The **first** step, from v1.2.22, is larger: old servers still hold 16 each beside the new ones, so 27 for one server and 54 for two. Mastra opens 4 business connections per replica, and 4 more per replica for workflow storage when it is enabled. Check `max_connections` on the native database before each upgrade. The business pool must use the project's direct host (IPv6 or add-on) or the **session** pooler on port 5432 (`examples/mde/rentals/db.ts`). Workflow storage applies the same host and port check only when `MDE_MASTRA_STORAGE_TARGET=supabase`; the default `dedicated` target uses its own database. The transaction pooler on 6543 is refused in code because it does not support prepared statements.
 
 ## 2. New Supabase project: observed state
 
@@ -91,6 +95,8 @@ PR #7 has merged: [AGENTS.md](../../../AGENTS.md) selects native OpenBot Google/
 Supabase secret/service-role keys bypass RLS; never use them for direct business table reads/writes or a generic privileged proxy. Any exceptional privileged operation must be a narrowly granted, reviewed RPC with server-verified actor binding and explicit ownership/membership checks, not a user-supplied identity parameter. Prefer invoker SQL and restricted roles without BYPASSRLS. The reviewed migration pair from merged PR #17 is active in hosted Supabase as of December 2, 2026; hosted actor binding, permission behavior and workflow proof remain separate work. Schema activation is not a proven authorization interface. No commercial approval gates during development.
 
 **Integration status:** the existing native Mastra harness and OpenBot CopilotKit/AG-UI transport are the reuse points, not a new runtime. The current tenant rentals skill exposes external research tools, while viewing has no registered tools. SAN-1762 must bind canonical structured search and a transactional viewing tool to verified actor context. SAN-1742 owns supported native result rendering (cards, maps, typed actions); render only returned listing facts and persisted receipts. External results do not establish MDE inventory or availability. Private workflow checkpoints are separate from native conversation history.
+
+**Search status.** The only search function, `mde_private.search_rentals`, filters by neighbourhood, minimum bedrooms and furnished (each optional, and by currency and maximum price when a maximum is given), and orders by requested-currency match, currency, price and ID. There is no text, location or vector ranking, and the `vector` extension is not declared (`supabase/schemas/_cluster/extensions/` holds only `pgcrypto` and `uuid-ossp`). pgvector is proposed under SAN-1814. The design rule is to filter first, then reorder: a missing or stale embedding must never remove a listing. The query shape, the Supabase HNSW filtering caveat and the Laureles example are in the [audit, section 6](../platform/data-and-agent-audit.md#6-search-and-pgvector-filter-first-rank-second).
 
 ### Selected native relationships
 

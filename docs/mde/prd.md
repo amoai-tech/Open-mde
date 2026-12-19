@@ -1,6 +1,6 @@
 # MDE AI — Product Requirements Document (PRD)
 
-**Updated:** 2026-12-01 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** OpenBot v1.2.7 (merged source; hosted proof pending)
+**Updated:** 2026-12-18 · **Revision:** expanded product specification · **Status:** proposed product baseline, prelaunch development · **Target:** the OpenBot version pinned in `examples/mde/Dockerfile` (v1.2.22 on 18 Dec 2026; hosted proof pending). See the [delivery plan review](platform/delivery-plan-review.md).
 
 **Product:** Medellín AI concierge, marketplace and business operating workspace.
 
@@ -51,7 +51,7 @@ Do not introduce monetization gates, subscriptions, automatic charges, advertisi
 
 ## 2. Current baseline and decisions requiring reconciliation
 
-Verified source baseline refreshed December 1, 2026 (Medellín time); not runtime certification. The original Fintech-derived tenant at v1.2.2 provided a synthetic chat and ten configured skills. PR #18 has merged and main now pins v1.2.7. Verify the exact deployed revision, reseed, real sign-in and business workflows; a merged source upgrade is not hosted readiness.
+Verified source baseline refreshed December 1, 2026 (Medellín time); not runtime certification. The original Fintech-derived tenant at v1.2.2 provided a synthetic chat and ten configured skills. PR #18 merged (v1.2.7); main now pins v1.2.22 (see `examples/mde/Dockerfile`). Verify the exact deployed revision, reseed, real sign-in and business workflows; a merged source upgrade is not hosted readiness.
 
 | Decision / durable reference | Product implication |
 | --- | --- |
@@ -74,9 +74,9 @@ Live PR/issue statuses, exact-head evidence and dependency changes belong in Lin
 | v1.2.4 | Image generation, request limits, queue/performance and audit improvements; verify provider access |
 | v1.2.5 | Native Artifacts: documents, decks, sheets, dashboards, diagrams and sandboxed pages; versioning, export and sharing |
 | v1.2.6 | Existing app session artifact access, permission errors, conversation scroll, abandoned waits; Cloud-specific account lifecycle corrections |
-| v1.2.7 | Hosted Desktop sign-in recovery and refusal diagnostics; no additional migrations over v1.2.5 |
+| v1.2.7 (historical) | Hosted Desktop sign-in recovery and refusal diagnostics; no additional migrations over v1.2.5 |
 
-Latest published tag verified: v1.2.7, December 1, 2026. Do not use unreleased main as a release; its additional app OAuth scope and artifact-events socket changes are not v1.2.7 features. In particular, test Desktop revocation behavior rather than assuming the unreleased socket fix is present. No assumption that Cloud-specific fixes apply unchanged to self-hosted Railway.
+Historical (1 December 2026): the latest published tag was v1.2.7. The pinned version is set in `examples/mde/Dockerfile`, and the [upgrade plan](platform/openbot-upgrade-plan.md) covers newer tags. Do not use unreleased main as a release; its additional app OAuth scope and artifact-events socket changes are not v1.2.7 features. In particular, test Desktop revocation behavior rather than assuming the unreleased socket fix is present. No assumption that Cloud-specific fixes apply unchanged to self-hosted Railway.
 
 ## 3. Users and jobs
 
@@ -149,7 +149,7 @@ Map to existing MVP_MDE labels during roadmap review; no Linear label changes or
 
 ### Native OpenBot capability matrix
 
-Evidence refers to the checked baseline architecture/configuration, not a claim that every feature is active in MDE. Recheck against the reconciled v1.2.7 deployment before assigning implementation.
+Evidence refers to the checked baseline architecture/configuration, not a claim that every feature is active in MDE. Recheck against the reconciled deployment of the pinned version before assigning implementation.
 
 | Capability | Reuse decision | MDE outcome / proof |
 | --- | --- | --- |
@@ -211,7 +211,7 @@ flowchart TD
 | History / memory | Native OpenBot / CopilotKit Intelligence contract where configured and licensed; scoped preferences; separate Mastra checkpoints only where necessary |
 | Geo and public research | Google Maps/Places/Routes, Exa, Firecrawl and supported search providers; official IDs/coordinates, attribution, field masks and quota controls |
 | Payments | Stripe test mode initially, webhook signature verification, idempotent fulfillment; canonical money and entitlement records |
-| Artifacts | OpenBot v1.2.7 native tools, dedicated private versioned bucket (S3/GCS/Azure supported), separate artifact origin and TLS |
+| Artifacts | OpenBot native tools (introduced in v1.2.5), dedicated private versioned bucket (S3/GCS/Azure supported), separate artifact origin and TLS |
 | Deployment | Isolated Railway MDE workspace, private agent/business services; preserve Fintech reference volumes and legacy Vercel site |
 | Testing / secrets | Existing Bun checks, Playwright real browser, Supabase DB tests, GitHub Actions, 1Password and server-side secret management |
 
@@ -495,14 +495,14 @@ Linear owns live status, exact dependencies and implementation acceptance. These
 
 | Phase | Existing owner / dependency | Outcome |
 | --- | --- | --- |
-| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | v1.2.7 isolated boot/upgrade/restore, retained tenant, database inventory |
+| A — Foundation | SAN-1716 / PR #18; SAN-1717; SAN-1758/1759; merged PR #7 policy / sync main | Pinned-version isolated boot/upgrade/restore, retained tenant, database inventory |
 | B — Identity and agent | SAN-1760/1719/1761, reuse SAN-1741 (Done); SAN-1720 + SAN-1780/1719 → SAN-1742; SAN-1740 optional | One identity, separate stores, verified per-run actor and pinned managed Mastra; extra private checkpoints only when justified |
 | C — Rentals proof | SAN-1762, SAN-1721, SAN-1722, SAN-1723, SAN-1725, SAN-1768, SAN-1727/1728/1769 | Complete renter-to-broker transaction and native manual/AI views using structured search first; SAN-1765 embeddings are not a prerequisite |
 | D — Core expansion | SAN-1729/1731, SAN-1730/1732, SAN-1726, SAN-1770/1773 | Events payment/ticketing, local discovery/request and business operations |
 | E — Shared value | SAN-1772/1723, SAN-1774, SAN-1743/1744/1745 | Role dashboards, reports, memory and saved/trips; artifact infrastructure can prepare in parallel after A |
 | F — Expansion / certification | SAN-1739, SAN-1735/1736 (advanced), SAN-1765 for full SAN-1734 integration, relevant parity/QA tasks and explicit owner authorization | Optional investment, collaboration and routines; benchmark semantic ranking independently after structured search, preserve existing full-integration dependency; public-launch certification only when requested |
 
-Mastra version choice (SAN-1803 update): current main pins Core 1.87.0 / CLI 1.41.0 in the native harness; SAN-1741 is Done for the earlier Core 1.86.0 / CLI 1.40.2 package compatibility milestone. Core 1.82.0 is a historical comparison only. SAN-1720 verifies the actual managed build, native transport and fixture stream; SAN-1742 follows SAN-1720/1780/1719 for trusted specialist integration. Do not repeat the package experiment, force companion versions or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified. See the [current roadmap](roadmap.md) and [Mastra plan](mastra-plan.md).
+Mastra version choice (SAN-1803 update): current main pins Core 1.89.0 / CLI 1.43.0 in the native harness (see `agent-mastra/package.json`; Renovate PR #114 proposes 1.91.0); SAN-1741 is Done for the earlier Core 1.86.0 / CLI 1.40.2 package compatibility milestone. Core 1.82.0 is a historical comparison only. SAN-1720 verifies the actual managed build, native transport and fixture stream; SAN-1742 follows SAN-1720/1780/1719 for trusted specialist integration. Do not repeat the package experiment, force companion versions or duplicate runtimes. No mandatory intermediate-release installations assumed until pinned upgrade policy and restoration are verified. See the [current roadmap](roadmap.md) and [Mastra plan](mastra-plan.md).
 
 ## 12. Acceptance and release evidence
 
@@ -510,7 +510,7 @@ All criteria are requirements pending current exact-head implementation/runtime 
 
 | ID | Test / measurable result |
 | --- | --- |
-| PRD-01 | Isolated v1.2.7 fresh boot and migration from v1.2.2, exact source/image recorded, backup restored; Fintech and legacy unchanged |
+| PRD-01 | Isolated fresh boot and migration from the verified deployed revision to the SAN-1825 target (verify pins in `package.json`, `backend-images.env` and `examples/mde/Dockerfile`; see the [upgrade plan](platform/openbot-upgrade-plan.md)), exact source/image recorded, backup restored; Fintech and legacy unchanged |
 | PRD-02 | Tenant reseed creates exactly one Ask MDE and ten shared customer skills, without duplicate bots/skills |
 | PRD-03 | Two independent real users sign in, switch allowed business context, refresh/restart; unauthorized role/access and revoked sessions denied |
 | PRD-04 | Furnished 2BR Laureles under COP 3M query returns only matching known canonical results; budget refinement, map and selected detail agree; external/unknown truth preserved |
