@@ -52,7 +52,7 @@ Priority: **P1** is configuration or a small slice on the first journey. **P2** 
 | 3 | Broker morning brief | OpenDuet morning brief; OpenBot Chief of Staff | Proactivity; brief at 8:00 on weekdays | P2 | After SAN-1728 | Brief must not leak another broker's leads |
 | 4 | Broker Tasks view | OpenDuet Tasks tab | None; read from MDE data | P2 | SAN-1728 | Second source of truth |
 | 5 | Setup checklist and first-day preferences | OpenDuet Setup checklist; "Sounds right" | Onboarding preferences | P1 operator, P2 renter | New | Saving unconfirmed facts |
-| 6 | Source line on listing answers (not the Citation or Map components) | CopilotKit generative UI | Existing A2UI Table and Breakdown | P1 | New (UI) | Reintroducing the Google favicon call or a fake map |
+| 6 | Source line on listing answers (not the Citation or Map components) | CopilotKit generative UI | A2UI Table with a Source column. Leave missing URLs blank. | P1 | New (UI) | Reintroducing the Google favicon call or a fake map |
 | 7 | Shortlist and compare shared state | CopilotKit `useAgent` | None | P3 | [UI/UX plan](../plan/uiux/08-uiux-plan.md) | State leaking between people |
 | 8 | Slack for the broker team, WhatsApp for renters | Channels SDK | Not native for WhatsApp | P3 | SAN-1733 | Phone number not tied to an identity |
 | 9 | Memory of renter preferences; learned skills | Intelligence | Memory; Automatic learning | P3 | New | Privacy and consent |

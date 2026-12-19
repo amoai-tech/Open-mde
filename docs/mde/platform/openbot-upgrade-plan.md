@@ -75,7 +75,7 @@ From the visible part of the [release notes](https://github.com/CopilotKit/OpenB
 | --- | --- |
 | Pictures from **another website** in a Bot answer load only after **Show image**; pictures from OpenBot show at once | MDE listing photos from Supabase Storage or partner sites in Ask MDE cards. Check they show, or decide how trusted media is served (SAN-1768). |
 | A Bot-built page or published component loads only a restricted set of scripts and styles, with no outside pictures or network calls | Any MDE sandboxed component or artifact dashboard that relied on outside assets. |
-| Auto approval mode and a permission level per app action | Confirm no write tool (viewing request, future payment) becomes auto-approved by default. |
+| Auto approval mode and a permission level per app action | SAN-1825 checks registered actions and verifies unavailable writes stay disabled. Test each future write before enabling it. |
 | `better-auth` to 1.7.30, other critical-library fixes | Sign-in, issuer + subject mapping, two-account Profile test (SAN-1719). |
 | Recent conversations cached on the device; sign-out removes the copy | Shared-device privacy check for customer chats. |
 | Artifact colours, deck and dashboard fixes | Artifact reports (SAN-1774) when enabled. |
@@ -98,7 +98,9 @@ flowchart TD
     S7 --> S8["8. Complete remaining structure or Mastra change separately"]
 ```
 
-Viewing approval, denied consent and retry tests belong to SAN-1782 before enabling the future write tool, not to the upgrade gate while it is unavailable.
+**SAN-1825 upgrade check.** With auto-approval on in an isolated test, inspect the registered tools and attempt a viewing request. While the rental tools support only search and details, verify there is no viewing call, saved record or success claim. For any enabled write that requires consent, verify denial leaves data unchanged.
+
+**SAN-1782 viewing check.** Before enabling viewing requests, test approval and denial in the browser with auto-approval on. Missing or mismatched consent must produce no write. Retry an approved request with the same key and verify one showing and the same receipt. Repeat this test on subsequent upgrades once enabled.
 
 Rules carried from the epic's lessons: hold the **model constant** during dependency tests; keep
 Mastra, PG and AG-UI pins together; separate tenant moves from version changes; record first-attempt

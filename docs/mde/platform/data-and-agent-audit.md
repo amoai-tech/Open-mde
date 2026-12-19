@@ -56,7 +56,7 @@
 | Channels | Native channels | `channels: []`; WhatsApp has no native transport | SAN-1733; see structure plan §3 | Yes: adapter, after Stripe (SAN-1731) |
 | Artifacts and reports | Versioned artifacts in `object-storage`; dashboard renderer | Not enabled | SAN-1774 | No |
 | CopilotKit and A2UI | Standard catalog; `render_ui`; maps excluded | Catalog set in `app/src/lib/copilot/a2ui.ts`; Map, Favicon, LinkCard and Citation excluded; custom Breakdown | Installed-catalog audit still pending | Only domain cards |
-| Permissions and admin | Action policy, approvals, grants, audit | Rules in `agents.yaml` prompt only | v1.2.25 adds auto-approval: test that viewing and payment still ask | No |
+| Permissions and admin | Action policy, approvals, grants, audit | Rules in `agents.yaml` prompt only | v1.2.25 adds auto-approval: check enabled actions and confirm unavailable writes stay disabled | No |
 | Streaming and retries | OpenBot retries, "Retrying in Ns", jittered backoff | `progress-reminder.ts`, `tool-call-index.ts` kept from upstream | F6 | No |
 | Deployment and upgrades | Release policy, updater, pins | `scripts/mde-upstream-release.sh`, `mde-check-upgrade-pins.sh` | SAN-1825 | No |
 
@@ -106,7 +106,7 @@ Versions now: main pins Core 1.89.0, CLI 1.43.0, `@mastra/pg` 1.40.1, `@ag-ui/ma
 | 1.2.24 | Looping Bot stopped after 3 warnings; unknown path ids answer 404 | Fewer runaway runs | Check no MDE client relies on 400 for bad ids | Low | P3 | SAN-1825 |
 | 1.2.24 | `skin.stylesheet` in `brand.yaml` now applied | MDE can theme without forking | Optional | Low | P3 | SAN-1827 |
 | 1.2.25 | External pictures load only after "Show image" | Safer by default; listing photos must come from the trusted MDE media service | Confirm cards still show trusted photos | Medium | P2 | SAN-1768 |
-| 1.2.25 | Auto-approval mode | Convenience | Test that viewing, payment and booking still ask the person | **High if it skips consent** | **P1** | SAN-1766 |
+| 1.2.25 | Auto-approval mode | Convenience | Check enabled actions at upgrade. Test each future write before enablement | **High if it skips consent** | **P1** | SAN-1825 (upgrade), SAN-1782 (viewing), SAN-1766 (journey) |
 | 1.2.25 | `@ag-ui/mastra` 2.1.1; restricted script/style/network policy for Bot-built pages; recent conversations cached on device | Newer bridge; safer artifacts | Check cached conversations clear on sign-out on a shared device | Medium | P2 | SAN-1825 |
 | Mastra 1.91.0 | Desktop accessibility tree, Knowledge importers, Valkey/Redis streams, tracing fixes, evented-run result fix | None needed (MDE uses the default workflow engine, no Knowledge, no Valkey) | Do not bump for its own sake | Low | Defer | SAN-1803 (PR #114) |
 | `@mastra/pg` 1.41.1 | Adds a `body_hash` column to Knowledge importer nodes | None; MDE uses only the four workflow tables | Re-prove the model lock (§10, action 5), then run `scripts/mde-mastra-storage-smoke.sh` from PR #114’s candidate checkout with its matching frozen lockfile and confirm the table inventory is still exactly four before accepting PR #114 | Low | P2 | SAN-1807 / SAN-1824 |
@@ -188,7 +188,7 @@ No percentages: Linear reports status, not progress. "Done" means recorded.
 
 | Priority | Task and exact title | Status | PR | Next action |
 | --- | --- | --- | --- | --- |
-| P0 | [SAN-1825](https://linear.app/amo100/issue/SAN-1825) upgrade to the compatible OpenBot release | Todo, no blockers; Linear records it as blocking SAN-1827, but the conditional order may start the move first | none yet | Run the updater to v1.2.25 as one step; first prove F6 and the auto-approval check |
+| P0 | [SAN-1825](https://linear.app/amo100/issue/SAN-1825) upgrade to the compatible OpenBot release | Todo, no blockers; Linear records it as blocking SAN-1827, but the conditional order may start the move first | none yet | Run the updater to v1.2.25 as one step; check F6 using the local SQL probe and test auto-approval against available tools |
 | P0 | [SAN-1780](https://linear.app/amo100/issue/SAN-1780) PR B — Secure Ask MDE customer identity and prevent replay | In Progress | #99 | Blocks SAN-1742 and SAN-1782; two-user proof |
 | P0 | [SAN-1742](https://linear.app/amo100/issue/SAN-1742) Mastra 04 — Connect one Ask MDE supervisor to specialist agents and native UI | Todo; blocked by 1780, 1720 (Done), 1719 | none | Starts when 1780 lands |
 | P0 | [SAN-1762](https://linear.app/amo100/issue/SAN-1762) Mastra 05 — Find real Supabase apartments | In Progress; blocked by 1742 | #78 (conflicts, last updated 10 Dec) | Resolve #78 via SAN-1811; keep writes closed |
@@ -205,7 +205,7 @@ No percentages: Linear reports status, not progress. "Done" means recorded.
 
 1. SAN-1765, SAN-1806 and SAN-1814: add one comment stating the split: 1814 = first two tables and worker contract; 1806 = remaining four tables; 1765 = retrieval, model choice and evaluation. No new task.
 2. SAN-1720: ask for the evidence line that names the agent type and image digest used.
-3. SAN-1825: add acceptance items for the F6 idempotency check, the auto-approval consent check and the connection-budget check.
+3. SAN-1825: add acceptance items for the F6 idempotency check, the [auto-approval check for available tools](openbot-upgrade-plan.md) and the connection-budget check.
 4. SAN-1758: add "dev runs embedded Postgres on a 500 MB volume (F9); decide external Postgres and confirm a backup restore".
 5. No new tasks are needed.
 
@@ -228,7 +228,7 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 | --- | --- |
 | Installed versions match the plan | `git grep` of pins plus the lockfile; the running digest read from Railway |
 | Retry safety | Drop the connection mid-call in a test; same key returns one receipt |
-| Auto-approval cannot skip consent | Browser test on a viewing request with the mode on |
+| Auto-approval cannot skip consent | SAN-1825 checks enabled actions and verifies unavailable viewing requests cause no write. SAN-1782 tests approval, denial and retry with the mode on before enabling viewings. |
 | Cross-user isolation | Two real sessions; each reads only its own viewings |
 | Search never loses valid rows | Provider-failure case returns the same ids as SQL-only |
 | Conversation survives a restart | Native history after a server restart |
@@ -251,7 +251,7 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 
 ## 10. Five highest-value next actions
 
-1. Run the OpenBot v1.2.22 → v1.2.25 step under SAN-1825, with the idempotency, auto-approval and connection-budget checks attached. Its order against the SAN-1827 structure move follows the conditional sequence in the [upgrade plan](openbot-upgrade-plan.md) and the [structure plan](openbot-structure-plan.md).
+1. Run the OpenBot v1.2.22 → v1.2.25 step under SAN-1825, with the SQL idempotency probe, auto-approval checks for available tools and connection-budget evidence. Its order against the SAN-1827 structure move follows the conditional sequence in the [upgrade plan](openbot-upgrade-plan.md) and the [structure plan](openbot-structure-plan.md).
 2. Land SAN-1780, then SAN-1742, so the first real business tool call is possible.
 3. Register the existing `request_viewing` behind a consent step (SAN-1782) and run the two-user denial test.
 4. Decide external Postgres for the native database and prove one backup restore (SAN-1758).
