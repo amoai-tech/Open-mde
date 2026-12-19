@@ -109,7 +109,7 @@ Versions now: main pins Core 1.89.0, CLI 1.43.0, `@mastra/pg` 1.40.1, `@ag-ui/ma
 | 1.2.25 | Auto-approval mode | Convenience | Test that viewing, payment and booking still ask the person | **High if it skips consent** | **P1** | SAN-1766 |
 | 1.2.25 | `@ag-ui/mastra` 2.1.1; restricted script/style/network policy for Bot-built pages; recent conversations cached on device | Newer bridge; safer artifacts | Check cached conversations clear on sign-out on a shared device | Medium | P2 | SAN-1825 |
 | Mastra 1.91.0 | Desktop accessibility tree, Knowledge importers, Valkey/Redis streams, tracing fixes, evented-run result fix | None needed (MDE uses the default workflow engine, no Knowledge, no Valkey) | Do not bump for its own sake | Low | Defer | SAN-1803 (PR #114) |
-| `@mastra/pg` 1.41.1 | Adds a `body_hash` column to Knowledge importer nodes | None; MDE uses only the four workflow tables | Re-prove the model lock (§10, action 5), then run `scripts/mde-mastra-storage-smoke.sh` and confirm the table inventory is still exactly four before accepting PR #114 | Low | P2 | SAN-1807 / SAN-1824 |
+| `@mastra/pg` 1.41.1 | Adds a `body_hash` column to Knowledge importer nodes | None; MDE uses only the four workflow tables | Re-prove the model lock (§10, action 5), then run `scripts/mde-mastra-storage-smoke.sh` from PR #114’s candidate checkout with its matching frozen lockfile and confirm the table inventory is still exactly four before accepting PR #114 | Low | P2 | SAN-1807 / SAN-1824 |
 
 Recommendation: take OpenBot v1.2.22 → v1.2.25 as **one** step through the existing updater under SAN-1825 (the upgrade plan has the pipeline). Handle PR #114 separately, after its `tests` failure is understood. Do not change the model during either.
 
@@ -245,7 +245,7 @@ bash scripts/mde-check-upgrade-pins.sh <verified-manifest.json>  # pins agree wi
 | Customer identity end to end | Unproven | SAN-1780 In Progress |
 | Mastra on Railway | Recorded in Linear only | SAN-1720 Done; agent type unconfirmed |
 | Workflow recovery | Verified in code (disposable test only); unproven on Railway | Storage smoke; storage off by default |
-| pgvector | Verified in code: not installed | F7 |
+| pgvector | Hosted installation unverified; no source declaration observed | F7 |
 | Dashboards, Stripe, WhatsApp, routines | Verified in code: not started | Linear Backlog/Todo |
 | Native Postgres on Railway | Observed (read-only inventory); backup unproven | F9 |
 

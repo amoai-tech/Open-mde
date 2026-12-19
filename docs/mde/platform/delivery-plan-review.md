@@ -63,7 +63,7 @@ Measure two numbers weekly: how many PRs are open, and the age of the oldest. Bo
 
 ## 4. Sequencing the structure move (SAN-1827)
 
-Prepare SAN-1827 on the verified current version while SAN-1825 checks security urgency and prepares the existing updater. Test both the current-version structure and v1.2.25 on the new structure in isolated worktrees. Prefer structure first only if both pass without delaying security fixes; otherwise upgrade existing paths first, then rebase the move. Record decision and rollback evidence in SAN-1826. Separate implementation changes; no unconditional dependency.
+Prepare SAN-1827 on the verified current version while SAN-1825 checks security urgency and prepares the existing updater. Test both the current-version structure and v1.2.25 on the new structure in isolated worktrees. Prefer structure first only if both pass without delaying security fixes; otherwise upgrade existing paths first, then rebase the move. Record decision and rollback evidence in SAN-1826. Separate implementation changes. Linear recorded SAN-1825 as blocking SAN-1827 at the audit; structure-first requires recorded owner direction to remove that edge. Otherwise retain it and upgrade existing paths first.
 
 Coordinate actual overlapping PRs, not unrelated work. Keep reversible slices in the primary implementation PR.
 

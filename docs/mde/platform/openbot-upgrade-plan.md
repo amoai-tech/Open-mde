@@ -93,10 +93,12 @@ flowchart TD
     S2b --> S3["3. Focused tests, frozen installs, lint, types, Docker builds, CI"]
     S3 --> S4["4. Old data test: restored dev snapshot, workflow resume, history replay"]
     S4 --> S5["5. Deploy Mastra then OpenBot to development, verify exact revisions"]
-    S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume, retry viewing; confirm the viewing request still asks first and no write tool is auto-approved"]
+    S5 --> S6["6. Two-user journey: Laureles search, under COP 3M, refresh, resume; verify available tools and no unauthorized writes"]
     S6 --> S7["7. Attach evidence to SAN-1825 and SAN-1826"]
     S7 --> S8["8. Complete remaining structure or Mastra change separately"]
 ```
+
+Viewing approval, denied consent and retry tests belong to SAN-1782 before enabling the future write tool, not to the upgrade gate while it is unavailable.
 
 Rules carried from the epic's lessons: hold the **model constant** during dependency tests; keep
 Mastra, PG and AG-UI pins together; separate tenant moves from version changes; record first-attempt

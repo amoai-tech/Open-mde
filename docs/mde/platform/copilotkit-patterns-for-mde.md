@@ -115,7 +115,7 @@ The [checked-in catalog](../../../app/src/lib/copilot/a2ui.ts) leaves out the st
 
 So do not bring them back. The [structure plan, section 4.1](openbot-structure-plan.md#41-pages-discovery-and-dashboards) also says to keep the Google Maps renderer for locations.
 
-What to do instead, with components MDE already has: show each listing's `sourceUrl` (the tool result's field, mapped from the database's nullable `source_url`) as a plain "Source" column in the existing Table or Breakdown. When it is null, show nothing, not a guessed link. This keeps **truthful provenance** and invents nothing. Revisit Citation or Map only if OpenBot ships a version that makes no third-party icon call and bundles its map library, and then ask the project owner first.
+What to do instead, with components MDE already has: show each listing's `sourceUrl` (the tool result's field, mapped from the database's nullable `source_url`) as a plain "Source" column in the existing Table. When it is null, show nothing, not a guessed link. This keeps **truthful provenance** and invents nothing. Revisit Citation or Map only if OpenBot ships a version that makes no third-party icon call and bundles its map library, and then ask the project owner first.
 
 ### 7. Shortlist and compare as shared state (P3)
 
