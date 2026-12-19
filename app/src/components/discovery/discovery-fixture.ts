@@ -17,7 +17,11 @@ export const SAMPLE_RESULTS: Record<DiscoveryDomain["id"], DiscoveryResult[]> =
   {
     rentals: [
       {
-        ref: { provider: "mde", kind: "rental", recordId: "sample-rental-1" },
+        ref: {
+          provider: "mde",
+          kind: "rental",
+          recordId: "00000000-0000-4000-8000-000000000001",
+        },
         title: "Sample loft in Laureles",
         media: [],
         price: cop(3_200_000, "month"),
@@ -29,7 +33,11 @@ export const SAMPLE_RESULTS: Record<DiscoveryDomain["id"], DiscoveryResult[]> =
         actions: ["details", "compare", "save"],
       },
       {
-        ref: { provider: "mde", kind: "rental", recordId: "sample-rental-2" },
+        ref: {
+          provider: "mde",
+          kind: "rental",
+          recordId: "00000000-0000-4000-8000-000000000002",
+        },
         title: "Sample loft in Laureles",
         media: [],
         price: cop(3_800_000, "month"),
@@ -41,7 +49,11 @@ export const SAMPLE_RESULTS: Record<DiscoveryDomain["id"], DiscoveryResult[]> =
         actions: ["details", "compare", "save"],
       },
       {
-        ref: { provider: "mde", kind: "rental", recordId: "sample-rental-3" },
+        ref: {
+          provider: "mde",
+          kind: "rental",
+          recordId: "00000000-0000-4000-8000-000000000003",
+        },
         title: "Sample studio in El Poblado",
         media: [],
         facts: { neighborhood: { value: "El Poblado" } },
