@@ -19,7 +19,7 @@ Confirm the actual Railway baseline and use the active verified tenant Dockerfil
 | --- | --- | --- |
 | Upstream latest | v1.2.25 | [releases](https://github.com/CopilotKit/OpenBot/releases) |
 | MDE OpenBot pin | v1.2.22 (`package.json`, `backend-images.env`) | this repository |
-| MDE tenant README says | base image "pinned to v1.2.14" — **stale** | `examples/mde/README.md` |
+| MDE tenant README | Links to canonical Dockerfile and backend-images.env pins | `examples/mde/README.md` |
 | The MDE index said | "December 6 catalog … v1.2.7 pin vs v1.2.12" — **stale** (fixed to a pointer in this change) | `docs/mde/README.md` |
 | CopilotKit | 1.92.0 here, 1.92.0 upstream v1.2.25 | `app/package.json` |
 | Mastra | Core 1.89.0, PG 1.40.1, CLI 1.43.0 here; Renovate PR #114 proposes 1.91.0 / 1.41.1 / 1.44.1 | `agent-mastra/package.json`, SAN-1826 |
@@ -142,7 +142,7 @@ keep migration privileges out of the runtime, and rehearse rollback before chang
 | --- | --- | --- |
 | `docs/mde/platform/openbot-upgrade-plan.md` | **This page.** Linked from the platform hub and MDE index. | Now |
 | `docs/mde/deployment.md` | Add the §7 evidence record and the §5 pipeline as the repeatable checklist. | With SAN-1825 |
-| `examples/mde/README.md` (later `config/mde/README.md`) | Remove the "pinned to v1.2.14" text; link to the pin files instead. | With SAN-1825 |
+| `examples/mde/README.md` (later `config/mde/README.md`) | Preserve canonical pin links; adjust relative paths if moved. | Corrected in #115; preserve during SAN-1827 |
 | `docs/mde/README.md` | Done in this change: version sentence replaced by a pointer. | Now |
 
 After every upgrade run `git grep -nE 'v1\.[0-9]+\.[0-9]+' -- docs/mde examples/mde config/mde` and fix or remove
@@ -156,7 +156,7 @@ same command works before and after the SAN-1827 move.
 - **Updater:** `scripts/integrate-upstream.ts` and `upstream-upgrade.yml` were not inspected; confirm
   how they handle `@ag-ui/mastra` and the tenant Dockerfile digest.
 - **Dockerfile digest:** the backend image is digest-pinned. Confirm the digest is the v1.2.22 manifest
-  entry; the tenant README text about v1.2.14 suggests the notes lag the pin.
+  entry; the former stale tenant README pin was corrected in #115, but deployment history still needs reconciliation.
 - **Historical rollout:** SAN-1809 (v1.2.12 on Railway) is unreconciled. Record the disposition; do
   not redeploy the old version.
 

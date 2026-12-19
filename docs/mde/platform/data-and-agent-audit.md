@@ -37,7 +37,7 @@
 | F11 | Mastra 1.91.0 and `@mastra/pg` 1.41.1 are waiting in **PR #114** (open, `tests` and `verify` failing on its head). The failure is one test, `scripts/model-lock.test.ts`: `shared/model-lock.json` records the model lock as proven on Core 1.89.0, and the PR pins 1.91.0. It is a stale lock, not a code defect; the lock must be re-proven from a run of that commit (see §10, action 5). The Docker runtime and branded image checks pass. Nothing in 1.91.0 is needed by MDE. | Release notes; check runs | Mastra storage plan |
 | F12 | Three tasks cover embeddings: SAN-1765 (retrieval and evaluation, Backlog), SAN-1806 (six tables, Todo) and SAN-1814 (first two tables of 1806, Todo). The split is workable but undocumented. | Linear | Section 7 |
 | F13 | `docs/mde/openbot-features.md` gave "upgrade usefulness 96/100" with no method. Removed. | File | Feature catalog |
-| F14 | `examples/mde/README.md` still says the base image is v1.2.14. Left alone because SAN-1827 moves that file; flagged for that PR. | File | Not edited |
+| F14 | Tenant README formerly repeated v1.2.14; now links to canonical Dockerfile and backend-images.env pins. | `examples/mde/README.md` | Corrected in this PR; preserve links when moving |
 
 ## 3. Native capability map
 
@@ -195,7 +195,7 @@ No percentages: Linear reports status, not progress. "Done" means recorded.
 | P1 | [SAN-1720](https://linear.app/amo100/issue/SAN-1720) Mastra 01 — Connect the existing native Mastra runtime to Ask MDE on Railway | Done (recorded) | n/a | Independent check of which agent type each environment runs (F5) |
 | P1 | [SAN-1803](https://linear.app/amo100/issue/SAN-1803) Mastra 09 — Automatically Update Mastra | Done | #114 open | Re-prove the model lock (one stale test); run the storage smoke |
 | P1 | [SAN-1807](https://linear.app/amo100/issue/SAN-1807) MDE Open — Add only the private Mastra storage; [SAN-1824](https://linear.app/amo100/issue/SAN-1824) Mastra 10 — Repair workflow storage and prevent failed upgrades on Railway | Done, Done | n/a | Storage is off by default; enable only for an actor-aware recovery test |
-| P1 | [SAN-1827](https://linear.app/amo100/issue/SAN-1827) OpenBot Structure 06 | Blocked by 1825 in Linear | #115 (plans) | Prepare the slices now. Order against SAN-1825 follows the conditional order in the structure plan, and removing the Linear edge is the owner's call; fix F14 in the README move |
+| P1 | [SAN-1827](https://linear.app/amo100/issue/SAN-1827) OpenBot Structure 06 | Blocked by 1825 in Linear | #115 (plans) | Prepare the slices now. Order against SAN-1825 follows the conditional order in the structure plan, and removing the Linear edge is the owner's call; preserve the corrected F14 pin links during the README move |
 | P2 | [SAN-1814](https://linear.app/amo100/issue/SAN-1814) MDE Rentals DB 03 — Add pgvector embeddings and reliable rental indexing | Todo | none | Optional, after SQL search; use section 6 |
 | P2 | [SAN-1765](https://linear.app/amo100/issue/SAN-1765) Mastra 06 — Find relevant rentals, events and places with accurate AI search | Backlog; blocked by 1761 | none | Owns provider, model, dimension and the evaluation set |
 | P2 | [SAN-1806](https://linear.app/amo100/issue/SAN-1806) MDE Open Supabase — Add AI rental search, embeddings, neighborhood intelligence and source evidence (6 tables) | Todo | none | Parent scope of 1814 and 1815 |

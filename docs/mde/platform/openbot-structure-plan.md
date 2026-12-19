@@ -49,7 +49,7 @@ visible in the folder layout.
 
 | Item | Observed | Source |
 | --- | --- | --- |
-| MDE tenant README says | base image "pinned to v1.2.14" — **stale** | `examples/mde/README.md` |
+| MDE tenant README | Links to canonical Dockerfile and backend-images.env pins | `examples/mde/README.md` |
 | Tenant model | OpenAI `gpt-6-luna` | `examples/mde/model.yaml` |
 | Channels | `channels: []` — none seeded | `examples/mde/channels.yaml` |
 | Business database | 12 public + 4 private-schema tables, 17 migrations, pgvector available but **not installed**, no embeddings table | `supabase/`, SAN-1827 |
